@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: totus-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   XCODE_PATH: /Applications/Xcode_27.1.app
@@ -27,6 +27,22 @@ env:
   CONFIGURATION: Debug
 
 jobs:
+  scripts:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+
+      - name: Run tests
+        run: python3 -m unittest discover -s scripts/totus/tests -p "test_*.py" -v
+
+      - name: Check brand names in localized sources
+        run: python3 scripts/totus/rebrand_strings.py --check
+
   simulator:
     name: Build and launch (simulator)
     runs-on: xcode-27
@@ -65,6 +81,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd"
 
       - name: Build for simulator
+        id: build
         working-directory: firefox-ios
         run: |
           set +e
@@ -84,12 +101,22 @@ jobs:
           grep -E "error:|\*\* BUILD" "$RUNNER_TEMP/build.log" | tail -200
           exit $status
 
-      - name: Launch in simulator and take a screenshot
+      - name: Scan the app for brand names
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator" -maxdepth 1 -name "*.app" -print -quit)
+          python3 scripts/totus/ci/brand_scan.py "$APP"
+
+      # Records DNS lookups and TLS server names from first launch on. Simulator traffic leaves
+      # through the host's network stack, so the capture sees everything the app sends.
+      - name: Launch in simulator and capture traffic
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -euo pipefail
           APP=$(find "$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator" -maxdepth 1 -name "*.app" -print -quit)
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
-          echo "App bundle: $APP ($BUNDLE_ID)"
+          URL_SCHEME=$(/usr/libexec/PlistBuddy -c "Print :MozPublicURLScheme" "$APP/Info.plist")
+          echo "App bundle: $APP ($BUNDLE_ID, $URL_SCHEME://)"
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin)["devices"]
@@ -104,14 +131,44 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          mkdir -p "$RUNNER_TEMP/artifacts"
+
+          IFACE=$(route -n get default | awk '/interface:/ { print $2 }')
+          echo "Capturing on $IFACE"
+          sudo tcpdump -i "$IFACE" -n -s 0 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
+            'port 53 or tcp port 80 or tcp port 443 or tcp port 8443 or udp port 443' \
+            > "$RUNNER_TEMP/artifacts/tcpdump.log" 2>&1 &
+          sleep 5
+
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl launch "$UDID" "$BUNDLE_ID"
           sleep 45
-          mkdir -p "$RUNNER_TEMP/artifacts"
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch.png"
           xcrun simctl spawn "$UDID" launchctl list | grep -i "$BUNDLE_ID" || (echo "App is not running" && exit 1)
-          xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+
+          # Idle so that background fetches scheduled after launch get a chance to run.
+          sleep 75
+
+          xcrun simctl openurl "$UDID" "$URL_SCHEME://open-url?url=https://example.com/"
+          sleep 20
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/example.png"
+          xcrun simctl openurl "$UDID" "$URL_SCHEME://open-url?url=https://www.wikipedia.org/"
+          sleep 25
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/wikipedia.png"
+
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          sleep 5
+          sudo pkill -INT -x tcpdump || true
+          sleep 3
+          cat "$RUNNER_TEMP/artifacts/tcpdump.log"
+          xcrun simctl spawn "$UDID" log show --last 5m --style compact \
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
+
+      - name: Check captured traffic
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" \
+            --expect example.com --expect www.wikipedia.org
 
       - name: Upload logs and screenshot
         if: always()

@@ -1,0 +1,155 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Builds the release configuration for devices and packages it as an IPA without a certificate.
+# A tag v* publishes the IPA and its SHA-256 in a GitHub release (a prerelease if the tag has a
+# "-", e.g. v0.1.0-beta.1); a manual run only keeps them as a workflow artifact.
+
+name: Totus release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: totus-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.1.app
+  SCHEME: Totus
+  CONFIGURATION: Firefox
+
+jobs:
+  ipa:
+    name: Build IPA
+    runs-on: xcode-27
+    timeout-minutes: 240
+    outputs:
+      ipa: ${{ steps.package.outputs.ipa }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          xcodebuild -version
+
+      - name: Cache Swift packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/dd/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm-${{ runner.os }}-${{ hashFiles('firefox-ios/Client.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'MozillaRustComponents/Package.swift', 'BrowserKit/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Bootstrap
+        run: ./bootstrap.sh firefox
+
+      - name: Archive
+        working-directory: firefox-ios
+        run: |
+          set +e
+          start=$(date +%s)
+          xcodebuild archive \
+            -project Client.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration "$CONFIGURATION" \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Totus.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipMacroValidation -skipPackagePluginValidation \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            > "$RUNNER_TEMP/archive.log" 2>&1
+          status=$?
+          echo "Archive took $(( $(date +%s) - start ))s, exit status $status"
+          grep -E "error:|\*\* ARCHIVE" "$RUNNER_TEMP/archive.log" | tail -200
+          exit $status
+
+      - name: Package IPA
+        id: package
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/Totus.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" -print -quit)
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            NAME="Totus-${GITHUB_REF_NAME#v}.ipa"
+          else
+            NAME="Totus-$VERSION-${GITHUB_RUN_NUMBER}.ipa"
+          fi
+          mkdir -p "$RUNNER_TEMP/out"
+          scripts/totus/ci/package_ipa.sh "$RUNNER_TEMP/Totus.xcarchive" "$RUNNER_TEMP/out/$NAME"
+          ls -l "$RUNNER_TEMP/out"
+          echo "ipa=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the IPA for brand names
+        run: python3 scripts/totus/ci/brand_scan.py "$RUNNER_TEMP/out/${{ steps.package.outputs.ipa }}"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: totus-ipa-${{ github.run_number }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload archive log
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: totus-archive-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/archive.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  release:
+    name: Publish release
+    needs: ipa
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download IPA
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: totus-ipa-${{ github.run_number }}
+          path: out
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA: ${{ needs.ipa.outputs.ipa }}
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          SHA=$(cut -d ' ' -f 1 "out/$IPA.sha256")
+          cat > notes.md <<EOF
+          未签名的 iOS 安装包（iOS 18.4 及以上，iPhone 与 iPad）。安装前需用自己的证书重新签名，例如 AltStore 或 Sideloadly。
+
+          - \`$IPA\`
+          - SHA-256：\`$SHA\`
+          - 源码：https://github.com/$GITHUB_REPOSITORY/tree/$TAG
+
+          更新内容见 [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md)。
+          EOF
+          PRERELEASE=()
+          if [[ "$TAG" == *-* ]]; then PRERELEASE=(--prerelease); fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "out/$IPA" "out/$IPA.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "out/$IPA" "out/$IPA.sha256" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Totus ${TAG#v}" --notes-file notes.md "${PRERELEASE[@]}"
+          fi

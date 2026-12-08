@@ -66,7 +66,7 @@ github:
 
 # Manually specify additional non-remote repositories not picked up by LicensePlist
 manual:
-  - name: "Mozilla Rust Components"
+  - name: "application-services"
     file: "LicenseFiles/Mozilla Public License Version 2.txt"
   # Manually add Down's license so we can correct some run-on text in the generated HTML
   - name: "Down"
@@ -76,7 +76,7 @@ manual:
 
 # Rename a few packages to more human-readable names
 rename:
-  firefox-ios: Firefox for iOS
+  firefox-ios: Totus
 
 exclude:
   # This one is included manually above to provide a customized README
