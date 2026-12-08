@@ -14,7 +14,7 @@ on:
         description: Full commit SHA to test (default is the upstream base)
         default: 0061391675e717625b02842d152cc528dccb0c75
       tests:
-        description: Space-separated ClientTests classes or Class/test names
+        description: Space-separated ClientTests classes or Class/test names, or all
         required: true
       signing:
         description: adhoc signs like Totus CI (entitlements included); none builds unsigned
@@ -86,6 +86,9 @@ jobs:
             [[ "$test" =~ ^[A-Za-z0-9_/]+(\(\))?$ ]] || { echo "Bad test name: $test"; exit 2; }
             ONLY+=("-only-testing:ClientTests/$test")
           done
+          if [ "$TESTS" = all ]; then
+            ONLY=(-only-testing:ClientTests)
+          fi
           xcodebuild test \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \

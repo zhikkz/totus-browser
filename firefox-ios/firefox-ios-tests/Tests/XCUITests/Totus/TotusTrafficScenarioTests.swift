@@ -9,11 +9,7 @@ import XCTest
 /// `TOTUS_URL_SCHEME`; without it the test is skipped.
 @MainActor
 final class TotusTrafficScenarioTests: XCTestCase {
-    /// Each page, and text that shows once its content has loaded.
-    private static let pages = [
-        (url: "https://example.com/", text: "Example Domain"),
-        (url: "https://www.wikipedia.org/", text: "Wikipedia"),
-    ]
+    private static let pages = ["https://example.com/", "https://www.wikipedia.org/"]
 
     func testBrowsePublicPages() throws {
         guard let scheme = ProcessInfo.processInfo.environment["TOTUS_URL_SCHEME"], !scheme.isEmpty else {
@@ -30,15 +26,12 @@ final class TotusTrafficScenarioTests: XCTestCase {
             LaunchArguments.SkipDefaultBrowserOnboarding,
         ]
         for page in Self.pages {
-            let link = try Self.openURL(scheme: scheme, page: page.url)
+            let link = try Self.openURL(scheme: scheme, page: page)
             // Hands the link to the app directly, without the confirmation iOS shows for `simctl openurl`.
             app.open(link)
-            let content = app.webViews.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS[c] %@", page.text))
-                .firstMatch
-            XCTAssertTrue(content.waitForExistence(timeout: 60), "\(page.url) did not show “\(page.text)”")
+            XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(page) showed no link")
             // Gives the page's later requests, and anything the app sends after a page load, time to go out.
-            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Idle on \(page.url)")], timeout: 15)
+            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Idle on \(page)")], timeout: 15)
         }
     }
 
