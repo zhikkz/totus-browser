@@ -22,6 +22,19 @@ final class TotusServicesTests: XCTestCase {
         }
     }
 
+    func testRemoteSettings_noCollectionGetsAClient() {
+        let collections: [ASRemoteSettingsCollection] = [
+            .searchEngineIcons,
+            .summarizerModelsConfig,
+            .translationsModels,
+            .translationsWasm,
+            .trackingProtectionLists,
+        ]
+        for collection in collections {
+            XCTAssertNil(collection.makeClient(), collection.rawValue)
+        }
+    }
+
     func testBreachAlerts_fetchEtag_completesWithoutRequest() {
         let expectation = expectation(description: "etag")
         BreachAlertsClient().fetchEtag(endpoint: .breachedAccounts, profile: makeProfile()) { etag in

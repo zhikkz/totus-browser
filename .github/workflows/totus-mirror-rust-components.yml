@@ -1,0 +1,46 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Downloads the prebuilt Rust components that MozillaRustComponents/Package.swift points at, checks
+# them against the checksums there and uploads them to a release of this repository. Afterwards run
+# `scripts/totus/mirror_rust_components.py rewrite` and commit Package.swift.
+
+name: Totus mirror Rust components
+
+on:
+  push:
+    branches:
+      - "claude/**"
+      - main
+    paths:
+      - MozillaRustComponents/Package.swift
+      - scripts/totus/mirror_rust_components.py
+      - .github/workflows/totus-mirror-rust-components.yml
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: totus-mirror-rust-components
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Mirror to release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/totus/tests -p "test_*.py" -v
+
+      - name: Download, verify and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/totus/mirror_rust_components.py upload

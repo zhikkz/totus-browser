@@ -18,6 +18,9 @@ extension ASRemoteSettingsCollection {
     /// Convenience. Creates a client using the default service.
     /// - Returns: a Remote Settings client which can be used to fetch records from the backend.
     func makeClient() -> RemoteSettingsClient? {
+        #if TOTUS
+        guard TotusPolicy.isRemoteSettingsSyncEnabled else { return nil }
+        #endif
         let profile: Profile = AppContainer.shared.resolve()
         return profile.remoteSettingsService.makeClient(collectionName: rawValue)
     }

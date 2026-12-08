@@ -24,7 +24,7 @@ enum TotusPolicy {
     /// Nimbus is replaced by `NimbusDisabled`, so every feature uses the defaults built into the app.
     static let areRemoteExperimentsEnabled = false
 
-    /// Bundled Remote Settings data is still read, but never synced.
+    /// Bundled Remote Settings data is still read, but never synced, and no collection gets a client.
     static let isRemoteSettingsSyncEnabled = false
 
     /// Breach alerts for saved passwords download their data from a Mozilla service.
@@ -33,6 +33,8 @@ enum TotusPolicy {
     /// Features that need Mozilla servers, contact third parties on their own, or show Mozilla marketing.
     /// Their flags read as off, whatever Nimbus defaults or the debug menu say.
     static let disabledFeatures: Set<FeatureFlagID> = [
+        .adBlocker,
+        .adBlockerBadge,
         .adsClient,
         .checkForReinstalls,
         .firefoxJpGuideDefaultSite,
