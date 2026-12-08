@@ -13,6 +13,8 @@ brought back any of the settings it removes.
   signing styles are removed from the Debug and Firefox configurations.
 - The deployment target is raised to iOS 18.4.
 - ShareTo gets the TOTUS compilation flag and the Totus entitlements.
+- The app uses the TotusAppIcon set without alternate icons, and the upstream
+  icon catalog and Icon Composer files are left out of the bundle.
 """
 
 import re
@@ -39,6 +41,8 @@ SIGNING_KEYS = [
     '"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"',
 ]
 DEPLOYMENT_TARGET = "18.4"
+APP_ICON = "TotusAppIcon"
+EXCLUDED_UPSTREAM_ICONS = ["AppIcons.xcassets", "AppIcon.icon", "AppIcon_Beta.icon", "AppIcon_Developer.icon"]
 MOZILLA_TEAM = "43AQ936H96"
 
 
@@ -128,10 +132,62 @@ def patch_signing_and_targets(text):
     return text
 
 
+def pbx_value(value):
+    return value if re.fullmatch(r"[\w.$()/]+", value) else '"%s"' % value
+
+
+def set_setting(obj, key, value):
+    """Sets a build setting in a XCBuildConfiguration object, keeping keys sorted."""
+    obj = re.sub(r"^\t\t\t\t%s = (?:\(.*?\);|[^;\n]*;)\n" % re.escape(key), "", obj, flags=re.M | re.S)
+    if value is None:
+        return obj
+    if isinstance(value, list):
+        items = "".join("\t\t\t\t\t%s,\n" % pbx_value(v) for v in value)
+        line = "\t\t\t\t%s = (\n%s\t\t\t\t);\n" % (key, items)
+    else:
+        line = "\t\t\t\t%s = %s;\n" % (key, pbx_value(value))
+    settings = re.search(r"buildSettings = \{\n(.*?)^\t\t\t\};", obj, re.S | re.M)
+    body = settings.group(1)
+    position = len(body)
+    for match in re.finditer(r"^\t\t\t\t(\"?[A-Za-z_][^ =]*\"?) = ", body, re.M):
+        if match.group(1).strip('"') > key:
+            position = match.start()
+            break
+    body = body[:position] + line + body[position:]
+    return obj[:settings.start(1)] + body + obj[settings.end(1):]
+
+
+def setting_list(obj, key):
+    match = re.search(r"^\t\t\t\t%s = (\((.*?)\);|([^;\n]*);)" % re.escape(key), obj, re.M | re.S)
+    if not match:
+        return []
+    if match.group(2) is not None:
+        return [v.strip().rstrip(",").strip('"') for v in match.group(2).splitlines() if v.strip()]
+    return [match.group(3).strip('"')]
+
+
+def patch_app_icons(text):
+    _, client = native_target(text, "Client")
+    for name, oid in configuration_ids(text, client).items():
+        if name not in TOTUS_CONFIGURATIONS:
+            continue
+
+        def patch(obj):
+            obj = set_setting(obj, "ASSETCATALOG_COMPILER_APPICON_NAME", APP_ICON)
+            obj = set_setting(obj, "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES", None)
+            obj = set_setting(obj, "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS", "NO")
+            excluded = setting_list(obj, "EXCLUDED_SOURCE_FILE_NAMES")
+            excluded += [name for name in EXCLUDED_UPSTREAM_ICONS if name not in excluded]
+            return set_setting(obj, "EXCLUDED_SOURCE_FILE_NAMES", excluded)
+        text = replace_object(text, "XCBuildConfiguration", oid, patch)
+    return text
+
+
 def main():
     original = PBXPROJ.read_text(encoding="utf-8")
     text = unembed_extensions(original)
     text = patch_signing_and_targets(text)
+    text = patch_app_icons(text)
     if text == original:
         print("project.pbxproj already patched")
         return 0
