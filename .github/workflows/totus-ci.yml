@@ -96,7 +96,8 @@ jobs:
           runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
           for runtime in runtimes:
               for device in data[runtime]:
-                  if device["name"].startswith("iPhone"):
+                  name = device["name"]
+                  if name.startswith("iPhone") and "Duo" not in name and "Fold" not in name:
                       print(device["udid"]); sys.exit(0)
           sys.exit(1)
           ')
