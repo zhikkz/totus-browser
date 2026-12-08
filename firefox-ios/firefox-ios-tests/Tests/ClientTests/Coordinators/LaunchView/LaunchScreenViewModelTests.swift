@@ -57,6 +57,8 @@ final class LaunchScreenViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.launchWithTypeCalled, 1)
     }
 
+    // Totus turns the terms of service screen off; see TotusPolicyTests.
+    #if !TOTUS
     func testLaunchType_termsOfService() {
         setTermsOfServiceFeatureEnabled(true)
 
@@ -72,6 +74,7 @@ final class LaunchScreenViewModelTests: XCTestCase {
         assertSavedLaunchType(.termsOfService(manager: TermsOfServiceManager(prefs: profile.prefs)))
         XCTAssertEqual(delegate.launchWithTypeCalled, 1)
     }
+    #endif
 
     func testLaunchType_survey() {
         profile.prefs.setString("112.0", forKey: PrefsKeys.AppVersion.Latest)
@@ -94,6 +97,8 @@ final class LaunchScreenViewModelTests: XCTestCase {
 
     // MARK: - Multiple Launch Types Tests
 
+    // Totus turns the terms of service screen off; see TotusPolicyTests.
+    #if !TOTUS
     func testLaunchType_termsOfServiceAndIntro_sequence() {
         setTermsOfServiceFeatureEnabled(true)
 
@@ -119,6 +124,7 @@ final class LaunchScreenViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.launchBrowserCalled, 1)
         XCTAssertEqual(delegate.launchWithTypeCalled, 2)
     }
+    #endif
 
     // MARK: - Empty Launch Order Tests
 

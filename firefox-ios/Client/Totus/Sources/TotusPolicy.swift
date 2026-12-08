@@ -30,6 +30,9 @@ enum TotusPolicy {
     /// Breach alerts for saved passwords download their data from a Mozilla service.
     static let isBreachAlertsEnabled = false
 
+    /// Send to Device shares tabs through a Mozilla account, so the share sheet leaves it out.
+    static let isSendToDeviceEnabled = false
+
     /// Features that need Mozilla servers, contact third parties on their own, or show Mozilla marketing.
     /// Their flags read as off, whatever Nimbus defaults or the debug menu say.
     static let disabledFeatures: Set<FeatureFlagID> = [

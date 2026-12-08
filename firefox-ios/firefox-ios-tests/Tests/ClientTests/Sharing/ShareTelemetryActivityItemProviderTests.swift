@@ -74,6 +74,8 @@ final class ShareTelemetryActivityItemProviderTests: XCTestCase {
 
     // MARK: - Sent from Firefox experiment
 
+    // Totus turns Sent from Firefox off; see TotusPolicyTests.
+    #if !TOTUS
     func testShare_forSentFromFirefox_passesNimbusEnrolment_passesUserOptOutPreference() throws {
         let testActivityType = UIActivity.ActivityType.mail
         let testShareType: ShareType = .site(url: testWebURL)
@@ -137,6 +139,7 @@ final class ShareTelemetryActivityItemProviderTests: XCTestCase {
         XCTAssertEqual(eventExtra.isEnrolledInSentFromFirefox, testNimbusEnrollment)
         XCTAssertEqual(eventExtra.isOptedInSentFromFirefox, testUserOptIn)
     }
+    #endif
 
     func testShare_forSentFromFirefox_passesNimbusNotEnrolled_passesUserOptOutPreference() throws {
         let testActivityType = UIActivity.ActivityType.mail
@@ -170,6 +173,8 @@ final class ShareTelemetryActivityItemProviderTests: XCTestCase {
         XCTAssertEqual(eventExtra.isOptedInSentFromFirefox, testUserOptIn)
     }
 
+    // Totus turns Sent from Firefox off; see TotusPolicyTests.
+    #if !TOTUS
     func testShare_forSentFromFirefox_passesNimbusNotEnrolled_passesUserOptInPreference() throws {
         let testActivityType = UIActivity.ActivityType.mail
         let testShareType: ShareType = .site(url: testWebURL)
@@ -201,6 +206,7 @@ final class ShareTelemetryActivityItemProviderTests: XCTestCase {
         XCTAssertEqual(eventExtra.isEnrolledInSentFromFirefox, testNimbusEnrollment)
         XCTAssertEqual(eventExtra.isOptedInSentFromFirefox, testUserOptIn)
     }
+    #endif
 
     // MARK: - Helpers
 

@@ -89,6 +89,8 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         XCTAssertFalse(actions.contains { $0.actionType == .translate })
     }
 
+    // Totus turns translation off; see TotusPolicyTests.
+    #if !TOTUS
     func testGetActions_whenTranslationFeatureAndUserSettingEnabled_returnsTranslateAction() {
         setTranslationsFeatureEnabled(enabled: true)
         let config = TranslationConfiguration(prefs: mockProfile.prefs, isUserSettingEnabled: true, state: .inactive)
@@ -99,6 +101,7 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         XCTAssertEqual(actions[0].actionType, .share)
         XCTAssertEqual(actions[1].actionType, .translate)
     }
+    #endif
 
     // MARK: - Translation icon state
 

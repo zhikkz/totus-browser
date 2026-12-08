@@ -138,8 +138,14 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
         let actionCalled = try XCTUnwrap(mockStore.dispatchedActions[0] as? GeneralBrowserAction)
         let actionType = try XCTUnwrap(actionCalled.actionType as? GeneralBrowserActionType)
 
+        // Totus turns the summarizer off, so the toolbar is told it cannot summarize instead of loading summary state.
+        #if TOTUS
+        XCTAssertEqual(mockStore.dispatchedActions.count, 3)
+        XCTAssertEqual(mockStore.dispatchedModernActions.count, 3)
+        #else
         XCTAssertEqual(mockStore.dispatchedActions.count, 4)
         XCTAssertEqual(mockStore.dispatchedModernActions.count, 2)
+        #endif
         XCTAssertEqual(actionType, GeneralBrowserActionType.didSelectedTabChangeToHomepage)
     }
 
@@ -338,6 +344,8 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
     }
 
     // MARK: - Shake motion
+    // Totus turns the hosted summarizer off; see TotusPolicyTests.
+    #if !TOTUS
     func testMotionEnded_withShakeGestureEnabled_showsSummaryPanel() throws {
         profile.prefs.setBool(true, forKey: PrefsKeys.Summarizer.shakeGestureEnabled)
         setupSummarizedShakeGestureForTesting(isEnabled: true)
@@ -356,6 +364,7 @@ class BrowserViewControllerTests: XCTestCase, StoreTestUtility {
         XCTAssertEqual(mockStore.dispatchedActions.count, 1)
         XCTAssertEqual(actionType, GeneralBrowserActionType.shakeMotionEnded)
     }
+    #endif
 
     func testMotionEnded_withShakeGestureDisabled_doesNotShowSummaryPanel() async {
         profile.prefs.setBool(false, forKey: PrefsKeys.Summarizer.shakeGestureEnabled)

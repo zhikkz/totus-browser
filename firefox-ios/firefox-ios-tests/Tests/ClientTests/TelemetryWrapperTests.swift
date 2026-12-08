@@ -728,6 +728,8 @@ class TelemetryWrapperTests: XCTestCase {
 
     // MARK: - Nimbus Calls
 
+    // Totus uses NimbusDisabled, which keeps no event history; see TotusPolicyTests.
+    #if !TOTUS
     func test_appForeground_NimbusIsCalled() throws {
         XCTAssertFalse(
             try Experiments.createJexlHelper()!.evalJexl(
@@ -767,6 +769,7 @@ class TelemetryWrapperTests: XCTestCase {
             )
         )
     }
+    #endif
 
     // MARK: - App Errors
 
@@ -861,6 +864,8 @@ class TelemetryWrapperTests: XCTestCase {
 
     // MARK: - Daily usage ping
 
+    // Totus never sends the daily usage ping; see TotusPolicyTests.
+    #if !TOTUS
     func testShouldSendDailyUsagePing_whenTechnicalDataIsOptedOut_staysEnabled() {
         let prefs = MockProfilePrefs()
         prefs.setBool(false, forKey: AppConstants.prefSendUsageData)
@@ -878,6 +883,7 @@ class TelemetryWrapperTests: XCTestCase {
         XCTAssertEqual(result, AppConstants.defaultSendDailyUsagePing)
         XCTAssertNil(prefs.boolForKey(AppConstants.prefSendDailyUsagePing), "Reading must not write a default")
     }
+    #endif
 
     func testShouldSendDailyUsagePing_whenExplicitlyDisabled_staysDisabled() {
         let prefs = MockProfilePrefs()

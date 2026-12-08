@@ -66,6 +66,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `firefox-ios/Providers/Merino/MerinoProvider.swift` | 首页故事直接返回错误，不发请求 |
 | `firefox-ios/Providers/TopSitesProvider.swift` | 不加日本地区的 Firefox 指南常用网站 |
 | `firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift` | 不查询数据泄露 |
+| `firefox-ios/Client/Frontend/Share/ShareManager.swift` | 分享菜单不提供“发送到设备”（需要 Mozilla 账号） |
 | `firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift` | 用 `TotusSearchEngineProvider` 的内置引擎（Google、Bing、DuckDuckGo、百度） |
 | `firefox-ios/Storage/RustKeychain.swift` | 使用默认钥匙串访问组，不依赖 Mozilla 的开发者团队 ID |
 
@@ -100,12 +101,45 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 
 ## 4. 上游测试
 
-`TotusPolicy` 关掉的功能，上游测试会强行打开它们，这些测试在 Totus 里没有意义，用 `#if !TOTUS` 跳过，并注明原因：
+上游测试会强行打开 `TotusPolicy` 关掉的功能，或者写死了 Firefox 的名称、URL scheme 和 Bundle ID。处理原则：只是写死了名称或 scheme 的，改成读取 App 自己的值，上游构建下结果不变，所以不加编译开关；验证已关闭功能的，用 `#if !TOTUS` 跳过并注明原因；只有个别断言受影响的，用 `#if TOTUS` 给出 Totus 下的期望值。
+
+路径都相对于 `firefox-ios/firefox-ios-tests/Tests/ClientTests/`。
+
+改成读取 App 自己的值（不带编译开关）：
 
 | 文件 | 改动 |
 | --- | --- |
-| `firefox-ios-tests/Tests/ClientTests/Merino/MerinoProviderTests.swift` | 整个文件跳过（Totus 不请求首页故事） |
-| `firefox-ios-tests/Tests/ClientTests/UserFeaturePreferenceManagerTests.swift` | 跳过 4 个读取已关闭功能用户设置的测试 |
-| `firefox-ios-tests/Tests/ClientTests/Settings/TopSitesSettingsViewControllerTests.swift` | Totus 少一个开关，期望数量改为 1 |
+| `Coordinators/RouteTests.swift`、`Coordinators/URLScannerTests.swift` | `firefox://` 改为 `URL.mozPublicScheme` |
+| `Settings/AppSettingsTableViewControllerTests.swift` | `fennec://` 改为 `URL.mozInternalScheme` |
+| `Nimbus/NimbusIntegrationTests.swift`、`OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 期望的 “Firefox” 改为 `AppName.shortName` |
+
+用 `#if !TOTUS` 跳过：
+
+| 文件 | 跳过的测试 | 原因 |
+| --- | --- | --- |
+| `Merino/MerinoProviderTests.swift` | 整个类 | 不请求首页故事 |
+| `TranslationsTests/TranslationsMiddlewareTests.swift` | 整个类 | 翻译已关闭 |
+| `MainMenu/MainMenuConfigurationUtilityTests.swift` | 6 个翻译菜单项测试 | 翻译已关闭 |
+| `Toolbar/LeadingPageActionsBuilderTests.swift` | 1 个翻译按钮测试 | 翻译已关闭 |
+| `Settings/AI Controls/AIControlsModelTests.swift` | 5 个 | 翻译、快速回答和云端摘要已关闭 |
+| `Summarizer/SummarizerNimbusUtilsTests.swift` | 3 个 | 云端摘要及其 App Attest 已关闭 |
+| `BrowserViewController/BrowserViewControllerTests.swift` | 摇一摇打开摘要 | 云端摘要已关闭 |
+| `Frontend/Homepage/TopSitesManagerTests.swift` | 8 个赞助快捷方式测试 | 赞助快捷方式已关闭 |
+| `Search/SearchViewModelTests.swift` | 2 个 Firefox Suggest 测试 | Suggest 已关闭 |
+| `Sharing/ShareManagerTests.swift` | 3 个“发送到设备”、3 个 Sent from Firefox 测试 | 两者都已关闭 |
+| `Sharing/ShareTelemetryActivityItemProviderTests.swift`、`Sharing/URLActivityItemProviderTests.swift` | 3 个、2 个 | Sent from Firefox 已关闭 |
+| `TabTray/Redux/TabTrayStateTests.swift`、`TabTray/TabTrayViewControllerTests.swift`、`Coordinators/TabTray/TabTrayCoordinatorTests.swift` | 4 个、2 个、1 个同步标签测试 | 没有同步标签 |
+| `TelemetryWrapperTests.swift` | 2 个 Nimbus 事件测试、2 个每日使用 ping 测试 | Nimbus 不记录事件；每日使用 ping 关闭 |
+| `TermsOfUse/TermsOfUseCoordinatorTests.swift`、`Coordinators/LaunchView/LaunchScreenViewModelTests.swift` | 2 个、2 个 | 使用条款和服务条款页已关闭 |
+| `UserFeaturePreferenceManagerTests.swift` | 4 个读取已关闭功能用户设置的测试 | 这些功能已关闭 |
+
+用 `#if TOTUS` 改期望值：
+
+| 文件 | 改动 |
+| --- | --- |
+| `BrowserViewController/BrowserViewControllerTests.swift` | 摘要关闭后，切换到首页时少一个旧式 action、多一个新式 action |
+| `TabTray/TabTrayViewControllerTests.swift` | 标签托盘少了同步标签分段，期望 2 个 |
+| `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片 |
+| `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
 
 Totus 自己的测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，脚本的测试在 `scripts/totus/tests/`。

@@ -11,6 +11,8 @@ import XCTest
 
 @testable import Client
 
+// Totus turns translation off; see TotusPolicyTests.
+#if !TOTUS
 @MainActor
 final class TranslationsMiddlewareIntegrationTests: XCTestCase, StoreTestUtility {
     var mockStore: MockStoreForMiddleware<AppState>!
@@ -1942,3 +1944,4 @@ private final class StallingTranslationsService: TranslationsServiceProtocol {
 
     func detectPageLanguage(for windowUUID: WindowUUID) async throws -> String { "en" }
 }
+#endif

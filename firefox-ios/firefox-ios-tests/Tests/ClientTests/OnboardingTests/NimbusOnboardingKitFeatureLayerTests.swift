@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import MozillaAppServices
+import Shared
 import XCTest
 import OnboardingKit
 
@@ -298,7 +299,12 @@ class NimbusOnboardingKitFeatureLayerTests: XCTestCase {
     }
 
     func testGetOnboardingModel_multipleCards_hasSequentialA11yIndices() {
+        // Totus drops the sync sign-in card; see TotusOnboardingTests.
+        #if TOTUS
+        setupNimbusCardsFromActions([.forwardOneCard, .setDefaultBrowser, .requestNotifications], variant: .modern)
+        #else
         setupNimbusCardsFromActions([.forwardOneCard, .syncSignIn, .requestNotifications], variant: .modern)
+        #endif
         let layer = NimbusOnboardingKitFeatureLayer(
             onboardingVariant: .modern,
             with: mockHelper)
@@ -372,7 +378,7 @@ class NimbusOnboardingKitFeatureLayerTests: XCTestCase {
             XCTFail("Expected a card")
             return
         }
-        XCTAssertTrue(card.buttons.primary.title.contains("Firefox"))
+        XCTAssertTrue(card.buttons.primary.title.contains(AppName.shortName.rawValue))
     }
 
     // MARK: - Multiple Choice Button Tests
@@ -502,7 +508,7 @@ class NimbusOnboardingKitFeatureLayerTests: XCTestCase {
             XCTFail("Expected a card with popup")
             return
         }
-        XCTAssertTrue(popup.instructionSteps.allSatisfy { $0.contains("Firefox") })
+        XCTAssertTrue(popup.instructionSteps.allSatisfy { $0.contains(AppName.shortName.rawValue) })
     }
 
     // MARK: - Condition Evaluation Tests
@@ -580,7 +586,7 @@ class NimbusOnboardingKitFeatureLayerTests: XCTestCase {
             XCTFail("Expected a card")
             return
         }
-        XCTAssertTrue(card.title.contains("Firefox"))
+        XCTAssertTrue(card.title.contains(AppName.shortName.rawValue))
         XCTAssertFalse(card.title.contains("%@"))
     }
 
@@ -596,7 +602,7 @@ class NimbusOnboardingKitFeatureLayerTests: XCTestCase {
             XCTFail("Expected a card")
             return
         }
-        XCTAssertTrue(card.body.contains("Firefox"))
+        XCTAssertTrue(card.body.contains(AppName.shortName.rawValue))
         XCTAssertFalse(card.body.contains("%@"))
     }
 

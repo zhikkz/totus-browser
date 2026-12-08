@@ -353,6 +353,8 @@ final class ShareManagerTests: XCTestCase {
 
     // MARK: - Custom SendToDeviceActivity
 
+    // Totus has no Send to Device; see TotusServicesTests.
+    #if !TOTUS
     func testCustomApplicationActivities_forSiteShare() throws {
         let testShareActivityType = UIActivity.ActivityType("org.mozilla.ios.Fennec.sendToDevice")
         let testActivityTitle = "Send Link to Device"
@@ -394,6 +396,7 @@ final class ShareManagerTests: XCTestCase {
         XCTAssertEqual(customActivityType.activityTitle, testActivityTitle)
         XCTAssertEqual(customActivityType.activityType, testShareActivityType)
     }
+    #endif
 
     func testCustomApplicationActivities_forFileShareWithNoRemoteURL_DoesNotAddSendToDevice() throws {
         // Simulate file share for downloaded files
@@ -406,6 +409,8 @@ final class ShareManagerTests: XCTestCase {
 
     // MARK: - Sent from Firefox experiment - test that special treatment is only enabled when feature flag is enabled
 
+    // Totus turns Sent from Firefox off; see TotusPolicyTests.
+    #if !TOTUS
     func testGetActivityItems_forTab_withSentFromFirefoxEnabled_OverridesURL_withTreatmentA() throws {
         setupNimbusSentFromFirefoxTesting(isEnabled: true, isTreatmentA: true)
 
@@ -512,6 +517,7 @@ final class ShareManagerTests: XCTestCase {
         )
         XCTAssertTrue(itemForShareActivity is NSNull)
     }
+    #endif
 
     func testGetActivityItems_forTab_withSentFromFirefoxEnabled_doesNotImpactMail() throws {
         setupNimbusSentFromFirefoxTesting(isEnabled: true, isTreatmentA: true)
@@ -730,6 +736,8 @@ final class ShareManagerTests: XCTestCase {
         XCTAssertTrue(itemForShareActivity is NSNull)
     }
 
+    // Totus turns Sent from Firefox off; see TotusPolicyTests.
+    #if !TOTUS
     /// This test ensures that the `ShareManager` applies Sent from Firefox treatment for users enrolled in the experiment
     /// who have explicitly opted in (for example, using the "Include Firefox Download Link on WhatsApp Shares" toggle on the
     /// general settings screen).
@@ -791,6 +799,7 @@ final class ShareManagerTests: XCTestCase {
         )
         XCTAssertTrue(itemForShareActivity is NSNull)
     }
+    #endif
 
     // MARK: - Helpers
 

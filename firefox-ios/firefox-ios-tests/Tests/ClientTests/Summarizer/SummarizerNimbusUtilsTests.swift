@@ -60,12 +60,15 @@ final class SummarizerNimbusUtilsTests: XCTestCase {
         XCTAssertTrue(subject.isSummarizeFeatureEnabled)
     }
 
+    // Totus turns the hosted summarizer and its App Attest sign-in off; see TotusPolicyTests.
+    #if !TOTUS
     func test_isSummarizeFeatureEnabled_whenAppleSummarizerDisabled() {
         let subject = createSubject()
         setIsAppleIntelligenceAvailable(isEnabled: false)
 
         XCTAssertTrue(subject.isSummarizeFeatureEnabled)
     }
+    #endif
 
     func test_isSummarizeFeatureEnabled_whenBothExperimentsDisabled() {
         let subject = createSubject()
@@ -167,12 +170,15 @@ final class SummarizerNimbusUtilsTests: XCTestCase {
     }
 
     // MARK: - isHostedSummarizerEnabled
+    // Totus turns the hosted summarizer and its App Attest sign-in off; see TotusPolicyTests.
+    #if !TOTUS
     func test_isHostedSummarizerEnabled_whenFeatureFlagEnabled() {
         let subject = createSubject()
         setHostedSummarizerFeature(isEnabled: true)
 
         XCTAssertTrue(subject.isHostedSummarizerEnabled())
     }
+    #endif
 
     func test_isHostedSummarizerEnabled_whenFeatureFlagDisabled() {
         let subject = createSubject()
@@ -182,11 +188,14 @@ final class SummarizerNimbusUtilsTests: XCTestCase {
     }
 
     // MARK: - isAppAuthAttestEnabled
+    // Totus turns the hosted summarizer and its App Attest sign-in off; see TotusPolicyTests.
+    #if !TOTUS
     func test_isAppAuthAttestEnabled_whenFeatureFlagEnabled() {
         let subject = createSubject()
 
         XCTAssertTrue(subject.isAppAttestAuthEnabled())
     }
+    #endif
 
     func test_isAppAuthAttestEnabled_whenFeatureFlagDisabled() {
         let subject = createSubject()

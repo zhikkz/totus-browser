@@ -127,6 +127,8 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(mockDelegate.didReloadTableViewCount, 0)
     }
 
+    // Totus turns Firefox Suggest off; see TotusPolicyTests.
+    #if !TOTUS
     func testFirefoxSuggestionReturnsSponsoredAndNonSponsored() async throws {
         FxNimbus.shared.features.firefoxSuggestFeature.with(initializer: { _ in
             FirefoxSuggestFeature(availableSuggestionsTypes:
@@ -141,6 +143,7 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(subject.firefoxSuggestions.count, 2)
         XCTAssertEqual(mockDelegate.didReloadTableViewCount, 1)
     }
+    #endif
 
     func testSyncedTabsAreFilteredWhenShowSponsoredSuggestionsIsTrue() {
         searchEnginesManager.shouldShowSponsoredSuggestions = true
@@ -266,6 +269,8 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(mockDelegate.didReloadTableViewCount, 0)
     }
 
+    // Totus turns Firefox Suggest off; see TotusPolicyTests.
+    #if !TOTUS
     func testLoad_forFirefoxSuggestions_doesNotTriggerReloadForSameSuggestions() async throws {
         FxNimbus.shared.features.firefoxSuggestFeature.with(initializer: { _ in
             FirefoxSuggestFeature(availableSuggestionsTypes:
@@ -281,6 +286,7 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(subject.firefoxSuggestions.count, 2)
         XCTAssertEqual(mockDelegate.didReloadTableViewCount, 1)
     }
+    #endif
 
     func test_historySites_excludesBookmarkedSites() {
         let subject = createSubject()

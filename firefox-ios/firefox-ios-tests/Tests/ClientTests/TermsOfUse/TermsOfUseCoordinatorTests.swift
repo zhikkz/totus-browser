@@ -84,6 +84,8 @@ final class TermsOfUseCoordinatorTests: XCTestCase {
         XCTAssertFalse(result)
     }
 
+    // Totus turns the terms of use prompt off; see TotusPolicyTests.
+    #if !TOTUS
     func testShouldShowTermsOfUse_ReturnsTrue_WhenTimeoutPeriodElapsed() {
         setNormalTimeout()
         profile.prefs.setBool(true, forKey: PrefsKeys.TermsOfUseFirstShown)
@@ -96,6 +98,7 @@ final class TermsOfUseCoordinatorTests: XCTestCase {
 
         XCTAssertTrue(result)
     }
+    #endif
 
     func testShouldShowTermsOfUse_ReturnsFalse_WhenRemindersCountExceedsMax() {
         profile.prefs.setBool(true, forKey: PrefsKeys.TermsOfUseFirstShown)
@@ -106,6 +109,8 @@ final class TermsOfUseCoordinatorTests: XCTestCase {
         XCTAssertFalse(result)
     }
 
+    // Totus turns the terms of use prompt off; see TotusPolicyTests.
+    #if !TOTUS
     func testShouldShowTermsOfUse_ReturnsTrue_WhenRemindersCountBelowMax_AndNoDismissalRecord() {
         profile.prefs.setBool(true, forKey: PrefsKeys.TermsOfUseFirstShown)
         profile.prefs.setInt(0, forKey: PrefsKeys.TermsOfUseRemindersCount)
@@ -114,6 +119,7 @@ final class TermsOfUseCoordinatorTests: XCTestCase {
 
         XCTAssertTrue(result)
     }
+    #endif
 
     func testStart_DoesNotPresent_WhenShouldShowReturnsFalse() {
         profile.prefs.setBool(true, forKey: PrefsKeys.TermsOfUseAccepted)

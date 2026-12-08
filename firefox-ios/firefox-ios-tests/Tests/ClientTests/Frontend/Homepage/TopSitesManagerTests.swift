@@ -60,6 +60,8 @@ final class TopSitesManagerTests: XCTestCase {
         XCTAssertEqual(topSites.first?.title, "Google Test")
     }
 
+     // Totus turns sponsored shortcuts off; see TotusPolicyTests.
+     #if !TOTUS
      func test_recalculateTopSites_withOtherSitesAndNoGoogleSite_returnNoGoogleTopSite() throws {
          let subject = try createSubject()
          let topSites = subject.recalculateTopSites(
@@ -73,9 +75,12 @@ final class TopSitesManagerTests: XCTestCase {
          XCTAssertEqual(topSites.first?.isSponsored, true)
          XCTAssertEqual(topSites.first?.title, "Sponsored Tile 0")
      }
+     #endif
 
     // MARK: Sponsored Top Site
 
+    // Totus turns sponsored shortcuts off; see TotusPolicyTests.
+    #if !TOTUS
     func test_fetchSponsoredSites_forUnifiedAds_withSuccessData_returnSponsoredSites() async throws {
         let subject = try createSubject(
             unifiedAdsProvider: MockUnifiedAdsProvider(
@@ -88,6 +93,7 @@ final class TopSitesManagerTests: XCTestCase {
         let expectedTitles = ["Firefox Sponsored Tile", "Mozilla Sponsored Tile", "Focus Sponsored Tile"]
         XCTAssertEqual(topSites.compactMap { $0.title }, expectedTitles)
     }
+    #endif
 
     func test_fetchSponsoredSites_forUnifiedAds_withEmptySuccess_returnSponsoredSites() async throws {
         let subject = try createSubject(
@@ -121,6 +127,8 @@ final class TopSitesManagerTests: XCTestCase {
         XCTAssertEqual(topSites.count, 0)
     }
 
+    // Totus turns sponsored shortcuts off; see TotusPolicyTests.
+    #if !TOTUS
     func test_recalculateTopSites_shouldShowSponsoredSites_returnOnlyMaxSponsoredSites() throws {
         // Max tiles is currently at 2, so it should add 2 tiles only.
         let subject = try createSubject()
@@ -146,6 +154,7 @@ final class TopSitesManagerTests: XCTestCase {
         XCTAssertEqual(topSites.compactMap { $0.isSponsored }, expectedSponsoredSites)
         XCTAssertEqual(topSites.compactMap { $0.title }, expectedTitles)
     }
+    #endif
 
     func test_recalculateTopSites_shouldNotShowSponsoredSites_returnNoSponsoredSites() throws {
         profile?.prefs.setBool(false, forKey: PrefsKeys.FeatureFlags.SponsoredShortcuts)
@@ -232,6 +241,8 @@ final class TopSitesManagerTests: XCTestCase {
         XCTAssertEqual(topSites.compactMap { $0.site.url }, ["https://mozilla.com", "https://firefox.com"])
     }
 
+    // Totus turns sponsored shortcuts off; see TotusPolicyTests.
+    #if !TOTUS
     func test_recalculateTopSites_andNoPinnedSites_returnGoogleAndSponsoredSites() throws {
         let subject = try createSubject(googleTopSiteManager: MockGoogleTopSiteManager(), maxCount: 2)
         let topSites = subject.recalculateTopSites(
@@ -295,8 +306,11 @@ final class TopSitesManagerTests: XCTestCase {
         ]
         XCTAssertEqual(topSites.compactMap { $0.site.url }, expectedURLs)
     }
+    #endif
 
     // MARK: - Search engine
+    // Totus turns sponsored shortcuts off; see TotusPolicyTests.
+    #if !TOTUS
     func test_searchEngine_sponsoredSite_getsRemoved() throws {
         let searchEngine = OpenSearchEngine(engineID: "Firefox",
                                             shortName: "Firefox",
@@ -318,6 +332,7 @@ final class TopSitesManagerTests: XCTestCase {
         XCTAssertEqual(topSites.compactMap { $0.title }, ["Google Test", "Mozilla Sponsored Tile"])
         XCTAssertEqual(topSites.compactMap { $0.site.url }, ["https://www.google.com/webhp?client=firefox-b-1-m&channel=ts", "https://mozilla.com"])
     }
+    #endif
 
     // MARK: Context menu actions
     func test_unpinTopSite_callsProperMethods() async throws {
@@ -388,6 +403,8 @@ final class TopSitesManagerTests: XCTestCase {
         XCTAssertEqual(mockPinnedSites.addPinnedTopSiteCalledCount, 1)
     }
 
+    // Totus turns sponsored shortcuts off; see TotusPolicyTests.
+    #if !TOTUS
     func test_sponsoredShortcutsFlagEnabled_withoutUserPref_returnsSponsoredSites() throws {
         let subject = try createSubject()
 
@@ -398,6 +415,7 @@ final class TopSitesManagerTests: XCTestCase {
 
         XCTAssertEqual(topSites.count, 2)
     }
+    #endif
 
     func test_sponsoredShortcutsFlagEnabled_withUserPref_returnsNoSponsoredSites() throws {
         profile?.prefs.setBool(false, forKey: PrefsKeys.FeatureFlags.SponsoredShortcuts)

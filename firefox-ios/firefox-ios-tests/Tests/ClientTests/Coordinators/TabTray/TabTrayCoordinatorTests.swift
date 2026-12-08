@@ -121,6 +121,8 @@ final class TabTrayCoordinatorTests: XCTestCase {
         XCTAssertTrue(tabsPanel.isViewLoaded)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     func testStartWith_syncedTabs_doesNotPreloadRemoteTabsPanel() throws {
         setupNimbusTabTrayUIExperimentTesting(isEnabled: true)
         let subject = createSubject(panelType: .syncedTabs)
@@ -133,6 +135,7 @@ final class TabTrayCoordinatorTests: XCTestCase {
         XCTAssertTrue(tray.isViewLoaded)
         XCTAssertFalse(remotePanel.isViewLoaded)
     }
+    #endif
 
     // MARK: - Helpers
     private func createSubject(panelType: TabTrayPanelType = .tabs,

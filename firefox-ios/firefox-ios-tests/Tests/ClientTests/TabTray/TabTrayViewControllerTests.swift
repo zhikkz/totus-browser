@@ -49,7 +49,12 @@ final class TabTrayViewControllerTests: XCTestCase {
         viewController.layout = .compact
         viewController.viewWillAppear(false)
 
+        // Totus has no synced tabs segment.
+        #if TOTUS
+        XCTAssertEqual(viewController.segmentControlItems.count, 2)
+        #else
         XCTAssertEqual(viewController.segmentControlItems.count, 3)
+        #endif
         guard let navController = viewController.navigationController else {
             XCTFail("NavigationController is expected")
             return
@@ -79,6 +84,8 @@ final class TabTrayViewControllerTests: XCTestCase {
         XCTAssertEqual(viewController.toolbarItems?.count, 3)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     func testBottomToolbarItems_ForSyncTabsEnabledInCompact() {
         setupNimbusTabTrayUIExperimentTesting(isEnabled: false)
         let viewController = createSubject(selectedSegment: .syncedTabs)
@@ -87,6 +94,7 @@ final class TabTrayViewControllerTests: XCTestCase {
 
         XCTAssertEqual(viewController.toolbarItems?.count, 0)
     }
+    #endif
 
     func testBottomToolbarItemsWithExperiment_ForTabsInCompact() {
         setupNimbusTabTrayUIExperimentTesting(isEnabled: true)
@@ -108,6 +116,8 @@ final class TabTrayViewControllerTests: XCTestCase {
         XCTAssertEqual(viewController.toolbarItems?.count, 5)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     func testBottomToolbarItemsWithExperiment_ForSyncTabsEnabledInCompact() {
         setupNimbusTabTrayUIExperimentTesting(isEnabled: true)
         let viewController = createSubject(selectedSegment: .syncedTabs)
@@ -116,6 +126,7 @@ final class TabTrayViewControllerTests: XCTestCase {
 
         XCTAssertEqual(viewController.toolbarItems?.count, 2)
     }
+    #endif
 
     // MARK: Regular layout
     func testToolbarItems_ForRegular() {
@@ -123,7 +134,12 @@ final class TabTrayViewControllerTests: XCTestCase {
         viewController.layout = .regular
         viewController.viewWillAppear(false)
 
+        // Totus has no synced tabs segment.
+        #if TOTUS
+        XCTAssertEqual(viewController.segmentControlItems.count, 2)
+        #else
         XCTAssertEqual(viewController.segmentControlItems.count, 3)
+        #endif
         guard let navController = viewController.navigationController else {
             XCTFail("NavigationController is expected")
             return

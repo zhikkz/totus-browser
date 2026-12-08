@@ -52,6 +52,17 @@ final class TotusServicesTests: XCTestCase {
         }
         wait(for: [expectation], timeout: 0)
     }
+
+    @MainActor
+    func testShareSheet_hasNoSendToDevice() throws {
+        let webURL = try XCTUnwrap(URL(string: "https://example.com/"))
+        let fileURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("page.pdf")
+        let shareTypes: [ShareType] = [.site(url: webURL), .file(url: fileURL, remoteURL: webURL)]
+
+        for shareType in shareTypes {
+            XCTAssertTrue(ShareManager.getApplicationActivities(forShareType: shareType).isEmpty)
+        }
+    }
 }
 
 private final class RecordingFeedFetcher: MerinoFeedFetching, @unchecked Sendable {

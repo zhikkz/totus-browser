@@ -90,6 +90,8 @@ class AIControlsModelTests: XCTestCase, StoreTestUtility {
         XCTAssertFalse(aiControlsModel4.hasVisibleAIFeatures)
     }
 
+    // Totus turns translation, quick answers and the hosted summarizer off; see TotusPolicyTests.
+    #if !TOTUS
     @MainActor
     func testInitialize() {
         setupNimbusSentFromFirefoxTesting(
@@ -145,6 +147,7 @@ class AIControlsModelTests: XCTestCase, StoreTestUtility {
         XCTAssertTrue(aiControlsModel.translationsVisible)
         XCTAssertFalse(aiControlsModel.quickAnswersVisible)
     }
+    #endif
 
     @MainActor
     func testToggleKillSwitchOn() throws {
@@ -314,6 +317,8 @@ class AIControlsModelTests: XCTestCase, StoreTestUtility {
         XCTAssertEqual(mockGleanWrapper.recordEventCalled, 2)
     }
 
+    // Totus turns translation, quick answers and the hosted summarizer off; see TotusPolicyTests.
+    #if !TOTUS
     @MainActor
     func testToggleQuickAnswersFeatureOff() {
         let aiControlsModel = createSubject(prefs: mockPrefs)
@@ -328,6 +333,7 @@ class AIControlsModelTests: XCTestCase, StoreTestUtility {
         // Each settings event gets called twice for the legacy and new change event
         XCTAssertEqual(mockGleanWrapper.recordEventCalled, 2)
     }
+    #endif
 
     private func setupNimbusSentFromFirefoxTesting(
         isTranslationsEnabled: Bool,

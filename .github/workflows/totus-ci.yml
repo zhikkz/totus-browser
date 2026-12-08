@@ -25,6 +25,7 @@ env:
   XCODE_PATH: /Applications/Xcode_27.1.app
   SCHEME: Fennec
   CONFIGURATION: Debug
+  APP_NAME: Client.app
 
 jobs:
   scripts:
@@ -113,7 +114,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             > "$RUNNER_TEMP/build.log" 2>&1
           status=$?
           echo "Build took $(( $(date +%s) - start ))s, exit status $status"
@@ -123,7 +124,8 @@ jobs:
       - name: Scan the app for brand names
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          APP=$(find "$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator" -maxdepth 1 -name "*.app" -print -quit)
+          APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
+          test -d "$APP" || (echo "Missing $APP" && exit 1)
           # Debug builds carry the UI test fixtures (saved web pages); release builds leave them out.
           python3 scripts/totus/ci/brand_scan.py "$APP" --exclude test-fixtures
 
@@ -134,7 +136,8 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -euo pipefail
-          APP=$(find "$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator" -maxdepth 1 -name "*.app" -print -quit)
+          APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
+          test -d "$APP" || (echo "Missing $APP" && exit 1)
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           URL_SCHEME=$(/usr/libexec/PlistBuddy -c "Print :MozPublicURLScheme" "$APP/Info.plist")
           echo "App bundle: $APP ($BUNDLE_ID, $URL_SCHEME://)"
@@ -214,15 +217,15 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
-          grep -E "error:|\*\* (BUILD|TEST)" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -100
-          echo "--- Failed tests ---"
-          grep -E "^Test Case '.*' failed" "$RUNNER_TEMP/test.log" | sed -E "s/^Test Case '-\[(.*)\]' failed.*/\1/" | sort -u
-          echo "--- Failure messages ---"
-          grep -E "error: -\[" "$RUNNER_TEMP/test.log" | sed -E 's|^.*/firefox-ios-tests/||' | head -300
-          grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/test.log" | tail -1
+          grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -100
+          echo "--- Failures, crashes included ---"
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
+            > "$RUNNER_TEMP/test-summary.json" || true
+          python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" || true
           exit $status
 
       - name: Upload logs and screenshot
@@ -233,6 +236,7 @@ jobs:
           path: |
             ${{ runner.temp }}/build.log
             ${{ runner.temp }}/test.log
+            ${{ runner.temp }}/test-summary.json
             ${{ runner.temp }}/artifacts/
           retention-days: 14
           if-no-files-found: ignore

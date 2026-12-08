@@ -97,6 +97,8 @@ final class MainMenuConfigurationUtilityTests: XCTestCase {
         XCTAssertFalse(allTitles.contains(.MainMenu.ToolsSection.Translation.TranslatePageTitleMultiLanguage))
     }
 
+    // Totus turns translation off; see TotusPolicyTests.
+    #if !TOTUS
     func test_translateItem_inactive_whenStateIsInactive() {
         setLanguagePickerEnabled(true)
         let mockProfile = makeProfile()
@@ -210,6 +212,7 @@ final class MainMenuConfigurationUtilityTests: XCTestCase {
 
         XCTAssertEqual(translateItem?.a11yHint, expectedHint)
     }
+    #endif
 
     func test_reportBrokenSiteItem_isHidden_whenTelemetryIsDisabled() {
         XCTAssertTrue(hasReportBrokenSiteItem(isTelemetryEnabled: true))

@@ -125,6 +125,8 @@ final class URLActivityItemProviderTests: XCTestCase {
 
     // MARK: - Sent from Firefox experiment WhatsApp tab share override
 
+    // Totus turns Sent from Firefox off; see TotusPolicyTests.
+    #if !TOTUS
     func testOveridesWhatsAppShareItem_forTreatmentA() {
         setupNimbusSentFromFirefoxTesting(isEnabled: true, isTreatmentA: true)
 
@@ -155,6 +157,7 @@ final class URLActivityItemProviderTests: XCTestCase {
 
         XCTAssertEqual(itemForActivity as? String, expectedShareContentB)
     }
+    #endif
 
     // MARK: - Helpers
 

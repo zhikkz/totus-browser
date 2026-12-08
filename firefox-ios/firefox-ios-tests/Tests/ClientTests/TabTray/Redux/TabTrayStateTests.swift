@@ -42,12 +42,15 @@ final class TabTrayStateTests: XCTestCase {
         XCTAssertTrue(state.isPrivateMode)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     func test_init_withPanelType_syncedTabs() {
         let state = TabTrayState(windowUUID: .XCTestDefaultUUID, panelType: .syncedTabs)
 
         XCTAssertEqual(state.selectedPanel, .syncedTabs)
         XCTAssertFalse(state.isPrivateMode)
     }
+    #endif
 
     // MARK: - DidLoadTabTray action
 
@@ -75,6 +78,8 @@ final class TabTrayStateTests: XCTestCase {
         XCTAssertFalse(newState.isSyncTabsPanel)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     @MainActor
     func test_reduceTabTray_DidLoadSyncTabTrayAction() {
         let initialState = createSubject()
@@ -97,6 +102,7 @@ final class TabTrayStateTests: XCTestCase {
         XCTAssertFalse(newState.isPrivateMode)
         XCTAssertTrue(newState.isSyncTabsPanel)
     }
+    #endif
 
     @MainActor
     func test_reduceTabTray_didLoadTabTray_withNilModel_returnsDefaultState() {
@@ -130,6 +136,8 @@ final class TabTrayStateTests: XCTestCase {
         XCTAssertTrue(newState.isPrivateMode)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     @MainActor
     func test_reduceTabTray_ChangeSyncPanelAction() {
         let initialState = createSubject()
@@ -146,6 +154,7 @@ final class TabTrayStateTests: XCTestCase {
         XCTAssertEqual(newState.selectedPanel, .syncedTabs)
         XCTAssertFalse(newState.isPrivateMode)
     }
+    #endif
 
     @MainActor
     func test_reduceTabTray_changePanel_withNilPanelType_returnsDefaultState() {
@@ -302,6 +311,8 @@ final class TabTrayStateTests: XCTestCase {
         XCTAssertEqual(state.navigationTitle, TabTrayPanelType.privateTabs.navTitle)
     }
 
+    // Totus has no synced tabs; see TotusTabTrayTests.
+    #if !TOTUS
     func test_navigationTitle_forSyncedTabsPanel() {
         let state = TabTrayState(windowUUID: .XCTestDefaultUUID, panelType: .syncedTabs)
             .copy(normalTabsCount: "5")
@@ -309,6 +320,7 @@ final class TabTrayStateTests: XCTestCase {
 
         XCTAssertEqual(state.navigationTitle, TabTrayPanelType.syncedTabs.navTitle)
     }
+    #endif
 
     // MARK: Private helpers
     private func createSubject() -> TabTrayState {

@@ -128,6 +128,9 @@ class ShareManager: NSObject, FeatureFlaggable {
     @MainActor
     static func getApplicationActivities(forShareType shareType: ShareType) -> [UIActivity] {
         var appActivities = [UIActivity]()
+        #if TOTUS
+        guard TotusPolicy.isSendToDeviceEnabled else { return appActivities }
+        #endif
 
         // Set up the "Send to Device" activity, which shares URLs between a Firefox account user's synced devices. We can
         // only share URLs to real websites, not internal `file://` URLs.
