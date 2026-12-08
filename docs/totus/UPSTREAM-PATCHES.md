@@ -1,0 +1,111 @@
+# 上游文件改动清单
+
+Totus 尽量不改上游文件：新代码放在 `firefox-ios/Client/Totus/`，上游文件里的改动用 `TOTUS` 编译开关包起来，原来的代码留在 `#else` 里。这份清单列出所有改过的上游文件，合并上游（`scripts/totus/sync-upstream.sh`）以后逐项检查。
+
+快速查找：
+
+```bash
+git grep -n -w TOTUS -- '*.swift'            # 所有带编译开关的改动
+git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # 与 M0 基线相比的全部改动
+```
+
+## 合并上游以后的步骤
+
+1. 解决冲突。改动都在 `#if TOTUS` 里，冲突一般只是上游改了同一段代码：把上游的新代码放进 `#else`，再看 Totus 分支要不要跟着改。
+2. 按顺序重跑下面的脚本。它们都是幂等的，没有变化就不会改文件：
+   ```bash
+   python3 scripts/totus/patch_xcodeproj.py
+   python3 scripts/totus/patch_plists.py
+   python3 scripts/totus/rebrand_strings.py && python3 scripts/totus/rebrand_strings.py --check
+   python3 scripts/totus/brand_assets.py      # 上游加了新的品牌图片时，先把它加进脚本的列表
+   python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
+   ```
+3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
+4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。
+
+## 1. 脚本生成的改动
+
+| 脚本 | 改动的文件 | 改动内容 |
+| --- | --- | --- |
+| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources` 和 `ClientTests/Totus` 加成同步文件夹 |
+| `scripts/totus/patch_plists.py` | `firefox-ios/Client/Info.plist` | 删除广告归因（SKAdNetwork、归因端点）、远程推送后台模式和 Mozilla 字样 |
+| `scripts/totus/rebrand_strings.py` | 所有 `.strings`、`.stringsdict`，`firefox-ios/Shared/Strings.swift` | 把可见文字里的 Firefox、Mozilla（含各语言音译）换成 Totus，只改值不改键；网址里的品牌名不动 |
+| `scripts/totus/brand_assets.py` | 带狐狸或 Firefox 字样的图片、引导视频 | 换成占位的 Totus 图形，文件名和尺寸不变，见 `docs/totus/BRANDING.md` |
+| `scripts/totus/mirror_rust_components.py` | `MozillaRustComponents/Package.swift` | Rust 组件包的下载地址改成本仓库 Release 的镜像，checksum 不变 |
+| `scripts/totus/sync-upstream.sh` | `.github/workflows/` | 删除上游的工作流，只保留 `totus-*.yml` |
+
+## 2. 带 `TOTUS` 编译开关的改动
+
+### 构建设置
+
+| 文件 | 改动 |
+| --- | --- |
+| `BrowserKit/Package.swift` | 所有 BrowserKit target 定义 `TOTUS` |
+| `firefox-ios/Client/Configuration/Fennec.xcconfig`、`Firefox.xcconfig` | 末尾 `#include "Totus.xcconfig"`（新文件，定义 ID、名称、URL scheme、entitlements、清空 Sentry/Nimbus/LiteLLM/壁纸地址、`-DTOTUS`） |
+
+### 遥测、崩溃上报和实验（D1）
+
+| 文件 | 改动 |
+| --- | --- |
+| `BrowserKit/Sources/Common/Logger/Wrapper/SentryWrapper.swift` | 没有 DSN，不启动 Sentry |
+| `firefox-ios/Client/Telemetry/GleanWrapper.swift` | 数据收集开关固定为关闭，用户设置改不了 |
+| `firefox-ios/Client/Telemetry/GleanUsageReporting.swift` | 不发送使用情况 ping |
+| `firefox-ios/Client/Telemetry/TelemetryWrapper.swift` | Glean 从第一次启动起上传关闭，上报地址 `https://telemetry.invalid`，ping 交给丢弃数据的 `TotusDiscardingPingUploader`；退出类 ping 和每日使用 ping 关闭；“发送使用数据”等设置读到的都是关闭 |
+| `firefox-ios/Client/Experiments/Experiments.swift` | 使用 `NimbusDisabled`（只用本地默认值）；引导页条件交给 `TotusMessagingHelper` |
+| `firefox-ios/Client/Nimbus/NimbusFeatureFlagLayer.swift` | `TotusPolicy.disabledFeatures` 里的功能总是关闭，调试开关也打不开 |
+| `firefox-ios/Client/FeatureFlags/UserFeaturePreferenceManager.swift` | 同上，用户设置也打不开 |
+| `firefox-ios/Client/Application/AppDelegate.swift` | 不初始化 Viaduct（Rust 组件的网络层）；不注册后台同步、Suggest 导入和 MetricKit 上报；不记录转化事件；回到前台时不拉取账号命令、推送订阅、首页故事、壁纸元数据和 Suggest 数据 |
+
+### Mozilla 服务（D7）
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Application/AppDelegate+PushNotifications.swift` | 不注册远程推送 |
+| `firefox-ios/Client/Application/RemoteSettings/Application Services/ASRemoteSettingsCollection.swift` | 不给任何远程设置集合创建客户端，只读 App 里的内置数据 |
+| `firefox-ios/Providers/Profile.swift` | 不创建远程设置同步 |
+| `firefox-ios/Providers/Merino/MerinoProvider.swift` | 首页故事直接返回错误，不发请求 |
+| `firefox-ios/Providers/TopSitesProvider.swift` | 不加日本地区的 Firefox 指南常用网站 |
+| `firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift` | 不查询数据泄露 |
+| `firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift` | 用 `TotusSearchEngineProvider` 的内置引擎（Google、Bing、DuckDuckGo、百度） |
+| `firefox-ios/Storage/RustKeychain.swift` | 使用默认钥匙串访问组，不依赖 Mozilla 的开发者团队 ID |
+
+### 界面入口
+
+| 文件 | 改动 |
+| --- | --- |
+| `BrowserKit/Sources/Shared/AppName.swift` | 名称返回 Totus |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策、支持链接和 App 图标设置 |
+| `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
+| `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
+| `firefox-ios/Client/Nimbus/OnboardingFeatureLayer/NimbusOnboardingKitFeatureLayer.swift` | 引导页去掉同步登录卡片 |
+| `firefox-ios/Client/Frontend/Browser/Tabs/State/TabTrayPanelType.swift`、`TabTrayState.swift` | 请求同步标签面板时打开普通标签面板 |
+| `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabTrayViewController.swift` | 标签托盘不显示同步标签分段 |
+| `firefox-ios/Client/Coordinators/TabTray/TabTrayCoordinator.swift` | 不创建同步标签面板 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理 |
+| `firefox-ios/Extensions/ShareTo/ShareViewController.swift` | 分享扩展用 `totus://` 打开 App |
+
+## 3. 不带编译开关的改动
+
+这些文件没法用编译开关，或改动只是文字：
+
+| 文件 | 改动 |
+| --- | --- |
+| `.gitignore` | 忽略 `TotusLocal.xcconfig`（本地签名设置） |
+| `firefox-ios/Client/Assets/About/Licenses.html`、`license_plist_config.yml` | 标题“Firefox for iOS”改为 Totus，“Mozilla Rust Components”改为 application-services；新增 Disconnect 列表和密码规则数据的协议 |
+| `firefox-ios/Client/Assets/About/LicenseFiles/Disconnect.txt`、`password-manager-resources.txt` | 新增，供 LicensePlist 重新生成许可页 |
+| `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/LICENSE.md` | 新增，写明这个目录里列表文件的协议 |
+| `firefox-ios/Extensions/ActionExtension/Info.plist` | 显示名改为 Open in Totus（这个扩展目前不打包） |
+| `firefox-ios/Client/Frontend/Settings/FirefoxSuggestSettingsViewController.swift` 和 `Client/Frontend/Settings/Main/Debug/` 下的 `FeatureFlagsDebugViewController.swift`、`FirefoxSuggestSettings.swift`、`ResetInstallationHistorySetting.swift`、`ResetSearchEnginePrefsSetting.swift` | 写死的英文文字改用 `AppName.shortName` |
+
+## 4. 上游测试
+
+`TotusPolicy` 关掉的功能，上游测试会强行打开它们，这些测试在 Totus 里没有意义，用 `#if !TOTUS` 跳过，并注明原因：
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios-tests/Tests/ClientTests/Merino/MerinoProviderTests.swift` | 整个文件跳过（Totus 不请求首页故事） |
+| `firefox-ios-tests/Tests/ClientTests/UserFeaturePreferenceManagerTests.swift` | 跳过 4 个读取已关闭功能用户设置的测试 |
+| `firefox-ios-tests/Tests/ClientTests/Settings/TopSitesSettingsViewControllerTests.swift` | Totus 少一个开关，期望数量改为 1 |
+
+Totus 自己的测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，脚本的测试在 `scripts/totus/tests/`。

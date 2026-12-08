@@ -2,8 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-// Totus never fetches stories; see TotusServicesTests.
-#if !TOTUS
 import Common
 import Shared
 import XCTest
@@ -71,6 +69,8 @@ private final class MockCache: CuratedRecommendationsCacheProtocol {
     }
 }
 
+// Totus never fetches stories; see TotusServicesTests.
+#if !TOTUS
 final class MerinoProviderTests: XCTestCase, @unchecked Sendable {
     private let storiesFlag = PrefsKeys.UserFeatureFlagPrefs.ASPocketStories
     private var profile: MockProfile!
@@ -401,6 +401,7 @@ final class MerinoProviderTests: XCTestCase, @unchecked Sendable {
         return condition()
     }
 }
+#endif
 
 extension RecommendationDataItem {
     static func makeItem(_ name: String) -> RecommendationDataItem {
@@ -455,4 +456,3 @@ extension FeedSection {
         )
     }
 }
-#endif
