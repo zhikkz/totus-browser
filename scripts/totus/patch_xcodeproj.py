@@ -52,6 +52,7 @@ RELEASE_GUARD = 'if [ \\"$CONFIGURATION\\" = \\"Firefox\\" ]; then exit 0; fi\\n
 SYNCHRONIZED_GROUPS = [
     ("Client", "F84B21C01A090F8100AAB793", "7075A0000000000000000001", "Totus", "Totus/Sources"),
     ("ClientTests", "F84B21D61A090F8100AAB793", "7075A0000000000000000002", "Totus", "Totus"),
+    ("XCUITests", "3BFE4B081D342FB900DDF53F", "7075A0000000000000000003", "Totus", "Totus"),
 ]
 
 

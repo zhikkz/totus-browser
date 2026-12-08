@@ -1,0 +1,14 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# ClientTests that also fail on the unmodified upstream base on the CI runners, as shown by the
+# "Totus baseline tests" workflow. Totus CI still runs them and prints their failures; only failures
+# of tests outside this list fail the job. Add a test only with a baseline run that shows it failing,
+# and remove it once it passes.
+#
+# Format: Class/test()  reason, with the baseline run
+
+HTTPDownloadTests/testResume_createsSessionLazily()  WKHTTPCookieStore.getAllCookies never calls back in the test host; baseline run 48123024982
+HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays()  places deletion times out after 5 s; baseline run 48123024982
+HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours()  places read after deletion fails; baseline run 48123024982

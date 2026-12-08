@@ -188,8 +188,16 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
         glean.registerPings(NimbusGleanPings.nimbusTargetingContext)
 
         // Initialize Glean telemetry
-        let isRunningUITest = AppConstants.isRunningUITests || AppConstants.isRunningPerfTests
         let gleanConfig: Configuration
+        #if TOTUS
+        gleanConfig = Configuration(
+            channel: AppConstants.buildChannel.rawValue,
+            serverEndpoint: TotusPolicy.telemetryServerEndpoint,
+            logLevel: .off,
+            httpClient: TotusDiscardingPingUploader()
+        )
+        #else
+        let isRunningUITest = AppConstants.isRunningUITests || AppConstants.isRunningPerfTests
         if isRunningUITest {
             let arguments = ProcessInfo.processInfo.arguments
             let pingUploader: PingUploader = GleanPingUploader(isOhttpEnabled: false) ?? HttpPingUploader()
@@ -201,22 +209,14 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
                 httpClient: pingUploader
             )
         } else {
-            #if TOTUS
-            gleanConfig = Configuration(
-                channel: AppConstants.buildChannel.rawValue,
-                serverEndpoint: TotusPolicy.telemetryServerEndpoint,
-                logLevel: .off,
-                httpClient: TotusDiscardingPingUploader()
-            )
-            #else
             let pingUploader: PingUploader = GleanPingUploader() ?? HttpPingUploader()
             gleanConfig = Configuration(
                 channel: AppConstants.buildChannel.rawValue,
                 logLevel: .off,
                 httpClient: pingUploader
             )
-            #endif
         }
+        #endif
         glean.initialize(uploadEnabled: sendUsageData,
                          configuration: gleanConfig,
                          buildInfo: GleanMetrics.GleanBuild.info)

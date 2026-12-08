@@ -21,13 +21,13 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
    python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
    ```
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
-4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比。
+4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。在上游也失败的，才能加进 `scripts/totus/ci/known-test-failures.txt`，并写上基线运行的编号；列表里的测试照常运行和列出，只是不让 CI 失败。上游修好后从列表里删掉，CI 会提示哪些已知失败这次没有失败。
 
 ## 1. 脚本生成的改动
 
 | 脚本 | 改动的文件 | 改动内容 |
 | --- | --- | --- |
-| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources` 和 `ClientTests/Totus` 加成同步文件夹；发布配置（Firefox）不再把 UI 测试用的网页（`test-fixtures`，含 Mozilla 网站的存档）复制进 App |
+| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources`、`ClientTests/Totus` 和 `XCUITests/Totus` 加成同步文件夹；发布配置（Firefox）不再把 UI 测试用的网页（`test-fixtures`，含 Mozilla 网站的存档）复制进 App |
 | `scripts/totus/patch_plists.py` | `firefox-ios/Client/Info.plist` | 删除广告归因（SKAdNetwork、归因端点）、远程推送后台模式和 Mozilla 字样 |
 | `scripts/totus/rebrand_strings.py` | 所有 `.strings`、`.stringsdict`，`firefox-ios/Shared/Strings.swift` | 把可见文字里的 Firefox、Mozilla（含各语言音译）换成 Totus，只改值不改键（键带不带引号、值是否跨行都处理）；网址里的品牌名不动 |
 | `scripts/totus/brand_assets.py` | 带狐狸或 Firefox 字样的图片、引导视频 | 换成占位的 Totus 图形，文件名和尺寸不变，见 `docs/totus/BRANDING.md` |
@@ -48,9 +48,9 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Common/Logger/Wrapper/SentryWrapper.swift` | 没有 DSN，不启动 Sentry |
-| `firefox-ios/Client/Telemetry/GleanWrapper.swift` | 数据收集开关固定为关闭，用户设置改不了 |
+| `firefox-ios/Client/Telemetry/GleanWrapper.swift` | 设置里的数据收集开关不再调用 Glean：Glean 启动时收集就是关的，开关打不开它，也不会有排队的开关调用在 Glean 重新启动后才生效 |
 | `firefox-ios/Client/Telemetry/GleanUsageReporting.swift` | 不发送使用情况 ping |
-| `firefox-ios/Client/Telemetry/TelemetryWrapper.swift` | Glean 从第一次启动起上传关闭，上报地址 `https://telemetry.invalid`，ping 交给丢弃数据的 `TotusDiscardingPingUploader`；退出类 ping 和每日使用 ping 关闭；“发送使用数据”等设置读到的都是关闭 |
+| `firefox-ios/Client/Telemetry/TelemetryWrapper.swift` | Glean 从第一次启动起上传关闭，上报地址 `https://telemetry.invalid`，ping 交给丢弃数据的 `TotusDiscardingPingUploader`，UI 测试启动方式也一样；退出类 ping 和每日使用 ping 关闭；“发送使用数据”等设置读到的都是关闭 |
 | `firefox-ios/Client/Experiments/Experiments.swift` | 使用 `NimbusDisabled`（只用本地默认值）；引导页条件交给 `TotusMessagingHelper` |
 | `firefox-ios/Client/Nimbus/NimbusFeatureFlagLayer.swift` | `TotusPolicy.disabledFeatures` 里的功能总是关闭，调试开关也打不开 |
 | `firefox-ios/Client/FeatureFlags/UserFeaturePreferenceManager.swift` | 同上，用户设置也打不开 |
@@ -142,4 +142,6 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片 |
 | `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
 
-Totus 自己的测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，脚本的测试在 `scripts/totus/tests/`。
+上游在 CI 运行器上本来就失败的测试（未修改的上游代码同样失败）记在 `scripts/totus/ci/known-test-failures.txt`，每条附基线运行编号。
+
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`；抓包时用来打开网页的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过 `TOTUS_URL_SCHEME` 运行；脚本的测试在 `scripts/totus/tests/`。

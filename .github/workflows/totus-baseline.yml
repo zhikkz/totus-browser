@@ -16,6 +16,13 @@ on:
       tests:
         description: Space-separated ClientTests classes or Class/test names
         required: true
+      signing:
+        description: adhoc signs like Totus CI (entitlements included); none builds unsigned
+        type: choice
+        options:
+          - adhoc
+          - none
+        default: adhoc
 
 permissions:
   contents: read
@@ -26,7 +33,7 @@ env:
 
 jobs:
   test:
-    name: ClientTests on ${{ inputs.ref }}
+    name: ClientTests on ${{ inputs.ref }} (${{ inputs.signing }} signing)
     runs-on: xcode-27
     timeout-minutes: 150
     steps:
@@ -66,8 +73,14 @@ jobs:
         working-directory: firefox-ios
         env:
           TESTS: ${{ inputs.tests }}
+          SIGNING: ${{ inputs.signing }}
         run: |
           set +e
+          if [ "$SIGNING" = none ]; then
+            SIGN=(CODE_SIGNING_ALLOWED=NO)
+          else
+            SIGN=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=)
+          fi
           ONLY=()
           for test in $TESTS; do
             [[ "$test" =~ ^[A-Za-z0-9_/]+(\(\))?$ ]] || { echo "Bad test name: $test"; exit 2; }
@@ -82,8 +95,9 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=NO \
+            "${SIGN[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
+            -retry-tests-on-failure -test-iterations 2 \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
           grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -50

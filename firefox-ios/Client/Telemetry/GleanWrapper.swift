@@ -55,7 +55,9 @@ struct DefaultGleanWrapper: GleanWrapper {
 
     func setUpload(isEnabled: Bool) {
         #if TOTUS
-        glean.setCollectionEnabled(TotusPolicy.isTelemetryUploadEnabled)
+        // Glean starts with collection off (TelemetryWrapper) and settings may not turn it on. Leaving Glean
+        // alone also keeps a queued switch from landing after a later Glean reset.
+        return
         #else
         glean.setCollectionEnabled(isEnabled)
         #endif

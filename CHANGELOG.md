@@ -15,7 +15,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 **遥测和 Mozilla 服务（D1、D7）**
 
-- Glean 照常初始化，但上传从第一次启动起关闭，上报地址是无效的 `https://telemetry.invalid`，ping 交给丢弃数据的上传器。Sentry 没有 DSN，不启动。Nimbus 只用 App 里的默认值，不拉取远程实验。Rust 组件的网络层（Viaduct）不初始化。
+- Glean 照常初始化，但上传从第一次启动起关闭，上报地址是无效的 `https://telemetry.invalid`，ping 交给丢弃数据的上传器，以 UI 测试方式启动时也一样；设置里的数据收集开关不再调用 Glean。Sentry 没有 DSN，不启动。Nimbus 只用 App 里的默认值，不拉取远程实验。Rust 组件的网络层（Viaduct）不初始化。
 - 关闭并隐藏：账号与同步（含同步标签面板和引导页的同步卡片）、推送、首页故事和赞助内容、Suggest、Relay、VPN、AI 摘要和快速回答、翻译、网页兼容性报告、小调查、在线壁纸、数据泄露提醒、分享菜单里的“发送到设备”、隐私政策和支持链接、App 图标设置。
 - 远程设置不再同步，任何集合都拿不到客户端；追踪保护只用 App 里的 Disconnect 列表。广告拦截的列表只能从远程设置获取，所以广告拦截一并关闭。
 - 引导页不依赖 Nimbus 的定向规则：只显示标为“总是显示”的卡片。
@@ -30,9 +30,9 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 **CI 和发布**
 
 - 删除上游的 35 个 GitHub 工作流（它们会在本仓库里按计划运行 Mozilla 的任务）；`sync-upstream.sh` 合并上游时自动删除新出现的上游工作流。
-- `totus-ci.yml`：编译模拟器版本（ad-hoc 签名，带上钥匙串和 App Group 权限）；运行 ClientTests（失败的测试重跑一次，排除偶发的时序问题），崩溃的测试也逐个列出；扫描编译出的 App 包，可见文字里出现 Firefox、Mozilla 就失败；在模拟器里抓包（先正常首次启动并空闲 2 分钟，再跳过引导页打开 example.com 和 wikipedia.org），出现 Mozilla 或遥测服务的域名、页面没有打开或抓包丢包都算失败；运行脚本测试。
+- `totus-ci.yml`：编译模拟器版本（ad-hoc 签名，带上钥匙串和 App Group 权限）；运行 ClientTests（失败的测试重跑一次，排除偶发的时序问题），崩溃的测试也逐个列出；在未修改的上游代码上同样失败的测试记在 `scripts/totus/ci/known-test-failures.txt`，照常运行和列出，但不让 CI 失败；扫描编译出的 App 包，可见文字里出现 Firefox、Mozilla 就失败；在模拟器里抓包（先正常首次启动并空闲 2 分钟，再由一个 UI 测试跳过引导页，通过 App 的链接打开 example.com 和 wikipedia.org），出现 Mozilla 或遥测服务的域名、页面没有打开或抓包丢包都算失败；运行脚本测试。
 - 新增 `totus-release.yml`：推送 `v*` 标签时用发布配置编译真机版本，打包成只带 ad-hoc 签名的 IPA，附 SHA-256 发布到 Releases；手动运行时只保存为构建产物。打包后同样扫描品牌文字；发布版不再带 UI 测试用的网页。
-- 新增 `totus-baseline.yml`（手动运行）：在指定提交（默认是未修改的上游基线）上只跑选定的 ClientTests，用来判断失败是 Totus 引起的，还是上游代码在这些运行器上本来就有。
+- 新增 `totus-baseline.yml`（手动运行）：在指定提交（默认是未修改的上游基线）上只跑选定的 ClientTests，签名方式默认和 CI 相同，用来判断失败是 Totus 引起的，还是上游代码在这些运行器上本来就有。
 - 新增 `docs/totus/UPSTREAM-PATCHES.md`，列出所有改过的上游文件和合并上游的步骤。上游测试里写死 `firefox://` 和 Firefox 名称的改成读取 App 自己的值；强行打开已关闭功能的用 `#if !TOTUS` 跳过并注明原因。
 
 ### M0：原版跑通与方案

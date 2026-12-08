@@ -66,6 +66,51 @@ class TestSummaryTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("No test summary", output.getvalue())
 
+    def test_parse_known_skips_comments_and_keeps_reasons(self):
+        known = subject.parse_known("# header\n\nRouteTests/testB()  slow runner; run 1\nOther/testC()\n")
+        self.assertEqual(known, {"RouteTests/testB()": "slow runner; run 1", "Other/testC()": ""})
+
+    def test_report_with_only_known_failures(self):
+        known = {"RouteTests/testB()": "", "HistoryTests/testA()": ""}
+        lines, status = subject.report(SUMMARY, known)
+        self.assertEqual(status, subject.ONLY_KNOWN_FAILURES)
+        self.assertIn("Known upstream failures (2), see the known-failures list:", lines)
+        self.assertFalse(any(line.startswith("New failures") for line in lines))
+
+    def test_report_with_a_new_failure(self):
+        lines, status = subject.report(SUMMARY, {"RouteTests/testB()": ""})
+        self.assertEqual(status, 1)
+        self.assertIn("New failures (1):", lines)
+        self.assertIn("  HistoryTests/testA(): Crash: Client: Fatal error: Index out of range", lines)
+
+    def test_report_names_known_failures_that_did_not_fail(self):
+        summary = {"result": "Passed", "testFailures": []}
+        lines, status = subject.report(summary, {"RouteTests/testB()": ""})
+        self.assertEqual(status, 0)
+        self.assertTrue(lines[-1].endswith(": RouteTests/testB()"))
+
+    def test_main_with_known_list(self):
+        with tempfile.TemporaryDirectory() as folder:
+            summary_path = Path(folder) / "summary.json"
+            summary_path.write_text(json.dumps(SUMMARY))
+            known_path = Path(folder) / "known.txt"
+            known_path.write_text("RouteTests/testB()  reason\n")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = subject.main(["test_summary.py", str(summary_path), str(known_path)])
+                missing = subject.main(["test_summary.py", str(summary_path), str(Path(folder) / "none.txt")])
+        self.assertEqual(status, 1)
+        self.assertEqual(missing, 1)
+        self.assertIn("No known-failures list", output.getvalue())
+
+    def test_repository_known_list_parses(self):
+        path = Path(__file__).resolve().parents[1] / "ci" / "known-test-failures.txt"
+        known = subject.parse_known(path.read_text(encoding="utf-8"))
+        self.assertTrue(known)
+        for test, reason in known.items():
+            self.assertRegex(test, r"^[A-Za-z0-9_]+/[A-Za-z0-9_]+\(\)$")
+            self.assertIn("baseline run", reason)
+
 
 if __name__ == "__main__":
     unittest.main()

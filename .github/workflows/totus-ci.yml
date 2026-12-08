@@ -26,6 +26,7 @@ env:
   SCHEME: Fennec
   CONFIGURATION: Debug
   APP_NAME: Client.app
+  UI_TEST: XCUITests/TotusTrafficScenarioTests
 
 jobs:
   scripts:
@@ -129,12 +130,34 @@ jobs:
           # Debug builds carry the UI test fixtures (saved web pages); release builds leave them out.
           python3 scripts/totus/ci/brand_scan.py "$APP" --exclude test-fixtures
 
+      - name: Build the browsing UI test
+        id: uibuild
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: firefox-ios
+        run: |
+          set +e
+          xcodebuild build-for-testing \
+            -project Client.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration "$CONFIGURATION" \
+            -testPlan Smoketest \
+            -only-testing:"$UI_TEST" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipMacroValidation -skipPackagePluginValidation \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            > "$RUNNER_TEMP/ui-build.log" 2>&1
+          status=$?
+          grep -E "error:|\*\* (TEST )?BUILD" "$RUNNER_TEMP/ui-build.log" | tail -100
+          exit $status
+
       # Records DNS lookups and TLS server names from first launch on. Simulator traffic leaves
       # through the host's network stack, so the capture sees everything the app sends. Only packets
       # from this Mac's own addresses are kept: queries and handshakes are outbound, downloads are not.
       # (Addresses, not the MAC: some runner VMs report a placeholder MAC that no frame carries.)
       - name: Launch in simulator and capture traffic
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
@@ -166,34 +189,42 @@ jobs:
           sleep 75
           xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
-          # 2. Browsing. Onboarding holds back links until it is dismissed, so the app is relaunched
-          # with the UI test arguments that mark it as seen.
-          xcrun simctl launch "$UDID" "$BUNDLE_ID" FIREFOX_TEST FIREFOX_SKIP_INTRO FIREFOX_SKIP_WHATS_NEW \
-            FIREFOX_SKIP_TERMS_OF_USE FIREFOX_SKIP_CONTEXTUAL_HINTS
-          sleep 20
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/browsing.png"
-          xcrun simctl openurl "$UDID" "$URL_SCHEME://open-url?url=https://example.com/"
-          sleep 20
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/example.png"
-          xcrun simctl openurl "$UDID" "$URL_SCHEME://open-url?url=https://www.wikipedia.org/"
-          sleep 25
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/wikipedia.png"
+          # 2. Browsing. A UI test relaunches the app with the arguments that mark onboarding as seen
+          # (onboarding holds back links), then opens two pages through the app's own links:
+          # `simctl openurl` stops at a confirmation that nothing taps.
+          set +e
+          (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" xcodebuild test-without-building \
+            -project Client.xcodeproj \
+            -scheme "$SCHEME" \
+            -testPlan Smoketest \
+            -only-testing:"$UI_TEST" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/UITest.xcresult" \
+            > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
+          ui_status=$?
+          set -e
+          grep -E "error:|\*\* TEST" "$RUNNER_TEMP/artifacts/ui-test.log" | tail -20 || true
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UITest.xcresult" \
+            > "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
+          python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
 
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
           sleep 5
           sudo pkill -INT -x tcpdump || true
           sleep 3
           cat "$RUNNER_TEMP/artifacts/tcpdump.log"
-          xcrun simctl spawn "$UDID" log show --last 8m --style compact \
+          xcrun simctl spawn "$UDID" log show --last 15m --style compact \
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
           echo "--- App log lines about the test pages ---"
           grep -i -E "example\.com|wikipedia" "$RUNNER_TEMP/artifacts/app.log" | tail -20 || true
           # The unit tests start from a clean device.
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl erase "$UDID"
+          exit $ui_status
 
       - name: Check captured traffic
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
         run: |
           set +e
           dropped=$(awk '/packets dropped by kernel/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
@@ -231,7 +262,14 @@ jobs:
           echo "--- Failures, crashes included ---"
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
-          python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" || true
+          python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
+            ../scripts/totus/ci/known-test-failures.txt
+          verdict=$?
+          # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
+          if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
+            echo "Only known upstream failures: see scripts/totus/ci/known-test-failures.txt"
+            exit 0
+          fi
           exit $status
 
       - name: Upload logs and screenshot
@@ -241,6 +279,7 @@ jobs:
           name: totus-ci-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/ui-build.log
             ${{ runner.temp }}/test.log
             ${{ runner.temp }}/test-summary.json
             ${{ runner.temp }}/artifacts/

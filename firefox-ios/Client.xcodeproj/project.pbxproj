@@ -13109,6 +13109,7 @@
 		FD0A00000000000000000002 /* FoxDash */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = FoxDash; sourceTree = "<group>"; };
 		7075A0000000000000000001 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus/Sources; sourceTree = "<group>"; };
 		7075A0000000000000000002 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus; sourceTree = "<group>"; };
+		7075A0000000000000000003 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -14446,6 +14447,7 @@
 		3BFE4B081D342FB900DDF53F /* XCUITests */ = {
 			isa = PBXGroup;
 			children = (
+				7075A0000000000000000003 /* Totus */,
 				5FE7F18C2E78224100B0AFEC /* PageScreens */,
 				5FE7F1852E781EB300B0AFEC /* Selectors */,
 				6B93009071BE4FE1A617F2BF /* TelemetryTests */,
@@ -19175,6 +19177,7 @@
 				3BFE4B0D1D342FB900DDF53F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				7075A0000000000000000003 /* Totus */,
 				5FE7F1852E781EB300B0AFEC /* Selectors */,
 				5FE7F18C2E78224100B0AFEC /* PageScreens */,
 				6B93009071BE4FE1A617F2BF /* TelemetryTests */,
