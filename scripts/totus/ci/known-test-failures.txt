@@ -5,10 +5,12 @@
 # ClientTests that also fail on the unmodified upstream base on the CI runners, as shown by the
 # "Totus baseline tests" workflow. Totus CI still runs them and prints their failures; only failures
 # of tests outside this list fail the job. Add a test only with a baseline run that shows it failing,
-# and remove it once it passes.
+# and remove it once it passes in Totus CI and in a full baseline run.
 #
 # Format: Class/test()  reason, with the baseline run
 
-HTTPDownloadTests/testResume_createsSessionLazily()  WKHTTPCookieStore.getAllCookies never calls back in the test host; baseline run 48123024982
-HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays()  places deletion times out after 5 s; baseline run 48123024982
-HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours()  places read after deletion fails; baseline run 48123024982
+HTTPDownloadTests/testCompletion_releasesDownload()  the download is not released within 10 s in a full-suite run, passes alone; baseline run 48152285533
+HTTPDownloadTests/testResume_createsSessionLazily()  WKHTTPCookieStore.getAllCookies never calls back in the test host; baseline runs 48123024982, 48152285533
+HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays()  places deletion times out after 5 s; baseline runs 48123024982, 48152285533
+HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours()  intermittent, places read after deletion fails; baseline run 48123024982
+RecordedNimbusContextTests/testObjectRecordedToGleanMatchesExpected()  the recorded Glean object is nil in a full-suite run, passes alone; baseline run 48152285533
