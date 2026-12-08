@@ -31,5 +31,17 @@ git fetch upstream "$REF"
 echo "Merging upstream/$REF ($(git rev-parse --short "upstream/$REF")) into $(git branch --show-current)"
 git merge --no-ff --no-edit "upstream/$REF" || {
     echo "Merge has conflicts. Resolve them, then run 'git commit'." >&2
+    echo "Upstream workflows (.github/workflows/*.yml other than totus-*) stay deleted: 'git rm' them." >&2
     exit 1
 }
+
+# Totus runs only its own workflows; upstream ones would run Mozilla's jobs in this repository.
+upstream_workflows=$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml' | grep -v '^.github/workflows/totus-' || true)
+if [ -n "$upstream_workflows" ]; then
+    echo "$upstream_workflows" | xargs git rm -q
+    git commit -q -m "Remove upstream workflows added by the upstream merge"
+    echo "Removed upstream workflows:"
+    echo "$upstream_workflows"
+fi
+
+echo "Next: run scripts/totus/mirror_rust_components.py all if MozillaRustComponents/Package.swift changed."

@@ -3,11 +3,11 @@ import PackageDescription
 
 let checksum = "80421ff50a300c4a7b8b02e272790934c16693fa2bf60457d66257773dbcdaaa"
 let version = "164.0.20261206050325"
-let url = "https://firefox-ci-tc.services.mozilla.com/api/index/v1/task/project.application-services.v2.swift.164.20261206050325/artifacts/public/build/MozillaRustComponents.xcframework.zip"
+let url = "https://github.com/zhikkz/totus-browser/releases/download/rust-components-164.0.20261206050325/MozillaRustComponents-164.0.20261206050325.xcframework.zip"
 
 // Focus xcframework
 let focusChecksum = "69e957615bdb2ad05e92d815210c9a149fd15a26939388edef60c3058f8c75b5"
-let focusUrl = "https://firefox-ci-tc.services.mozilla.com/api/index/v1/task/project.application-services.v2.swift.164.20261206050325/artifacts/public/build/FocusRustComponents.xcframework.zip"
+let focusUrl = "https://github.com/zhikkz/totus-browser/releases/download/rust-components-164.0.20261206050325/FocusRustComponents-164.0.20261206050325.xcframework.zip"
 
 let package = Package(
     name: "MozillaRustComponentsSwift",
