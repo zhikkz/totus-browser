@@ -33,7 +33,12 @@ final class TopSitesSettingsViewControllerTests: XCTestCase {
         let sections = subject.generateSettings()
 
         XCTAssertEqual(sections.count, 2)
+        #if TOTUS
+        // Totus has no sponsored shortcuts toggle.
+        XCTAssertEqual(sections.first?.children.count, 1)
+        #else
         XCTAssertEqual(sections.first?.children.count, 2)
+        #endif
         XCTAssertTrue(sections.last?.children.first is TopSitesSettingsViewController.RowSettings)
     }
 

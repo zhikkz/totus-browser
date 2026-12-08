@@ -153,6 +153,10 @@ enum Experiments {
     /// The `NimbusApi` object. This is the entry point to do anything with the Nimbus SDK on device.
     /// TODO FXIOS-12602 This global property is not concurrency safe
     nonisolated(unsafe) static var shared: NimbusInterface = {
+        #if TOTUS
+        // No experiments or rollouts: every feature uses the defaults built into the app.
+        return NimbusDisabled.shared
+        #else
         let defaults = UserDefaults.standard
         let isFirstRun: Bool = defaults.object(forKey: NIMBUS_IS_FIRST_RUN_KEY) == nil
         if isFirstRun {
@@ -179,6 +183,7 @@ enum Experiments {
                            errorReporter: errorReporter,
                            initialExperiments: initialExperiments,
                            isFirstRun: isFirstRun)
+        #endif
     }()
 
     private static func getAppSettings(isFirstRun: Bool) -> NimbusAppSettings {

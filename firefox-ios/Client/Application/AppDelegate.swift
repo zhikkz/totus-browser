@@ -79,7 +79,11 @@ class AppDelegate: UIResponder,
 
         // Set-up Rust network stack. Note that this has to be called
         // before any Application Services component gets used.
+        // Totus leaves it uninitialized, so Rust components (accounts, sync, push, Remote Settings,
+        // Suggest, ads) get an error instead of reaching Mozilla servers.
+        #if !TOTUS
         Viaduct.shared.initialize(userAgent: UserAgent.fxaUserAgent)
+        #endif
 
         logger.log("willFinishLaunchingWithOptions begin",
                    level: .info,
@@ -136,11 +140,15 @@ class AppDelegate: UIResponder,
         pushNotificationSetup()
         appLaunchUtil?.setUpPostLaunchDependencies()
         backgroundWorkUtility = BackgroundFetchAndProcessingUtility()
+        #if !TOTUS
         backgroundWorkUtility?.registerUtility(BackgroundSyncUtility(profile: profile, application: application))
+        #endif
         backgroundWorkUtility?.registerUtility(BackgroundNotificationSurfaceUtility())
+        #if !TOTUS
         suggestBackgroundUtility = BackgroundFirefoxSuggestIngestUtility(firefoxSuggest: profile.firefoxSuggest)
 
         metricKitWrapper.beginObservingMXPayloads()
+        #endif
 
         let topSitesProvider = TopSitesProviderImplementation(
             placesFetcher: profile.places,
@@ -214,8 +222,10 @@ class AppDelegate: UIResponder,
 
         refreshVPNUsageIfResetDue()
 
+        #if !TOTUS
         ConversionActivityLogger().recordActiveToday()
         ConversionEventTracker().recordActivityEvents()
+        #endif
 
         // update top sites widget
         updateTopSitesWidget()
@@ -225,6 +235,9 @@ class AppDelegate: UIResponder,
             self?.profile.cleanupHistoryIfNeeded()
         }
 
+        #if TOTUS
+        loadBackgroundTabs()
+        #else
         DispatchQueue.global().async { [weak profile] in
             profile?.pollCommands(forcePoll: false)
         }
@@ -234,6 +247,7 @@ class AppDelegate: UIResponder,
         updateWallpaperMetadata()
         loadBackgroundTabs()
         ingestFirefoxSuggestions(in: application)
+        #endif
 
         logger.log("applicationDidBecomeActive end",
                    level: .info,

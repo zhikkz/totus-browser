@@ -183,7 +183,7 @@ struct MainMenuConfigurationUtility: Equatable, FeatureFlaggable {
 
     // Account Section
     private func getAccountSection(with uuid: WindowUUID, tabInfo: MainMenuTabInfo, profileImage: UIImage?) -> MenuSection {
-        return MenuSection(
+        let section = MenuSection(
             isHomepage: tabInfo.isHomepage,
             options: [
                 MenuElement(
@@ -229,6 +229,13 @@ struct MainMenuConfigurationUtility: Equatable, FeatureFlaggable {
                     }
                 ),
         ])
+        #if TOTUS
+        // Totus has no accounts, so the sign-in entry is dropped.
+        return MenuSection(isHomepage: section.isHomepage,
+                           options: section.options.filter { $0.title != tabInfo.accountData.title })
+        #else
+        return section
+        #endif
     }
 
     // Site Section

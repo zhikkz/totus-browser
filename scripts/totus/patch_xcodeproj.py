@@ -44,6 +44,11 @@ DEPLOYMENT_TARGET = "18.4"
 APP_ICON = "TotusAppIcon"
 EXCLUDED_UPSTREAM_ICONS = ["AppIcons.xcassets", "AppIcon.icon", "AppIcon_Beta.icon", "AppIcon_Developer.icon"]
 MOZILLA_TEAM = "43AQ936H96"
+# (target, parent group id, new group id, name, path relative to the parent group)
+SYNCHRONIZED_GROUPS = [
+    ("Client", "F84B21C01A090F8100AAB793", "7075A0000000000000000001", "Totus", "Totus/Sources"),
+    ("ClientTests", "F84B21D61A090F8100AAB793", "7075A0000000000000000002", "Totus", "Totus"),
+]
 
 
 def section(text, name):
@@ -183,11 +188,37 @@ def patch_app_icons(text):
     return text
 
 
+def add_synchronized_groups(text):
+    for target, parent_id, group_id, name, path in SYNCHRONIZED_GROUPS:
+        if group_id in text:
+            continue
+        sec = section(text, "PBXFileSystemSynchronizedRootGroup")
+        entry = (f"\t\t{group_id} /* {name} */ = {{isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {{}}; "
+                 f'explicitFolders = (); name = {name}; path = {pbx_value(path)}; sourceTree = "<group>"; }};\n')
+        text = text[:sec.end(1)] + entry + text[sec.end(1):]
+
+        def add_child(obj):
+            return re.sub(r"(\t\t\tchildren = \(\n)", r"\g<1>\t\t\t\t%s /* %s */,\n" % (group_id, name), obj, count=1)
+        text = replace_object(text, "PBXGroup", parent_id, add_child)
+
+        target_id, _ = native_target(text, target)
+
+        def add_to_target(obj):
+            line = f"\t\t\t\t{group_id} /* {name} */,\n"
+            if "fileSystemSynchronizedGroups = (" in obj:
+                return obj.replace("\t\t\tfileSystemSynchronizedGroups = (\n",
+                                   "\t\t\tfileSystemSynchronizedGroups = (\n" + line, 1)
+            return obj.replace("\t\t\tname = ", f"\t\t\tfileSystemSynchronizedGroups = (\n{line}\t\t\t);\n\t\t\tname = ", 1)
+        text = replace_object(text, "PBXNativeTarget", target_id, add_to_target)
+    return text
+
+
 def main():
     original = PBXPROJ.read_text(encoding="utf-8")
     text = unembed_extensions(original)
     text = patch_signing_and_targets(text)
     text = patch_app_icons(text)
+    text = add_synchronized_groups(text)
     if text == original:
         print("project.pbxproj already patched")
         return 0

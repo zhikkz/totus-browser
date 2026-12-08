@@ -43,6 +43,8 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
 
     // MARK: - Bool preferences: user overrides
 
+    // Totus turns this flag off; see TotusPolicyTests.
+    #if !TOTUS
     @MainActor
     func testFirefoxSuggest_readsUserPref() {
         let subject = createSubject(prefs: prefs, backendLayer: mockLayer, userInterfaceIdiom: .phone)
@@ -53,7 +55,10 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
         prefs.setBool(true, forKey: PrefsKeys.FeatureFlags.FirefoxSuggest)
         XCTAssertTrue(subject.getPreferenceFor(.firefoxSuggestFeature))
     }
+    #endif
 
+    // Totus turns this flag off; see TotusPolicyTests.
+    #if !TOTUS
     @MainActor
     func testSentFromFirefox_readsUserPref() {
         let subject = createSubject(prefs: prefs, backendLayer: mockLayer, userInterfaceIdiom: .phone)
@@ -61,6 +66,7 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
         prefs.setBool(true, forKey: PrefsKeys.FeatureFlags.SentFromFirefox)
         XCTAssertTrue(subject.getPreferenceFor(.sentFromFirefox))
     }
+    #endif
 
     @MainActor
     func testSponsoredShortcuts_readsUserPref() {
@@ -276,6 +282,8 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
 
     // MARK: - Roundtrip: set then read
 
+    // Totus turns this flag off; see TotusPolicyTests.
+    #if !TOTUS
     @MainActor
     func testRoundtrip_boolPreferences() {
         let subject = createSubject(prefs: prefs, backendLayer: mockLayer, userInterfaceIdiom: .phone)
@@ -286,6 +294,7 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
         subject.setPreferenceFor(.firefoxSuggestFeature, to: true)
         XCTAssertTrue(subject.getPreferenceFor(.firefoxSuggestFeature))
     }
+    #endif
 
     @MainActor
     func testRoundtrip_searchBarPosition() {
@@ -319,6 +328,8 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
         _ = subject.getPreferenceFor(.microsurvey)
     }
 
+    // Totus turns this flag off; see TotusPolicyTests.
+    #if !TOTUS
     @MainActor
     func testGetPreference_flagWithNoUserPrefsKey_passesPrefsToNimbusLayer() {
         let subject = createSubject(prefs: prefs, backendLayer: mockLayer, userInterfaceIdiom: .phone)
@@ -332,6 +343,7 @@ final class UserFeaturePreferenceManagerTests: XCTestCase {
         }
         XCTAssertTrue(receivedPrefs === prefs)
     }
+    #endif
 
     @MainActor
     func testSetPreference_flagWithNoUserPrefsKey_isNoOp() {

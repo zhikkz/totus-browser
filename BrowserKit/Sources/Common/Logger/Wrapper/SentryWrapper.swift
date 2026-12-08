@@ -25,12 +25,17 @@ public final class DefaultSentry: SentryWrapper {
     }
 
     public var dsn: String? {
+        #if TOTUS
+        // Totus has no crash reporting, so Sentry never starts.
+        return nil
+        #else
         let bundle = AppInfo.applicationBundle
         guard let dsn = bundle.object(forInfoDictionaryKey: dsnKey) as? String,
               !dsn.isEmpty else {
             return nil
         }
         return dsn
+        #endif
     }
 
     public func startWithConfigureOptions(configure options: @escaping (Options) -> Void) {

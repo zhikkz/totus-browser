@@ -34,6 +34,12 @@ class BreachAlertsClient: BreachAlertsClientProtocol {
 
     /// Makes a header-only request to an endpoint and hands off the endpoint's etag to a completion handler.
     func fetchEtag(endpoint: Endpoint, profile: Profile, completion: @escaping @Sendable (_ etag: String?) -> Void) {
+        #if TOTUS
+        guard TotusPolicy.isBreachAlertsEnabled else {
+            completion(nil)
+            return
+        }
+        #endif
         guard let url = URL(string: endpoint.rawValue) else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "HEAD"
@@ -59,6 +65,12 @@ class BreachAlertsClient: BreachAlertsClientProtocol {
 
     /// Makes a network request to an endpoint and hands off the result to a completion handler.
     func fetchData(endpoint: Endpoint, profile: Profile, completion: @escaping @Sendable (_ result: Maybe<Data>) -> Void) {
+        #if TOTUS
+        guard TotusPolicy.isBreachAlertsEnabled else {
+            completion(Maybe(failure: BreachAlertsError(description: "Breach alerts are off in Totus")))
+            return
+        }
+        #endif
         guard let url = URL(string: endpoint.rawValue) else { return }
 
         dataTask?.cancel()

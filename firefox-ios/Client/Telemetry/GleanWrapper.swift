@@ -54,7 +54,11 @@ struct DefaultGleanWrapper: GleanWrapper {
     }
 
     func setUpload(isEnabled: Bool) {
+        #if TOTUS
+        glean.setCollectionEnabled(TotusPolicy.isTelemetryUploadEnabled)
+        #else
         glean.setCollectionEnabled(isEnabled)
+        #endif
     }
 
     func enableTestingMode() {

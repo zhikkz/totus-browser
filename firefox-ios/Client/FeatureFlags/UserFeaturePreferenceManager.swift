@@ -39,6 +39,9 @@ final class UserFeaturePreferenceManager: UserFeaturePreferring, @unchecked Send
     // MARK: - Generic bool preferences
 
     func getPreferenceFor(_ flag: FeatureFlagID) -> Bool {
+        #if TOTUS
+        if TotusPolicy.disabledFeatures.contains(flag) { return false }
+        #endif
         guard let key = flag.userPrefsKey else {
             return checkDefaultValue(for: flag)
         }

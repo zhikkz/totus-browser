@@ -13107,6 +13107,8 @@
 		FC16179A00000000000000A1 /* WebCompat */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = WebCompat; sourceTree = "<group>"; };
 		FD0A00000000000000000001 /* FoxDash */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = FoxDash; sourceTree = "<group>"; };
 		FD0A00000000000000000002 /* FoxDash */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = FoxDash; sourceTree = "<group>"; };
+		7075A0000000000000000001 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus/Sources; sourceTree = "<group>"; };
+		7075A0000000000000000002 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -18566,6 +18568,7 @@
 		F84B21C01A090F8100AAB793 /* Client */ = {
 			isa = PBXGroup;
 			children = (
+				7075A0000000000000000001 /* Totus */,
 				6114442B306F51CB000A7343 /* VPN */,
 				F84B21E41A0910F600AAB793 /* Application */,
 				F84B21EB1A0910F600AAB793 /* Assets */,
@@ -18597,6 +18600,7 @@
 		F84B21D61A090F8100AAB793 /* ClientTests */ = {
 			isa = PBXGroup;
 			children = (
+				7075A0000000000000000002 /* Totus */,
 				2703151930B6689600831691 /* NativeErrorPageTests */,
 				BD7A00000000000000000002 /* BrowserDataTransfer */,
 				EC405C123007DC820003DE07 /* WaybackTests */,
@@ -19382,6 +19386,7 @@
 				F84B22521A0920C600AAB793 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				7075A0000000000000000001 /* Totus */,
 				034784BA2E2690F600D04A84 /* TermsOfUse */,
 				BCBE04E22E3A52D4004B6039 /* Summarize */,
 				BD7A00000000000000000001 /* BrowserDataTransfer */,
@@ -19436,6 +19441,7 @@
 				F84B21D51A090F8100AAB793 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				7075A0000000000000000002 /* Totus */,
 				BD7A00000000000000000002 /* BrowserDataTransfer */,
 				FD0A00000000000000000002 /* FoxDash */,
 			);

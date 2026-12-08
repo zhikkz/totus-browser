@@ -330,7 +330,9 @@ class AppSettingsTableViewController: SettingsTableViewController,
         setupDataSettings()
         var settings = [SettingSection]()
         settings += getDefaultBrowserSetting()
+        #if !TOTUS
         settings += getAccountSetting()
+        #endif
         settings += getGeneralSettings()
         settings += getPrivacySettings()
         settings += getSupportSettings()
@@ -393,6 +395,8 @@ class AppSettingsTableViewController: SettingsTableViewController,
             )
         }
 
+        // Totus ships a single app icon.
+        #if !TOTUS
         // For users whose devices support alternate app icons, add the App Icon setting
         if UIApplication.shared.supportsAlternateIcons {
             generalSettings.append(
@@ -402,6 +406,7 @@ class AppSettingsTableViewController: SettingsTableViewController,
                 )
             )
         }
+        #endif
 
         if summarizerNimbusUtils.isSummarizeFeatureEnabled {
             generalSettings.append(SummarizeSetting(settings: self, settingsDelegate: parentCoordinator))
@@ -465,14 +470,21 @@ class AppSettingsTableViewController: SettingsTableViewController,
                                                         settingsDelegate: parentCoordinator))
         }
 
+        #if !TOTUS
         privacySettings.append(PrivacyPolicySetting(theme: currentTheme(),
                                                     settingsDelegate: parentCoordinator))
+        #endif
 
         return [SettingSection(title: NSAttributedString(string: .AppSettingsPrivacyTitle),
                                children: privacySettings)]
     }
 
     private func getSupportSettings() -> [SettingSection] {
+        #if TOTUS
+        // Feedback, help, and data sharing all go to Mozilla services.
+        return [SettingSection(title: NSAttributedString(string: .AppSettingsSupport),
+                               children: [ShowIntroductionSetting(settings: self, settingsDelegate: self)])]
+        #else
         var supportSettings = [
             ShowIntroductionSetting(settings: self, settingsDelegate: self),
             SendFeedbackSetting(settingsDelegate: parentCoordinator),
@@ -514,15 +526,23 @@ class AppSettingsTableViewController: SettingsTableViewController,
 
         return [SettingSection(title: NSAttributedString(string: .AppSettingsSupport),
                                children: supportSettings)]
+        #endif
     }
 
     private func getAboutSettings() -> [SettingSection] {
+        #if TOTUS
+        let aboutSettings: [Setting] = [
+            VersionSetting(settingsDelegate: self),
+            LicenseAndAcknowledgementsSetting(settingsDelegate: parentCoordinator)
+        ]
+        #else
         let aboutSettings = [
             AppStoreReviewSetting(settingsDelegate: parentCoordinator),
             VersionSetting(settingsDelegate: self),
             LicenseAndAcknowledgementsSetting(settingsDelegate: parentCoordinator),
             YourRightsSetting(settingsDelegate: parentCoordinator)
         ]
+        #endif
 
         return [SettingSection(title: NSAttributedString(string: .AppSettingsAbout),
                                children: aboutSettings)]

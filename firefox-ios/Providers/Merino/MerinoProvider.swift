@@ -47,6 +47,10 @@ final class MerinoProvider: MerinoStoriesProviding, FeatureFlaggable, @unchecked
     }
 
     func fetchContent() async throws -> CuratedRecommendationsResponse {
+        #if TOTUS
+        // Stories come from a Mozilla service.
+        throw Error.failure
+        #else
         if !AppConstants.isRunningTest && shouldUseMockData {
             return MerinoTestData().getMockDataFeed(
                 Constants.numberOfStoriesToFetchForCaching,
@@ -70,6 +74,7 @@ final class MerinoProvider: MerinoStoriesProviding, FeatureFlaggable, @unchecked
             throw Error.failure
         }
         return response
+        #endif
     }
 
     private func refreshCacheInBackground() {

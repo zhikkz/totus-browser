@@ -34,7 +34,7 @@ final class TopSitesSettingsViewController: SettingsTableViewController, UserFea
         var sections: [SettingSection] = []
 
         if let profile {
-            let toggleSettings = [
+            var toggleSettings: [Setting] = [
                 BoolSetting(
                     prefs: profile.prefs,
                     theme: currentTheme(),
@@ -49,7 +49,10 @@ final class TopSitesSettingsViewController: SettingsTableViewController, UserFea
                             actionType: TopSitesActionType.toggleShowSectionSetting
                         )
                     )
-                },
+                }
+            ]
+            #if !TOTUS
+            toggleSettings.append(
                 BoolSetting(
                     prefs: profile.prefs,
                     theme: currentTheme(),
@@ -73,7 +76,8 @@ final class TopSitesSettingsViewController: SettingsTableViewController, UserFea
                         self?.deleteUserRequest(contextId: contextId)
                     }
                 }
-            ]
+            )
+            #endif
             let toggleSection = SettingSection(title: nil, children: toggleSettings)
             sections.append(toggleSection)
         }

@@ -17,7 +17,12 @@ final class HomePageSettingViewController: SettingsTableViewController,
     var hasHomePage = false
 
     var isPocketSectionEnabled: Bool {
+        #if TOTUS
+        // Stories come from a Mozilla service.
+        return false
+        #else
         return MerinoProvider.isLocaleSupported(Locale.current.identifier)
+        #endif
     }
 
     // MARK: - Initializers

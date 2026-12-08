@@ -143,6 +143,9 @@ class GleanUsageReportingMetricsService {
     }
 
     func start() {
+        #if TOTUS
+        guard TotusPolicy.isDailyUsagePingEnabled else { return }
+        #endif
         lifecycleObserver.gleanUsageReportingApi.setEnabled(true)
         checkAndSetUsageProfileId()
         lifecycleObserver.startObserving()

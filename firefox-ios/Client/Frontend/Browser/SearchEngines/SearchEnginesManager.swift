@@ -34,7 +34,11 @@ protocol SearchEngineDelegate: AnyObject {
 }
 
 enum SearchEngineProviderFactory {
+    #if TOTUS
+    static let defaultSearchEngineProvider: SearchEngineProvider = TotusSearchEngineProvider()
+    #else
     static let defaultSearchEngineProvider: SearchEngineProvider = ASSearchEngineProvider()
+    #endif
 }
 
 /// Manages a set of `OpenSearchEngine`s.

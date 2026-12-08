@@ -42,9 +42,11 @@ extension AppDelegate {
         NotificationCenter.default.addObserver(forName: .RegisterForPushNotifications, object: nil, queue: .main) { _ in
             Task { @MainActor in
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
+                #if !TOTUS
                 if settings.authorizationStatus != .denied {
                     UIApplication.shared.registerForRemoteNotifications()
                 }
+                #endif
             }
         }
 

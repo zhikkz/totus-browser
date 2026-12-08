@@ -93,7 +93,16 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
         migratePathComponentInDocumentsDirectory("MozTelemetry-Default-mobile-event", to: .cachesDirectory)
         migratePathComponentInDocumentsDirectory("eventArray-MozTelemetry-Default-mobile-event.json", to: .cachesDirectory)
 
+        #if TOTUS
+        // Settings that read these prefs see telemetry as off.
+        for key in [AppConstants.prefSendUsageData, AppConstants.prefSendCrashReports,
+                    AppConstants.prefSendDailyUsagePing, AppConstants.prefStudiesToggle] {
+            profile.prefs.setBool(false, forKey: key)
+        }
+        let sendUsageData = TotusPolicy.isTelemetryUploadEnabled
+        #else
         let sendUsageData = profile.prefs.boolForKey(AppConstants.prefSendUsageData) ?? true
+        #endif
 
         // Initialize Glean
         initGlean(profile, sendUsageData: sendUsageData)
@@ -101,7 +110,11 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
 
     /// Never follows `prefSendUsageData`: `usage-reporting` is `follows_collection_enabled: false`.
     func shouldSendDailyUsagePing(prefs: Prefs) -> Bool {
+        #if TOTUS
+        return TotusPolicy.isDailyUsagePingEnabled
+        #else
         return prefs.boolForKey(AppConstants.prefSendDailyUsagePing) ?? AppConstants.defaultSendDailyUsagePing
+        #endif
     }
 
     /// Nothing listens there, so uploads fail and pings stay on the device.
@@ -157,8 +170,13 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
             GleanMetrics.LegacyIds.clientId.set(uuid)
         }
 
+        #if TOTUS
+        GleanMetrics.Pings.shared.usageDeletionRequest.setEnabled(enabled: TotusPolicy.areOptOutPingsEnabled)
+        GleanMetrics.Pings.shared.onboardingOptOut.setEnabled(enabled: TotusPolicy.areOptOutPingsEnabled)
+        #else
         GleanMetrics.Pings.shared.usageDeletionRequest.setEnabled(enabled: true)
         GleanMetrics.Pings.shared.onboardingOptOut.setEnabled(enabled: true)
+        #endif
 
         if shouldSendDailyUsagePing(prefs: profile.prefs) {
             gleanUsageReportingMetricsService.start()
@@ -183,12 +201,21 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
                 httpClient: pingUploader
             )
         } else {
+            #if TOTUS
+            gleanConfig = Configuration(
+                channel: AppConstants.buildChannel.rawValue,
+                serverEndpoint: TotusPolicy.telemetryServerEndpoint,
+                logLevel: .off,
+                httpClient: TotusDiscardingPingUploader()
+            )
+            #else
             let pingUploader: PingUploader = GleanPingUploader() ?? HttpPingUploader()
             gleanConfig = Configuration(
                 channel: AppConstants.buildChannel.rawValue,
                 logLevel: .off,
                 httpClient: pingUploader
             )
+            #endif
         }
         glean.initialize(uploadEnabled: sendUsageData,
                          configuration: gleanConfig,
