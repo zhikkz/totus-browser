@@ -21,7 +21,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
    python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
    ```
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
-4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。
+4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比。
 
 ## 1. 脚本生成的改动
 
@@ -120,12 +120,12 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `Merino/MerinoProviderTests.swift` | 整个类 | 不请求首页故事 |
 | `TranslationsTests/TranslationsMiddlewareTests.swift` | 整个类 | 翻译已关闭 |
 | `MainMenu/MainMenuConfigurationUtilityTests.swift` | 6 个翻译菜单项测试 | 翻译已关闭 |
-| `Toolbar/LeadingPageActionsBuilderTests.swift` | 1 个翻译按钮测试 | 翻译已关闭 |
+| `Toolbar/LeadingPageActionsBuilderTests.swift` | 4 个翻译按钮测试 | 翻译已关闭 |
 | `Settings/AI Controls/AIControlsModelTests.swift` | 5 个 | 翻译、快速回答和云端摘要已关闭 |
 | `Summarizer/SummarizerNimbusUtilsTests.swift` | 3 个 | 云端摘要及其 App Attest 已关闭 |
 | `BrowserViewController/BrowserViewControllerTests.swift` | 摇一摇打开摘要 | 云端摘要已关闭 |
-| `Frontend/Homepage/TopSitesManagerTests.swift` | 8 个赞助快捷方式测试 | 赞助快捷方式已关闭 |
-| `Search/SearchViewModelTests.swift` | 2 个 Firefox Suggest 测试 | Suggest 已关闭 |
+| `Frontend/Homepage/TopSitesManagerTests.swift` | 9 个赞助快捷方式测试 | 赞助快捷方式已关闭 |
+| `Search/SearchViewModelTests.swift` | 4 个 Firefox Suggest 测试 | Suggest 已关闭 |
 | `Sharing/ShareManagerTests.swift` | 3 个“发送到设备”、3 个 Sent from Firefox 测试 | 两者都已关闭 |
 | `Sharing/ShareTelemetryActivityItemProviderTests.swift`、`Sharing/URLActivityItemProviderTests.swift` | 3 个、2 个 | Sent from Firefox 已关闭 |
 | `TabTray/Redux/TabTrayStateTests.swift`、`TabTray/TabTrayViewControllerTests.swift`、`Coordinators/TabTray/TabTrayCoordinatorTests.swift` | 4 个、2 个、1 个同步标签测试 | 没有同步标签 |

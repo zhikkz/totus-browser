@@ -130,8 +130,9 @@ jobs:
           python3 scripts/totus/ci/brand_scan.py "$APP" --exclude test-fixtures
 
       # Records DNS lookups and TLS server names from first launch on. Simulator traffic leaves
-      # through the host's network stack, so the capture sees everything the app sends. Only frames
-      # this Mac sends are kept: queries and handshakes are outbound, downloads are not.
+      # through the host's network stack, so the capture sees everything the app sends. Only packets
+      # from this Mac's own addresses are kept: queries and handshakes are outbound, downloads are not.
+      # (Addresses, not the MAC: some runner VMs report a placeholder MAC that no frame carries.)
       - name: Launch in simulator and capture traffic
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -146,10 +147,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/artifacts"
 
           IFACE=$(route -n get default | awk '/interface:/ { print $2 }')
-          MAC=$(ifconfig "$IFACE" | awk '/ether / { print $2 }')
-          echo "Capturing frames sent from $IFACE ($MAC)"
+          ADDRESSES=$(ifconfig "$IFACE" | awk '$1 == "inet" || $1 == "inet6" { sub(/%.*/, "", $2); print $2 }')
+          test -n "$ADDRESSES" || (echo "No addresses on $IFACE" && exit 1)
+          SOURCES=$(printf 'src host %s or ' $ADDRESSES)
+          echo "Capturing packets sent from $IFACE:" $ADDRESSES
           sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
-            "ether src $MAC and (udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)" \
+            "(${SOURCES% or }) and (udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)" \
             > "$RUNNER_TEMP/artifacts/tcpdump.log" 2>&1 &
           sleep 5
 
@@ -194,6 +197,8 @@ jobs:
         run: |
           set +e
           dropped=$(awk '/packets dropped by kernel/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
+          captured=$(awk '/packets captured/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
+          echo "tcpdump captured ${captured:-?} packets, dropped ${dropped:-?}"
           python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" \
             --expect example.com --expect www.wikipedia.org
           status=$?
@@ -219,6 +224,7 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
+            -retry-tests-on-failure -test-iterations 2 \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
           grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -100

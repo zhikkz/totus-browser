@@ -105,6 +105,8 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
 
     // MARK: - Translation icon state
 
+    // Totus turns translation off; see TotusPolicyTests.
+    #if !TOTUS
     func testGetActions_withInactiveState_returnsInactiveIcon() {
         setTranslationsFeatureEnabled(enabled: true)
         let config = TranslationConfiguration(prefs: mockProfile.prefs, state: .inactive)
@@ -142,6 +144,7 @@ final class LeadingPageActionsBuilderTests: XCTestCase {
         XCTAssertTrue(translateAction.isSelected)
         XCTAssertFalse(translateAction.loadingConfig!.isLoading)
     }
+    #endif
 
     // MARK: - Helpers
 

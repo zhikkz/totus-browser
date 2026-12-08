@@ -325,6 +325,8 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(mockDelegate.didReloadTableViewCount, 1)
     }
 
+    // Totus turns Firefox Suggest off; see TotusPolicyTests.
+    #if !TOTUS
     func testFirefoxSuggestionReturnsSponsored() async {
         FxNimbus.shared.features.firefoxSuggestFeature.with(initializer: { _ in
             FirefoxSuggestFeature(availableSuggestionsTypes:
@@ -354,6 +356,7 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(subject.firefoxSuggestions[0].title, "California")
         XCTAssertEqual(subject.firefoxSuggestions.count, 1)
     }
+    #endif
 
     func testQuickSearchEnginesWithSearchSuggestionsEnabled() {
         let subject = createSubject()

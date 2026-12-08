@@ -1,0 +1,104 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Runs selected ClientTests on another commit, by default the upstream base Totus started from, to
+# tell failures Totus causes from failures the upstream code already has on these runners.
+
+name: Totus baseline tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full commit SHA to test (default is the upstream base)
+        default: 0061391675e717625b02842d152cc528dccb0c75
+      tests:
+        description: Space-separated ClientTests classes or Class/test names
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.1.app
+  SCHEME: Fennec
+
+jobs:
+  test:
+    name: ClientTests on ${{ inputs.ref }}
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - name: Check out the commit under test
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Check out the Totus scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: totus-ci
+          fetch-depth: 1
+          sparse-checkout: scripts/totus/ci
+
+      - name: Select Xcode
+        run: sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+
+      - name: Bootstrap
+        run: ./bootstrap.sh firefox
+
+      - name: Pick a simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for runtime in sorted((r for r in data if "iOS" in r), reverse=True):
+              for device in data[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"]); sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Build and run the tests
+        working-directory: firefox-ios
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          set +e
+          ONLY=()
+          for test in $TESTS; do
+            [[ "$test" =~ ^[A-Za-z0-9_/]+(\(\))?$ ]] || { echo "Bad test name: $test"; exit 2; }
+            ONLY+=("-only-testing:ClientTests/$test")
+          done
+          xcodebuild test \
+            -project Client.xcodeproj \
+            -scheme "$SCHEME" \
+            -testPlan UnitTest \
+            "${ONLY[@]}" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipMacroValidation -skipPackagePluginValidation \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
+            > "$RUNNER_TEMP/test.log" 2>&1
+          status=$?
+          grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -50
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
+            > "$RUNNER_TEMP/test-summary.json" || true
+          python3 ../totus-ci/scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" || true
+          exit $status
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: totus-baseline-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/test.log
+            ${{ runner.temp }}/test-summary.json
+          retention-days: 14
+          if-no-files-found: ignore
