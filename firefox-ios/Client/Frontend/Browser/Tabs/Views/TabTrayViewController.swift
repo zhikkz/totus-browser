@@ -131,9 +131,14 @@ final class TabTrayViewController: UIViewController,
 
     private lazy var experimentSegmentControl: TabTraySelectorView = {
         let selectedIndex = experimentConvertSelectedIndex()
+        #if TOTUS
+        let titles = [TabTrayPanelType.privateTabs.label,
+                      TabTrayPanelType.tabs.label]
+        #else
         let titles = [TabTrayPanelType.privateTabs.label,
                       TabTrayPanelType.tabs.label,
                       TabTrayPanelType.syncedTabs.label]
+        #endif
         let selector = TabTraySelectorView(selectedIndex: selectedIndex,
                                            theme: retrieveTheme(),
                                            buttonTitles: titles)
@@ -146,9 +151,14 @@ final class TabTrayViewController: UIViewController,
 
     private lazy var experimentiPadSegmentControl: TabTrayiPadSelectorView = {
         let selectedIndex = experimentConvertSelectedIndex()
+        #if TOTUS
+        let titles = [TabTrayPanelType.privateTabs.label,
+                      TabTrayPanelType.tabs.label]
+        #else
         let titles = [TabTrayPanelType.privateTabs.label,
                       TabTrayPanelType.tabs.label,
                       TabTrayPanelType.syncedTabs.label]
+        #endif
         let selector = TabTrayiPadSelectorView(selectedIndex: selectedIndex,
                                                theme: retrieveTheme(),
                                                buttonTitles: titles)
@@ -180,6 +190,17 @@ final class TabTrayViewController: UIViewController,
     }()
 
     var segmentControlItems: [Any] {
+        #if TOTUS
+        let iPhoneItems = [
+            TabTrayPanelType.tabs.image!.overlayWith(image: countLabel),
+            TabTrayPanelType.privateTabs.image!
+        ]
+
+        let regularLayoutItems = [
+            TabTrayPanelType.tabs.label,
+            TabTrayPanelType.privateTabs.label,
+        ]
+        #else
         let iPhoneItems = [
             TabTrayPanelType.tabs.image!.overlayWith(image: countLabel),
             TabTrayPanelType.privateTabs.image!,
@@ -191,6 +212,7 @@ final class TabTrayViewController: UIViewController,
             TabTrayPanelType.privateTabs.label,
             TabTrayPanelType.syncedTabs.label,
         ]
+        #endif
 
         return isRegularLayout ? regularLayoutItems : iPhoneItems
     }
@@ -899,6 +921,9 @@ final class TabTrayViewController: UIViewController,
 
     // MARK: Child panels
     func setupOpenPanel(panelType: TabTrayPanelType) {
+        #if TOTUS
+        let panelType = panelType.availablePanel
+        #endif
         tabTrayState.selectedPanel = panelType
 
         guard let currentPanel = currentPanel else { return }

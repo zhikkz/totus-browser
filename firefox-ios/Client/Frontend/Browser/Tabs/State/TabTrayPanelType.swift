@@ -64,6 +64,13 @@ enum TabTrayPanelType: Int, CaseIterable {
         }
     }
 
+    #if TOTUS
+    /// Totus has no sync, so a request for the synced tabs panel opens the tabs panel.
+    var availablePanel: TabTrayPanelType {
+        return self == .syncedTabs ? .tabs : self
+    }
+    #endif
+
     static func getExperimentConvert(index: Int) -> TabTrayPanelType {
         var panelType: TabTrayPanelType = .tabs
         switch index {

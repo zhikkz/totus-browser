@@ -97,7 +97,11 @@ struct TabTrayState: ScreenState, Equatable {
          enableDeleteTabsButton: Bool?) {
         self.windowUUID = windowUUID
         self.isPrivateMode = isPrivateMode
+        #if TOTUS
+        self.selectedPanel = selectedPanel.availablePanel
+        #else
         self.selectedPanel = selectedPanel
+        #endif
         self.normalTabsCount = normalTabsCount
         self.privateTabsCount = privateTabsCount
         self.hasSyncableAccount = hasSyncableAccount

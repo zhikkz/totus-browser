@@ -80,10 +80,20 @@ class NimbusOnboardingKitFeatureLayer: NimbusOnboardingFeatureLayerProtocol {
         }
         // Filter out cards that are not relevant for the current device type and browser state.
         .filter { viewModel in
+            #if TOTUS
+            guard !isSyncSignInCard(viewModel) else { return false }
+            #endif
             return shouldShowToolbarPositionCardForIpad(viewModel) &&
                    shouldShowWelcomeCardForDefaultBrowser(viewModel)
         }
     }
+
+    #if TOTUS
+    /// Totus has no accounts or sync.
+    private func isSyncSignInCard(_ viewModel: OnboardingKitCardInfoModel) -> Bool {
+        return [viewModel.buttons.primary.action, viewModel.buttons.secondary?.action].contains(.syncSignIn)
+    }
+    #endif
 
     private func getOnboardingCards(
         from cardData: [String: NimbusOnboardingCardData],

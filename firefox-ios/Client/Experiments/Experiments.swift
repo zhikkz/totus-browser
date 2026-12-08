@@ -357,9 +357,13 @@ enum Experiments {
 
 extension Experiments {
     public static func createJexlHelper() -> NimbusMessagingHelperProtocol? {
+        #if TOTUS
+        return TotusMessagingHelper()
+        #else
         let contextProvider = GleanPlumbContextProvider()
         let context = contextProvider.createAdditionalDeviceContext()
         return try? sdk.createMessageHelper(additionalContext: context)
+        #endif
     }
 
     public static let messaging: GleanPlumbMessageManagerProtocol = GleanPlumbMessageManager()

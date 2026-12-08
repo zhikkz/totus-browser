@@ -67,15 +67,24 @@ final class TabTrayCoordinator: BaseCoordinator,
         let privateTabsPanel = TabDisplayPanelViewController(isPrivateMode: true,
                                                              windowUUID: windowUUID,
                                                              dragAndDropDelegate: dragAndDropDelegate)
+        let panels: [UIViewController]
+        #if TOTUS
+        // Totus has no sync, so there is no synced tabs panel.
+        if tabTrayUtils.shouldDisplayExperimentUI() {
+            panels = [privateTabsPanel, regularTabsPanel]
+        } else {
+            panels = [regularTabsPanel, privateTabsPanel]
+        }
+        #else
         let syncTabs = RemoteTabsPanel(windowUUID: windowUUID)
 
-        let panels: [UIViewController]
         // Panels order is different for the experiment
         if tabTrayUtils.shouldDisplayExperimentUI() {
             panels = [privateTabsPanel, regularTabsPanel, syncTabs]
         } else {
             panels = [regularTabsPanel, privateTabsPanel, syncTabs]
         }
+        #endif
 
         return panels.map {
             ThemedNavigationController(rootViewController: $0, windowUUID: windowUUID)
