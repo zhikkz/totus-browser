@@ -718,7 +718,12 @@ extension BrowserViewController: WKNavigationDelegate {
             return
         }
 
-        if let scheme = url.scheme, !scheme.contains("firefox"), !shouldBlockExternalApps, !tab.isPrivate {
+#if TOTUS
+        let isOwnScheme = url.scheme.map { $0.contains("firefox") || $0.hasPrefix(URL.mozPublicScheme) } ?? true
+#else
+        let isOwnScheme = url.scheme?.contains("firefox") ?? true
+#endif
+        if !isOwnScheme, !shouldBlockExternalApps, !tab.isPrivate {
             handleCustomSchemeURLNavigation(url: url, navigationAction: navigationAction)
         }
 

@@ -4,6 +4,7 @@
 
 import Common
 import Foundation
+import Shared
 import UIKit
 
 /// A view controller that manages the hidden Firefox Suggest debug settings.
@@ -13,7 +14,7 @@ class FirefoxSuggestSettingsViewController: SettingsTableViewController,
     init(profile: Profile?, windowUUID: WindowUUID) {
         super.init(style: .grouped, windowUUID: windowUUID)
         self.profile = profile
-        self.title = "Firefox Suggest"
+        self.title = "\(AppName.shortName.rawValue) Suggest"
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -25,7 +26,7 @@ class FirefoxSuggestSettingsViewController: SettingsTableViewController,
         let enabled = BoolSetting(
             with: .firefoxSuggestFeature,
             titleText: NSAttributedString(
-                string: "Enable Firefox Suggest",
+                string: "Enable \(AppName.shortName.rawValue) Suggest",
                 attributes: [NSAttributedString.Key.foregroundColor: theme.colors.textPrimary])
         ) { [weak self] _ in
             guard let self else { return }

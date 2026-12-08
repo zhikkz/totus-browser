@@ -77,7 +77,7 @@
 "Settings.Search.Accessibility.DefaultSearchEngine.v121" = "Noklusējuma meklētājs";
 
 /* Accessibility label for Learn more about Firefox Suggest. */
-"Settings.Search.Accessibility.LearnAboutSuggestions.v124" = "Uzzināt vairāk par Firefox Suggest";
+"Settings.Search.Accessibility.LearnAboutSuggestions.v124" = "Uzzināt vairāk par Totus Suggest";
 
 /* Title for alternate search engines settings section in the Search page in the Settings menu. */
 "Settings.Search.AlternateSearchEngines.Title.v124.v2" = "Citi meklētāji";
@@ -98,7 +98,7 @@
 "Settings.Search.ShowSuggestions.v121" = "Rādīt meklēšanas ieteikumus";
 
 /* In the search page of the Settings menu, the title for the link to the SUMO Page about Firefox Suggest. */
-"Settings.Search.Suggest.LearnAboutSuggestions.v124" = "Uzzināt vairāk par Firefox Suggest";
+"Settings.Search.Suggest.LearnAboutSuggestions.v124" = "Uzzināt vairāk par Totus Suggest";
 
 /* In the Search page of the Settings menu, the title for the setting to enable search browsing history. */
 "Settings.Search.Suggest.SearchBrowsingHistory.Title.v124" = "Meklēt pārlūkošanas vēsturē";

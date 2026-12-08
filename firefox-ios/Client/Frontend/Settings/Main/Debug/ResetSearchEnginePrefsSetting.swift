@@ -2,8 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import UIKit
 import Common
+import Shared
+import UIKit
 
 class ResetSearchEnginePrefsSetting: HiddenSetting {
     override var title: NSAttributedString? {
@@ -20,7 +21,7 @@ class ResetSearchEnginePrefsSetting: HiddenSetting {
 
         // Provide courtesy message
         let alert = UIAlertController(title: "Search Preferences Reset",
-                                      message: "Please quit & relaunch Firefox for changes to take effect.",
+                                      message: "Please quit & relaunch \(AppName.shortName.rawValue) for changes to take effect.",
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         settings.present(alert, animated: true)

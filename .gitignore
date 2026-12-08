@@ -153,3 +153,5 @@ LicensePlistTemp
 # Claude Code
 .claude/settings.local.json
 .mcp.json
+# Totus: local signing overrides
+firefox-ios/Client/Configuration/TotusLocal.xcconfig

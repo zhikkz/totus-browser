@@ -52,9 +52,13 @@ final class TopSitesProviderImplementation: TopSitesProvider, FeatureFlaggable {
     }
 
     private var shouldExcludeFirefoxJpGuide: Bool {
+        #if TOTUS
+        return true
+        #else
         let isFirefoxJpGuideDefaultSiteEnabled = featureFlagsProvider.isEnabled(.firefoxJpGuideDefaultSite)
         let locale = Locale.current
         return locale.identifier == "ja_JP" && !isFirefoxJpGuideDefaultSiteEnabled
+        #endif
     }
 
     init(

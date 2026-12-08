@@ -5,7 +5,11 @@
 import UIKit
 
 public enum AppName: String, CustomStringConvertible {
+#if TOTUS
+    case shortName = "Totus"
+#else
     case shortName = "Firefox"
+#endif
 
     public var description: String {
         return self.rawValue
@@ -21,7 +25,11 @@ public enum PocketAppName: String, CustomStringConvertible {
 }
 
 public enum MozillaName: String, CustomStringConvertible {
+#if TOTUS
+    case shortName = "Totus"
+#else
     case shortName = "Mozilla"
+#endif
 
     public var description: String {
         return self.rawValue

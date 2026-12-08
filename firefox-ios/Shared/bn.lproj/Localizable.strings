@@ -308,7 +308,7 @@
 "ErrorPages.AdvancedWarning2.Text" = "এটা কোন ভুল কনফিগারেশনের অথবা একটি আক্রমণকারী দ্বারা গরমিল হতে পারে। ঝুঁকি নিতে হলে এগিয়ে যান।";
 
 /* Warning text on the certificate error page. %@ is the domain of the website. */
-"ErrorPages.CertWarning.Description" = "%@ টির মালিক ওয়েবসাইট টাকে অন্যায় ভাবে কনফিগার করেছেন। আপানার তথ্য চুরি হওয়া থেকে রক্ষা করতে, Firefox ওয়েবসাইট টির সাথে সংযোগ করেনি।";
+"ErrorPages.CertWarning.Description" = "%@ টির মালিক ওয়েবসাইট টাকে অন্যায় ভাবে কনফিগার করেছেন। আপানার তথ্য চুরি হওয়া থেকে রক্ষা করতে, Totus ওয়েবসাইট টির সাথে সংযোগ করেনি।";
 
 /* Title on the certificate error page */
 "ErrorPages.CertWarning.Title" = "এই সংযুক্তিটি বিশ্বাসযজ্ঞ নয়";
@@ -329,7 +329,7 @@
 "Facebook" = "ফেইসবুক";
 
 /* Title for firefox about:home page in tab history list */
-"Firefox.HomePage.Title" = "ফায়ারফক্স হোম পেজ";
+"Firefox.HomePage.Title" = "Totus হোম পেজ";
 
 /* A button at bottom of the Firefox homepage that, when clicked, takes users straight to the settings options, where they can customize the Firefox Home page */
 "FirefoxHome.CustomizeHomeButton.Title" = "হোমপেজ কাস্টমাইজ করুন";
@@ -368,7 +368,7 @@
 "Forward" = "পরবর্তী";
 
 /* Settings section title for Firefox Account */
-"FxA.FirefoxAccount" = "Firefox অ্যাকাউন্ট";
+"FxA.FirefoxAccount" = "Totus অ্যাকাউন্ট";
 
 /* Button label to go to Firefox Account settings */
 "FxA.ManageAccount" = "একাউন্ট এবং ডিভাইস ব্যবস্থাপনা করুন";
@@ -380,7 +380,7 @@
 "fxa.signin.camera-signin" = "আপনার ক্যামেরা দিয়ে সাইন ইন করুন";
 
 /* FxA sign in view qr code instructions */
-"fxa.signin.qr-link-instruction" = "আপনার কম্পিউটারে Firefox খুলুন এবং firefox.com/pair এ যান";
+"fxa.signin.qr-link-instruction" = "আপনার কম্পিউটারে Totus খুলুন এবং firefox.com/pair এ যান";
 
 /* FxA sign in view qr code scan button */
 "fxa.signin.ready-to-scan" = "স্ক্যান করার জন্য প্রস্তুত";
@@ -392,7 +392,7 @@
 "FxA.SyncNow" = "এখন সিঙ্ক করুন";
 
 /* Title of a notification displayed when another device has connected to FxA. %@ refers to the name of the newly connected device. */
-"FxAPush_DeviceConnected_body" = "Firefox সিঙ্ক %@ এর সাথে যুক্ত হয়েছে";
+"FxAPush_DeviceConnected_body" = "Totus সিঙ্ক %@ এর সাথে যুক্ত হয়েছে";
 
 /* Title of a notification displayed when another device has connected to FxA. */
 "FxAPush_DeviceConnected_title" = "সিঙ্ক যুক্ত হয়েছে";
@@ -401,7 +401,7 @@
 "FxAPush_DeviceDisconnected_body" = "%@ সফলতার সহিত সংযোগ বিচ্ছিন্ন হয়েছে।";
 
 /* Body of a notification displayed when this device has been disconnected from FxA by another device. */
-"FxAPush_DeviceDisconnected_ThisDevice_body" = "এই ডিভাইসটি Firefox সিঙ্ক থেকে সফলভাবে সংযোগ বিচ্ছিন্ন করেছে।";
+"FxAPush_DeviceDisconnected_ThisDevice_body" = "এই ডিভাইসটি Totus সিঙ্ক থেকে সফলভাবে সংযোগ বিচ্ছিন্ন করেছে।";
 
 /* Title of a notification displayed when this device has been disconnected by another device. */
 "FxAPush_DeviceDisconnected_ThisDevice_title" = "সিঙ্ক সংযোগ বিচ্ছিন্ন হয়েছে";
@@ -410,10 +410,10 @@
 "FxAPush_DeviceDisconnected_title" = "সিঙ্ক সংযোগ বিচ্ছিন্ন হয়েছে";
 
 /* Body of a notification displayed when unnamed device has been disconnected from FxA. */
-"FxAPush_DeviceDisconnected_UnknownDevice_body" = "একটি ডিভাইস Firefox সিঙ্ক থেকে সংযোগ বিচ্ছিন্ন হয়েছে";
+"FxAPush_DeviceDisconnected_UnknownDevice_body" = "একটি ডিভাইস Totus সিঙ্ক থেকে সংযোগ বিচ্ছিন্ন হয়েছে";
 
 /* On the firefox homepage, the string read by the voice over prompt for accessibility, for the button which changes the wallpaper */
-"FxHomepage.Wallpaper.ButtonLabel.v99" = "ফায়ারফক্স লোগো, ওয়ালপেপার পরিবর্তন করুন।";
+"FxHomepage.Wallpaper.ButtonLabel.v99" = "Totus লোগো, ওয়ালপেপার পরিবর্তন করুন।";
 
 /* Show the SUMO support page from the Support section in the settings. see http://mzl.la/1dmM8tZ */
 "Help" = "সাহায্য";
@@ -446,7 +446,7 @@
 "HistoryPanel.EmptySyncedTabsPanelNotSignedInState.Description" = "আপনার অন্যান্য ডিভাইস সমূহের ট্যাবের তালিকা দেখতে সাইন ইন করুন।";
 
 /* Title for the empty synced tabs state in the History Panel */
-"HistoryPanel.EmptySyncedTabsState.Title" = "Firefox সিঙ্ক";
+"HistoryPanel.EmptySyncedTabsState.Title" = "Totus সিঙ্ক";
 
 /* Title for the Back to History button in the History Panel */
 "HistoryPanel.HistoryBackButton.Title" = "পূর্ববর্তী তথ্য";
@@ -641,13 +641,13 @@
 "Logins.Onboarding.LearnMoreButtonTitle" = "আরও জানুন";
 
 /* Warning message shown when you try to enable or use native AutoFill without a device passcode setup */
-"Logins.PasscodeRequirement.Warning" = "ফায়ারফক্সের অটোফিল ফিচারটি ব্যবহার করতে হলে, আপনার ডিভাইসে পাসকোড চালু থাকতে হবে।";
+"Logins.PasscodeRequirement.Warning" = "Totus অটোফিল ফিচারটি ব্যবহার করতে হলে, আপনার ডিভাইসে পাসকোড চালু থাকতে হবে।";
 
 /* Label displaying welcome view tagline under the title */
 "Logins.WelcomeView.Tagline" = "আপনার পাসওয়ার্ড সর্বত্র নিন";
 
 /* Label displaying welcome view title */
-"Logins.WelcomeView.Title2" = "Firefox পাসওয়ার্ড AutoFill করুন";
+"Logins.WelcomeView.Title2" = "Totus পাসওয়ার্ড AutoFill করুন";
 
 /* Title of the big blue button to enable AutoFill */
 "Logins.WelcomeView.TurnOnAutoFill" = "AutoFill চালু করুন";
@@ -680,7 +680,7 @@
 "LoginsList.Title" = "সংরক্ষিত লগইন";
 
 /* Restore Tabs Prompt Description */
-"Looks like Firefox crashed previously. Would you like to restore your tabs?" = "মনে হচ্ছে Firefox আগে ক্র্যাশ করেছে। আপনি কী আপনার ট্যাবগুলি পুনরুদ্ধার করতে চান?";
+"Looks like Firefox crashed previously. Would you like to restore your tabs?" = "মনে হচ্ছে Totus আগে ক্র্যাশ করেছে। আপনি কী আপনার ট্যাবগুলি পুনরুদ্ধার করতে চান?";
 
 /* Title for the button that marks a reading list item as read */
 "Mark as Read" = "পড়া হয়েছে হিসাবে চিহ্নিত করুন";
@@ -869,7 +869,7 @@
 "Onboarding.WhatsNew.Button.Title" = "ব্রাউজিং শুরু করুন";
 
 /* Title for prompt displayed to user after the app crashes */
-"Oops! Firefox crashed" = "ওহহ! Firefox ক্রাশ করেছে";
+"Oops! Firefox crashed" = "ওহহ! Totus ক্রাশ করেছে";
 
 /* See http://mzl.la/1LXbDOL */
 "Open articles in Reader View by tapping the book icon when it appears in the title bar." = "টাইটেলবারে বইয়ের আইকনটি এলে সেটিতে ট্যাপ করে রিডার ভিউতে আর্টিকেলগুলি দেখুন।";
@@ -881,7 +881,7 @@
 "Open Tabs" = "খোলা ট্যাব";
 
 /* The message displayed to a user when they try to open a URL that cannot be handled by Firefox, or any external app. */
-"OpenURL.Error.Message" = "Firefox পাতাটি খুলতে পাচ্ছে না কারণ এটিই অবৈধ ঠিকানা।";
+"OpenURL.Error.Message" = "Totus পাতাটি খুলতে পাচ্ছে না কারণ এটিই অবৈধ ঠিকানা।";
 
 /* Title of the message shown when the user attempts to navigate to an invalid link. */
 "OpenURL.Error.Title" = "পাতা খোলা সম্ভব নয়";
@@ -893,7 +893,7 @@
 "PhotoLibrary.FirefoxWouldLikeAccessMessage" = "এটা আপনার ছবি ক্যামেরা রোলে সংরক্ষণ অনুমোদন করবে।";
 
 /* See http://mzl.la/1G7uHo7 */
-"PhotoLibrary.FirefoxWouldLikeAccessTitle" = "Firefox আপনার ফোনে প্রবেশাধিকার চায়";
+"PhotoLibrary.FirefoxWouldLikeAccessTitle" = "Totus আপনার ফোনে প্রবেশাধিকার চায়";
 
 /* Button for closing the menu action sheet */
 "PhotonMenu.close" = "বন্ধ করুন";
@@ -992,7 +992,7 @@
 "Search.Awesomebar.SwitchToTab" = "ট্যাবে সুইচ করুন";
 
 /* When making a new search from the awesome bar, suggestions appear to the user as they write new letters in their search. Different types of suggestions can appear. This string will be used as a header to separate Firefox suggestions from normal suggestions. */
-"Search.SuggestSectionTitle.v102" = "ফায়ারফক্স সাজেস্ট";
+"Search.SuggestSectionTitle.v102" = "Totus সাজেস্ট";
 
 /* The message that asks the user to Add the search provider explaining where the search engine will appear */
 "Search.ThirdPartyEngines.AddMessage" = "নতুন অনুসন্ধানের ইঞ্জিন কুইক সার্চ বারে থাকবে।";
@@ -1028,7 +1028,7 @@
 "Search.ThirdPartyEngines.OK" = "ঠিক আছে";
 
 /* Message displayed in the crash dialog above the buttons used to select when sending reports */
-"Send a crash report so Mozilla can fix the problem?" = "ক্রাশ সম্পর্কে একটি রিপোর্ট Mozilla-কে পাঠান যাতে এই সমস্যাটি ঠিক করতে পারে?";
+"Send a crash report so Mozilla can fix the problem?" = "ক্রাশ সম্পর্কে একটি রিপোর্ট Totus-কে পাঠান যাতে এই সমস্যাটি ঠিক করতে পারে?";
 
 /* Menu item in settings used to open input.mozilla.org where people can submit feedback */
 "Send Feedback" = "প্রতিক্রিয়া পাঠান";
@@ -1058,13 +1058,13 @@
 "SendTo.NavBar.Title" = "ট্যাব পাঠান";
 
 /* Error message shown in the remote tabs panel */
-"SendTo.NoDevicesFound.Message" = "সিঙ্ক করার জন্য আপনার কোন ডিভাইস এই Firefox Account এর সাথে যুক্ত নেই।";
+"SendTo.NoDevicesFound.Message" = "সিঙ্ক করার জন্য আপনার কোন ডিভাইস এই Totus Account এর সাথে যুক্ত নেই।";
 
 /* See http://mzl.la/1ISlXnU */
-"SendTo.NotSignedIn.Message" = "অনুগ্রহ করে Firefox খুলুন, সেটিং এ যান এবং সাইন ইন করুন।";
+"SendTo.NotSignedIn.Message" = "অনুগ্রহ করে Totus খুলুন, সেটিং এ যান এবং সাইন ইন করুন।";
 
 /* See http://mzl.la/1ISlXnU */
-"SendTo.NotSignedIn.Title" = "আপনি আপনার Firefox Account এ সাইন ইন করেননি।";
+"SendTo.NotSignedIn.Title" = "আপনি আপনার Totus Account এ সাইন ইন করেননি।";
 
 /* Navigation bar button to Send the current page to a device */
 "SendTo.SendAction.Text" = "পাঠান";
@@ -1085,7 +1085,7 @@
 "SentTab.NoTabArrivingNotification.body" = "শুরু করতে স্পর্শ করুন";
 
 /* Title of notification received after a spurious message from FxA has been received. */
-"SentTab.NoTabArrivingNotification.title" = "Firefox সিঙ্ক";
+"SentTab.NoTabArrivingNotification.title" = "Totus সিঙ্ক";
 
 /* Label for an action used to view one or more tabs from a notification. */
 "SentTab.ViewAction.title" = "দেখুন";
@@ -1175,7 +1175,7 @@
 "Settings.DataManagement.Title" = "ডাটা ব্যাবস্থাপনা";
 
 /* Body of the alert when prompting the user asking to disconnect. */
-"Settings.Disconnect.Body" = "Firefox আপনার অ্যাকাউন্টের সাথে সিঙ্ক করা বন্ধ করবে, কিন্তু এই ডিভাইসে আপনার ব্রাউজ করা কোন তথ্য মুছে ফেলা হবে না।";
+"Settings.Disconnect.Body" = "Totus আপনার অ্যাকাউন্টের সাথে সিঙ্ক করা বন্ধ করবে, কিন্তু এই ডিভাইসে আপনার ব্রাউজ করা কোন তথ্য মুছে ফেলা হবে না।";
 
 /* Button displayed at the bottom of settings page allowing users to Disconnect from FxA */
 "Settings.Disconnect.Button" = "সিঙ্ক সংযোগ বিচ্ছিন্ন";
@@ -1241,7 +1241,7 @@
 "Settings.FxA.Sync.SectionName" = "সিঙ্ক সেটিংস";
 
 /* Title displayed in header of the FxA settings panel. */
-"Settings.FxA.Title" = "Firefox অ্যাকাউন্ট";
+"Settings.FxA.Title" = "Totus অ্যাকাউন্ট";
 
 /* General settings section title */
 "Settings.General.SectionName" = "সাধারণ";
@@ -1250,7 +1250,7 @@
 "Settings.Home.Current.Description.v101" = "হোমপেজ হিসেবে কী প্রদর্শিত হবে তা বেছে নিন।";
 
 /* In the settings menu, on the Firefox homepage customization section, this is the description below the section, describing what the options in the section are for. */
-"Settings.Home.Option.Description.v101" = "ফায়ারফক্স হোমপেজে কী কী অন্তর্ভুক্ত থাকবে তা বেছে নিন।";
+"Settings.Home.Option.Description.v101" = "Totus হোমপেজে কী কী অন্তর্ভুক্ত থাকবে তা বেছে নিন।";
 
 /* In the settings menu, in the Firefox homepage customization section, this is the title for the option that allows users to toggle the Jump Back In section on homepage on or off */
 "Settings.Home.Option.JumpBackIn" = "পূর্বাবস্থায় ফিরে যান";
@@ -1274,7 +1274,7 @@
 "Settings.Home.Option.StartAtHome.Always" = "হোমপেজ";
 
 /* In the settings menu, in the Start at Home customization options, this is text that appears below the section, describing what the section settings do. */
-"Settings.Home.Option.StartAtHome.Description" = "ফায়ারফক্সে ফিরে এলে আপনি কী দেখতে চান তা বেছে নিন।";
+"Settings.Home.Option.StartAtHome.Description" = "Totus ফিরে এলে আপনি কী দেখতে চান তা বেছে নিন।";
 
 /* In the settings menu, on the Start at Home homepage customization option, this allows users to set this setting to return to the last tab they were on, every time they open up Firefox */
 "Settings.Home.Option.StartAtHome.Never" = "শেষ ট্যাব";
@@ -1289,25 +1289,25 @@
 "Settings.Home.Option.Wallpaper" = "ওয়ালপেপার";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the accessibility string for the amethyst firefox wallpaper. */
-"Settings.Home.Option.Wallpaper.Accessibility.AmethystWallpaper.v99" = "ফায়ারফক্স ওয়ালপেপার, অ্যামেথিস্ট প্যাটার্ন।";
+"Settings.Home.Option.Wallpaper.Accessibility.AmethystWallpaper.v99" = "Totus ওয়ালপেপার, অ্যামেথিস্ট প্যাটার্ন।";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the title accessibility string for the beach hills firefox wallpaper. */
-"Settings.Home.Option.Wallpaper.Accessibility.BeachHillsWallpaper.v100" = "ফায়ারফক্স ওয়ালপেপার, সৈকত ও টিলার প্যাটার্ন।";
+"Settings.Home.Option.Wallpaper.Accessibility.BeachHillsWallpaper.v100" = "Totus ওয়ালপেপার, সৈকত ও টিলার প্যাটার্ন।";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the title accessibility string for the cerulean firefox wallpaper. */
-"Settings.Home.Option.Wallpaper.Accessibility.CeruleanWallpaper.v99" = "ফায়ারফক্স ওয়ালপেপার, আকাশী নীল নকশা।";
+"Settings.Home.Option.Wallpaper.Accessibility.CeruleanWallpaper.v99" = "Totus ওয়ালপেপার, আকাশী নীল নকশা।";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the accessibility string for the default wallpaper. */
 "Settings.Home.Option.Wallpaper.Accessibility.DefaultWallpaper.v99" = "ডিফল্ট স্বচ্ছ ওয়ালপেপার।";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the title accessibility string for the sunrise firefox wallpaper. */
-"Settings.Home.Option.Wallpaper.Accessibility.SunriseWallpaper.v99" = "ফায়ারফক্স ওয়ালপেপার, সূর্যোদয়ের প্যাটার্ন।";
+"Settings.Home.Option.Wallpaper.Accessibility.SunriseWallpaper.v99" = "Totus ওয়ালপেপার, সূর্যোদয়ের প্যাটার্ন।";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the accessibility string of the toggle for turning wallpaper cycling shortcut on or off on the homepage. */
 "Settings.Home.Option.Wallpaper.Accessibility.ToggleButton" = "হোমপেজ ওয়ালপেপার সাইকেল টগল";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the title accessibility string for the twilight hills firefox wallpaper. */
-"Settings.Home.Option.Wallpaper.Accessibility.TwilightHillsWallpaper.v100" = "ফায়ারফক্স ওয়ালপেপার, গোধূলি ও পাহাড়ের প্যাটার্ন।";
+"Settings.Home.Option.Wallpaper.Accessibility.TwilightHillsWallpaper.v100" = "Totus ওয়ালপেপার, গোধূলি ও পাহাড়ের প্যাটার্ন।";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the title of the group of wallpapers that are always available to the user. The %@ will be replaced by the app name and thus doesn't need translation. */
 "Settings.Home.Option.Wallpaper.Classic.Title.v106" = "ক্লাসিক %@";
@@ -1322,7 +1322,7 @@
 "Settings.Home.Option.Wallpaper.LimitedEdition.Title.v106" = "সীমিত সংস্করণ";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the string titling the switch button's function, which allows a user to toggle wallpaper switching from the homepage logo on or off. */
-"Settings.Home.Option.Wallpaper.SwitchTitle.v99" = "ফায়ারফক্স হোমপেজের লোগোতে ট্যাপ করে ওয়ালপেপার পরিবর্তন করুন";
+"Settings.Home.Option.Wallpaper.SwitchTitle.v99" = "Totus হোমপেজের লোগোতে ট্যাপ করে ওয়ালপেপার পরিবর্তন করুন";
 
 /* In the settings menu, on the Firefox wallpaper customization screen, this is the title of that screen, which allows users to change the wallpaper settings for the application. */
 "Settings.Home.Option.Wallpaper.Title" = "ওয়ালপেপার";
@@ -1376,7 +1376,7 @@
 "Settings.NewTab.Option.Custom" = "স্বনির্ধারিত";
 
 /* Option in settings to show Firefox Home when you open a new tab */
-"Settings.NewTab.Option.FirefoxHome" = "Firefox Home";
+"Settings.NewTab.Option.FirefoxHome" = "Totus Home";
 
 /* Option in settings to show your homepage when you open a new tab */
 "Settings.NewTab.Option.HomePage" = "হোমপেজ";
@@ -1397,7 +1397,7 @@
 "Settings.NoImageModeBlockImages.Label.v99" = "ছবি ব্লক করুন";
 
 /* Description displayed under the ”Offer to Open Copied Link” option. See https://bug1223660.bmoattachments.org/attachment.cgi?id=8898349 */
-"Settings.OfferClipboardBar.Status" = "Firefox চালু হওয়ার সময়";
+"Settings.OfferClipboardBar.Status" = "Totus চালু হওয়ার সময়";
 
 /* Title of setting to enable the Go to Copied URL feature. See https://bug1223660.bmoattachments.org/attachment.cgi?id=8898349 */
 "Settings.OfferClipboardBar.Title" = "অনুলিপি করে রাখা লিঙ্ক খোলার প্রস্তাব";
@@ -1433,7 +1433,7 @@
 "Settings.SendUsage.Link" = "আরও জানুন।";
 
 /* A short description that explains why mozilla collects usage data. */
-"Settings.SendUsage.Message" = "Mozilla শুধু এমন কিছু সংগ্রহ করে যা অত্যাবশ্যক প্রয়োজনীয় এবং সকলের জন্যে আরও উন্নত Firefox সংস্করণ তৈরীতে ব্যবহার্য।";
+"Settings.SendUsage.Message" = "Totus শুধু এমন কিছু সংগ্রহ করে যা অত্যাবশ্যক প্রয়োজনীয় এবং সকলের জন্যে আরও উন্নত Totus সংস্করণ তৈরীতে ব্যবহার্য।";
 
 /* The title for the setting to send usage data. */
 "Settings.SendUsage.Title" = "ব্যবহারের উপাত্ত প্রেরণ করুন";
@@ -1454,7 +1454,7 @@
 "Settings.Siri.OpenTabShortcut" = "নতুন ট্যাব খুলুন";
 
 /* The description that describes what siri shortcuts are */
-"Settings.Siri.SectionDescription" = "Siri ব্যবহার করে দ্রুত Firefox চালু করতে Siri শর্টকাট ব্যবহার করুন";
+"Settings.Siri.SectionDescription" = "Siri ব্যবহার করে দ্রুত Totus চালু করতে Siri শর্টকাট ব্যবহার করুন";
 
 /* The option that takes you to the siri shortcuts settings page */
 "Settings.Siri.SectionName" = "Siri শর্টকাটসমূহ";
@@ -1463,7 +1463,7 @@
 "Settings.Studies.Toggle.Link" = "আরও জানুন।";
 
 /* A short description that explains that Mozilla is running studies */
-"Settings.Studies.Toggle.Message" = "কিছু দিন পর Firefox স্টাডিস ইনস্টল করতে এবং চালাতে পারে।";
+"Settings.Studies.Toggle.Message" = "কিছু দিন পর Totus স্টাডিস ইনস্টল করতে এবং চালাতে পারে।";
 
 /* Label used as a toggle item in Settings. When this is off, the user is opting out of all studies. */
 "Settings.Studies.Toggle.Title" = "অধ্যয়ন";
@@ -1583,13 +1583,13 @@
 "ShareExtension.LoadInBackgroundAction.Title" = "ব্যাকগ্রাউন্ডে লোড করুন";
 
 /* Share extension label shown after user has performed 'Load in Background' action. */
-"ShareExtension.LoadInBackgroundActionDone.Title" = "Firefox এ লোড হচ্ছে";
+"ShareExtension.LoadInBackgroundActionDone.Title" = "Totus এ লোড হচ্ছে";
 
 /* Action label on share extension to immediately open page in Firefox. */
-"ShareExtension.OpenInFirefoxAction.Title" = "ফায়ারফক্সে খুলুন";
+"ShareExtension.OpenInFirefoxAction.Title" = "Totus খুলুন";
 
 /* Action label on share extension to search for the selected text in Firefox. */
-"ShareExtension.SeachInFirefoxAction.Title" = "ফায়ারফক্সে সার্চ করুন";
+"ShareExtension.SeachInFirefoxAction.Title" = "Totus সার্চ করুন";
 
 /* Button in share sheet to copy the url of the current tab. */
 "ShareSheet.Copy.Title.v108" = "কপি";
@@ -1730,7 +1730,7 @@
 "UIMenuItem.PasteGo" = "পেস্ট করুন এবং যান";
 
 /* Search in New Tab Text selection menu item */
-"UIMenuItem.SearchWithFirefox" = "Firefox দিয়ে অনুসন্ধান করুন";
+"UIMenuItem.SearchWithFirefox" = "Totus দিয়ে অনুসন্ধান করুন";
 
 /* Accessibility label for unread article in reading list. It's a past participle - functions as an adjective. */
 "unread" = "পড়া হয়নি";
@@ -1775,7 +1775,7 @@
 "Yesterday" = "গতকাল";
 
 /* Error message in the remote tabs panel */
-"You don’t have any tabs open in Firefox on your other devices." = "Firefox-এ আপনার কোনও ট্যাব আপনার অন্যান্য ডিভাইসে খোলা নেই।";
+"You don’t have any tabs open in Firefox on your other devices." = "Totus-এ আপনার কোনও ট্যাব আপনার অন্যান্য ডিভাইসে খোলা নেই।";
 
 /* Your Rights settings section title */
 "Your Rights" = "আপনার অধিকার";

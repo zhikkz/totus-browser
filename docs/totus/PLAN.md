@@ -30,9 +30,9 @@
 - **改名**：`scripts/totus/rebrand_strings.py` 批量处理所有 `.strings`/`.stringsdict`（只改值，不改键）、`Strings.swift` 的英文默认值和 `InfoPlist.strings`；`AppName.shortName` 在 `#if TOTUS` 下返回 “Totus”。只用在已关闭功能里的字符串（Mozilla 账号、Pocket、Relay 等）也一起替换，保证即使漏关某个入口也不显示 Mozilla。做完抽查 zh-CN、zh-TW、en、ja、de、ru，然后用脚本扫一遍整个 `.app` 包，确认没有残留的 “Firefox”/“Mozilla” 可见文字。
 - **图标**：原创的占位 Totus 图标（几何字母 T），覆盖 `AppIcons.xcassets`、`LiquidGlassAppIcons`、wordmark、首页 logo、启动页、关于页。`firefox-ios/Client/Assets/README.md` 写明各图尺寸。删掉其余带狐狸的备选图标。
 - **切断后端**（都放在 `#if TOTUS` 下）：
-  - 不调用 `Viaduct.shared.initialize`，这是 Rust 组件所有网络请求的总闸，加单元测试保证它不会被调用；
-  - Glean 永不初始化，`TelemetryWrapper` 改成空实现，设置里的“发送使用数据”等开关隐藏；
-  - BrowserKit 去掉 sentry-cocoa 依赖，`SentryWrapper` 改成空实现；
+  - Rust 组件的网络总闸 `Viaduct`：在 `TOTUS` 下不初始化，Rust 侧的请求会直接返回错误；同时在源头关掉所有会调用联网接口的地方（远程设置同步、Nimbus 拉取、账号、推送、Suggest 导入），两层都以抓包为准；
+  - Glean 照常初始化，但上传从第一次启动起就关闭，上报地址改成无效地址；设置里的“发送使用数据”等开关隐藏；
+  - Sentry 不配置 DSN、不启动（保留依赖，减少改动）；
   - Nimbus 用 `NimbusDisabled`（只用 FML 里的默认值），首个版本按需要用本地覆盖值打开或关闭个别上游功能；
   - Remote Settings 从不同步，追踪保护列表、密码规则等只用 App 包里的内置数据；
   - 隐藏并关闭：账号与同步、推送、首页故事和赞助内容、Firefox Suggest、Relay、Mozilla VPN、AI 摘要和快速回答、翻译、网页兼容性报告、小调查、在线壁纸、热门搜索；
@@ -106,15 +106,17 @@
 - 注入脚本：用 Node 加 jsdom 写单元测试（`npm run test:totus`），覆盖 toString 伪装、时区一致性、DRM 检测等。
 - 端到端：CI 模拟器里的 XCUITest 冒烟测试，加上 M1 的抓包验证。真机部分附清单由你执行。
 
-## 4. 待你决定的事项
+## 4. 已确认的决定（2026-12-08）
 
-| 编号 | 问题 | 选项 | 我的建议 |
-|---|---|---|---|
-| D1 | 遥测和统计怎么“删除” | A. 让它们失效：不初始化 Glean、Nimbus 不联网、不初始化 Viaduct、删掉 Sentry 依赖、隐藏设置项，上游的打点代码留在原处但永远不上报。B. 物理删除：删掉全部遥测代码和 Glean 生成的代码（几百个文件、上千处调用） | **A**。B 会让以后几乎没法合并上游，而 A 也能用抓包和单元测试证明不会发出任何数据。Glean 的库作为 Rust 组件的依赖仍会被链接进来，但不会初始化 |
-| D2 | 配置文件的历史和书签怎么存（涉及新增数据库文件和 `TabData` 新字段） | A. 默认配置文件沿用原数据库，其他配置文件各自一份 `places.db`；书签默认读写默认库，可选按配置文件隔离。B. 所有配置文件共用一个库，按标记区分（要改 Rust 的数据结构，做不到） | **A**。老数据不用迁移；`TabData.profileID` 是可选字段，旧版本数据可以直接读取 |
-| D3 | 标签托盘怎么显示多个配置文件 | A. 托盘顶部有配置文件切换器，默认只显示当前配置文件的标签，另有“全部”视图，用颜色区分。B. 始终显示全部标签，只用颜色区分 | **A**，符合“打开的标签按配置文件隔离” |
-| D4 | 内置的 Disconnect 追踪拦截列表协议是 CC BY-NC-SA 4.0，不在 MIT、BSD、Apache、LGPL 范围内 | A. 保留，在 THIRD_PARTY_NOTICES 写明协议和“非商业”限制。B. 删除，追踪拦截改为依赖扩展（如 uBlock Origin Lite），或者换一份协议宽松的列表 | 倾向 **B**，严格符合你的协议约束；但这会去掉上游原有的增强型追踪保护，属于删除较大原有功能，所以需要你确认 |
-| D5 | Rust 组件的 XCFramework 构建时从 Mozilla CI 下载，旧产物可能过期 | A. 把当前版本的 zip 镜像到本仓库的 Release，`Package.swift` 改为指向它（校验和不变）。B. 在 CI 里从 application-services 源码自己编译。C. 保持原样 | **A**，简单，可以复现，以后同步上游时再更新镜像 |
-| D6 | 仓库目前是私有的，私有仓库的 macOS 运行器按 10 倍计费分钟数，完整编译一次大约 30 到 60 分钟 | A. 尽快改成公开（标准运行器免费）。B. 先保持私有，CI 只在打标签或手动时运行 | 取决于你；公开前我会先完成 M1 的去品牌化 |
-| D7 | 依赖 Mozilla 服务、需要删除或隐藏的较大上游功能：账号与同步、凭据提供扩展、小组件、通知、Mozilla VPN、Relay、AI 摘要和快速回答、翻译（模型从 Mozilla 下载）、首页故事、在线壁纸、网页兼容性报告 | A. 用编译开关和功能开关隐藏，代码留在原处。B. 删除代码 | **A**，原因同 D1 |
-| D8 | FFmpeg 来源 | A. 自己写脚本编译 LGPL 版的动态 xcframework。B. 用社区维护的分支 | **A**，组件和协议完全可控（到 M7 再定细节） |
+| 编号 | 决定 |
+|---|---|
+| D1 遥测 | “彻底失效”，不删代码。Glean 照常初始化，但从第一次启动起就关闭上传，上报地址改成无效地址；Sentry 不配置 DSN、不启动；Nimbus 只用本地默认值，不拉取远程实验；远程设置等后台拉取全部关闭。所有改动用 `TOTUS` 编译开关包起来。单元测试检查这些开关和地址的取值；每个里程碑都抓包确认，以抓包结果为准 |
+| D2 数据结构 | 同意。默认配置文件就是现有数据（原 `places.db` 和 `WKWebsiteDataStore.default()`），不迁移、不改原表结构；`TabData.profileID` 为空表示默认配置文件；新配置文件的历史库按 UUID 命名放在单独目录，删除配置文件时连同库文件和数据存储一起删；历史和书签同在一个 Places 库（已在结构笔记里确认），书签读写固定走默认配置文件的库；配置文件列表存在独立的小文件里 |
+| D3 标签托盘 | 默认只显示当前配置文件的标签，另有“全部”视图并用颜色区分。新标签属于当前配置文件。无痕标签也属于当前配置文件：用不保存数据的存储，但沿用该配置文件的指纹和代理 |
+| D4 Disconnect 列表 | 保留增强型追踪保护。列表当作随 App 附带的独立数据文件单独存放，照实写明实际随附的协议文本；关掉运行时从 Mozilla 更新列表的逻辑，随 App 发版更新。若为 NC 协议，README 注明商用需替换 |
+| D5 Rust 组件包 | 镜像到本仓库的 Release，`Package.swift` 的 url 改为镜像地址、checksum 不变；用脚本完成“读取 url 和 checksum → 下载 → 校验 → 上传 → 改写 url”，每次合并上游后重跑；THIRD_PARTY_NOTICES 记录 application-services 版本和源码地址 |
+| D6 仓库 | 已公开，Actions 已开启 |
+| D7 依赖 Mozilla 服务的功能 | 用开关隐藏，代码保留；除了隐藏入口，还要在源头关掉后台请求（如首页故事预取、壁纸元数据拉取），以抓包为准 |
+| D8 FFmpeg | M7 再定细节；倾向自己写脚本编译最小化 LGPL 版：从 `--disable-everything` 开始，只开 TS、MP4 的解封装器和封装器、相关解析器和 `aac_adtstoasc` 等比特流过滤器，不带编码器，不加 `--enable-gpl`/`--enable-nonfree`，脚本进仓库、CI 可复现 |
+
+协议约束的补充：不引入 GPL 协议的**代码**依赖；过滤列表这类随附的**数据文件**可以是 GPL 或 CC 协议，但要单独存放并写明协议。

@@ -80,11 +80,17 @@ public final class RustKeychain: KeychainProtocol {
     public static var sharedClientAppContainerKeychain: KeychainProtocol {
         let baseBundleIdentifier = AppInfo.baseBundleIdentifier
 
+#if TOTUS
+        // Sideloading tools re-sign with a team that is unknown at build time, so rely on the default
+        // keychain access group (the first one in the entitlements), which the app and ShareTo share.
+        return RustKeychain(serviceName: baseBundleIdentifier)
+#else
         guard let accessGroupPrefix = Bundle.main.object(forInfoDictionaryKey: "MozDevelopmentTeam") as? String else {
             return RustKeychain(serviceName: baseBundleIdentifier)
         }
         return RustKeychain(serviceName: baseBundleIdentifier,
                             accessGroup: AppInfo.keychainAccessGroupWithPrefix(accessGroupPrefix))
+#endif
     }
 
     public init(serviceName: String,

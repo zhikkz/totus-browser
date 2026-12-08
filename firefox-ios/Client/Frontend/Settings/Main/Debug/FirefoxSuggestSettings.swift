@@ -3,13 +3,14 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Foundation
+import Shared
 import UIKit
 
 /// A hidden setting for accessing the Firefox Suggest debug settings.
 class FirefoxSuggestSettings: HiddenSetting {
     private weak var settingsDelegate: DebugSettingsDelegate?
 
-    override var title: NSAttributedString? { return NSAttributedString(string: "Firefox Suggest") }
+    override var title: NSAttributedString? { return NSAttributedString(string: "\(AppName.shortName.rawValue) Suggest") }
 
     init(settings: SettingsTableViewController, settingsDelegate: DebugSettingsDelegate) {
         self.settingsDelegate = settingsDelegate

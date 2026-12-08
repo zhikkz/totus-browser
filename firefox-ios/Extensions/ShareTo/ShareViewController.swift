@@ -529,10 +529,15 @@ extension ShareViewController {
 
         func firefoxUrl(_ url: String) -> String {
             let encoded = url.addingPercentEncoding(withAllowedCharacters: NSCharacterSet.alphanumerics) ?? ""
+#if TOTUS
+            let scheme = "totus"
+#else
+            let scheme = "firefox"
+#endif
             if isSearch {
-                return "firefox://open-text?text=\(encoded)"
+                return "\(scheme)://open-text?text=\(encoded)"
             }
-            return "firefox://open-url?url=\(encoded)"
+            return "\(scheme)://open-url?url=\(encoded)"
         }
 
         guard let url = URL(string: firefoxUrl(url)) else { return }

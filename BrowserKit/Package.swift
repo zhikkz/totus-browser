@@ -378,3 +378,8 @@ let package = Package(
             dependencies: ["ContentBlockingGenerator"]),
     ]
 )
+
+// Totus: every BrowserKit target is compiled with the TOTUS flag.
+for target in package.targets where target.type != .binary {
+    target.swiftSettings = (target.swiftSettings ?? []) + [.define("TOTUS")]
+}

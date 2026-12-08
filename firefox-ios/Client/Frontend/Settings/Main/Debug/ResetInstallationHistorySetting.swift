@@ -60,7 +60,7 @@ final class ResetInstallationHistorySetting: HiddenSetting {
             }
             installationPrefs.setBool(false, forKey: PrefsKeys.installationProcessedKey)
             showResult(title: flow == .newInstallation ? "New installation ready" : "Reinstall ready",
-                       message: "Fully close and reopen Firefox to run the selected flow. " +
+                       message: "Fully close and reopen \(AppName.shortName.rawValue) to run the selected flow. " +
                            "Your account, onboarding and privacy settings are unchanged.")
         } catch {
             showResult(title: "Could not prepare installation flow", message: error.localizedDescription)

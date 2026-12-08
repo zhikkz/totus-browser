@@ -1,0 +1,39 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// Totus build settings, included last by Fennec.xcconfig (Debug) and Firefox.xcconfig (Release).
+// To sign with your own team, create TotusLocal.xcconfig next to this file (it is git-ignored) and set
+// TOTUS_DEVELOPMENT_TEAM and, if needed, TOTUS_BUNDLE_ID_PREFIX there.
+
+TOTUS_BUNDLE_ID_PREFIX = io.github.zhikkz.totus
+TOTUS_DEVELOPMENT_TEAM =
+TOTUS_SHARETO_ENTITLEMENTS = Client/Totus/Entitlements/TotusShareTo.entitlements
+
+#include? "TotusLocal.xcconfig"
+
+MOZ_BUNDLE_ID = $(TOTUS_BUNDLE_ID_PREFIX)
+MOZ_BUNDLE_DISPLAY_NAME = Totus
+MOZ_PRODUCT_NAME = Totus
+MOZ_PUBLIC_URL_SCHEME = totus
+MOZ_INTERNAL_URL_SCHEME = totus-internal
+MOZ_TODAY_WIDGET_SEARCH_DISPLAY_NAME = Totus
+CODE_SIGN_ENTITLEMENTS = Client/Totus/Entitlements/Totus.entitlements
+
+DEVELOPMENT_TEAM = $(TOTUS_DEVELOPMENT_TEAM)
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+PROVISIONING_PROFILE_SPECIFIER =
+
+IPHONEOS_DEPLOYMENT_TARGET = 18.4
+// Target-level settings append -DMOZ_CHANNEL_$(CHANNEL) to OTHER_SWIFT_FLAGS_common, so TOTUS goes here.
+OTHER_SWIFT_FLAGS_common = -DMOZ_TARGET_CLIENT -DTOTUS
+OTHER_SWIFT_FLAGS = $(OTHER_SWIFT_FLAGS_common) -DMOZ_CHANNEL_$(CHANNEL)
+
+// No crash reporting, remote experiments, hosted AI or remote wallpaper endpoints.
+SENTRY_CLOUD_DSN =
+NIMBUS_URL =
+LITE_LLM_API_KEY =
+LITE_LLM_API_ENDPOINT =
+LITE_LLM_API_MODEL =
+MOZ_WALLPAPER_ASSET_URL =

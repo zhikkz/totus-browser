@@ -8,10 +8,10 @@
 "New Tab" = "Jauna cilne";
 
 /* Privacy - Camera Usage Description */
-"NSCameraUsageDescription" = "Firefox var izmantot jūsu kameru, lai skenētu QR kodus vai uzņemtu fotoattēlus un video.";
+"NSCameraUsageDescription" = "Totus var izmantot jūsu kameru, lai skenētu QR kodus vai uzņemtu fotoattēlus un video.";
 
 /* Privacy - Face ID Usage Description */
-"NSFaceIDUsageDescription" = "Firefox ir nepieciešams Face ID, lai piekļūtu saglabātajām parolēm un maksājumu veidiem.";
+"NSFaceIDUsageDescription" = "Totus ir nepieciešams Face ID, lai piekļūtu saglabātajām parolēm un maksājumu veidiem.";
 
 /* Privacy - Location When In Use Usage Description */
 "NSLocationWhenInUseUsageDescription" = "Lapas, ko apmeklējat var prasīt jūsu atrašanās vietu.";
@@ -23,7 +23,7 @@
 "NSPhotoLibraryAddUsageDescription" = "Tas ļauj saglabāt foto.";
 
 /* Privacy - Speech Recognition Usage Description */
-"NSSpeechRecognitionUsageDescription" = "Tas ļauj Firefox pārvērst jūsu audio tekstā.";
+"NSSpeechRecognitionUsageDescription" = "Tas ļauj Totus pārvērst jūsu audio tekstā.";
 
 /* (No Comment) */
 "Scan QR Code" = "Skanēt QR kodu";
