@@ -30,8 +30,8 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 **CI 和发布**
 
 - 删除上游的 35 个 GitHub 工作流（它们会在本仓库里按计划运行 Mozilla 的任务）；`sync-upstream.sh` 合并上游时自动删除新出现的上游工作流。
-- `totus-ci.yml`：编译模拟器版本；运行 ClientTests；扫描编译出的 App 包，可见文字里出现 Firefox、Mozilla 就失败；在模拟器里从第一次启动开始抓包，空闲 2 分钟后打开 example.com 和 wikipedia.org，出现 Mozilla 或遥测服务的域名就失败；运行脚本测试。
-- 新增 `totus-release.yml`：推送 `v*` 标签时用发布配置编译真机版本，打包成只带 ad-hoc 签名的 IPA，附 SHA-256 发布到 Releases；手动运行时只保存为构建产物。
+- `totus-ci.yml`：编译模拟器版本；运行 ClientTests；扫描编译出的 App 包，可见文字里出现 Firefox、Mozilla 就失败；在模拟器里抓包（先正常首次启动并空闲 2 分钟，再跳过引导页打开 example.com 和 wikipedia.org），出现 Mozilla 或遥测服务的域名、页面没有打开或抓包丢包都算失败；运行脚本测试。
+- 新增 `totus-release.yml`：推送 `v*` 标签时用发布配置编译真机版本，打包成只带 ad-hoc 签名的 IPA，附 SHA-256 发布到 Releases；手动运行时只保存为构建产物。打包后同样扫描品牌文字；发布版不再带 UI 测试用的网页。
 - 新增 `docs/totus/UPSTREAM-PATCHES.md`，列出所有改过的上游文件和合并上游的步骤。上游测试里强行打开已关闭功能的部分用 `#if !TOTUS` 跳过。
 
 ### M0：原版跑通与方案
