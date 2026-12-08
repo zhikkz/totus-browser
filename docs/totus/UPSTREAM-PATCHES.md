@@ -21,7 +21,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
    python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
    ```
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
-4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。在上游也失败的，才能加进 `scripts/totus/ci/known-test-failures.txt`，并写上基线运行的编号；列表里的测试照常运行和列出，只是不让 CI 失败。上游修好后从列表里删掉，CI 会提示哪些已知失败这次没有失败。
+4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。在上游也失败的，才能加进 `scripts/totus/ci/known-test-failures.txt`，并写上基线运行的编号；列表里的测试照常运行和列出，只是不让 CI 失败。上游修好后从列表里删掉，CI 会提示哪些已知失败这次没有失败。只等 1 秒左右的上游测试在运行器忙时偶尔超时（重跑也可能再超时），没有对照运行证明之前不进列表，先重跑 CI；同一个测试反复出现时再跑对照。
 
 ## 1. 脚本生成的改动
 
