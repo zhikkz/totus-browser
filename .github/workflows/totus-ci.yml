@@ -109,7 +109,8 @@ jobs:
           python3 scripts/totus/ci/brand_scan.py "$APP" --exclude test-fixtures
 
       # Records DNS lookups and TLS server names from first launch on. Simulator traffic leaves
-      # through the host's network stack, so the capture sees everything the app sends.
+      # through the host's network stack, so the capture sees everything the app sends. Only frames
+      # this Mac sends are kept: queries and handshakes are outbound, downloads are not.
       - name: Launch in simulator and capture traffic
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -135,21 +136,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/artifacts"
 
           IFACE=$(route -n get default | awk '/interface:/ { print $2 }')
-          echo "Capturing on $IFACE"
-          sudo tcpdump -i "$IFACE" -n -s 0 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
-            'port 53 or tcp port 80 or tcp port 443 or tcp port 8443 or udp port 443' \
+          MAC=$(ifconfig "$IFACE" | awk '/ether / { print $2 }')
+          echo "Capturing frames sent from $IFACE ($MAC)"
+          sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
+            "ether src $MAC and (udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)" \
             > "$RUNNER_TEMP/artifacts/tcpdump.log" 2>&1 &
           sleep 5
 
+          # 1. First launch as a user sees it: onboarding is shown, nothing is tapped.
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl launch "$UDID" "$BUNDLE_ID"
           sleep 45
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch.png"
           xcrun simctl spawn "$UDID" launchctl list | grep -i "$BUNDLE_ID" || (echo "App is not running" && exit 1)
-
           # Idle so that background fetches scheduled after launch get a chance to run.
           sleep 75
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
+          # 2. Browsing. Onboarding holds back links until it is dismissed, so the app is relaunched
+          # with the UI test arguments that mark it as seen.
+          xcrun simctl launch "$UDID" "$BUNDLE_ID" FIREFOX_TEST FIREFOX_SKIP_INTRO FIREFOX_SKIP_WHATS_NEW \
+            FIREFOX_SKIP_TERMS_OF_USE FIREFOX_SKIP_CONTEXTUAL_HINTS
+          sleep 20
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/browsing.png"
           xcrun simctl openurl "$UDID" "$URL_SCHEME://open-url?url=https://example.com/"
           sleep 20
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/example.png"
@@ -162,14 +171,24 @@ jobs:
           sudo pkill -INT -x tcpdump || true
           sleep 3
           cat "$RUNNER_TEMP/artifacts/tcpdump.log"
-          xcrun simctl spawn "$UDID" log show --last 5m --style compact \
+          xcrun simctl spawn "$UDID" log show --last 8m --style compact \
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
+          echo "--- App log lines about the test pages ---"
+          grep -i -E "example\.com|wikipedia" "$RUNNER_TEMP/artifacts/app.log" | tail -20 || true
 
       - name: Check captured traffic
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
+          set +e
+          dropped=$(awk '/packets dropped by kernel/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
           python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" \
             --expect example.com --expect www.wikipedia.org
+          status=$?
+          if [ "${dropped:-unknown}" != 0 ]; then
+            echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
+            status=1
+          fi
+          exit $status
 
       - name: Upload logs and screenshot
         if: always()
