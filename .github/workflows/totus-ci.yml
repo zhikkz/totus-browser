@@ -105,7 +105,8 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           APP=$(find "$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator" -maxdepth 1 -name "*.app" -print -quit)
-          python3 scripts/totus/ci/brand_scan.py "$APP"
+          # Debug builds carry the UI test fixtures (saved web pages); release builds leave them out.
+          python3 scripts/totus/ci/brand_scan.py "$APP" --exclude test-fixtures
 
       # Records DNS lookups and TLS server names from first launch on. Simulator traffic leaves
       # through the host's network stack, so the capture sees everything the app sends.

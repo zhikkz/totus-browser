@@ -74,7 +74,8 @@ URLISH = re.compile(r"(?i)[\w.-]*(?:firefox|mozilla)[\w-]*\.(?:com|org|net|socia
                     r"[\w.-]+\.(?:mozilla|firefox)\.(?:com|org|net)[^\s\"]*|mzl\.la[^\s\"]*")
 
 LITERAL = r'"((?:[^"\\\n]|\\.)*)"'
-STRINGS_LINE = re.compile(r'^(\s*' + LITERAL + r'\s*=\s*")((?:[^"\\\n]|\\.)*)("\s*;)', re.M)
+# Keys may be quoted or bare (NSCameraUsageDescription = "..."); values may span lines.
+STRINGS_LINE = re.compile(r'^(\s*(?:' + LITERAL + r'|[A-Za-z_][\w.-]*)\s*=\s*")((?:[^"\\]|\\.)*)("\s*;)', re.M)
 STRINGSDICT_VALUE = re.compile(r"(<string>)([^<]*)(</string>)")
 SWIFT_VALUE = re.compile(r"(MZLocalizedString\(\s*key:\s*" + LITERAL + r",\s*tableName:\s*(?:" + LITERAL +
                          r"|nil),\s*value:\s*\")((?:[^\"\\\n]|\\.)*)(\")")

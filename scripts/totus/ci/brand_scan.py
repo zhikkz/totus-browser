@@ -7,7 +7,8 @@
 
 Checks, in the app and every extension and resource bundle inside it:
 - every value of .strings and .stringsdict files (InfoPlist.strings included)
-- the user-visible keys of each Info.plist
+- the user-visible keys of the Info.plist of the app and its extensions (a framework's or
+  resource bundle's name is never shown)
 - the text in compiled nibs and storyboards
 - the visible text of HTML pages; in Licenses.html only the headings, because licence texts
   must keep their own wording ("Mozilla Public License", copyright lines)
@@ -15,9 +16,12 @@ Checks, in the app and every extension and resource bundle inside it:
 Brand names inside URLs and domains are allowed, as in rebrand_strings.py. Text compiled into
 code is not checked here; strings shown in the UI come from the localized files.
 
-Usage: brand_scan.py PATH   (an .app, an .ipa or a directory)
+Usage: brand_scan.py PATH [--exclude DIR ...]
+  PATH            an .app, an .ipa or a directory
+  --exclude DIR   skip every folder named DIR, e.g. test-fixtures in debug builds
 """
 
+import argparse
 import html
 import plistlib
 import re
@@ -31,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rebrand_strings import STRINGS_LINE, remaining  # noqa: E402
 
 LICENSES_PAGE = "Licenses.html"
+NON_UI_BUNDLES = (".framework", ".bundle")
 INFO_PLIST_KEYS = {"CFBundleDisplayName", "CFBundleName", "CFBundleSpokenName",
                    "UIApplicationShortcutItemTitle", "UIApplicationShortcutItemSubtitle"}
 INVISIBLE_HTML = re.compile(r"(?is)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->")
@@ -102,7 +107,7 @@ def reader_for(path):
     if name.endswith((".strings", ".stringsdict")):
         return strings_file_values
     if name == "Info.plist":
-        return info_plist_values
+        return None if path.parent.name.endswith(NON_UI_BUNDLES) else info_plist_values
     if name.endswith((".html", ".htm")):
         return lambda data: html_values(data, headings_only=name == LICENSES_PAGE)
     if name.endswith(".nib") or path.parent.name.endswith(".nib"):
@@ -110,12 +115,14 @@ def reader_for(path):
     return None
 
 
-def scan(root):
+def scan(root, excluded=()):
     """Returns (relative path, value) for every user-visible value that names a brand."""
     findings = []
     for path in sorted(root.rglob("*")):
         reader = reader_for(path)
         if reader is None or not path.is_file() or path.is_symlink():
+            continue
+        if set(excluded).intersection(path.relative_to(root).parts[:-1]):
             continue
         for value in reader(path.read_bytes()):
             if remaining(value):
@@ -124,20 +131,20 @@ def scan(root):
 
 
 def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1:
-        print(__doc__, file=sys.stderr)
-        return 2
-    target = Path(argv[0])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("path")
+    parser.add_argument("--exclude", action="append", default=[])
+    args = parser.parse_args(argv)
+    target = Path(args.path)
     with tempfile.TemporaryDirectory() as temporary:
         if target.suffix == ".ipa":
             with zipfile.ZipFile(target) as archive:
                 archive.extractall(temporary)
             target = Path(temporary)
-        findings = scan(target)
+        findings = scan(target, args.exclude)
 
     for path, value in findings:
-        print(f"{path}: {value[:200]}")
+        print(f"{path}: {value[:200]!r}")
     if findings:
         print(f"\nFAIL: {len(findings)} user-visible values name Firefox or Mozilla")
         return 1

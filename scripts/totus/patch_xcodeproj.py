@@ -15,6 +15,8 @@ brought back any of the settings it removes.
 - ShareTo gets the TOTUS compilation flag and the Totus entitlements.
 - The app uses the TotusAppIcon set without alternate icons, and the upstream
   icon catalog and Icon Composer files are left out of the bundle.
+- Release builds (the Firefox configuration) leave out the UI test fixtures, which
+  include saved pages of Mozilla websites.
 """
 
 import re
@@ -44,6 +46,8 @@ DEPLOYMENT_TARGET = "18.4"
 APP_ICON = "TotusAppIcon"
 EXCLUDED_UPSTREAM_ICONS = ["AppIcons.xcassets", "AppIcon.icon", "AppIcon_Beta.icon", "AppIcon_Developer.icon"]
 MOZILLA_TEAM = "43AQ936H96"
+TEST_FIXTURES_PHASE = "D48146712E26CB3300231244"
+RELEASE_GUARD = 'if [ \\"$CONFIGURATION\\" = \\"Firefox\\" ]; then exit 0; fi\\n'
 # (target, parent group id, new group id, name, path relative to the parent group)
 SYNCHRONIZED_GROUPS = [
     ("Client", "F84B21C01A090F8100AAB793", "7075A0000000000000000001", "Totus", "Totus/Sources"),
@@ -213,12 +217,22 @@ def add_synchronized_groups(text):
     return text
 
 
+def skip_test_fixtures_in_release(text):
+    def patch(obj):
+        if RELEASE_GUARD in obj:
+            return obj
+        return obj.replace('shellScript = "', 'shellScript = "' + RELEASE_GUARD, 1)
+
+    return replace_object(text, "PBXShellScriptBuildPhase", TEST_FIXTURES_PHASE, patch)
+
+
 def main():
     original = PBXPROJ.read_text(encoding="utf-8")
     text = unembed_extensions(original)
     text = patch_signing_and_targets(text)
     text = patch_app_icons(text)
     text = add_synchronized_groups(text)
+    text = skip_test_fixtures_in_release(text)
     if text == original:
         print("project.pbxproj already patched")
         return 0

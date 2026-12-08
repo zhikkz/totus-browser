@@ -46,6 +46,14 @@ class BrandScanTests(unittest.TestCase):
 
         self.assertEqual(self.findings(), [("InfoPlist.strings", "Mozilla möchte die Kamera nutzen")])
 
+    def test_text_strings_with_bare_keys_and_multiline_values(self):
+        self.write("en.lproj/InfoPlist.strings",
+                   'NSCameraUsageDescription = "Firefox can use your camera";\n'
+                   '"Widget.Search" = "Search in\nFirefox";\n')
+
+        self.assertEqual(self.findings(), [("InfoPlist.strings", "Firefox can use your camera"),
+                                           ("InfoPlist.strings", "Search in\nFirefox")])
+
     def test_stringsdict_and_transliterations(self):
         self.write("ja.lproj/Tabs.stringsdict", plistlib.dumps(
             {"tabs": {"NSStringLocalizedFormatKey": "%#@tabs@", "tabs": {"other": "%d 個のファイアフォックスのタブ"}}}))
@@ -68,6 +76,23 @@ class BrandScanTests(unittest.TestCase):
 
         self.assertEqual(sorted(value for _, value in self.findings()),
                          ["Firefox uses your camera", "New Firefox Tab"])
+
+    def test_framework_and_bundle_names_are_not_visible(self):
+        self.write("Frameworks/RustMozillaAppServices.framework/Info.plist",
+                   plistlib.dumps({"CFBundleName": "RustMozillaAppServices"}))
+        self.write("Mozilla_Resources.bundle/Info.plist", plistlib.dumps({"CFBundleName": "Mozilla_Resources"}))
+        self.write("PlugIns/ShareTo.appex/Info.plist", plistlib.dumps({"CFBundleDisplayName": "Firefox"}))
+
+        self.assertEqual(self.findings(), [("Info.plist", "Firefox")])
+
+    def test_excluded_folders_are_skipped(self):
+        self.write("test-fixtures/test-mozilla-org.html", "<p>Download Firefox</p>")
+        self.write("en.lproj/Menu.strings", plistlib.dumps({"a": "Firefox"}))
+
+        findings = subject.scan(self.app, ["test-fixtures"])
+
+        self.assertEqual(findings, [("en.lproj/Menu.strings", "Firefox")])
+        self.assertEqual(len(subject.scan(self.app)), 2)
 
     def test_html_ignores_scripts_and_comments(self):
         self.write("Error.html", "<html><!-- Mozilla --><script>window.__firefox__ = {}</script>"
