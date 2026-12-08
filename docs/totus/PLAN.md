@@ -40,7 +40,7 @@
 - **CI**：
   - `totus-ci.yml`：推送到开发分支时在模拟器上编译并运行 Totus 单元测试，然后在模拟器里启动 App 截图；
   - `totus-release.yml`：推送 `v*` 标签时用 `xcodebuild archive CODE_SIGNING_ALLOWED=NO` 打包，生成 `Totus-<版本>.ipa` 和 SHA-256，上传到 Release。
-- **抓包验证**：在 CI 的模拟器里用 mitmproxy 代替 Proxyman 或 Charles。脚本化地完成启动、空闲 2 分钟、打开 example.com 等几个页面，然后断言没有访问 mozilla.org、mozilla.com、mozilla.net、firefox.com、mozaws.net、mozgcp.net、sentry.io、adjust 等域名。日志作为 CI 产物保存。你也可以在 Mac 上用 Proxyman 复核。
+- **抓包验证**：CI 在运行模拟器的 Mac 上用 tcpdump 抓包（模拟器的流量走宿主机的网络，不需要装证书，也能看到不经过 URLSession 的请求），从 DNS 查询和 TLS 握手的 SNI 里取出域名。脚本化地完成启动、空闲 2 分钟、打开 example.com 和 wikipedia.org，然后断言没有访问 mozilla.org、mozilla.com、mozilla.net、firefox.com、mozaws.net、mozgcp.net、sentry.io、adjust 等域名，同时断言打开的页面确实被访问过，证明流程真的跑了。抓包文件作为 CI 产物保存，你也可以在 Mac 上用 Proxyman 复核。（原计划用 mitmproxy，改用 tcpdump 是因为它不依赖代理设置和证书，漏抓的可能更小。）
 
 ### M2 开发者工具
 

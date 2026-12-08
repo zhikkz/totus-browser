@@ -4,6 +4,36 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 ## [未发布]
 
+### M1：改名、去 Mozilla 化、CI 出安装包
+
+**名称和身份**
+
+- App 名称改为 Totus，Bundle ID `io.github.zhikkz.totus`，App Group `group.io.github.zhikkz.totus`，URL scheme `totus://`，最低系统 iOS 18.4。新增 `Totus`（发布）和 `TotusDebug`（调试）两个 scheme。
+- 所有语言的界面文字里的 Firefox、Mozilla（含各语言音译）替换为 Totus，只改值不改键，网址不动（`scripts/totus/rebrand_strings.py`）。
+- 原创的占位图标和 Logo（圆环里一个 T），替换所有带狐狸或 Firefox 字样的图片和引导视频；只保留一个 App 图标，不提供备用图标。替换方法见 `docs/totus/BRANDING.md`。
+- 只打包分享扩展，去掉操作扩展、密码自动填充、通知服务、小组件和贴纸（免费 Apple ID 每周只能注册 10 个 App ID）。签名设置交给 `Totus.xcconfig`，可以用本地的 `TotusLocal.xcconfig` 换成自己的开发者账号。
+
+**遥测和 Mozilla 服务（D1、D7）**
+
+- Glean 照常初始化，但上传从第一次启动起关闭，上报地址是无效的 `https://telemetry.invalid`，ping 交给丢弃数据的上传器。Sentry 没有 DSN，不启动。Nimbus 只用 App 里的默认值，不拉取远程实验。Rust 组件的网络层（Viaduct）不初始化。
+- 关闭并隐藏：账号与同步（含同步标签面板和引导页的同步卡片）、推送、首页故事和赞助内容、Suggest、Relay、VPN、AI 摘要和快速回答、翻译、网页兼容性报告、小调查、在线壁纸、数据泄露提醒、隐私政策和支持链接、App 图标设置。
+- 远程设置不再同步，任何集合都拿不到客户端；追踪保护只用 App 里的 Disconnect 列表。广告拦截的列表只能从远程设置获取，所以广告拦截一并关闭。
+- 引导页不依赖 Nimbus 的定向规则：只显示标为“总是显示”的卡片。
+- 内置搜索引擎：Google、Bing、DuckDuckGo、百度（中国大陆地区默认百度，其余地区默认 Google），不从网络获取引擎列表。
+
+**依赖和协议（D4、D5）**
+
+- Rust 组件包（application-services 164.0.20261206050325）改从本仓库的 Release 下载，checksum 与上游一致。`scripts/totus/mirror_rust_components.py` 负责下载、校验、上传和改写地址，`Package.swift` 变化时由工作流自动上传。
+- 新增 `THIRD_PARTY_NOTICES.md`，列出所有第三方组件的版本、来源和协议。确认随包的 Disconnect 列表协议为 CC BY-NC-SA 4.0（非商业性使用），写进声明、App 内许可页和列表目录下的 `LICENSE.md`，README 注明商用需替换。
+- App 内许可页的标题不再出现 Firefox、Mozilla，新增 Disconnect 列表和密码规则数据的协议。
+
+**CI 和发布**
+
+- 删除上游的 35 个 GitHub 工作流（它们会在本仓库里按计划运行 Mozilla 的任务）；`sync-upstream.sh` 合并上游时自动删除新出现的上游工作流。
+- `totus-ci.yml`：编译模拟器版本；运行 ClientTests；扫描编译出的 App 包，可见文字里出现 Firefox、Mozilla 就失败；在模拟器里从第一次启动开始抓包，空闲 2 分钟后打开 example.com 和 wikipedia.org，出现 Mozilla 或遥测服务的域名就失败；运行脚本测试。
+- 新增 `totus-release.yml`：推送 `v*` 标签时用发布配置编译真机版本，打包成只带 ad-hoc 签名的 IPA，附 SHA-256 发布到 Releases；手动运行时只保存为构建产物。
+- 新增 `docs/totus/UPSTREAM-PATCHES.md`，列出所有改过的上游文件和合并上游的步骤。上游测试里强行打开已关闭功能的部分用 `#if !TOTUS` 跳过。
+
 ### M0：原版跑通与方案
 
 - 以 `mozilla-mobile/firefox-ios` 的 `main`（提交 `0061391675`）为基线导入完整历史，便于以后合并上游。

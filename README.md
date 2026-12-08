@@ -1,54 +1,63 @@
-# Firefox for iOS and Focus iOS
+# Totus
 
-Download [Firefox iOS](https://apps.apple.com/app/firefox-web-browser/id989804926) and [Focus iOS](https://itunes.apple.com/app/id1055677337) on the App Store.
+Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView）渲染。
 
-<table>
-  <tr>
-    <th style="border: none;"><strong>Firefox iOS</strong></th>
-    <td style="border: none;"><img src="https://img.shields.io/badge/Xcode-27.1-blue?logo=Xcode&logoColor=white" alt="Firefox-iOS"></td>
-    <td style="border: none;"><img src="https://img.shields.io/badge/Swift-6.2-red?logo=Swift&logoColor=white" alt="Firefox-iOS"></td>
-    <td style="border: none;"><img src="https://img.shields.io/badge/iOS-15.0+-green?logo=apple&logoColor=white" alt="Firefox-iOS"></td>
-  </tr>
-  <tr>
-    <th style="border: none;"><strong>Focus iOS</strong></th>
-    <td style="border: none;"><img src="https://img.shields.io/badge/Xcode-27.1-blue?logo=Xcode&logoColor=white" alt="Focus-iOS"></td>
-    <td style="border: none;"><img src="https://img.shields.io/badge/Swift-6.2-red?logo=Swift&logoColor=white" alt="Focus-iOS"></td>
-    <td style="border: none;"><img src="https://img.shields.io/badge/iOS-15.0+-green?logo=apple&logoColor=white" alt="Focus-iOS"></td>
-  </tr>
-</table>
+基于 Firefox for iOS 源码修改，与 Mozilla 无关联。Firefox 是 Mozilla 基金会的商标。
 
-## Building the code
+> 项目还在开发中，目前完成到 M1（改名、去掉遥测和 Mozilla 服务、CI 出安装包）。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
 
-This is a monolithic-repository, containing both the Firefox and Focus iOS projects.
+## 功能
 
-As this is an iOS project, it is required to have Xcode on your system, and you should check that `xcode-select -p` points to `/Applications/Xcode.app/Contents/Developer` (or however you've named your `Xcode.app`).
+保留上游的标签页、书签、历史、密码管理和下载。计划新增的功能：
 
-### Automatic Installation (Recommended)
-Steps: [Automated Project Setup with FXIOS](https://github.com/mozilla-mobile/firefox-ios/wiki/Automated-Project-Setup-with-FXIOS)
+| 功能 | 状态 |
+| --- | --- |
+| 开发者工具：页面控制台、网络性能、查看源码、Cookie 和存储查看、Web 检查器开关 | 计划中（M2） |
+| 多配置文件：每个配置文件有独立的网站数据和代理（HTTP CONNECT、SOCKS5） | 计划中（M3） |
+| 指纹参数和自检页，用于隐私和兼容性测试 | 计划中（M4） |
+| 浏览器扩展（WKWebExtension），支持 Chrome 应用商店、Firefox 附加组件站和本地文件 | 计划中（M5） |
+| 视频嗅探和下载：直链、HLS、DASH；受 DRM 保护的内容不支持下载 | 计划中（M6、M7） |
 
-### Manual Installation
+## 隐私
 
-1. Clone the repo locally
-1. For their related build instructions, please follow the respective project readmes:
+- 没有遥测、崩溃上报、统计分析和广告，也没有远程配置和远程实验。
+- App 只访问你打开的网页，以及你选择的搜索引擎（输入时的搜索建议）。不连接开发者或 Mozilla 的任何服务器。
+- 依赖 Mozilla 服务的功能（账号与同步、推送、首页故事、Suggest、VPN、Relay、翻译、AI 摘要等）都已关闭，入口隐藏。
+- CI 每次构建都会在模拟器里抓包，从第一次启动开始记录 App 访问的域名，出现 Mozilla 或遥测服务的域名就判定失败。脚本在 `scripts/totus/ci/network_hosts.py`。
 
-- [Firefox for iOS](./firefox-ios/README.md)
-- [Focus iOS](./focus-ios/README.md)
+## 安装
 
-## Getting involved
+在 [Releases](https://github.com/zhikkz/totus-browser/releases) 下载 `Totus-<版本>.ipa`，用自己的 Apple ID 签名后安装，例如 [AltStore](https://altstore.io) 或 [Sideloadly](https://sideloadly.io)。每个版本附带 SHA-256，下载后可以核对。
 
-We encourage you to participate in those open source projects. We love Pull Requests, Issue Reports, Feature Requests or any kind of positive contribution. Please read the [Mozilla Community Participation Guidelines](https://www.mozilla.org/en-US/about/governance/policies/participation/) and our [Contributing guidelines](https://github.com/mozilla-mobile/firefox-ios/blob/main/CONTRIBUTING.md) first.
+- 系统要求：iOS / iPadOS 18.4 及以上。
+- 安装包没有签名证书，只带一个 ad-hoc 签名，用来告诉签名工具需要哪些权限（App Group）。
+- 免费 Apple ID 签名的 App 7 天后需要重新签名。Totus 只带一个分享扩展，占用的 App ID 较少。
+- 名字为 `rust-components-*` 的 Release 是构建用的依赖镜像，不是 App 安装包。
 
-- You can [file a new issue](https://github.com/mozilla-mobile/firefox-ios/issues/new/choose) or research [existing bugs](https://github.com/mozilla-mobile/firefox-ios/issues)
+## 从源码构建
 
-If more information is required or you have any questions then we suggest reaching out to us via:
+需要 macOS 和 Xcode 27.1。
 
-- Chat on Element channel [#fx-ios](https://chat.mozilla.org/#/room/#fx-ios:mozilla.org) and [#focus-ios](https://chat.mozilla.org/#/room/#focus-ios:mozilla.org) for general discussion, or write DMs to specific teammates for questions.
-- Open a [ticket](https://github.com/mozilla-mobile/firefox-ios/issues/new?template=BLANK_ISSUE) with your question.
+```bash
+./bootstrap.sh firefox
+open firefox-ios/Client.xcodeproj
+```
 
-Want to contribute on the codebase but don't know where to start? Here is a list of [issues that are contributor friendly](https://github.com/mozilla-mobile/firefox-ios/labels/Contributor%20OK), but make sure to read the [Contributing guidelines](https://github.com/mozilla-mobile/firefox-ios/blob/main/CONTRIBUTING.md) first.
+- Scheme：`TotusDebug`（调试）或 `Totus`（发布配置）。
+- 用自己的开发者账号签名：在 `firefox-ios/Client/Configuration/` 下新建 `TotusLocal.xcconfig`（已加入 `.gitignore`），写入 `TOTUS_DEVELOPMENT_TEAM = <你的 Team ID>`；如果 Bundle ID 被占用，再加一行 `TOTUS_BUNDLE_ID_PREFIX = <你自己的前缀>`。
+- 改了 `firefox-ios/Client/Frontend/UserContent/UserScripts` 下的 JavaScript 以后，运行 `npm run build`。
+- 打包无证书的 IPA：见 `.github/workflows/totus-release.yml` 和 `scripts/totus/ci/package_ipa.sh`。推送 `v*` 标签会自动构建并发布到 Releases。
 
-## License
+## 跟进上游
 
-    This Source Code Form is subject to the terms of the Mozilla Public
-    License, v. 2.0. If a copy of the MPL was not distributed with this
-    file, You can obtain one at https://mozilla.org/MPL/2.0/
+`scripts/totus/sync-upstream.sh` 合并 Firefox for iOS 的最新代码。Totus 对上游文件的改动都用 `TOTUS` 编译开关包起来，清单和合并步骤见 [docs/totus/UPSTREAM-PATCHES.md](docs/totus/UPSTREAM-PATCHES.md)。
+
+## 协议
+
+- 代码使用 [Mozilla Public License 2.0](LICENSE)。上游文件保留原有的协议头，Totus 新增的文件同样使用 MPL-2.0。
+- 第三方组件的版本、来源和协议见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- **追踪保护列表不能商用：** 增强型追踪保护使用的 Disconnect 列表采用 CC BY-NC-SA 4.0 协议（非商业性使用）。如果以后商用 Totus，需要先替换这份列表，或者向 Disconnect 取得商业授权。
+
+## English
+
+Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Unsigned IPAs are published on the Releases page. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use.
