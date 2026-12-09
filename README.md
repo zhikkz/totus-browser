@@ -4,7 +4,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 
 基于 Firefox for iOS 源码修改，与 Mozilla 无关联。Firefox 是 Mozilla 基金会的商标。
 
-> 项目还在开发中，目前完成到 M1（改名、去掉遥测和 Mozilla 服务、CI 出安装包）。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
+> 项目还在开发中，目前完成到 M2（开发者工具）。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
 
 ## 功能
 
@@ -12,7 +12,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 
 | 功能 | 状态 |
 | --- | --- |
-| 开发者工具：页面控制台、网络性能、查看源码、Cookie 和存储查看、Web 检查器开关 | 计划中（M2） |
+| 开发者工具：页面内的 Eruda 控制台，原生面板查看响应头、源代码、Cookie（含 HttpOnly）、存储，运行 JavaScript，网页检查器开关。用法和限制见[帮助](docs/help.md#developer-tools) | 已完成（M2） |
 | 多配置文件：每个配置文件有独立的网站数据和代理（HTTP CONNECT、SOCKS5） | 计划中（M3） |
 | 指纹参数和自检页，用于隐私和兼容性测试 | 计划中（M4） |
 | 浏览器扩展（WKWebExtension），支持 Chrome 应用商店、Firefox 附加组件站和本地文件 | 计划中（M5） |
@@ -23,7 +23,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 - 没有遥测、崩溃上报、统计分析和广告，也没有远程配置和远程实验。
 - App 只访问你打开的网页，以及你选择的搜索引擎（输入时的搜索建议）。不连接开发者或 Mozilla 的任何服务器。
 - 依赖 Mozilla 服务的功能（账号与同步、推送、首页故事、Suggest、VPN、Relay、翻译、AI 摘要等）都已关闭，入口隐藏。
-- CI 每次构建都会在模拟器里抓包，从第一次启动开始记录 App 访问的域名，出现 Mozilla 或遥测服务的域名就判定失败。场景包括第一次和第二次启动、浏览网页、进后台再回来、逐个打开设置页、新建无痕标签；每个连接都记下发出它的进程和所在场景，App 和它的网页视图访问了场景页面以外的域名会给出警告。脚本在 `scripts/totus/ci/network_hosts.py` 和 `process_traffic.py`。
+- CI 每次构建都会在模拟器里抓包，从第一次启动开始记录 App 访问的域名，出现 Mozilla 或遥测服务的域名就判定失败。场景包括第一次和第二次启动、浏览网页、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具；每个连接都记下发出它的进程和所在场景，App 和它的网页视图访问了场景页面以外的域名会给出警告。脚本在 `scripts/totus/ci/network_hosts.py` 和 `process_traffic.py`。
 
 ## 安装
 
@@ -62,8 +62,9 @@ open firefox-ios/Client.xcodeproj
 - 第三方组件的版本、来源和协议见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - **追踪保护列表不能商用：** 增强型追踪保护使用的 Disconnect 列表采用 CC BY-NC-SA 4.0 协议（非商业性使用）。如果以后商用 Totus，需要先替换这份列表，或者向 Disconnect 取得商业授权。
 - 广告拦截使用 EasyList 列表（GPL-3.0 或 CC BY-SA 3.0 及更新版本，双协议），作为数据文件和协议文件一起单独存放在 `firefox-ios/Client/Totus/BlockLists/EasyList`。
+- 开发者工具里的 [Eruda](https://github.com/liriliri/eruda)（MIT）随 App 打包，不从网上加载；版本和改动见 THIRD_PARTY_NOTICES.md，更新用 `scripts/totus/update_eruda.py`。
 - 所有拦截列表都随 App 打包，运行时不联网更新。发版前运行 “Totus update block lists” 工作流（`scripts/totus/update_block_lists.py`）下载最新列表并提交。
 
 ## English
 
-Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use. The bundled EasyList ad-block list is GPL-3.0+ or CC BY-SA 3.0+ and is stored with its licence in firefox-ios/Client/Totus/BlockLists/EasyList. Block lists are never downloaded at run time; run the "Totus update block lists" workflow before each release.
+Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Its developer tools combine the bundled Eruda console in the page with a native panel for response headers, source, cookies (HttpOnly included), storage and running JavaScript; see docs/help.md. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use. The bundled EasyList ad-block list is GPL-3.0+ or CC BY-SA 3.0+ and is stored with its licence in firefox-ios/Client/Totus/BlockLists/EasyList. Block lists are never downloaded at run time; run the "Totus update block lists" workflow before each release.

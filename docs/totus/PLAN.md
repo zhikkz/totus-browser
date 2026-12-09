@@ -54,6 +54,11 @@
 - **入口**：主菜单加“开发者工具”；可选悬浮按钮；`⌘⌥I`。设置里有“对所有页面自动注入”和“允许 Mac Safari 调试”两个开关，后者控制 `isInspectable`，默认关（上游默认是开）。
 - **桥接安全**：每个 WebView 生成一个随机令牌，只写进注入脚本的闭包里。页面脚本运行前先保存 `postMessage` 的原始引用。原生端同时校验令牌、来源 frame 和 content world。需要原生能力的逻辑都放在 `.defaultClient` 或自定义 world；只有 Eruda 和控制台劫持在页面环境运行。
 
+- **实际做法（M2 完成后补记）**：
+  - 桥接：没有页面可以调用的消息处理器。只有原生调用页面：`callAsyncJavaScript` 带参数调用 Eruda 的接口，接口挂在每次启动随机命名、不可枚举、不可改写的 window 属性上。原生面板读 DOM、存储和 Cookie 都在 `.defaultClient` world 里进行；只有用户自己输入的 JS 和 Eruda 在页面环境运行。没有页面到原生的通道，也就不需要令牌。
+  - CSP：除了 `adoptedStyleSheets`，还处理了 Shadow DOM 里的样式、字体（data: 字体改用 `FontFace` 加载）和 Eruda 构建里的 `new Function`（`update_eruda.py` 打补丁关掉）。Eruda 模板里的 `style` 属性仍会产生违规报告，写进帮助页的限制。
+  - 原生面板在 iPhone 和 iPad 上都是可拖动高度的表单页，没有做分栏；IndexedDB 用 `getAll`/`getAllKeys` 读前 50 条。设置多一个“显示悬浮按钮”开关。
+
 ### M3 多配置文件和代理（涉及数据结构，开工前要你确认，见 D2、D3）
 
 - **模型**：`BrowsingProfile { id: UUID, name, color, note, fingerprint, proxy, createdAt }`，存成 App Group 里的 `totus/profiles.json`。代理密码存钥匙串，不写进 JSON。“默认配置文件”使用原来的 `WKWebsiteDataStore.default()` 和原来的数据库，所以老数据不用迁移。其他配置文件使用 `WKWebsiteDataStore(forIdentifier: id)`。

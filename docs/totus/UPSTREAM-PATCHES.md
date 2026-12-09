@@ -128,6 +128,23 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版是 Mac Safari 的；没有按域名的例外 |
 | `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 网页视图的 `applicationNameForUserAgent` 设为 Mobile Safari 的结尾 |
 
+### 开发者工具（M2）
+
+新代码在 `firefox-ios/Client/Totus/Sources/DevTools/`，Eruda 和它的加载脚本在 `Client/Totus/Resources/DevTools/`（`scripts/totus/update_eruda.py` 更新）。
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusDevTools`（开发者工具的设置存在这里） |
+| `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，按设置给这个网页视图加上启动 Eruda 的脚本 |
+| `firefox-ios/Client/TabManagement/Tab.swift` | 网页视图只在“允许网页检查器”打开时 `isInspectable`（上游总是打开） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 记录主文档的响应（状态码和响应头）；页面加载完把响应交给 Eruda 的 Totus 面板 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+KeyCommands.swift` | 加上 ⌘⌥I；为此 `let commands` 改为 `var commands`（这一处不在编译开关里，只有注释） |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/Redux/MenuNavigationDestination.swift` | 新的导航目标 `totusDeveloperTools`（不加进 `allCasesForTests`） |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/Redux/MainMenuMiddleware.swift` | 这个目标不记遥测 |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuCoordinator.swift` | 这个目标交给导航处理者（`BrowserCoordinator` 实现 `TotusDevToolsNavigating`） |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 网页上的主菜单在“桌面版网站”后面加“开发者工具” |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 隐私分区后面加“开发者工具”分区 |
+
 ## 3. 删除的上游文件
 
 `scripts/totus/upstream-removed.txt` 列出有意删除的上游文件和原因，只删会误导用户或会在本仓库实际运行的配置：上游的 GitHub 工作流（35 个）、`CODEOWNERS`、问题模板和 PR 模板、指向 Mozilla 的 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`，以及换成 Totus 图片的引导页插图。Totus 自己的模板和安全说明在 `.github/` 下（文件名和上游不同，不会和上游冲突）。不起作用的上游配置（`taskcluster/`、`bitrise.yml`、`.mergify.yml`、`.github/l10n/` 等）保留，减少合并冲突。
@@ -197,4 +214,4 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

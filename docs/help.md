@@ -11,6 +11,7 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [无痕浏览 / Private browsing](#private-browsing-ios)
 - [密码与自动填充 / Passwords and autofill](#manage-saved-passwords-firefox-ios)
 - [下载 / Downloads](#downloads)
+- [开发者工具 / Developer tools](#developer-tools)
 - [“连接不安全”提示 / “Connection not secure”](#what-does-your-connection-is-not-secure-mean)
 
 <a id="tracking-protection-ios"></a>
@@ -65,6 +66,39 @@ When you sign in to a site, Totus offers to save the password and fills it in ne
 在网页上轻点下载链接，或者长按链接选择下载，文件会保存到 Totus 的下载文件夹。在 Totus 的“下载”列表里可以打开、分享和删除文件；在“文件”App 的“我的 iPhone/iPad → Totus”里也能找到它们。无痕标签里下载的文件同样会保留。
 
 Tap a download link, or long-press a link and choose to download it, and the file is saved to the Totus downloads folder. Open, share or delete files from the Downloads list in Totus, or find them in the Files app under On My iPhone/iPad → Totus. Files downloaded in private tabs are kept too.
+
+<a id="developer-tools"></a>
+## 开发者工具 / Developer tools
+
+在网页上打开主菜单，选“开发者工具”，会弹出一个面板，内容都是这个标签页当前网页的：
+
+- **响应**：主文档的地址、状态码、MIME 类型和全部响应头。
+- **页面源代码**：“当前 DOM”是脚本运行后的页面；“原始 HTML”要轻点“加载原始 HTML”，Totus 会用这个标签页的 Cookie 和 User-Agent 再请求一次这个地址，等于再访问一次，打开时会改变数据的页面（例如提交订单后的页面）不要用。
+- **Cookie**：这个网站的 Cookie，包括网页脚本读不到的 HttpOnly Cookie；可以修改、删除和添加。
+- **存储**：localStorage、sessionStorage 和 IndexedDB（每个对象仓库最多显示 50 条）；localStorage 和 sessionStorage 的条目可以修改和删除。
+- **运行 JavaScript**：在网页自己的环境里运行代码，和 Safari 的控制台一样；写表达式会显示它的值，写语句可以用 `return` 和 `await`。代码只运行一次。
+
+面板里的“在页面中显示 Eruda”会在网页里打开 [Eruda](https://github.com/liriliri/eruda)，它有控制台、元素、网络、资源、源代码等面板，另有一个 Totus 面板列出主文档的响应和页面资源的计时。打开过 Eruda 的标签页，之后打开的网页也会自动启动它，直到关闭这个标签页或退出 Totus。连接键盘时，⌘⌥I 显示或隐藏 Eruda。
+
+“设置 → 开发者工具”里有三个开关：
+
+- **在每个网页启动**（默认关）：每个网页开始加载时就启动 Eruda，控制台能记下网页最早的输出。
+- **显示悬浮按钮**（默认开）：在运行 Eruda 的网页上显示它的按钮。
+- **允许网页检查器**（默认关）：允许连接的 Mac 上的 Safari 从“开发”菜单检查 Totus 的网页。
+
+需要知道的限制：
+
+- Eruda 运行在网页里，网页**可以检测到它**（例如看到它添加的元素、被替换的 `console` 方法）。只在需要时打开它。
+- Eruda 随 App 打包，不从网上加载任何东西。它的界面是英文的，设置只在当前页面有效，换页后恢复默认。
+- 有内容安全策略（CSP）的网站上，Eruda 的样式会经过特别处理才能显示；网站如果收集 CSP 违规报告，可能会收到 Eruda 的内联样式产生的报告。
+- 网页拿不到资源的响应内容和部分状态码，所以 Eruda 的网络面板只显示它能看到的请求；Totus 面板里的资源列表来自浏览器的资源计时。主文档的响应头里，设置 Cookie 的头不交给网页里的 Eruda，只在原生面板里显示。
+- 网页不能调用 Totus：只有 Totus 调用网页里的 Eruda，入口是一个每次启动随机命名、不可枚举的属性。原生面板读取 DOM、存储和 Cookie 时在 Totus 自己的脚本环境里进行，网页的脚本改变不了读到的内容。
+
+Open the main menu on a web page and choose Developer Tools to see, for the current page of this tab: the **Response** (address, status, MIME type and all headers of the main document); the **Page Source**, either the current DOM or the original HTML, which Totus requests again with this tab's cookies and user agent (this visits the page again, so do not use it on pages that change data when opened); **Cookies**, including HttpOnly ones the page's scripts cannot read, which you can edit, delete and add; **Storage** (localStorage, sessionStorage, and up to 50 records of each IndexedDB object store); and **Run JavaScript**, which runs code once in the page's own environment like Safari's console: an expression shows its value, and statements can use `return` and `await`.
+
+Show Eruda in Page opens [Eruda](https://github.com/liriliri/eruda) inside the page, with console, elements, network, resources and sources panels, plus a Totus panel listing the main document's response and the timing of the page's resources. Once opened in a tab, Eruda starts on the next pages of that tab too, until the tab is closed or Totus quits. With a keyboard, ⌘⌥I shows or hides it. Settings → Developer Tools has three switches: **Start on Every Page** (off by default) starts Eruda as each page begins to load, so its console records the earliest output; **Show Floating Button** (on) shows Eruda's button on pages where it runs; **Allow Web Inspector** (off) lets Safari on a connected Mac inspect Totus's pages from its Develop menu.
+
+Limitations: Eruda runs inside the page, so **pages can detect it**; open it only when you need it. It is bundled with the app and loads nothing from the network. Its interface is in English and its settings last only for the current page. On sites with a Content Security Policy, Eruda's styles need special handling to show, and a site that collects CSP violation reports may receive reports caused by Eruda's inline styles. Pages cannot read response bodies or some status codes, so Eruda's network panel shows only what it can see, and the Totus panel's resource list comes from the browser's resource timing; cookie-setting headers of the main document are kept from Eruda and shown only in the native panel. Pages cannot call into Totus: only Totus calls Eruda, through a non-enumerable property with a random name for each launch, and the native panel reads the DOM, storage and cookies from Totus's own script environment, which the page's scripts cannot change.
 
 <a id="what-does-your-connection-is-not-secure-mean"></a>
 ## “连接不安全”提示 / “Connection not secure”

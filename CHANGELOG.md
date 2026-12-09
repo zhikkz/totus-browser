@@ -4,6 +4,45 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 ## [未发布]
 
+### M2：开发者工具
+
+**原生面板**
+
+- 网页的主菜单新增“开发者工具”，打开当前标签页的面板：
+  - 响应：主文档的地址、状态码、MIME 类型和全部响应头（在 `decidePolicyFor navigationResponse` 里记录）；
+  - 页面源代码：当前 DOM（不含 Eruda 加进去的元素）和原始 HTML（用这个标签页的 Cookie 和 UA 再请求一次，按响应的字符集解码）；
+  - Cookie：读写 `WKHTTPCookieStore`，包括 HttpOnly，可以修改、删除和添加；
+  - 存储：localStorage、sessionStorage 和 IndexedDB（每个对象仓库前 50 条），Web Storage 可以修改和删除；
+  - 运行 JavaScript：在页面环境里运行，先只做语法检查判断是表达式还是语句，代码只运行一次；语句里可以用 `return` 和 `await`。
+- DOM、存储和 Cookie 在 App 自己的脚本环境（`.defaultClient`）里读取，网页的脚本改不了读到的内容。
+
+**Eruda**
+
+- 随包附带 Eruda 3.4.3（MIT），不从网上加载。面板里的“在页面中显示 Eruda”在网页里打开它；打开过的标签页，之后的网页也会自动启动。
+- Eruda 作为局部模块加载，不写 `window.eruda`，也不留下容器的 id；App 调用它的接口挂在每次启动随机命名、不可枚举、不可改写的属性上。加载时临时换成内存里的 localStorage 和 sessionStorage，Eruda 的设置不写进网站的存储。
+- 新增 Totus 面板：主文档的响应头（设置 Cookie 的头不交给网页）、来自资源计时的子资源列表，并写明拿不到响应内容。
+- 在内容安全策略严格的网站上也能显示：样式改用构造的样式表，Shadow DOM 里的样式同样处理，data: 字体改用 `FontFace` 加载；`update_eruda.py` 关掉 Eruda 构建里会触发 `unsafe-eval` 报告的 `new Function`，并关掉它从 CDN 加载插件的入口。仍会产生的违规报告见帮助页的限制。
+- 连接键盘时 ⌘⌥I 显示或隐藏 Eruda。
+
+**设置**
+
+- 新增“设置 → 开发者工具”：在每个网页启动（默认关）、显示悬浮按钮（默认开）、允许网页检查器（默认关）。上游的网页视图总是可以被 Mac 上的 Safari 检查，Totus 改为只在开关打开时允许。改设置后立即作用于已经打开的标签页。
+- 新增 Totus 功能开关 `TotusFeatureFlags`（存在默认配置文件的 prefs 里，不经过 Nimbus），开发者工具可以整个关掉。
+
+**桥接**
+
+- 没有新增页面可以调用的消息处理器：只有 App 调用页面里的 Eruda，页面无法调用 App。
+
+**测试**
+
+- 新增 `TotusDevToolsTests`：设置和功能开关、响应头记录、脚本拼装、注入条件，以及在真实网页视图里验证 Eruda 在严格 CSP 页面上启动并显示早期日志、不暴露 `window.eruda`、不改网站存储；面板读写存储、Cookie（含 HttpOnly）、DOM 源代码不含 Eruda、表达式和语句只运行一次。
+- 抓包场景新增“使用开发者工具”：逐个打开面板的每一页、加载原始 HTML、运行代码、打开 Eruda，确认 Eruda 不访问页面以外的地址。
+- `scripts/totus/tests/test_update_eruda.py` 检查打包的 Eruda 文件和 THIRD_PARTY_NOTICES 里记录的哈希、版本一致。
+
+**文档**
+
+- 帮助页新增“开发者工具”一节，写明用法和限制（网页可以检测到 Eruda、CSP 违规报告、原始 HTML 会再请求一次等）。
+
 ### M1 汇报后的调整
 
 **帮助链接**
