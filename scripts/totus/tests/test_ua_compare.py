@@ -24,6 +24,7 @@ TAIL = "AppleWebKit/605.1.15 (KHTML, like Gecko)"
 IPHONE = f"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) {TAIL} Version/27.1 Mobile/15E148 Safari/604.1"
 IPAD = f"Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) {TAIL} Version/27.1 Mobile/15E148 Safari/604.1"
 DESKTOP = f"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) {TAIL} Version/27.1 Safari/605.1.15"
+FIRST_IPAD_SAFARI_LOAD = DESKTOP.replace("Safari/605.1.15", "Mobile/15E148 Safari/604.1")
 
 
 def visit(user_agent, platform):
@@ -32,9 +33,9 @@ def visit(user_agent, platform):
 
 def matching_results():
     return {
-        "iphone-safari": [visit(IPHONE, "iPhone")],
+        "iphone-safari": [visit(IPHONE, "iPhone"), visit(IPHONE, "iPhone")],
         "iphone-totus": [visit(IPHONE, "iPhone"), visit(DESKTOP, "MacIntel")],
-        "ipad-safari": [visit(DESKTOP, "MacIntel")],
+        "ipad-safari": [visit(FIRST_IPAD_SAFARI_LOAD, "MacIntel"), visit(DESKTOP, "MacIntel")],
         "ipad-totus": [visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad")],
     }
 
@@ -77,14 +78,27 @@ class CompareTests(unittest.TestCase):
         results["ipad-totus"].append(visit(DESKTOP, "MacIntel"))
         self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's iPad form"])
 
+    def test_only_safaris_last_visit_counts(self):
+        results = matching_results()
+        results["ipad-safari"].reverse()
+        self.assertEqual(self.failures(results), [
+            "iPad: Totus = Safari (desktop site)",
+            "iPhone desktop site: Totus = Safari's desktop site",
+        ])
+
     def test_missing_visit_fails(self):
         results = matching_results()
         results["ipad-totus"] = results["ipad-totus"][:1]
         self.assertEqual(self.failures(results), ["ipad-totus visited"])
 
+    def test_one_safari_visit_is_not_enough(self):
+        results = matching_results()
+        results["ipad-safari"] = results["ipad-safari"][1:]
+        self.assertEqual(self.failures(results), ["ipad-safari visited"])
+
     def test_visit_without_script_report_is_incomplete(self):
         results = matching_results()
-        results["iphone-safari"] = [{"header": IPHONE}]
+        results["iphone-safari"][0] = {"header": IPHONE}
         self.assertEqual(self.failures(results), ["iphone-safari visited"])
 
     def test_mac_safari_with_another_version_only_compares_the_rest(self):

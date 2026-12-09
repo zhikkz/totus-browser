@@ -5,9 +5,9 @@
 import Common
 import XCTest
 
-/// Opens the page of CI's User-Agent echo server in Safari and in Totus, then switches Totus to the other site mode
-/// (desktop on iPhone, mobile on iPad) once the page has stopped reloading. The server records every visit;
-/// `ua_compare.py` checks them afterwards.
+/// Opens the page of CI's User-Agent echo server in Safari twice (a freshly erased iPad's Safari can send another
+/// string on its first load) and in Totus, then switches Totus to the other site mode (desktop on iPhone, mobile on
+/// iPad) once the page has stopped reloading. The server records every visit; `ua_compare.py` checks them afterwards.
 /// CI passes the server in `TOTUS_UA_SERVER`, the device kind (`iphone` or `ipad`) in `TOTUS_UA_DEVICE` and the
 /// app's URL scheme in `TOTUS_URL_SCHEME`; without them the test is skipped.
 @MainActor
@@ -27,6 +27,9 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         let safariLabel = "\(device)-safari"
         XCUIDevice.shared.system.open(try page(safariLabel))
         try waitForVisits(safariLabel, count: 1)
+        let safariLoads = try settledVisits(safariLabel)
+        XCUIDevice.shared.system.open(try page(safariLabel))
+        try waitForVisits(safariLabel, count: safariLoads + 1)
 
         let totusLabel = "\(device)-totus"
         let app = XCUIApplication()

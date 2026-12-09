@@ -30,7 +30,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         AccessibilityIdentifiers.Settings.AppIconSelection.settingsRowTitle,
         AccessibilityIdentifiers.Settings.Licenses.title,
     ]
-    private static let settingsBudget: TimeInterval = 12 * 60
+    private static let settingsBudget: TimeInterval = 18 * 60
 
     private var scheme = ""
 

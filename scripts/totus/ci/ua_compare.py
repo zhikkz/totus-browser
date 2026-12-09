@@ -8,12 +8,14 @@
 Usage: ua_compare.py RESULTS.json [--summary FILE]
 
 Expected visits, each with the request header and what the page's script saw:
-  iphone-safari  Safari on the iPhone simulator
+  iphone-safari  Safari on the iPhone simulator, opened at least twice
   iphone-totus   Totus on the iPhone simulator: the default (mobile) site first, the desktop site last
-  ipad-safari    Safari on the iPad simulator (desktop site by default)
+  ipad-safari    Safari on the iPad simulator (desktop site by default), opened at least twice
   ipad-totus     Totus on the iPad simulator: the default (desktop) site first, the mobile site last
-The visits in between are reloads (the app reloads tabs once its content blockers are ready).
   mac-safari     Safari on the Mac running the simulators (optional)
+Totus's visits in between are reloads (the app reloads tabs once its content blockers are ready). Only Safari's last
+visit counts: on a freshly erased iPad, Safari's first load can send `Version/... Mobile/15E148 Safari/604.1` after
+the Macintosh platform, and the loads after it `Version/... Safari/605.1.15`.
 
 Checks:
   - every visit's header matches navigator.userAgent, and no Totus visit mentions Firefox;
@@ -47,7 +49,7 @@ def compare(results):
 
     visits = {label: complete_visits(results, label)
               for label in ("iphone-safari", "iphone-totus", "ipad-safari", "ipad-totus", "mac-safari")}
-    for label, needed in (("iphone-safari", 1), ("iphone-totus", 2), ("ipad-safari", 1), ("ipad-totus", 2)):
+    for label, needed in (("iphone-safari", 2), ("iphone-totus", 2), ("ipad-safari", 2), ("ipad-totus", 2)):
         check(f"{label} visited", len(visits[label]) >= needed,
               f"{len(visits[label])} complete visit(s), {needed} needed")
 
