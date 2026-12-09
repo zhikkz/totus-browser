@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import process_traffic as subject  # noqa: E402
-from test_network_hosts import client_hello, dns_response, pcap  # noqa: E402
+from test_network_hosts import client_hello, dns_query, dns_response, pcap  # noqa: E402
 
 APP_PATH = ("/Users/runner/Library/Developer/CoreSimulator/Devices/D1/data/Containers/Bundle/Application/A1/"
             "Client.app/Client")
@@ -82,6 +82,23 @@ def capture(fastly_name="www.wikipedia.org"):
         udp_frame(RESOLVER, LOCAL, 53, 53002, dns_response(fastly_name, "dyna.wikimedia.org", [FASTLY])),
         tcp_frame(LOCAL, EXAMPLE, 50001, 443, client_hello("example.com")),
         tcp_frame(LOCAL6, SERVER6, 50003, 443, client_hello("mesu.apple.com"), version=6),
+    ])
+
+
+def timed_pcap(records):
+    data = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
+    for seconds, frame in records:
+        data += struct.pack("<IIII", seconds, 0, len(frame), len(frame)) + frame
+    return data
+
+
+def capture_with_unrecorded_flows():
+    return timed_pcap([
+        (1000, udp_frame(RESOLVER, LOCAL, 53, 53001, dns_response("example.com", "edge.example.net", [EXAMPLE]))),
+        (1001, tcp_frame(LOCAL, EXAMPLE, 50001, 443, client_hello("example.com"))),
+        (1001, tcp_frame(LOCAL, EXAMPLE, 50001, 443, b"")),
+        (1150, udp_frame(LOCAL, RESOLVER, 53009, 53, dns_query("WWW.Wikipedia.org"))),
+        (1250, tcp_frame(LOCAL, FASTLY, 50009, 443, client_hello("www.wikipedia.org"))),
     ])
 
 
@@ -155,6 +172,35 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(report["trustd (500)"].kind, subject.HOST)
 
 
+    def test_flows_pktap_never_saw_are_unrecorded(self):
+        total, unrecorded = subject.unrecorded_flows(capture_with_unrecorded_flows(), PKTAP)
+
+        self.assertEqual(total, 3)
+        self.assertEqual([(flow.destination, flow.destination_port, flow.question, flow.first_seen)
+                          for flow in unrecorded],
+                         [("10.0.0.1", 53, "www.wikipedia.org", 1150.0), ("151.101.1.1", 443, "", 1250.0)])
+
+    def test_report_lists_unrecorded_flows_without_a_process(self):
+        data = capture_with_unrecorded_flows()
+        names, server_names = subject.capture_names(data)
+        _, unrecorded = subject.unrecorded_flows(data, PKTAP)
+        report = subject.build_report(unrecorded, subject.read_processes(PROCESSES), subject.read_phases(PHASES),
+                                      names, server_names, "/Client.app/Client", "/CoreSimulator/")
+
+        entry = report[subject.NOT_IN_PKTAP]
+        self.assertEqual(entry.kind, subject.UNKNOWN)
+        self.assertEqual(entry.hosts, {("www.wikipedia.org", "dns"): {"idle"},
+                                       ("www.wikipedia.org", "tcp/443"): {"second launch"}})
+
+    def test_pktap_lines_without_a_process_still_count_as_seen(self):
+        line = "1206.0 (en0, svc BE, out) IP 10.0.0.2.50007 > 10.0.0.9.443: Flags [S], seq 1, length 0\n"
+        total, unrecorded = subject.unrecorded_flows(
+            pcap([tcp_frame(LOCAL, bytes([10, 0, 0, 9]), 50007, 443, b"")]), PKTAP + line)
+
+        self.assertEqual((total, unrecorded), (1, []))
+        self.assertNotIn("10.0.0.9", [flow.destination for flow in subject.read_pktap(PKTAP + line)])
+
+
 class MainTests(unittest.TestCase):
     def run_main(self, pktap, data, *extra):
         with tempfile.TemporaryDirectory() as directory:
@@ -179,6 +225,8 @@ class MainTests(unittest.TestCase):
 
         self.assertEqual(status, 0)
         self.assertNotIn("::warning", output)
+        self.assertIn("PKTAP recorded 2 of the 2 connections and DNS queries in the main capture.", output)
+        self.assertIn("PKTAP recorded 2 of the 2", summary)
         self.assertIn("| Client (100) | app | `www.wikipedia.org` | tcp/443 | idle |", summary)
         self.assertLess(summary.index("Client (100)"), summary.index("nsurlsessiond (300)"))
 
@@ -197,6 +245,16 @@ class MainTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("::error title=Blocked host::incoming.telemetry.mozilla.org", output)
         self.assertIn("`incoming.telemetry.mozilla.org` :x:", summary)
+
+    def test_flows_missing_from_pktap_warn_and_are_listed(self):
+        status, output, summary = self.run_main(PKTAP, capture_with_unrecorded_flows(), "--allow", "example.com",
+                                                "--allow", "wikipedia.org")
+
+        self.assertEqual(status, 0)
+        self.assertIn("PKTAP recorded 1 of the 3 connections and DNS queries in the main capture.", output)
+        self.assertIn("::warning title=Traffic by process::PKTAP has no packet of 2 of the 3 connections", output)
+        self.assertIn(f"| {subject.NOT_IN_PKTAP} | unknown | `www.wikipedia.org` | tcp/443 | second launch |",
+                      summary)
 
     def test_missing_process_information_warns(self):
         status, output, summary = self.run_main("1000.0 IP 10.0.0.2.5 > 10.0.0.1.53: 1+ A? x. (1)\n", b"")

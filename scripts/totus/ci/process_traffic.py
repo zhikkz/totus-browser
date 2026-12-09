@@ -43,6 +43,7 @@ EPROC = re.compile(r"(?:^|[,\s])eproc ([^:,()]*):(\d+)")
 DNS_QUESTION = re.compile(r"\b[A-Za-z0-9]+\? (\S+)")
 APP, WEBKIT, SIMULATOR, HOST, UNKNOWN = "app", "app web view", "simulator", "runner", "unknown"
 APP_KINDS = (APP, WEBKIT)
+NOT_IN_PKTAP = "(not in the PKTAP capture)"
 
 
 @dataclass
@@ -71,24 +72,31 @@ def split_endpoint(endpoint):
     return address, int(port) if port.isdigit() else None
 
 
-def read_pktap(text):
-    """Outgoing flows, one per (source, source port, destination, destination port, protocol)."""
-    flows = {}
+def pktap_lines(text):
+    """Yields (line match, flow key) for every outgoing packet to a service port, with or without a process."""
     for line in text.splitlines():
         match = LINE.match(line.strip())
         if not match:
             continue
-        sender, effective = PROC.search(match["meta"]), EPROC.search(match["meta"])
-        process = effective or sender
         source, source_port = split_endpoint(match["src"])
         destination, destination_port = split_endpoint(match["dst"])
-        if not process or destination_port not in SERVICE_PORTS:
+        if destination_port not in SERVICE_PORTS:
+            continue
+        protocol = "tcp" if "Flags [" in (match["rest"] or "") else "udp"
+        yield match, (normalize_address(source), source_port, normalize_address(destination), destination_port,
+                      protocol)
+
+
+def read_pktap(text):
+    """Outgoing flows, one per (source, source port, destination, destination port, protocol)."""
+    flows = {}
+    for match, key in pktap_lines(text):
+        sender, effective = PROC.search(match["meta"]), EPROC.search(match["meta"])
+        process = effective or sender
+        source, source_port, destination, destination_port, protocol = key
+        if not process or key in flows:
             continue
         rest = match["rest"] or ""
-        protocol = "tcp" if "Flags [" in rest else "udp"
-        key = (source, source_port, destination, destination_port, protocol)
-        if key in flows:
-            continue
         name = process.group(1).strip() or "?"
         via = sender.group(1).strip() if sender and effective and sender.group(2) != effective.group(2) else ""
         question = DNS_QUESTION.search(rest) if destination_port == 53 else None
@@ -169,6 +177,28 @@ def capture_names(data):
     return names, server_names
 
 
+def unrecorded_flows(data, pktap_text):
+    """`(outgoing flows in the main capture, those of them PKTAP has no packet of)`. The PKTAP capture can drop
+    packets while the main one keeps them all; flows it never saw are listed under NOT_IN_PKTAP."""
+    seen = {key for _, key in pktap_lines(pktap_text)}
+    flows = {}
+    for time, link_type, frame in network_hosts.pcap_records(data):
+        network = network_hosts.network_layer(link_type, frame)
+        transport = network and network_hosts.transport_layer(*network)
+        if not transport:
+            continue
+        protocol, source, destination, source_port, destination_port, payload = transport
+        if destination_port not in SERVICE_PORTS or (protocol == "udp" and source_port == 53):
+            continue
+        key = (str(ipaddress.ip_address(source)), source_port, str(ipaddress.ip_address(destination)),
+               destination_port, protocol)
+        if key not in flows:
+            questions = network_hosts.dns_query_names(payload) if destination_port == 53 else []
+            flows[key] = Flow(NOT_IN_PKTAP, "", "", key[0], source_port, key[2], destination_port, protocol, time,
+                              network_hosts.normalize(questions[0]) if questions else "")
+    return len(flows), [flow for key, flow in flows.items() if key not in seen]
+
+
 def host_of(flow, names, server_names):
     key = (normalize_address(flow.source), flow.source_port, normalize_address(flow.destination),
            flow.destination_port)
@@ -193,7 +223,8 @@ def allowed(host, domains):
 def build_report(flows, paths, phases, names, server_names, app_path, simulator):
     report = {}
     for flow in flows:
-        label = f"{flow.process} ({flow.pid})" + (f" via {flow.via}" if flow.via else "")
+        label = f"{flow.process} ({flow.pid})" if flow.pid else flow.process
+        label += f" via {flow.via}" if flow.via else ""
         entry = report.setdefault(label, ProcessReport(kind_of(flow, paths, app_path, simulator)))
         service = "dns" if flow.destination_port == 53 else f"{flow.protocol}/{flow.destination_port}"
         if service == "dns":
@@ -204,8 +235,9 @@ def build_report(flows, paths, phases, names, server_names, app_path, simulator)
     return report
 
 
-def markdown_report(report, blocked, unexpected):
-    text = "### Traffic by process\n\n| Process | Kind | Host | Service | Scenarios |\n| --- | --- | --- | --- | --- |\n"
+def markdown_report(report, blocked, unexpected, coverage=""):
+    text = "### Traffic by process\n\n" + (coverage + "\n\n" if coverage else "")
+    text += "| Process | Kind | Host | Service | Scenarios |\n| --- | --- | --- | --- | --- |\n"
     order = {APP: 0, WEBKIT: 1, UNKNOWN: 2, SIMULATOR: 3, HOST: 4}
     for label, entry in sorted(report.items(), key=lambda item: (order[item[1].kind], item[0])):
         for (host, service), phases in sorted(entry.hosts.items()):
@@ -229,17 +261,28 @@ def main(argv=None):
     def read(path):
         return path.read_text(encoding="utf-8", errors="replace") if path and path.exists() else ""
 
-    flows = read_pktap(read(args.pktap))
+    pktap_text = read(args.pktap)
+    flows = read_pktap(pktap_text)
     if not flows:
         print("::warning title=Traffic by process::The capture has no process information (PKTAP); "
               "only network_hosts.py checked this run")
         return 0
     try:
-        names, server_names = capture_names(args.capture.read_bytes())
+        data = args.capture.read_bytes()
+        names, server_names = capture_names(data)
+        total, unrecorded = unrecorded_flows(data, pktap_text)
     except (OSError, ValueError) as error:
         print(f"::warning title=Traffic by process::Cannot read {args.capture}: {error}; hosts are addresses")
-        names, server_names = {}, {}
-    report = build_report(flows, read_processes(read(args.processes)), read_phases(read(args.phases)),
+        names, server_names, total, unrecorded = {}, {}, 0, []
+    coverage = ""
+    if total:
+        coverage = (f"PKTAP recorded {total - len(unrecorded)} of the {total} connections and DNS queries in the "
+                    "main capture.")
+        print(coverage)
+        if unrecorded:
+            print(f"::warning title=Traffic by process::PKTAP has no packet of {len(unrecorded)} of the {total} "
+                  f"connections and DNS queries in the main capture; they are listed as {NOT_IN_PKTAP}")
+    report = build_report(flows + unrecorded, read_processes(read(args.processes)), read_phases(read(args.phases)),
                           names, server_names, args.app_path, args.simulator)
     domains = [network_hosts.normalize(domain) for domain in args.allow]
 
@@ -263,7 +306,7 @@ def main(argv=None):
         print(f"::error title=Blocked host::{host}")
     if args.markdown:
         with args.markdown.open("a", encoding="utf-8") as handle:
-            handle.write(markdown_report(report, blocked, unexpected))
+            handle.write(markdown_report(report, blocked, unexpected, coverage))
     return 1 if blocked else 0
 
 

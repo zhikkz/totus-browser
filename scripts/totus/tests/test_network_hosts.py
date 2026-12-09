@@ -142,6 +142,16 @@ class NetworkHostsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(subject.read_pcap(b"\x0a\x0d\x0d\x0a" + bytes(40)))
 
+    def test_records_carry_micro_or_nanosecond_times(self):
+        frame = ethernet(udp(53, dns_query("example.com")))
+        micro = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
+        nano = struct.pack("<IHHiIII", 0xA1B23C4D, 2, 4, 0, 0, 65535, 1)
+        record = struct.pack("<IIII", 1000, 500, len(frame), len(frame)) + frame
+
+        self.assertEqual([(time, link) for time, link, _ in subject.pcap_records(micro + record)], [(1000.0005, 1)])
+        self.assertEqual([(time, link) for time, link, _ in subject.pcap_records(nano + record)], [(1000.0000005, 1)])
+        self.assertEqual(list(subject.read_pcap(micro + record)), [(1, frame)])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -168,6 +168,7 @@ jobs:
       # DNS answers are kept too: they name the server behind each address.
       # A second capture through PKTAP records the process that sent each packet; simulator apps and
       # daemons are processes on the Mac, so process_traffic.py can tell the app from everything else.
+      # It can drop packets the main capture keeps; process_traffic.py lists those connections apart.
       # phases.txt marks when each scenario started.
       - name: Launch in simulator and capture traffic
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
@@ -192,7 +193,7 @@ jobs:
           sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
             "($SOURCES and $SERVICES) or udp src port 53" \
             > "$RUNNER_TEMP/artifacts/tcpdump.log" 2>&1 &
-          sudo tcpdump -i "pktap,$IFACE" -n -tt -kNP -l "$SOURCES and $SERVICES" \
+          sudo tcpdump -i "pktap,$IFACE" -n -tt -kNP -l -B 65536 "$SOURCES and $SERVICES" \
             > "$RUNNER_TEMP/artifacts/pktap.txt" 2> "$RUNNER_TEMP/artifacts/pktap.log" &
           (while true; do ps -axww -o pid=,comm=; sleep 2; done) > "$RUNNER_TEMP/artifacts/processes.txt" &
           PS_LOOP=$!

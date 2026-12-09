@@ -69,6 +69,12 @@ def is_blocked(host):
 
 def read_pcap(data):
     """Yields (link type, packet bytes) for a classic pcap file."""
+    for _, link_type, frame in pcap_records(data):
+        yield link_type, frame
+
+
+def pcap_records(data):
+    """Yields (seconds since the epoch, link type, packet bytes) for a classic pcap file."""
     if len(data) < 24:
         raise ValueError("not a pcap file")
     magic = data[:4]
@@ -78,12 +84,13 @@ def read_pcap(data):
         endian = ">"
     else:
         raise ValueError("unsupported capture format (expected pcap, not pcapng)")
+    fraction = 1e9 if magic in (b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d") else 1e6
     link_type = struct.unpack(endian + "I", data[20:24])[0] & 0x0FFFFFFF
     offset = 24
     while offset + 16 <= len(data):
-        captured = struct.unpack(endian + "I", data[offset + 8:offset + 12])[0]
+        seconds, part, captured = struct.unpack(endian + "III", data[offset:offset + 12])
         offset += 16
-        yield link_type, data[offset:offset + captured]
+        yield seconds + part / fraction, link_type, data[offset:offset + captured]
         offset += captured
 
 
