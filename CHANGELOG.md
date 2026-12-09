@@ -20,6 +20,11 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 和 Safari 一致，去掉 FxiOS。网页视图只补上 Safari 的结尾（`Version/… Mobile/15E148 Safari/604.1`），设备和系统部分交给 WebKit 生成：iOS 26 起 WebKit 自己冻结系统版本，和同一台设备上的 Safari 一样。请求桌面版网站时用 Mac Safari 的字符串（WebKit 没有公开接口设置桌面版的结尾），并像 Safari 一样切到桌面内容模式（`navigator.platform` 为 `MacIntel`）。网页视图以外的请求（搜索建议、图片下载等）用 WebKit 在本机生成后缓存的同一个字符串。去掉上游按域名的 UA 例外表。
 - CI 新增对比：本地服务器记录 UA，在 iPhone 和 iPad 模拟器上分别用 Safari 和 Totus 打开同一个页面，Totus 再切换一次桌面版/移动版，最后用 Mac 上的 Safari 打开；逐项比较请求头、`navigator.userAgent` 和 `navigator.platform`。
 
+**仓库文件**
+
+- 删除上游的 `CODEOWNERS`、问题模板、PR 模板，以及把贡献、行为准则和安全问题指向 Mozilla 的 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`。换成 Totus 自己的问题模板（问题报告、功能建议，开头注明“Totus 与 Mozilla 无关，请勿向 Mozilla 报告 Totus 的问题”）、PR 模板和安全说明。l10n 配置和 `taskcluster/` 等不起作用的目录保留。
+- 有意删除的上游文件列在 `scripts/totus/upstream-removed.txt`。`sync-upstream.sh` 合并上游时，自动删除上游改动过或加回来的这些文件（`upstream_removed.py`），其余冲突照常留给人工处理。
+
 **其他**
 
 - 不再探测 Focus、Klar 是否安装，Info.plist 的 `LSApplicationQueriesSchemes` 删掉对应条目。Info.plist 的版本号和这项改动都由 `patch_plists.py` 生成，合并上游后重跑即可。

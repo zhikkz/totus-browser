@@ -1,0 +1,33 @@
+# Upstream files Totus deleted on purpose. When an upstream merge changes one of them (a modify/delete conflict)
+# or adds it back, scripts/totus/sync-upstream.sh deletes it again (through upstream_removed.py).
+# One path or glob per line ("*" also matches "/"); a line starting with "!" keeps matching paths.
+
+# GitHub workflows would run Mozilla's jobs in this repository: releases, string imports, Bitrise, AI review.
+.github/workflows/*
+!.github/workflows/totus-*
+
+# Review routing to Mozilla's teams.
+.github/CODEOWNERS
+
+# Pages that send contributors, conduct reports and security reports to Mozilla. Totus's security policy is
+# .github/SECURITY.md.
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+SECURITY.md
+
+# Upstream issue and pull request templates. Totus's own are .github/ISSUE_TEMPLATE/*.yml and
+# .github/PULL_REQUEST_TEMPLATE.md.
+.github/ISSUE_TEMPLATE/---bug-report.md
+.github/ISSUE_TEMPLATE/---crash-report.md
+.github/ISSUE_TEMPLATE/---feature.md
+.github/ISSUE_TEMPLATE/---intermittent-ui-issue.md
+.github/ISSUE_TEMPLATE/new-issue.md
+ISSUE_TEMPLATE.md
+PULL_REQUEST_TEMPLATE
+
+# Branded onboarding illustrations; scripts/totus/brand_assets.py puts Totus images of other names in these image sets.
+BrowserKit/Sources/OnboardingKit/Media.xcassets/onboardingSyncWithIconsBrandRefresh.imageset/onboardingSyncWithIconsBrandRefresh.pdf
+BrowserKit/Sources/OnboardingKit/Media.xcassets/onboardingSyncWithIconsJapan.imageset/onboardingSyncWithIconsJapan.pdf
+BrowserKit/Sources/OnboardingKit/Media.xcassets/onboardingToolbarIconBottomJapanSelected.imageset/onboardingToolbarIconBottomJapan-selected.pdf
+BrowserKit/Sources/OnboardingKit/Media.xcassets/onboardingTrackersBrandRefresh.imageset/onboardingTrackersBrandRefresh.pdf
+BrowserKit/Sources/OnboardingKit/Media.xcassets/onboardingTrackersJapan.imageset/onboardingTrackersJapan.pdf

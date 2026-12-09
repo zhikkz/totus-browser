@@ -8,6 +8,8 @@
 # Usage: scripts/totus/sync-upstream.sh [upstream-ref]
 #   upstream-ref defaults to "main".
 #
+# Files Totus deleted on purpose (scripts/totus/upstream-removed.txt) stay deleted: conflicts on them are resolved
+# automatically, and files upstream adds back are removed again.
 # After the merge, check every file listed in docs/totus/UPSTREAM-PATCHES.md.
 
 set -euo pipefail
@@ -29,19 +31,22 @@ fi
 
 git fetch upstream "$REF"
 echo "Merging upstream/$REF ($(git rev-parse --short "upstream/$REF")) into $(git branch --show-current)"
-git merge --no-ff --no-edit "upstream/$REF" || {
-    echo "Merge has conflicts. Resolve them, then run 'git commit'." >&2
-    echo "Upstream workflows (.github/workflows/*.yml other than totus-*) stay deleted: 'git rm' them." >&2
-    exit 1
-}
+if ! git merge --no-ff --no-edit "upstream/$REF"; then
+    # Upstream changed files Totus deleted on purpose (scripts/totus/upstream-removed.txt): delete them again.
+    if python3 scripts/totus/upstream_removed.py resolve; then
+        git commit -q --no-edit
+        echo "Merged; the only conflicts were files Totus removed."
+    else
+        echo "Resolve the conflicts listed above, then run 'git commit' and this script's clean-up:" >&2
+        echo "  python3 scripts/totus/upstream_removed.py clean" >&2
+        exit 1
+    fi
+fi
 
-# Totus runs only its own workflows; upstream ones would run Mozilla's jobs in this repository.
-upstream_workflows=$(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml' | grep -v '^.github/workflows/totus-' || true)
-if [ -n "$upstream_workflows" ]; then
-    echo "$upstream_workflows" | xargs git rm -q
-    git commit -q -m "Remove upstream workflows added by the upstream merge"
-    echo "Removed upstream workflows:"
-    echo "$upstream_workflows"
+# Upstream may add a removed file back, or a new workflow (which would run Mozilla's jobs in this repository).
+python3 scripts/totus/upstream_removed.py clean
+if [ -n "$(git diff --cached --name-only)" ]; then
+    git commit -q -m "Remove upstream files that Totus does not keep"
 fi
 
 echo "Next: run scripts/totus/mirror_rust_components.py all if MozillaRustComponents/Package.swift changed."

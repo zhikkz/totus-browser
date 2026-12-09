@@ -48,9 +48,13 @@ open firefox-ios/Client.xcodeproj
 - 改了 `firefox-ios/Client/Frontend/UserContent/UserScripts` 下的 JavaScript 以后，运行 `npm run build`。
 - 打包无证书的 IPA：见 `.github/workflows/totus-release.yml` 和 `scripts/totus/ci/package_ipa.sh`。推送 `v*` 标签会自动构建并发布到 Releases。
 
+## 反馈问题
+
+用本仓库的 [Issues](https://github.com/zhikkz/totus-browser/issues/new/choose) 报告问题或提建议。**Totus 与 Mozilla 无关，请勿向 Mozilla 报告 Totus 的问题。** 安全问题不要公开提交，见 [安全说明](.github/SECURITY.md)。功能说明见 [帮助](docs/help.md)。
+
 ## 跟进上游
 
-`scripts/totus/sync-upstream.sh` 合并 Firefox for iOS 的最新代码。Totus 对上游文件的改动都用 `TOTUS` 编译开关包起来，清单和合并步骤见 [docs/totus/UPSTREAM-PATCHES.md](docs/totus/UPSTREAM-PATCHES.md)。
+`scripts/totus/sync-upstream.sh` 合并 Firefox for iOS 的最新代码。Totus 对上游文件的改动都用 `TOTUS` 编译开关包起来，清单和合并步骤见 [docs/totus/UPSTREAM-PATCHES.md](docs/totus/UPSTREAM-PATCHES.md)。有意删除的上游文件（上游的工作流、CODEOWNERS、问题模板等）列在 `scripts/totus/upstream-removed.txt`，合并时脚本会自动处理它们的冲突。
 
 ## 协议
 
@@ -60,4 +64,4 @@ open firefox-ios/Client.xcodeproj
 
 ## English
 
-Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Unsigned IPAs are published on the Releases page. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use.
+Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use.

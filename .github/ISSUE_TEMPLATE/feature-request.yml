@@ -1,0 +1,32 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: 功能建议 / Feature request
+description: 建议 Totus 新增或改进的功能 / Suggest something Totus should add or do better
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Totus 与 Mozilla 无关，请勿向 Mozilla 报告 Totus 的问题。**
+        **Totus is not affiliated with Mozilla. Please do not report Totus issues to Mozilla.**
+
+        Totus 不会加入遥测、广告、远程配置，也不会绕过 DRM。 / Totus will not add telemetry, ads or remote configuration, and will not bypass DRM.
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题 / The problem
+      description: 现在哪里不方便？ / What is hard to do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的做法 / Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 其他办法 / Alternatives

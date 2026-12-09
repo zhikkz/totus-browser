@@ -1,0 +1,12 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+blank_issues_enabled: false
+contact_links:
+  - name: 帮助文档 / Help
+    url: https://github.com/zhikkz/totus-browser/blob/HEAD/docs/help.md
+    about: 常见功能的说明 / How Totus's features work
+  - name: 安全问题 / Security issues
+    url: https://github.com/zhikkz/totus-browser/blob/HEAD/.github/SECURITY.md
+    about: 不要公开提交安全问题 / Do not report security issues in public

@@ -32,7 +32,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `scripts/totus/rebrand_strings.py` | 所有 `.strings`、`.stringsdict`，`firefox-ios/Shared/Strings.swift` | 把可见文字里的 Firefox、Mozilla（含各语言音译）换成 Totus，只改值不改键（键带不带引号、值是否跨行都处理）；网址里的品牌名不动 |
 | `scripts/totus/brand_assets.py` | 带狐狸或 Firefox 字样的图片、引导视频 | 换成占位的 Totus 图形，文件名和尺寸不变，见 `docs/totus/BRANDING.md` |
 | `scripts/totus/mirror_rust_components.py` | `MozillaRustComponents/Package.swift` | Rust 组件包的下载地址改成本仓库 Release 的镜像，checksum 不变 |
-| `scripts/totus/sync-upstream.sh` | `.github/workflows/` | 删除上游的工作流，只保留 `totus-*.yml` |
+| `scripts/totus/sync-upstream.sh`、`scripts/totus/upstream_removed.py` | `scripts/totus/upstream-removed.txt` 列出的文件 | 合并时上游改了这些文件（修改/删除冲突）就再次删除，上游加回来的也删掉；上游的工作流只保留 `totus-*.yml` |
 
 ## 2. 带 `TOTUS` 编译开关的改动
 
@@ -101,7 +101,11 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版是 Mac Safari 的；没有按域名的例外 |
 | `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 网页视图的 `applicationNameForUserAgent` 设为 Mobile Safari 的结尾 |
 
-## 3. 不带编译开关的改动
+## 3. 删除的上游文件
+
+`scripts/totus/upstream-removed.txt` 列出有意删除的上游文件和原因，只删会误导用户或会在本仓库实际运行的配置：上游的 GitHub 工作流（35 个）、`CODEOWNERS`、问题模板和 PR 模板、指向 Mozilla 的 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`，以及换成 Totus 图片的引导页插图。Totus 自己的模板和安全说明在 `.github/` 下（文件名和上游不同，不会和上游冲突）。不起作用的上游配置（`taskcluster/`、`bitrise.yml`、`.mergify.yml`、`.github/l10n/` 等）保留，减少合并冲突。
+
+## 4. 不带编译开关的改动
 
 这些文件没法用编译开关，或改动只是文字：
 
@@ -114,7 +118,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `firefox-ios/Extensions/ActionExtension/Info.plist` | 显示名改为 Open in Totus（这个扩展目前不打包） |
 | `firefox-ios/Client/Frontend/Settings/FirefoxSuggestSettingsViewController.swift` 和 `Client/Frontend/Settings/Main/Debug/` 下的 `FeatureFlagsDebugViewController.swift`、`FirefoxSuggestSettings.swift`、`ResetInstallationHistorySetting.swift`、`ResetSearchEnginePrefsSetting.swift` | 写死的英文文字改用 `AppName.shortName` |
 
-## 4. 上游测试
+## 5. 上游测试
 
 上游测试会强行打开 `TotusPolicy` 关掉的功能，或者写死了 Firefox 的名称、URL scheme 和 Bundle ID。处理原则：只是写死了名称或 scheme 的，改成读取 App 自己的值，上游构建下结果不变，所以不加编译开关；验证已关闭功能的，用 `#if !TOTUS` 跳过并注明原因；只有个别断言受影响的，用 `#if TOTUS` 给出 Totus 下的期望值。
 

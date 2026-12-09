@@ -1,0 +1,64 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: 问题报告 / Bug report
+description: Totus 出错、崩溃或和预期不一样 / Something in Totus is broken, crashes or behaves unexpectedly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Totus 与 Mozilla 无关，请勿向 Mozilla 报告 Totus 的问题。**
+        **Totus is not affiliated with Mozilla. Please do not report Totus issues to Mozilla.**
+
+        请不要在这里贴账号、密码、Cookie 或其他个人信息。安全问题请看[安全说明](https://github.com/zhikkz/totus-browser/blob/HEAD/.github/SECURITY.md)，不要公开提交。
+        Do not post accounts, passwords, cookies or other personal data here. For security issues see the [security policy](https://github.com/zhikkz/totus-browser/blob/HEAD/.github/SECURITY.md) instead of filing a public issue.
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望的结果 / Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际的结果 / Actual behavior
+      description: 崩溃的话请附上崩溃日志（设置 → 隐私与安全性 → 分析与改进 → 分析数据）。 / For a crash, attach the crash log (Settings → Privacy & Security → Analytics & Improvements → Analytics Data).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Totus 版本 / Totus version
+      description: 设置 → 关于，例如 “Totus 0.1.0 (42) · 上游版本 163.0” / Settings → About, e.g. "Totus 0.1.0 (42) · upstream 163.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备和系统 / Device and system
+      placeholder: iPhone 16, iOS 26.1
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 截图或其他信息 / Screenshots or other notes
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认 / Confirmation
+      options:
+        - label: 我搜索过已有的问题，没有重复。 / I searched the existing issues and this is not a duplicate.
+          required: true
