@@ -149,7 +149,12 @@ class ContentBlocker: Notifiable {
     var proxyLeakGuardRule: WKContentRuleList?
     var setupCompleted = false
     let logger: Logger
+#if TOTUS
+    // TOTUS: the ad-block list ships in the app instead of coming from Remote Settings.
+    var adBlockerListFetcher: AdBlockerListFetcherProtocol = TotusBundledAdBlockerListFetcher()
+#else
     var adBlockerListFetcher: AdBlockerListFetcherProtocol = ASAdBlockerListFetcher()
+#endif
 
     static let shared = ContentBlocker()
 
@@ -175,6 +180,10 @@ class ContentBlocker: Notifiable {
                 self?.compileListsNotInStore {
                     self?.setupCompleted = true
                     NotificationCenter.default.post(name: .contentBlockerTabSetupRequired, object: nil)
+#if TOTUS
+                    // TOTUS: nothing syncs the ad-block list, so compile the bundled copy now.
+                    self?.totusSetupDidComplete()
+#endif
                 }
             }
         }

@@ -14,10 +14,13 @@ Copyright 2010-2026 Disconnect, Inc. Licensed under the
 The licence does not cover any Disconnect logos or marks. Commercial use needs a separate licence
 from Disconnect, or a replacement list.
 
-Totus does not update these files at runtime; they change with app releases.
+Totus does not update these files at runtime. Before releases, `scripts/totus/update_block_lists.py`
+downloads the current versions from Remote Settings.
 
-## ad-block.json (not shipped in the app)
+## ad-block.json (upstream's copy, not shipped in the app)
 
 [EasyList](https://easylist.to/), dual licensed under the GNU General Public License version 3 or
 later and Creative Commons Attribution-ShareAlike 3.0 Unported or later. See
 `firefox-ios/Client/Assets/About/LicenseFiles/EasyList.txt`.
+
+Totus ships its own copy, kept with its licence in `firefox-ios/Client/Totus/BlockLists/EasyList`.

@@ -36,8 +36,6 @@ enum TotusPolicy {
     /// Features that need Mozilla servers, contact third parties on their own, or show Mozilla marketing.
     /// Their flags read as off, whatever Nimbus defaults or the debug menu say.
     static let disabledFeatures: Set<FeatureFlagID> = [
-        .adBlocker,
-        .adBlockerBadge,
         .adsClient,
         .checkForReinstalls,
         .firefoxJpGuideDefaultSite,

@@ -27,12 +27,14 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 
 | 脚本 | 改动的文件 | 改动内容 |
 | --- | --- | --- |
-| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources`、`Client/Totus/Resources`、`ClientTests/Totus` 和 `XCUITests/Totus` 加成同步文件夹；发布配置（Firefox）不再把 UI 测试用的网页（`test-fixtures`，含 Mozilla 网站的存档）复制进 App |
+| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources`、`Client/Totus/Resources`、`Client/Totus/BlockLists`、`ClientTests/Totus` 和 `XCUITests/Totus` 加成同步文件夹；发布配置（Firefox）不再把 UI 测试用的网页（`test-fixtures`，含 Mozilla 网站的存档）复制进 App |
 | `scripts/totus/patch_plists.py` | `firefox-ios/Client/Info.plist`、`firefox-ios/Extensions/ShareTo/Info.plist` | 删除广告归因（SKAdNetwork、归因端点）、远程推送后台模式、对 Focus/Klar 的查询和 Mozilla 字样；版本号改用 `TOTUS_VERSION`、构建号 `TOTUS_BUILD_NUMBER`，App 的 Info.plist 另存上游版本 `TotusUpstreamVersion` |
 | `scripts/totus/rebrand_strings.py` | 所有 `.strings`、`.stringsdict`，`firefox-ios/Shared/Strings.swift` | 把可见文字里的 Firefox、Mozilla（含各语言音译）换成 Totus，只改值不改键（键带不带引号、值是否跨行都处理）；网址里的品牌名不动 |
 | `scripts/totus/brand_assets.py` | 带狐狸或 Firefox 字样的图片、引导视频 | 换成占位的 Totus 图形，文件名和尺寸不变，见 `docs/totus/BRANDING.md` |
 | `scripts/totus/mirror_rust_components.py` | `MozillaRustComponents/Package.swift` | Rust 组件包的下载地址改成本仓库 Release 的镜像，checksum 不变 |
 | `scripts/totus/sync-upstream.sh`、`scripts/totus/upstream_removed.py` | `scripts/totus/upstream-removed.txt` 列出的文件 | 合并时上游改了这些文件（修改/删除冲突）就再次删除，上游加回来的也删掉；上游的工作流只保留 `totus-*.yml` |
+| `scripts/totus/sync-upstream.sh`、`scripts/totus/upstream_removed.py` | `scripts/totus/upstream-regenerated.txt` 列出的文件（Disconnect 列表） | 合并冲突时取上游的版本，发版前再用 `update_block_lists.py` 重新下载 |
+| `scripts/totus/update_block_lists.py` | `attachments/tracking-protection-lists-ios/disconnect-block-*.json` | 从远程设置下载最新的列表，校验 SHA-256 后覆盖；EasyList 列表写到 Totus 自己的 `Client/Totus/BlockLists/EasyList`，不碰上游的 `ad-block.json` |
 
 ## 2. 带 `TOTUS` 编译开关的改动
 
@@ -70,6 +72,15 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift` | 用 `TotusSearchEngineProvider` 的内置引擎（Google、Bing、DuckDuckGo、百度） |
 | `firefox-ios/Storage/RustKeychain.swift` | 使用默认钥匙串访问组，不依赖 Mozilla 的开发者团队 ID |
 
+### 广告拦截（D4）
+
+广告拦截的列表在上游只能从远程设置获取。Totus 把 EasyList 列表随 App 打包（`Client/Totus/BlockLists/EasyList`，协议文件放在旁边），读取和启动时编译的代码在 `Client/Totus/Sources/TotusBundledAdBlockerList.swift` 和 `ContentBlocker+TotusAdBlocker.swift`。`TotusPolicy.disabledFeatures` 不再包含 `adBlocker`、`adBlockerBadge`。
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/ContentBlocker/ContentBlocker.swift` | 广告拦截列表改由 `TotusBundledAdBlockerListFetcher` 从 App 包里读取；启动清理完规则库后调用 `totusSetupDidComplete()`，广告拦截打开时编译这一版的列表 |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 启动时把“广告拦截是否打开”（功能开关和用户设置）交给 `ContentBlocker` |
+
 ### 界面入口
 
 | 文件 | 改动 |
@@ -94,7 +105,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/SupportUtils.swift` | 整个文件放进 `#if !TOTUS`，由 `TotusSupportUtils.swift` 取代：所有链接指向 `docs/help.md` |
-| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 升级判断和记录的版本用 `AppInfo.upstreamVersion`；启动时读取 WebKit 生成的 UA（`TotusUserAgentLearner`），再更新搜索建议用的 UA |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 升级判断和记录的版本用 `AppInfo.upstreamVersion`；启动时读取 WebKit 生成的 UA（`TotusUserAgentLearner`），再更新搜索建议用的 UA（广告拦截的改动见上一节） |
 | `firefox-ios/Client/Experiments/RecordedNimbusContext.swift` | Nimbus 上下文的 `appVersion` 用上游版本 |
 | `firefox-ios/Client/Application/RemoteSettings/Application Services/ASSearchEngineSelector.swift` | 搜索引擎配置的版本用上游版本 |
 | `firefox-ios/Client/Frontend/Settings/Main/About/VersionSetting.swift` | 关于页显示 Totus 的版本、构建号和上游版本 |
@@ -115,6 +126,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `firefox-ios/Client/Assets/About/Licenses.html`、`license_plist_config.yml` | 标题“Firefox for iOS”改为 Totus，“Mozilla Rust Components”改为 application-services；新增 Disconnect 列表和密码规则数据的协议 |
 | `firefox-ios/Client/Assets/About/LicenseFiles/Disconnect.txt`、`password-manager-resources.txt` | 新增，供 LicensePlist 重新生成许可页 |
 | `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/LICENSE.md` | 新增，写明这个目录里列表文件的协议 |
+| `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/disconnect-block-*.json` | 发版前由 `update_block_lists.py` 更新为远程设置上的最新版本（合并冲突取上游版本，见第 1 节） |
 | `firefox-ios/Extensions/ActionExtension/Info.plist` | 显示名改为 Open in Totus（这个扩展目前不打包） |
 | `firefox-ios/Client/Frontend/Settings/FirefoxSuggestSettingsViewController.swift` 和 `Client/Frontend/Settings/Main/Debug/` 下的 `FeatureFlagsDebugViewController.swift`、`FirefoxSuggestSettings.swift`、`ResetInstallationHistorySetting.swift`、`ResetSearchEnginePrefsSetting.swift` | 写死的英文文字改用 `AppName.shortName` |
 

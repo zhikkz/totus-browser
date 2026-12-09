@@ -5,9 +5,13 @@
 
 """Keeps the upstream files listed in upstream-removed.txt deleted across upstream merges.
 
+Files listed in upstream-regenerated.txt are data that Totus downloads again with a script (the block lists).
+A merge conflict on one takes upstream's side; run the script again afterwards.
+
 Usage:
-  upstream_removed.py resolve   during a conflicted merge: `git rm` the unmerged paths the list matches (upstream
-                                changed a file Totus deleted), then print the conflicts left; exit 1 if any are left
+  upstream_removed.py resolve   during a conflicted merge: `git rm` the unmerged paths upstream-removed.txt matches
+                                (upstream changed a file Totus deleted), take upstream's side of those
+                                upstream-regenerated.txt matches, then print the conflicts left; exit 1 if any are left
   upstream_removed.py clean     after a merge: `git rm` the tracked files the list matches (upstream added them back)
   upstream_removed.py check     exit 1 and print them if any tracked file matches the list
 """
@@ -19,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LIST = Path(__file__).resolve().parent / "upstream-removed.txt"
+REGENERATED = Path(__file__).resolve().parent / "upstream-regenerated.txt"
 
 
 def load_patterns(text):
@@ -62,6 +67,16 @@ def remove(paths_to_remove):
         git("rm", "-q", "--", *paths_to_remove[start:start + 100])
 
 
+def take_upstream(path):
+    """Resolves a conflict with upstream's side, which can also be a deletion."""
+    stages = {line.split()[2] for line in git("ls-files", "-u", "--", path).splitlines()}
+    if "3" in stages:
+        git("checkout", "--theirs", "--", path)
+        git("add", "--", path)
+    else:
+        git("rm", "-q", "--", path)
+
+
 def main(argv):
     if len(argv) != 2 or argv[1] not in ("resolve", "clean", "check"):
         print(__doc__, file=sys.stderr)
@@ -70,13 +85,20 @@ def main(argv):
     command = argv[1]
 
     if command == "resolve":
+        regenerated_patterns = load_patterns(REGENERATED.read_text(encoding="utf-8"))
         conflicts = unmerged_paths()
         removed = [path for path in conflicts if matches(path, patterns)]
         if removed:
             remove(removed)
             print("Deleted again (upstream changed files Totus removed):")
             print("\n".join(f"  {path}" for path in removed))
-        left = [path for path in conflicts if path not in removed]
+        regenerated = [path for path in conflicts if path not in removed and matches(path, regenerated_patterns)]
+        for path in regenerated:
+            take_upstream(path)
+        if regenerated:
+            print("Took upstream's version (run scripts/totus/update_block_lists.py again before the next release):")
+            print("\n".join(f"  {path}" for path in regenerated))
+        left = [path for path in conflicts if path not in removed and path not in regenerated]
         if left:
             print("Conflicts left to resolve by hand:")
             print("\n".join(f"  {path}" for path in left))

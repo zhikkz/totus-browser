@@ -61,7 +61,9 @@ open firefox-ios/Client.xcodeproj
 - 代码使用 [Mozilla Public License 2.0](LICENSE)。上游文件保留原有的协议头，Totus 新增的文件同样使用 MPL-2.0。
 - 第三方组件的版本、来源和协议见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - **追踪保护列表不能商用：** 增强型追踪保护使用的 Disconnect 列表采用 CC BY-NC-SA 4.0 协议（非商业性使用）。如果以后商用 Totus，需要先替换这份列表，或者向 Disconnect 取得商业授权。
+- 广告拦截使用 EasyList 列表（GPL-3.0 或 CC BY-SA 3.0 及更新版本，双协议），作为数据文件和协议文件一起单独存放在 `firefox-ios/Client/Totus/BlockLists/EasyList`。
+- 所有拦截列表都随 App 打包，运行时不联网更新。发版前运行 “Totus update block lists” 工作流（`scripts/totus/update_block_lists.py`）下载最新列表并提交。
 
 ## English
 
-Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use.
+Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use. The bundled EasyList ad-block list is GPL-3.0+ or CC BY-SA 3.0+ and is stored with its licence in firefox-ios/Client/Totus/BlockLists/EasyList. Block lists are never downloaded at run time; run the "Totus update block lists" workflow before each release.

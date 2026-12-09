@@ -9,7 +9,8 @@
 #   upstream-ref defaults to "main".
 #
 # Files Totus deleted on purpose (scripts/totus/upstream-removed.txt) stay deleted: conflicts on them are resolved
-# automatically, and files upstream adds back are removed again.
+# automatically, and files upstream adds back are removed again. Conflicts on data Totus downloads again with a
+# script (scripts/totus/upstream-regenerated.txt, the block lists) take upstream's version.
 # After the merge, check every file listed in docs/totus/UPSTREAM-PATCHES.md.
 
 set -euo pipefail
@@ -33,9 +34,10 @@ git fetch upstream "$REF"
 echo "Merging upstream/$REF ($(git rev-parse --short "upstream/$REF")) into $(git branch --show-current)"
 if ! git merge --no-ff --no-edit "upstream/$REF"; then
     # Upstream changed files Totus deleted on purpose (scripts/totus/upstream-removed.txt): delete them again.
+    # Conflicting block lists (scripts/totus/upstream-regenerated.txt) take upstream's version.
     if python3 scripts/totus/upstream_removed.py resolve; then
         git commit -q --no-edit
-        echo "Merged; the only conflicts were files Totus removed."
+        echo "Merged; the only conflicts were files Totus removes or downloads again."
     else
         echo "Resolve the conflicts listed above, then run 'git commit' and this script's clean-up:" >&2
         echo "  python3 scripts/totus/upstream_removed.py clean" >&2
@@ -50,3 +52,4 @@ if [ -n "$(git diff --cached --name-only)" ]; then
 fi
 
 echo "Next: run scripts/totus/mirror_rust_components.py all if MozillaRustComponents/Package.swift changed."
+echo "Before the next release: run the \"Totus update block lists\" workflow (scripts/totus/update_block_lists.py)."

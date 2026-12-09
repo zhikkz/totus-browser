@@ -86,7 +86,7 @@ webpack、Babel 等 `devDependencies` 仅构建。
 | 来源 | [Disconnect](https://github.com/disconnectme/disconnect-tracking-protection) 的追踪器列表，由 Mozilla 转换为 WebKit 内容拦截规则（[mozilla-services/shavar-prod-lists](https://github.com/mozilla-services/shavar-prod-lists)），随上游代码分发 |
 | 协议 | **CC BY-NC-SA 4.0**（署名—非商业性使用—相同方式共享 4.0 国际）。版权：Copyright 2010-2026 Disconnect, Inc. |
 | 依据 | 文件本身没有附带协议文本。Disconnect 的仓库 README 和 LICENSE 写明列表使用 CC BY-NC-SA 4.0，商业使用需另行向 Disconnect 申请授权；Mozilla 的 shavar-prod-lists 仓库 LICENSE 同样把 Disconnect 列表文件定为 CC BY-NC-SA 4.0。以前一些地方把这份列表标为 GPLv3，但这两个仓库现在都不这样写 |
-| 更新 | Totus 不在运行时从网络更新列表（远程设置同步已关闭），列表随 App 发版更新 |
+| 更新 | Totus 不在运行时从网络更新列表（远程设置同步已关闭）。发版前运行 `scripts/totus/update_block_lists.py` 下载最新版本，随 App 发版更新 |
 
 **注意：** 这份列表不允许商业使用。如果以后商用 Totus，需要先替换这份列表，或向 Disconnect 取得商业授权。Disconnect 的标识和商标不在这份授权范围内。
 
@@ -98,13 +98,17 @@ webpack、Babel 等 `devDependencies` 仅构建。
 | 来源 | Apple [password-manager-resources](https://github.com/apple/password-manager-resources) 的 `quirks/password-rules.json`，经 Mozilla 远程设置转换格式后随上游代码分发 |
 | 协议 | MIT，Copyright 2020 - 2026 Apple Inc. |
 
-### EasyList（在仓库里，不随包）
+### EasyList 广告拦截列表（随包）
 
 | 项目 | 内容 |
 | --- | --- |
-| 文件 | `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/ad-block.json` |
-| 协议 | GPL-3.0 或更新版本，或 CC BY-SA 3.0 或更新版本（双协议），见 `firefox-ios/Client/Assets/About/LicenseFiles/EasyList.txt` |
-| 说明 | 上游的广告拦截功能只从远程设置获取这份列表。Totus 关闭了远程设置和广告拦截功能，这个文件不进安装包 |
+| 文件 | `firefox-ios/Client/Totus/BlockLists/EasyList/ad-block.json`，协议文件 `EasyList-LICENSE.md` 放在同一目录，两者都打包进 App |
+| 来源 | [EasyList](https://easylist.to/) 的过滤规则（源码见 [easylist/easylist](https://github.com/easylist/easylist)），由 Mozilla 转换为 WebKit 内容拦截规则，发布在远程设置 `tracking-protection-lists-ios` 集合的 `ad-block` 记录 |
+| 协议 | GPL-3.0 或更新版本，或 CC BY-SA 3.0 或更新版本（双协议，任选其一）。署名：The EasyList authors (https://easylist.to/)。App 内许可页也有这份声明（`firefox-ios/Client/Assets/About/LicenseFiles/EasyList.txt`） |
+| 说明 | 这是随包的数据文件，不是代码依赖：App 只把它当作规则数据交给 WebKit 编译，单独存放，不并入 MPL-2.0 的代码。Totus 不修改文件内容，编译前只在末尾追加用户关闭了保护的网站的例外规则 |
+| 更新 | App 运行时不联网获取。发版前运行 `scripts/totus/update_block_lists.py`（或 “Totus update block lists” 工作流）从远程设置下载并校验 SHA-256；发布工作流在打标签时检查列表是否最新 |
+
+上游自带的 `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/ad-block.json` 是同一份列表的旧副本，保留在仓库里减少合并冲突，不进安装包。
 
 ### 常用网站图标（随包）
 

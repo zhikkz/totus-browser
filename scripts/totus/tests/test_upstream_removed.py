@@ -36,6 +36,11 @@ class PatternTests(unittest.TestCase):
             status = subject.main(["upstream_removed.py", "check"])
         self.assertEqual(status, 0, output.getvalue())
 
+    def test_regenerated_list_matches_the_shipped_disconnect_lists(self):
+        patterns = subject.load_patterns(subject.REGENERATED.read_text(encoding="utf-8"))
+        listed = [path for path in subject.tracked_paths() if subject.matches(path, patterns)]
+        self.assertEqual(len(listed), 10, listed)
+
 
 class MergeTests(unittest.TestCase):
     """Runs the script against a real modify/delete conflict in a scratch repository."""
@@ -45,8 +50,10 @@ class MergeTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.list = self.root / "removed.txt"
         self.list.write_text(LIST)
-        self.originals = (subject.ROOT, subject.LIST)
-        subject.ROOT, subject.LIST = self.root, self.list
+        self.regenerated = self.root / "regenerated.txt"
+        self.regenerated.write_text("lists/*.json\n")
+        self.originals = (subject.ROOT, subject.LIST, subject.REGENERATED)
+        subject.ROOT, subject.LIST, subject.REGENERATED = self.root, self.list, self.regenerated
         self.git("init", "-q", "-b", "upstream")
         self.git("config", "user.email", "test@example.invalid")
         self.git("config", "user.name", "Test")
@@ -65,7 +72,7 @@ class MergeTests(unittest.TestCase):
         self.git("checkout", "-q", "totus")
 
     def tearDown(self):
-        subject.ROOT, subject.LIST = self.originals
+        subject.ROOT, subject.LIST, subject.REGENERATED = self.originals
         self.directory.cleanup()
 
     def git(self, *args):
@@ -104,6 +111,33 @@ class MergeTests(unittest.TestCase):
 
         self.assertEqual(self.run_script("resolve"), 1)
         self.assertEqual(subject.unmerged_paths(), ["README.md"])
+
+    def test_resolve_takes_upstreams_regenerated_lists(self):
+        self.git("checkout", "-q", "upstream")
+        self.write("lists/kept.json", "[1]\n")
+        self.write("lists/dropped.json", "[1]\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "lists")
+        self.git("checkout", "-q", "totus")
+        subprocess.run(["git", "merge", "--no-edit", "upstream"], cwd=self.root, capture_output=True)
+        self.assertEqual(self.run_script("resolve"), 0)
+        self.git("commit", "-q", "--no-edit")
+        self.write("lists/kept.json", "[2]\n")
+        self.write("lists/dropped.json", "[2]\n")
+        self.git("commit", "-q", "-am", "totus lists")
+        self.git("checkout", "-q", "upstream")
+        self.write("lists/kept.json", "[3]\n")
+        self.git("rm", "-q", "lists/dropped.json")
+        self.git("commit", "-q", "-am", "upstream lists")
+        self.git("checkout", "-q", "totus")
+        merge = subprocess.run(["git", "merge", "--no-edit", "upstream"], cwd=self.root, capture_output=True)
+        self.assertNotEqual(merge.returncode, 0, "expected conflicts on the lists")
+
+        self.assertEqual(self.run_script("resolve"), 0)
+
+        self.assertEqual(subject.unmerged_paths(), [])
+        self.assertEqual((self.root / "lists/kept.json").read_text(), "[3]\n")
+        self.assertFalse((self.root / "lists/dropped.json").exists())
 
 
 if __name__ == "__main__":

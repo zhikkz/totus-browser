@@ -25,6 +25,12 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 删除上游的 `CODEOWNERS`、问题模板、PR 模板，以及把贡献、行为准则和安全问题指向 Mozilla 的 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`。换成 Totus 自己的问题模板（问题报告、功能建议，开头注明“Totus 与 Mozilla 无关，请勿向 Mozilla 报告 Totus 的问题”）、PR 模板和安全说明。l10n 配置和 `taskcluster/` 等不起作用的目录保留。
 - 有意删除的上游文件列在 `scripts/totus/upstream-removed.txt`。`sync-upstream.sh` 合并上游时，自动删除上游改动过或加回来的这些文件（`upstream_removed.py`），其余冲突照常留给人工处理。
 
+**广告拦截**
+
+- 按 D4 的办法恢复广告拦截（默认关闭，在“设置 → 浏览”里打开）。EasyList 列表随 App 打包，和它的协议文件一起单独存放在 `firefox-ios/Client/Totus/BlockLists/EasyList`；App 运行时不联网获取。上游只在远程设置同步后编译这份列表，Totus 改为启动时编译：广告拦截打开、规则库里还没有这一版的列表时才编译，之后的启动直接复用。
+- 新增 `scripts/totus/update_block_lists.py`：从远程设置下载 Disconnect 和 EasyList 列表，校验 SHA-256 和大小，按列表名放到各自协议所在的目录；出现没有登记协议的新列表、或服务器上已经没有的列表时报错，等人确认。新增 “Totus update block lists” 工作流（手动运行）：下载、提交到当前分支，再启动一次 CI。发布工作流在打 `v*` 标签时检查列表是否最新，不是最新就不发布。
+- 合并上游时，Disconnect 列表的冲突自动取上游版本（`scripts/totus/upstream-regenerated.txt`），发版前再重新下载。
+
 **其他**
 
 - 不再探测 Focus、Klar 是否安装，Info.plist 的 `LSApplicationQueriesSchemes` 删掉对应条目。Info.plist 的版本号和这项改动都由 `patch_plists.py` 生成，合并上游后重跑即可。

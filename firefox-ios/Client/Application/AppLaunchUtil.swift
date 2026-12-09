@@ -68,6 +68,15 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
 
         setUserAgent()
 
+#if TOTUS
+        // TOTUS: lets startup compile the ad-block list that ships in the app (ContentBlocker+TotusAdBlocker.swift).
+        let prefs = profile.prefs
+        let featureFlags = featureFlagsProvider
+        ContentBlocker.totusIsAdBlockingEnabled = {
+            featureFlags.isEnabled(.adBlocker) && (prefs.boolForKey(PrefsKeys.BlockAds) ?? false)
+        }
+#endif
+
         KeyboardHelper.defaultHelper.startObserving()
 
         setMenuItems()

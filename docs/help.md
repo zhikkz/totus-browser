@@ -30,9 +30,9 @@ Enhanced Tracking Protection blocks known trackers such as social media trackers
 <a id="block-ads-firefox-ios"></a>
 ## 广告拦截 / Ad blocking
 
-广告拦截器使用随 App 一起发布的过滤名单，拦截广告和与广告相关的跟踪器。名单同样不在运行时联网更新，随 Totus 的新版本更新。如果网站功能异常，可以在“设置 → 浏览”里关闭广告拦截器，或者对单个网站关闭跟踪保护。
+广告拦截器默认关闭，在“设置 → 浏览”里打开。它使用随 App 一起发布的 [EasyList](https://easylist.to/) 名单（协议 GPL-3.0 或 CC BY-SA 3.0），拦截广告和与广告相关的跟踪器。名单同样不在运行时联网更新，随 Totus 的新版本更新。第一次打开后，Totus 需要几秒钟编译名单，之后打开的网页才开始拦截。如果网站功能异常，可以关闭广告拦截器，或者轻点地址栏的锁形图标，对这个网站关闭保护（同时关闭跟踪保护和广告拦截）。
 
-The ad blocker uses filter lists bundled with the app to block ads and ad-related trackers. The lists are not downloaded at run time and are updated with each Totus release. If a site breaks, turn the ad blocker off in Settings → Browsing, or turn tracking protection off for that site.
+The ad blocker is off by default; turn it on in Settings → Browsing. It uses the [EasyList](https://easylist.to/) list (GPL-3.0 or CC BY-SA 3.0) bundled with the app to block ads and ad-related trackers. The list is not downloaded at run time and is updated with each Totus release. After you turn it on, Totus takes a few seconds to compile the list before pages start being filtered. If a site breaks, turn the ad blocker off, or tap the padlock in the address bar to turn protection off for that site (this turns off both tracking protection and ad blocking there).
 
 <a id="private-browsing-ios"></a>
 ## 无痕浏览 / Private browsing

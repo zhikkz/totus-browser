@@ -1,0 +1,61 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Downloads the content blocking lists that ship in the app (scripts/totus/update_block_lists.py) and commits
+# them to the branch the workflow runs on. Run it before every release. A commit made with the workflow's token
+# does not start other workflows, so this one starts Totus CI for it.
+
+name: Totus update block lists
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: totus-update-block-lists-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update block lists
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/totus/tests -p "test_update_block_lists.py" -v
+
+      - name: Download the lists
+        run: python3 scripts/totus/update_block_lists.py --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit
+        id: commit
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "The lists are current; nothing to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git status --short
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios \
+            firefox-ios/Client/Totus/BlockLists
+          git commit -q -m "Update the bundled block lists"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Start Totus CI
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run totus-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

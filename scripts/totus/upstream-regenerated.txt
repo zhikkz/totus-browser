@@ -1,0 +1,6 @@
+# Upstream files that Totus downloads again with a script before releases. When an upstream merge conflicts on
+# one, scripts/totus/sync-upstream.sh takes upstream's version (through upstream_removed.py); run the script
+# again afterwards. Same syntax as upstream-removed.txt.
+
+# Disconnect tracker lists, updated by scripts/totus/update_block_lists.py.
+firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/disconnect-block-*.json
