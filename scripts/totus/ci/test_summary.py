@@ -5,7 +5,7 @@
 """Print the failures in an xcresult test summary, crashes included.
 
 Usage:
-  test_summary.py SUMMARY.json
+  test_summary.py SUMMARY.json [--log FILE --flagged FILE]
   test_summary.py SUMMARY.json --known FILE --flaky FILE [--log FILE] [--rerun FILE] [--flagged FILE] [--markdown FILE]
 
 The JSON comes from `xcrun xcresulttool get test-results summary --path X.xcresult`.
@@ -17,7 +17,8 @@ test failed.
   --log       xcodebuild's output: tests that failed and then passed on xcodebuild's retry go to --flagged
   --rerun     write the new failures to run again on their own, one `Class/test` per line; the file is left
               empty when there are none or too many
-  --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry
+  --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry, with
+              or without the lists
   --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
 """
 
@@ -153,6 +154,10 @@ def main(argv):
     except (OSError, ValueError) as error:
         print(f"No test summary: {error}")
         return 1
+    if args.flagged:
+        log = args.log.read_text(encoding="utf-8", errors="replace") if args.log and args.log.exists() else ""
+        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(log)),
+                                encoding="utf-8")
     if not args.known:
         print(totals(summary))
         for line in failures(summary):
@@ -168,10 +173,6 @@ def main(argv):
         print(line)
     if args.rerun:
         args.rerun.write_text("".join(f"{test}\n" for test in rerun_tests(summary, known, flaky)), encoding="utf-8")
-    if args.flagged:
-        log = args.log.read_text(encoding="utf-8", errors="replace") if args.log and args.log.exists() else ""
-        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(log)),
-                                encoding="utf-8")
     if args.markdown:
         with args.markdown.open("a", encoding="utf-8") as handle:
             handle.write(markdown(summary, known, flaky))

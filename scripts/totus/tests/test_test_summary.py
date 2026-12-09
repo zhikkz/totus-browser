@@ -168,6 +168,18 @@ class TestSummaryTests(unittest.TestCase):
         self.assertIn("**New failures: 1**", text)
         self.assertIn("- `RouteTests/testB()`: XCTAssertEqual failed", text)
 
+    def test_main_without_lists_writes_flagged(self):
+        log = self.folder / "ui-test.log"
+        log.write_text("Test Case '-[XCUITests.TrafficTests test1Browse]' failed (60.0 seconds).\n"
+                       "Test Case '-[XCUITests.TrafficTests test1Browse]' passed (40.0 seconds).\n")
+        flagged = self.folder / "flagged-ui.txt"
+
+        status, output = self.run_main(self.summary, "--log", log, "--flagged", flagged)
+
+        self.assertEqual(status, 0)
+        self.assertIn("totalTestCount 3", output)
+        self.assertEqual(flagged.read_text(), f"TrafficTests/test1Browse()\t{subject.RETRY_PASS}\n")
+
     def test_lists_require_each_other(self):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
                 unittest.mock.patch("sys.stderr", io.StringIO()):

@@ -242,7 +242,8 @@ jobs:
           grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
-          python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
+          python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ui-test-summary.json" \
+            --log "$RUNNER_TEMP/artifacts/ui-test.log" --flagged "$RUNNER_TEMP/flagged-ui.txt" || true
 
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
           phase "after the UI tests"
@@ -318,6 +319,10 @@ jobs:
               -resultBundlePath "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device.log" 2>&1) || status=1
             grep -E "error:|\*\* TEST" "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UA-$device.xcresult" \
+              > "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" || true
+            python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" \
+              --log "$RUNNER_TEMP/artifacts/ua-test-$device.log" --flagged "$RUNNER_TEMP/flagged-ua-$device.txt" || true
             xcrun simctl io "$id" screenshot "$RUNNER_TEMP/artifacts/ua-$device.png" || true
             xcrun simctl shutdown "$id" || true
             xcrun simctl erase "$id" || true
@@ -415,10 +420,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          python3 scripts/totus/ci/flaky_history.py "$RUNNER_TEMP/flagged.txt"
-          --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME" --run-id "$GITHUB_RUN_ID"
-          --markdown "$GITHUB_STEP_SUMMARY"
+        run: |
+          # The UI tests' retries count too (the Smoketest plan retries a failed test once).
+          cat "$RUNNER_TEMP"/flagged-*.txt >> "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
+          python3 scripts/totus/ci/flaky_history.py "$RUNNER_TEMP/flagged.txt" \
+            --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME" --run-id "$GITHUB_RUN_ID" \
+            --markdown "$GITHUB_STEP_SUMMARY"
 
       - name: Upload logs and screenshot
         if: always()
