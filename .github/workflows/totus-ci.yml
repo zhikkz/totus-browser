@@ -357,6 +357,7 @@ jobs:
           echo "--- Totus tests ---"
           grep -oE "Test [Cc]ase '(-\[ClientTests\.Totus[[:alnum:]_]+ [[:alnum:]_]+\]|(ClientTests\.)?Totus[[:alnum:]_]+\.[[:alnum:]_]+\(\))' (passed|failed)" \
             "$RUNNER_TEMP/test.log" | sort | uniq -c || true
+          grep -oE "TOTUS-[A-Z-]+ .*" "$RUNNER_TEMP/test.log" | sort -u || true
           echo "--- Failures, crashes included ---"
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
