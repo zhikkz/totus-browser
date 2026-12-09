@@ -116,6 +116,60 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(20, "on a new private tab")
     }
 
+    /// Opens every page of the developer tools panel on a public page, runs code, loads the original HTML and
+    /// shows Eruda, which must not load anything from elsewhere.
+    func test5DeveloperTools() throws {
+        let app = Self.makeApp()
+        app.open(try Self.openURL(scheme: scheme, page: Self.pages[0]))
+        XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(Self.pages[0]) showed no link")
+        Self.mark("developer tools")
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        let menuItem = app.cells["MainMenu.TotusDeveloperTools"]
+        guard menuItem.waitForExistence(timeout: 10) else {
+            XCTFail("The main menu has no Developer Tools item")
+            return
+        }
+        menuItem.tap()
+        for page in ["Response", "Source", "Cookies", "Storage", "Console"] {
+            let row = element("TotusDevTools.\(page)", in: app)
+            guard row.waitForExistence(timeout: 10) else {
+                XCTFail("The panel has no \(page) row")
+                continue
+            }
+            Self.mark("developer tools/\(page)")
+            row.tap()
+            Self.idle(3, page)
+            if page == "Source", app.segmentedControls.buttons.count > 1 {
+                app.segmentedControls.buttons.element(boundBy: 1).tap()
+                let load = element("TotusDevTools.LoadOriginal", in: app)
+                if load.waitForExistence(timeout: 5) {
+                    load.tap()
+                    Self.idle(5, "the original HTML")
+                }
+            }
+            if page == "Console" {
+                let code = app.textViews["TotusDevTools.Code"]
+                if code.waitForExistence(timeout: 5) {
+                    code.tap()
+                    code.typeText("document.title")
+                    element("TotusDevTools.Run", in: app).tap()
+                    XCTAssertTrue(app.staticTexts["Example Domain"].waitForExistence(timeout: 10), "Code did not run")
+                }
+            }
+            goBack(app)
+        }
+        Self.mark("developer tools/eruda")
+        let show = element("TotusDevTools.ShowEruda", in: app)
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "The panel has no button that shows Eruda")
+        show.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Console"].waitForExistence(timeout: 20), "Eruda did not open")
+        Self.idle(15, "with Eruda open")
+    }
+
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
     // MARK: Settings walk
 
     private func openSettings(_ app: XCUIApplication) -> Bool {

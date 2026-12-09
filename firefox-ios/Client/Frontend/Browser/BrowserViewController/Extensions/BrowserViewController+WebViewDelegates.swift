@@ -1019,6 +1019,10 @@ extension BrowserViewController: WKNavigationDelegate {
         if navigationResponse.isForMainFrame {
             tabManager[webView]?.mimeType = response.mimeType
             notificationCenter.post(name: .TabMimeTypeDidSet, withUserInfo: windowUUID.userInfo)
+            #if TOTUS
+            // TOTUS: the developer tools show the main document's status and headers.
+            TotusDevTools.shared.record(response, for: webView)
+            #endif
         }
 
         // Check for google lens web navigation response to record http status code extra
@@ -1518,6 +1522,9 @@ extension BrowserViewController: WKNavigationDelegate {
         webView.isHidden = false
         webviewTelemetry.stop()
         recordGoogleLensSearchCompletedIfNeeded(for: tabManager[webView], succeeded: true)
+        #if TOTUS
+        TotusDevTools.shared.didFinishNavigation(in: webView)
+        #endif
 
         if let url = webView.url, InternalURL(url) == nil {
             if let title = webView.title,

@@ -100,6 +100,10 @@ class AppDelegate: UIResponder,
 
         // Then setup dependency container as it's needed for everything else
         DependencyHelper().bootstrapDependencies()
+        #if TOTUS
+        // TOTUS: the developer tools' settings live in the default profile's prefs.
+        TotusDevTools.shared.configure(prefs: profile.prefs)
+        #endif
 
         appLaunchUtil = AppLaunchUtil(profile: profile)
         appLaunchUtil?.setUpPreLaunchDependencies()

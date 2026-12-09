@@ -181,6 +181,11 @@ class MainMenuCoordinator: BaseCoordinator {
         case .webpageSummary(let config):
             navigationHandler?.showSummarizePanel(.mainMenu, config: config)
 
+        #if TOTUS
+        case .totusDeveloperTools:
+            (navigationHandler as? TotusDevToolsNavigating)?.showTotusDeveloperTools()
+        #endif
+
         case .translatePage:
             let toolbarState = store.state.componentState(ToolbarState.self, for: .toolbar, window: windowUUID)
             let translationConfig = toolbarState?.addressToolbar.translationConfiguration

@@ -273,6 +273,11 @@ struct MainMenuConfigurationUtility: Equatable, FeatureFlaggable {
             options.append(configureSummarizerItem(with: uuid, tabInfo: tabInfo))
         }
         options.append(configureUserAgentItem(with: uuid, tabInfo: tabInfo))
+        #if TOTUS
+        if let developerToolsItem = configureTotusDeveloperToolsItem(with: uuid, tabInfo: tabInfo) {
+            options.append(developerToolsItem)
+        }
+        #endif
         if !isExpanded {
             options.append(configureMoreLessItem(with: uuid, tabInfo: tabInfo, isExpanded: isExpanded))
         } else {

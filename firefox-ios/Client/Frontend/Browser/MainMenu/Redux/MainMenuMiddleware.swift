@@ -237,6 +237,11 @@ final class MainMenuMiddleware {
 
         case .translatePage:
             self.telemetry.mainMenuOptionTapped(with: isHomepage, and: TelemetryAction.translatePage)
+
+        #if TOTUS
+        case .totusDeveloperTools:
+            break
+        #endif
         }
     }
 }

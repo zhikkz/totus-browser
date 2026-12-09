@@ -559,9 +559,14 @@ class Tab: NSObject,
         webView.allowsLinkPreview = true
 
         // Allow Safari Web Inspector (requires toggle in Settings > Safari > Advanced).
+        #if TOTUS
+        // TOTUS: only when the Web Inspector switch in Settings > Developer Tools is on.
+        webView.isInspectable = TotusDevTools.shared.allowsWebInspector
+        #else
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
         }
+        #endif
 
         // Turning off masking allows the web content to flow outside of the scrollView's frame
         // which allows the content appear beneath the toolbars in the BrowserViewController

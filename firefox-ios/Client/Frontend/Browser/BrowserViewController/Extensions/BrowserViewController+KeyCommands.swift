@@ -372,7 +372,8 @@ extension BrowserViewController {
         overridesTextEditing.forEach { $0.wantsPriorityOverSystemBehavior = true }
         windowShortcuts.forEach { $0.wantsPriorityOverSystemBehavior = true }
 
-        let commands = [
+        // TOTUS: `var`, so that Totus can add its key commands below.
+        var commands = [
             UIKeyCommand(action: #selector(undoLastTabClosedKeyCommand), input: "t", modifierFlags: [.command, .shift]),
             UIKeyCommand(action: #selector(newNormalTabKeyCommand), input: "n", modifierFlags: [.command, .shift]),
             UIKeyCommand(action: #selector(zoomIn), input: "=", modifierFlags: .command),
@@ -389,6 +390,10 @@ extension BrowserViewController {
             UIKeyCommand(action: #selector(selectTabSeven), input: "7", modifierFlags: .command),
             UIKeyCommand(action: #selector(selectTabEight), input: "8", modifierFlags: .command),
         ] + windowShortcuts
+        #if TOTUS
+        // TOTUS: ⌘⌥I shows or hides Eruda.
+        commands += totusDevToolsKeyCommands
+        #endif
 
         let isEditingText = tabManager.selectedTab?.isEditing ?? false
 

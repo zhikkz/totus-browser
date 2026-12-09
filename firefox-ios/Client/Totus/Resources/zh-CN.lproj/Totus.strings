@@ -4,3 +4,150 @@
 
 /* Settings > About: the upstream version Totus is built from, after the app version. %@ is a version such as 163.0. */
 "Settings.Version.Upstream" = "上游版本 %@";
+
+/* Title of the developer tools: the menu item, the panel and the Settings section. */
+"DevTools.Title" = "开发者工具";
+
+/* Developer tools panel: button that opens Eruda, the in-page developer console. */
+"DevTools.ShowInPage" = "在页面中显示 Eruda";
+
+/* Developer tools panel: note under the button that opens Eruda. */
+"DevTools.ShowInPage.Footer" = "Eruda 运行在网页里，有控制台、元素、网络、存储等面板。网页可以检测到它。";
+
+/* Keyboard shortcut title that shows or hides Eruda in the current page. */
+"DevTools.KeyCommand.Toggle" = "显示或隐藏 Eruda";
+
+/* Developer tools panel: shown when the current tab has no web page. */
+"DevTools.NoPage" = "打开一个网页后才能使用开发者工具。";
+
+/* Developer tools panel: button that closes the panel. */
+"DevTools.Done" = "完成";
+
+/* Developer tools panel: button that reads the data again. */
+"DevTools.Reload" = "刷新";
+
+/* Developer tools panel: button that copies text. */
+"DevTools.Copy" = "复制";
+
+/* Developer tools panel: button that saves an edited cookie or storage item. */
+"DevTools.Save" = "保存";
+
+/* Developer tools panel: button that deletes a cookie or storage item. */
+"DevTools.Delete" = "删除";
+
+/* Developer tools panel: shown for a list with no items. */
+"DevTools.Empty" = "空";
+
+/* Developer tools panel: an error. %@ is the error message. */
+"DevTools.Error" = "无法读取：%@";
+
+/* Developer tools: the server's response for the page. */
+"DevTools.Response.Title" = "响应";
+
+/* Developer tools: shown when the app has no response for the page. */
+"DevTools.Response.Missing" = "没有记录到这个页面的响应。刷新页面后再看。";
+
+/* Developer tools: the address of the response. */
+"DevTools.Response.URL" = "URL";
+
+/* Developer tools: the HTTP status code. */
+"DevTools.Response.Status" = "状态";
+
+/* Developer tools: the MIME type of the response. */
+"DevTools.Response.MIMEType" = "MIME 类型";
+
+/* Developer tools: the HTTP headers of the response. */
+"DevTools.Response.Headers" = "响应头";
+
+/* In-page developer tools: list of what the page loaded. */
+"DevTools.Response.Resources" = "资源";
+
+/* In-page developer tools: note above the list of what the page loaded. */
+"DevTools.Response.Resources.Note" = "来自浏览器的资源计时。页面拿不到响应内容，部分状态码也拿不到。";
+
+/* In-page developer tools: column with the kind of resource, such as script or img. */
+"DevTools.Response.Type" = "类型";
+
+/* In-page developer tools: column with the size of a resource. */
+"DevTools.Response.Size" = "大小";
+
+/* In-page developer tools: column with how long a resource took to load. */
+"DevTools.Response.Time" = "耗时";
+
+/* Developer tools: the page's HTML. */
+"DevTools.Source.Title" = "页面源代码";
+
+/* Developer tools: the page's HTML as scripts have changed it. */
+"DevTools.Source.DOM" = "当前 DOM";
+
+/* Developer tools: the HTML as the server sent it. */
+"DevTools.Source.Original" = "原始 HTML";
+
+/* Developer tools: button that requests the page again to show the HTML the server sends. */
+"DevTools.Source.Load" = "加载原始 HTML";
+
+/* Developer tools: note under the button that requests the page again. */
+"DevTools.Source.Original.Footer" = "用这个标签页的 Cookie 再请求一次这个地址，和刷新页面一样。打开时会改变数据的页面不要用。";
+
+/* Developer tools: the site's cookies. */
+"DevTools.Cookies.Title" = "Cookie";
+
+/* Developer tools: note under the list of cookies. */
+"DevTools.Cookies.Footer" = "包含 HttpOnly Cookie，网页自己的脚本和 Eruda 都看不到它们。";
+
+/* Developer tools: button that adds a cookie. */
+"DevTools.Cookies.Add" = "添加 Cookie";
+
+/* Developer tools: the name of a cookie or storage item. */
+"DevTools.Cookies.Name" = "名称";
+
+/* Developer tools: the value of a cookie or storage item. */
+"DevTools.Cookies.Value" = "值";
+
+/* Developer tools: the domain of a cookie. */
+"DevTools.Cookies.Domain" = "域";
+
+/* Developer tools: the path of a cookie. */
+"DevTools.Cookies.Path" = "路径";
+
+/* Developer tools: when a cookie expires. */
+"DevTools.Cookies.Expires" = "过期时间";
+
+/* Developer tools: expiry of a cookie that is deleted when the browser session ends. */
+"DevTools.Cookies.Session" = "会话结束时";
+
+/* Developer tools: the page's local storage, session storage and IndexedDB. */
+"DevTools.Storage.Title" = "存储";
+
+/* Developer tools: note under IndexedDB. %d is a number of records. */
+"DevTools.Storage.Records.Footer" = "每个对象仓库最多显示 %d 条记录。";
+
+/* Developer tools: runs code in the page. */
+"DevTools.Console.Title" = "运行 JavaScript";
+
+/* Developer tools: button that runs the code. */
+"DevTools.Console.Run" = "运行";
+
+/* Developer tools: note under the code editor. */
+"DevTools.Console.Footer" = "在网页自己的环境里运行，和 Safari 控制台一样。表达式的值显示为 JSON；语句可以用 return 和 await。";
+
+/* Developer tools: the value the code returned. */
+"DevTools.Console.Result" = "结果";
+
+/* Settings > Developer Tools: switch that starts Eruda on every page. */
+"DevTools.Settings.EveryPage" = "在每个网页启动";
+
+/* Settings > Developer Tools: description of the switch that starts Eruda on every page. */
+"DevTools.Settings.EveryPage.Status" = "每个网页开始加载时就启动 Eruda，控制台能记录最早的输出。网页可以检测到它。";
+
+/* Settings > Developer Tools: switch that shows Eruda's floating button. */
+"DevTools.Settings.EntryButton" = "显示悬浮按钮";
+
+/* Settings > Developer Tools: description of the floating button switch. */
+"DevTools.Settings.EntryButton.Status" = "在运行 Eruda 的网页上显示它的按钮。";
+
+/* Settings > Developer Tools: switch that lets Safari on a Mac inspect the app's pages. */
+"DevTools.Settings.WebInspector" = "允许网页检查器";
+
+/* Settings > Developer Tools: description of the Web Inspector switch. */
+"DevTools.Settings.WebInspector.Status" = "允许连接的 Mac 上的 Safari 从“开发”菜单检查本 App 的网页。";

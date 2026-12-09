@@ -176,5 +176,11 @@ class UserScriptManager {
         if backgroundAudio {
             webView?.configuration.userContentController.addUserScript(backgroundAudioUserScript)
         }
+        #if TOTUS
+        // TOTUS: Eruda starts with the page when the developer tools run on every page or in this tab.
+        if let webView {
+            TotusDevTools.shared.injectIfNeeded(into: webView)
+        }
+        #endif
     }
 }

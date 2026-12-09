@@ -26,6 +26,9 @@ enum MainMenuNavigationDestination: Equatable {
     case webpageSummary(config: SummarizerConfig?)
     case zoom
     case translatePage
+    #if TOTUS
+    case totusDeveloperTools
+    #endif
 
     /// NOTE: This is only used in tests. Right now, we have three entrypoints for the summarizer and 
     /// it's difficult to find a way to pass custom configs to the summarizers from all three. 
