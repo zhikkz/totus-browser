@@ -41,6 +41,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - PKTAP 那份抓包会被内核丢包（主抓包没有丢包），按进程的报告就可能漏掉连接。PKTAP 的缓冲区加大到和主抓包一样的 64 MiB；`process_traffic.py` 把主抓包里每个发出的连接和 DNS 查询与 PKTAP 的记录对照，报告“PKTAP 记录了其中多少个”，没记录到的单独列为“(not in the PKTAP capture)”并给出警告，不再无声地漏掉。
 - 抓包场景和 UA 对比这两组 UI 测试用的 Smoketest 测试计划会把失败的测试自动重跑一次，以前重跑后通过不会提示。现在和单元测试一样写进运行摘要并给出警告，计入最近 10 次运行的统计。例如有一次运行里，`test1BrowsePublicPages` 第一次等 wikipedia.org 显示链接超过了 60 秒，重跑后通过。
 - 上游对照运行（`totus-baseline.yml`）也列出 xcodebuild 自动重试后才通过的测试，以前只列两次都失败的，看不出上游是否同样偶发失败。
+- 整套运行里的新失败单独重跑时，按每个测试实际的结果记录（`test_summary.py --reran`）。以前只看 xcodebuild 的退出码，测试跳过自己也算“单独重跑后通过”：例如上游的 `TestHistory/testRandomThreading` 一开头就跳过自己，整套运行里却被同一个类里别的测试迟到的断言记成失败。现在记为“单独重跑时跳过”；单独重跑失败或根本没运行，这一步就失败。
 - `scripts/totus/tests/test_update_eruda.py` 检查打包的 Eruda 文件和 THIRD_PARTY_NOTICES 里记录的哈希、版本一致。
 
 **文档**

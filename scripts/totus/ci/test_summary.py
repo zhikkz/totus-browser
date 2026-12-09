@@ -7,6 +7,7 @@
 Usage:
   test_summary.py SUMMARY.json [--log FILE --flagged FILE]
   test_summary.py SUMMARY.json --known FILE --flaky FILE [--log FILE] [--rerun FILE] [--flagged FILE] [--markdown FILE]
+  test_summary.py SUMMARY.json --reran FILE --log FILE --flagged FILE
 
 The JSON comes from `xcrun xcresulttool get test-results summary --path X.xcresult`.
 
@@ -20,6 +21,9 @@ test failed.
   --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry, with
               or without the lists
   --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
+  --reran     the tests in this file (`Class/test` per line) were run again on their own and --log is that run's
+              output: each one that passed, or skipped itself, is added to --flagged; exits 1 when one failed or
+              did not run
 """
 
 import argparse
@@ -37,8 +41,9 @@ ONLY_LISTED_FAILURES = 3
 MAX_RERUN = 5
 TEST_ID = re.compile(r"^([A-Za-z0-9_]+/[A-Za-z0-9_]+)\(\)$")
 LOG_RESULT = re.compile(
-    r"Test [Cc]ase '(?:-\[(?:\w+\.)*(\w+) (\w+)\]|(?:\w+\.)*?(\w+)\.(\w+)\(\))' (passed|failed)")
+    r"Test [Cc]ase '(?:-\[(?:\w+\.)*(\w+) (\w+)\]|(?:\w+\.)*?(\w+)\.(\w+)\(\))' (passed|failed|skipped)")
 RETRY_PASS = "failed, then passed on xcodebuild's retry"
+RERAN = "failed in the full run, {} when run on its own"
 
 
 def totals(summary):
@@ -64,16 +69,45 @@ def failures(summary):
     return [f"{test}: {text}" for test, text in failed_tests(summary)]
 
 
+def log_results(log):
+    """`(Class/test, passed|failed|skipped)` for each result in xcodebuild's output, in order."""
+    for match in LOG_RESULT.finditer(log):
+        cls, name = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
+        yield f"{cls}/{name}", match.group(5)
+
+
 def retried_passes(log):
     """Tests that failed at least once in xcodebuild's output and passed the last time they ran."""
     last, failed = {}, set()
-    for match in LOG_RESULT.finditer(log):
-        cls, name = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
-        test = f"{cls}/{name}()"
-        last[test] = match.group(5)
-        if match.group(5) == "failed":
+    for test, result in log_results(log):
+        last[test] = result
+        if result == "failed":
             failed.add(test)
-    return sorted(test for test in failed if last[test] == "passed")
+    return sorted(f"{test}()" for test in failed if last[test] == "passed")
+
+
+def rerun_outcomes(log, tests):
+    """`{Class/test: its last result in xcodebuild's output, or None when it did not run}`."""
+    last = dict(log_results(log))
+    return {test: last.get(test) for test in tests}
+
+
+def record_reruns(tests_path, log_path, flagged_path):
+    """Adds each test that passed or skipped itself when run again on its own to FLAGGED; 1 if one did not."""
+    tests = [line.strip() for line in read_text(tests_path).splitlines() if line.strip()]
+    status = 0
+    with flagged_path.open("a", encoding="utf-8") as handle:
+        for test, result in rerun_outcomes(read_text(log_path), tests).items():
+            print(f"{test}: {result or 'did not run'} when run on its own")
+            if result in ("passed", "skipped"):
+                handle.write(f"{test}()\t{RERAN.format(result)}\n")
+            else:
+                status = 1
+    return status
+
+
+def read_text(path):
+    return path.read_text(encoding="utf-8", errors="replace") if path and path.exists() else ""
 
 
 def sort_failures(summary, known, flaky):
@@ -124,11 +158,13 @@ def rerun_tests(summary, known, flaky=()):
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("summary")
-    for option in ("--known", "--flaky", "--log", "--rerun", "--flagged", "--markdown"):
+    for option in ("--known", "--flaky", "--log", "--rerun", "--flagged", "--markdown", "--reran"):
         parser.add_argument(option, type=Path)
     args = parser.parse_args(argv)
     if bool(args.known) != bool(args.flaky):
         parser.error("--known and --flaky go together")
+    if args.reran and (args.known or not args.log or not args.flagged):
+        parser.error("--reran needs --log and --flagged, and goes without the lists")
     return args
 
 
@@ -146,17 +182,26 @@ def load_lists(args):
     return tuple(lists)
 
 
-def main(argv):
-    args = parse_args(argv[1:])
+def load_summary(path):
     try:
-        with open(args.summary, encoding="utf-8") as handle:
-            summary = json.load(handle)
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
     except (OSError, ValueError) as error:
         print(f"No test summary: {error}")
+        return None
+
+
+def main(argv):
+    args = parse_args(argv[1:])
+    summary = load_summary(args.summary)
+    if args.reran:
+        if summary is not None:
+            print(totals(summary))
+        return record_reruns(args.reran, args.log, args.flagged)
+    if summary is None:
         return 1
     if args.flagged:
-        log = args.log.read_text(encoding="utf-8", errors="replace") if args.log and args.log.exists() else ""
-        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(log)),
+        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(read_text(args.log))),
                                 encoding="utf-8")
     if not args.known:
         print(totals(summary))

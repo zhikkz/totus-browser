@@ -381,8 +381,8 @@ jobs:
           if [ $verdict -ne 1 ] || [ ! -s "$RUNNER_TEMP/rerun.txt" ]; then
             exit $status
           fi
-          # A few new failures get one more run on their own, without retries: a test that then passes only
-          # failed under the load of the full run. It is flagged; the next step counts flagged tests over runs.
+          # A few new failures get one more run on their own, without retries: a test that then passes, or skips
+          # itself, failed only in the full run. It is flagged; the next step counts flagged tests over runs.
           echo "--- New failures, run again on their own ---"
           only=()
           while read -r test; do
@@ -404,13 +404,12 @@ jobs:
           grep -E "error:|\*\* TEST" "$RUNNER_TEMP/rerun.log" | tail -20
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Rerun.xcresult" \
             > "$RUNNER_TEMP/rerun-summary.json" || true
-          python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/rerun-summary.json" || true
-          if [ $rerun_status -ne 0 ]; then
+          python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/rerun-summary.json" \
+            --reran "$RUNNER_TEMP/rerun.txt" --log "$RUNNER_TEMP/rerun.log" --flagged "$RUNNER_TEMP/flagged.txt"
+          reran=$?
+          if [ $rerun_status -ne 0 ] || [ $reran -ne 0 ]; then
             exit 1
           fi
-          while read -r test; do
-            printf '%s()\tfailed in the full run, passed when run on its own\n' "$test" >> "$RUNNER_TEMP/flagged.txt"
-          done < "$RUNNER_TEMP/rerun.txt"
           exit 0
 
       # Every test that passed only when run again is listed in the run summary and warned about. A test

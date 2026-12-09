@@ -152,6 +152,50 @@ class TestSummaryTests(unittest.TestCase):
         self.assertEqual(subject.retried_passes(LOG), ["HistoryTests/testRetried()", "TabManagerTests/testLazy()"])
         self.assertEqual(subject.retried_passes(""), [])
 
+    def test_a_retry_that_skips_itself_is_not_a_pass(self):
+        log = ("Test Case '-[ClientTests.TestHistory testRandomThreading]' failed (0.2 seconds).\n"
+               "Test Case '-[ClientTests.TestHistory testRandomThreading]' skipped (0.001 seconds).\n")
+        self.assertEqual(subject.retried_passes(log), [])
+
+    def test_rerun_outcomes_are_the_last_result_of_each_test(self):
+        log = LOG + "Test Case '-[ClientTests.TestHistory testRandomThreading]' skipped (0.001 seconds).\n"
+        self.assertEqual(
+            subject.rerun_outcomes(log, ["TabManagerTests/testLazy", "RouteTests/testB",
+                                         "TestHistory/testRandomThreading", "HistoryTests/testRetried",
+                                         "Missing/testNone"]),
+            {"TabManagerTests/testLazy": "passed", "RouteTests/testB": "failed",
+             "TestHistory/testRandomThreading": "skipped", "HistoryTests/testRetried": "passed",
+             "Missing/testNone": None})
+
+    def test_main_reran_flags_tests_that_passed_or_skipped_on_their_own(self):
+        reran, log, flagged = self.folder / "rerun.txt", self.folder / "rerun.log", self.folder / "flagged.txt"
+        reran.write_text("TabManagerTests/testLazy\nTestHistory/testRandomThreading\n")
+        log.write_text("Test Case '-[ClientTests.TabManagerTests testLazy]' passed (0.3 seconds).\n"
+                       "Test Case '-[ClientTests.TestHistory testRandomThreading]' skipped (0.001 seconds).\n")
+        flagged.write_text(f"A/testB()\t{subject.RETRY_PASS}\n")
+
+        status, output = self.run_main(self.folder / "none.json", "--reran", reran, "--log", log,
+                                       "--flagged", flagged)
+
+        self.assertEqual(status, 0)
+        self.assertIn("TestHistory/testRandomThreading: skipped when run on its own", output)
+        self.assertEqual(flagged.read_text(),
+                         f"A/testB()\t{subject.RETRY_PASS}\n"
+                         "TabManagerTests/testLazy()\tfailed in the full run, passed when run on its own\n"
+                         "TestHistory/testRandomThreading()\tfailed in the full run, skipped when run on its own\n")
+
+    def test_main_reran_fails_when_a_test_failed_or_did_not_run(self):
+        reran, log, flagged = self.folder / "rerun.txt", self.folder / "rerun.log", self.folder / "flagged.txt"
+        reran.write_text("RouteTests/testB\nMissing/testNone\n")
+        log.write_text(LOG)
+
+        status, output = self.run_main(self.summary, "--reran", reran, "--log", log, "--flagged", flagged)
+
+        self.assertEqual(status, 1)
+        self.assertIn("totalTestCount 3", output)
+        self.assertIn("Missing/testNone: did not run when run on its own", output)
+        self.assertEqual(flagged.read_text(), "")
+
     def test_main_writes_rerun_flagged_and_markdown(self):
         log = self.folder / "test.log"
         log.write_text(LOG)
@@ -184,6 +228,11 @@ class TestSummaryTests(unittest.TestCase):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
                 unittest.mock.patch("sys.stderr", io.StringIO()):
             subject.main(["test_summary.py", str(self.summary), "--known", str(self.known)])
+
+    def test_reran_needs_log_and_flagged(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
+                unittest.mock.patch("sys.stderr", io.StringIO()):
+            subject.main(["test_summary.py", str(self.summary), "--reran", str(self.known)])
 
 
 if __name__ == "__main__":
