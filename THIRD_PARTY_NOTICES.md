@@ -74,6 +74,15 @@ Totus 基于 [Firefox for iOS](https://github.com/mozilla-mobile/firefox-ios) �
 
 webpack、Babel 等 `devDependencies` 仅构建。
 
+### Eruda（开发者工具，随包）
+
+| 项目 | 内容 |
+| --- | --- |
+| 文件 | `firefox-ios/Client/Totus/Resources/DevTools/eruda.min.js`，SHA-256 `c6ae111d700c1d6e94760cdbaf33c6ef7fbfc7aa0dd4e9800187634708d472ee` |
+| 版本 | [Eruda](https://github.com/liriliri/eruda) 3.4.3，npm 包 `eruda` 的 `eruda.js`（integrity `sha512-J2TsF4dXSspOXev5bJ6mljv0dRrxj21wklrDzbvPmYaEmVoC+2psylyRi70nUPFh1mTQfIBsSusUtAMZtUN+/w==`） |
+| 协议 | MIT。打包在里面的 licia、chobitsu、luna-*、@babel/runtime、css-loader、path2d-polyfill 也都是 MIT，版权声明和协议全文见同目录的 `Eruda-LICENSE.md` |
+| 修改 | 由 `scripts/totus/update_eruda.py` 下载并校验，改了两处：关闭插件加载器（原本从 CDN 加载脚本），去掉 licia 里用 `new Function` 命名构造函数的写法（避免在禁止 eval 的网站上产生 CSP 违规报告） |
+
 ## 6. 随附的数据文件
 
 这些文件不是代码，各自单独存放，协议与 Totus 的代码协议无关。

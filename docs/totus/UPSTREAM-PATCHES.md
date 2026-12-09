@@ -139,7 +139,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `.gitignore` | 忽略 `TotusLocal.xcconfig`（本地签名设置） |
-| `firefox-ios/Client/Assets/About/Licenses.html`、`license_plist_config.yml` | 标题“Firefox for iOS”改为 Totus，“Mozilla Rust Components”改为 application-services；新增 Disconnect 列表和密码规则数据的协议 |
+| `firefox-ios/Client/Assets/About/Licenses.html`、`license_plist_config.yml` | 标题“Firefox for iOS”改为 Totus，“Mozilla Rust Components”改为 application-services；新增 Disconnect 列表、密码规则数据和 Eruda 的协议 |
 | `firefox-ios/Client/Assets/About/LicenseFiles/Disconnect.txt`、`password-manager-resources.txt` | 新增，供 LicensePlist 重新生成许可页 |
 | `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/LICENSE.md` | 新增，写明这个目录里列表文件的协议 |
 | `firefox-ios/Client/Assets/RemoteSettingsData/attachments/tracking-protection-lists-ios/disconnect-block-*.json` | 发版前由 `update_block_lists.py` 更新为远程设置上的最新版本（合并冲突取上游版本，见第 1 节） |

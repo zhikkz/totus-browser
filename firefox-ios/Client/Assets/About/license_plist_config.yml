@@ -73,6 +73,8 @@ manual:
     file: "LicenseFiles/Down License.txt"
   - name: "EasyList"
     file: "LicenseFiles/EasyList.txt"
+  - name: "Eruda"
+    file: "LicenseFiles/Eruda.txt"
   - name: "Disconnect"
     file: "LicenseFiles/Disconnect.txt"
   - name: "password-manager-resources"
