@@ -1,0 +1,14 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# ClientTests that fail now and then on the unmodified upstream base too. Totus CI runs them normally; when one
+# fails, the job only warns. A test lands here when Totus CI flagged it as flaky 3 or more times in 10 runs and
+# control runs of the "Totus baseline tests" workflow show it failing on the upstream base as well. If the
+# upstream base passes reliably instead, the flakiness is a Totus bug: fix it and list it in
+# fixed-flaky-tests.txt. Re-check this list after every upstream merge, like known-test-failures.txt.
+#
+# Format (scripts/totus/ci/test_lists.py checks it):
+#   Class/test() | upstream base commit | control runs | date checked | reason
+
+HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48123024982, https://github.com/zhikkz/totus-browser/actions/runs/48138781639, https://github.com/zhikkz/totus-browser/actions/runs/48152285533 | 2026-12-08 | failed in the first control run (places read after deletion), passed in the other two and in Totus CI runs 14 to 16

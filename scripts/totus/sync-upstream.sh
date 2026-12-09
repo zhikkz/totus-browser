@@ -53,3 +53,5 @@ fi
 
 echo "Next: run scripts/totus/mirror_rust_components.py all if MozillaRustComponents/Package.swift changed."
 echo "Before the next release: run the \"Totus update block lists\" workflow (scripts/totus/update_block_lists.py)."
+echo "Re-check the test lists on the new upstream base:"
+echo "  gh workflow run totus-baseline.yml -f ref=$(git rev-parse "upstream/$REF") -f tests=\"\$(python3 scripts/totus/ci/test_lists.py names)\""

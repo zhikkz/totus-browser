@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  checks: read
 
 concurrency:
   group: totus-ci-${{ github.ref }}
@@ -308,6 +310,7 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
+            -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
@@ -315,20 +318,22 @@ jobs:
           echo "--- Failures, crashes included ---"
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
+          # Failures go to the run summary; tests that passed only on xcodebuild's retry go to flagged.txt.
           python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
-            ../scripts/totus/ci/known-test-failures.txt "$RUNNER_TEMP/rerun.txt"
+            --known ../scripts/totus/ci/known-test-failures.txt --flaky ../scripts/totus/ci/upstream-flaky-tests.txt \
+            --log "$RUNNER_TEMP/test.log" --rerun "$RUNNER_TEMP/rerun.txt" --flagged "$RUNNER_TEMP/flagged.txt" \
+            --markdown "$GITHUB_STEP_SUMMARY"
           verdict=$?
           # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
           if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
-            echo "Only known upstream failures: see scripts/totus/ci/known-test-failures.txt"
+            echo "Only listed upstream failures: see scripts/totus/ci/known-test-failures.txt and upstream-flaky-tests.txt"
             exit 0
           fi
           if [ $verdict -ne 1 ] || [ ! -s "$RUNNER_TEMP/rerun.txt" ]; then
             exit $status
           fi
           # A few new failures get one more run on their own, without retries: a test that then passes only
-          # failed under the load of the full run. It is flagged, and a test flagged again and again needs a
-          # baseline run.
+          # failed under the load of the full run. It is flagged; the next step counts flagged tests over runs.
           echo "--- New failures, run again on their own ---"
           only=()
           while read -r test; do
@@ -355,9 +360,21 @@ jobs:
             exit 1
           fi
           while read -r test; do
-            echo "::warning title=Flaky test::$test failed in the full run and passed when run on its own"
+            printf '%s()\tfailed in the full run, passed when run on its own\n' "$test" >> "$RUNNER_TEMP/flagged.txt"
           done < "$RUNNER_TEMP/rerun.txt"
           exit 0
+
+      # Every test that passed only when run again is listed in the run summary and warned about. A test
+      # flagged in 3 of the last 10 runs fails this step until a control run on the upstream base sorts it
+      # into upstream-flaky-tests.txt or it is fixed (scripts/totus/ci/flaky_history.py).
+      - name: Check flaky tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/totus/ci/flaky_history.py "$RUNNER_TEMP/flagged.txt"
+          --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME" --run-id "$GITHUB_RUN_ID"
+          --markdown "$GITHUB_STEP_SUMMARY"
 
       - name: Upload logs and screenshot
         if: always()
@@ -371,6 +388,7 @@ jobs:
             ${{ runner.temp }}/test-summary.json
             ${{ runner.temp }}/rerun.log
             ${{ runner.temp }}/rerun-summary.json
+            ${{ runner.temp }}/flagged.txt
             ${{ runner.temp }}/artifacts/
           retention-days: 14
           if-no-files-found: ignore

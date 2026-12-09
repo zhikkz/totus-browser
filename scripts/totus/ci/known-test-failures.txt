@@ -2,15 +2,19 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
-# ClientTests that also fail on the unmodified upstream base on the CI runners, as shown by the
-# "Totus baseline tests" workflow. Totus CI still runs them and prints their failures; only failures
-# of tests outside this list fail the job. Add a test only with a baseline run that shows it failing,
-# and remove it once it passes in Totus CI and in a full baseline run.
+# ClientTests that also fail on the unmodified upstream base on the CI runners, in every control run of the
+# "Totus baseline tests" workflow. Totus CI still runs them and lists their failures; only failures of tests
+# outside the lists fail the job. Tests that fail upstream only now and then go to upstream-flaky-tests.txt.
 #
-# Format: Class/test()  reason, with the baseline run
+# Add a test only with a control run that shows it failing on the upstream base. After every upstream merge,
+# run the baseline workflow on the new base for every test in this list and in upstream-flaky-tests.txt
+# (python3 scripts/totus/ci/test_lists.py names), update the commit, runs and date, and remove the tests that
+# now pass upstream.
+#
+# Format (scripts/totus/ci/test_lists.py checks it):
+#   Class/test() | upstream base commit | control runs | date checked | reason
 
-HTTPDownloadTests/testCompletion_releasesDownload()  the download is not released within 10 s in a full-suite run, passes alone; baseline run 48152285533
-HTTPDownloadTests/testResume_createsSessionLazily()  WKHTTPCookieStore.getAllCookies never calls back in the test host; baseline runs 48123024982, 48152285533
-HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays()  places deletion times out after 5 s; baseline runs 48123024982, 48152285533
-HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours()  intermittent, places read after deletion fails; baseline run 48123024982
-RecordedNimbusContextTests/testObjectRecordedToGleanMatchesExpected()  the recorded Glean object is nil in a full-suite run, passes alone; baseline run 48152285533
+HTTPDownloadTests/testCompletion_releasesDownload() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48152285533 | 2026-12-08 | in a full-suite run the download is not released within 10 s; passes when its class runs alone (https://github.com/zhikkz/totus-browser/actions/runs/48123024982, https://github.com/zhikkz/totus-browser/actions/runs/48138781639)
+HTTPDownloadTests/testResume_createsSessionLazily() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48123024982, https://github.com/zhikkz/totus-browser/actions/runs/48138781639, https://github.com/zhikkz/totus-browser/actions/runs/48152285533 | 2026-12-08 | WKHTTPCookieStore.getAllCookies never calls back in the test host
+HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48123024982, https://github.com/zhikkz/totus-browser/actions/runs/48138781639, https://github.com/zhikkz/totus-browser/actions/runs/48152285533 | 2026-12-08 | places deletion times out after 5 s
+RecordedNimbusContextTests/testObjectRecordedToGleanMatchesExpected() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48152285533 | 2026-12-08 | the recorded Glean object is nil in a full-suite run; passes when its class runs alone (https://github.com/zhikkz/totus-browser/actions/runs/48138781639)

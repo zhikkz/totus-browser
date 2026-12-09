@@ -4,23 +4,40 @@
 
 """Print the failures in an xcresult test summary, crashes included.
 
-Usage: test_summary.py SUMMARY.json [KNOWN_FAILURES.txt [RERUN.txt]]
+Usage:
+  test_summary.py SUMMARY.json
+  test_summary.py SUMMARY.json --known FILE --flaky FILE [--log FILE] [--rerun FILE] [--flagged FILE] [--markdown FILE]
+
 The JSON comes from `xcrun xcresulttool get test-results summary --path X.xcresult`.
 
-Without a list of known failures it only prints, and exits 0 once the summary is read. With one, it
-sorts failures into known and new ones and exits 0 when nothing failed, 3 when only known tests
-failed, and 1 when another test failed. With RERUN.txt it also writes there the new failures to run
-again on their own, one `Class/test` per line; the file is left empty when there are none or too many.
+Without lists it only prints, and exits 0 once the summary is read. With them (known-test-failures.txt and
+upstream-flaky-tests.txt, see test_lists.py) it sorts failures into known upstream failures, upstream-flaky
+tests and new failures, and exits 0 when nothing failed, 3 when only listed tests failed, and 1 when another
+test failed.
+  --log       xcodebuild's output: tests that failed and then passed on xcodebuild's retry go to --flagged
+  --rerun     write the new failures to run again on their own, one `Class/test` per line; the file is left
+              empty when there are none or too many
+  --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry
+  --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
 """
 
+import argparse
 import json
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import test_lists  # noqa: E402
 
 MAX_TEXT = 400
-ONLY_KNOWN_FAILURES = 3
+ONLY_LISTED_FAILURES = 3
 MAX_RERUN = 5
 TEST_ID = re.compile(r"^([A-Za-z0-9_]+/[A-Za-z0-9_]+)\(\)$")
+LOG_RESULT = re.compile(
+    r"Test [Cc]ase '(?:-\[(?:\w+\.)*(\w+) (\w+)\]|(?:\w+\.)*?(\w+)\.(\w+)\(\))' (passed|failed)")
+RETRY_PASS = "failed, then passed on xcodebuild's retry"
 
 
 def totals(summary):
@@ -46,80 +63,118 @@ def failures(summary):
     return [f"{test}: {text}" for test, text in failed_tests(summary)]
 
 
-def parse_known(text):
-    """Map each test in a known-failures list to its reason.
-
-    Each line is `Class/test()` followed by whitespace and the reason; blank lines and lines starting
-    with `#` are skipped.
-    """
-    known = {}
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        test, _, reason = line.partition(" ")
-        known[test] = reason.strip()
-    return known
+def retried_passes(log):
+    """Tests that failed at least once in xcodebuild's output and passed the last time they ran."""
+    last, failed = {}, set()
+    for match in LOG_RESULT.finditer(log):
+        cls, name = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
+        test = f"{cls}/{name}()"
+        last[test] = match.group(5)
+        if match.group(5) == "failed":
+            failed.add(test)
+    return sorted(test for test in failed if last[test] == "passed")
 
 
-def report(summary, known):
-    """Lines to print and the exit status for a summary checked against known failures."""
+def sort_failures(summary, known, flaky):
     found = failed_tests(summary)
-    new = [f"{test}: {text}" for test, text in found if test not in known]
-    expected = [f"{test}: {text}" for test, text in found if test in known]
-    failed = {test for test, _ in found}
+    return ([line for line in found if line[0] in known],
+            [line for line in found if line[0] in flaky],
+            [line for line in found if line[0] not in known and line[0] not in flaky])
+
+
+def report(summary, known, flaky):
+    """Lines to print and the exit status for a summary checked against the lists."""
+    expected, upstream_flaky, new = sort_failures(summary, known, flaky)
+    failed = {test for test, _ in failed_tests(summary)}
     lines = [totals(summary)]
-    if expected:
-        lines.append(f"Known upstream failures ({len(expected)}), see the known-failures list:")
-        lines += [f"  {line}" for line in expected]
-    if new:
-        lines.append(f"New failures ({len(new)}):")
-        lines += [f"  {line}" for line in new]
+    for title, group in (("Known upstream failures", expected), ("Upstream-flaky tests that failed", upstream_flaky),
+                         ("New failures", new)):
+        if group:
+            lines.append(f"{title} ({len(group)}):")
+            lines += [f"  {test}: {text}" for test, text in group]
     lines += [f"Known failure did not fail this run, check whether it can leave the list: {test}"
               for test in sorted(set(known) - failed)]
     if new:
         return lines, 1
-    return lines, ONLY_KNOWN_FAILURES if expected else 0
+    return lines, ONLY_LISTED_FAILURES if expected or upstream_flaky else 0
 
 
-def rerun_tests(summary, known):
+def markdown(summary, known, flaky):
+    expected, upstream_flaky, new = sort_failures(summary, known, flaky)
+    text = f"### ClientTests\n\n{totals(summary)}\n"
+    for title, group in (("New failures", new), ("Known upstream failures (known-test-failures.txt)", expected),
+                         ("Upstream-flaky tests that failed (upstream-flaky-tests.txt)", upstream_flaky)):
+        if group:
+            text += f"\n**{title}: {len(group)}**\n\n"
+            text += "".join(f"- `{test}`: {line}\n" for test, line in group)
+    return text
+
+
+def rerun_tests(summary, known, flaky=()):
     """`Class/test` for each new failure, or nothing when there are more than MAX_RERUN of them or one
     of them is not a single test, such as a crash outside a test."""
-    new = sorted({test for test, _ in failed_tests(summary) if test not in known})
+    new = sorted({test for test, _ in failed_tests(summary) if test not in known and test not in flaky})
     matches = [TEST_ID.match(test) for test in new]
     if len(new) > MAX_RERUN or not all(matches):
         return []
     return [match.group(1) for match in matches]
 
 
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("summary")
+    for option in ("--known", "--flaky", "--log", "--rerun", "--flagged", "--markdown"):
+        parser.add_argument(option, type=Path)
+    args = parser.parse_args(argv)
+    if bool(args.known) != bool(args.flaky):
+        parser.error("--known and --flaky go together")
+    return args
+
+
+def load_lists(args):
+    """`(known, flaky)`, or None when a list is missing."""
+    lists = []
+    for path in (args.known, args.flaky):
+        if not path.exists():
+            print(f"No test list: {path}")
+            return None
+        entries, problems = test_lists.load(path)
+        for problem in problems:
+            print(f"{path.name} {problem}")
+        lists.append(entries)
+    return tuple(lists)
+
+
 def main(argv):
-    if len(argv) not in (2, 3, 4):
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
+    args = parse_args(argv[1:])
     try:
-        with open(argv[1], encoding="utf-8") as handle:
+        with open(args.summary, encoding="utf-8") as handle:
             summary = json.load(handle)
     except (OSError, ValueError) as error:
         print(f"No test summary: {error}")
         return 1
-    if len(argv) == 2:
+    if not args.known:
         print(totals(summary))
         for line in failures(summary):
             print(line)
         return 0
-    try:
-        with open(argv[2], encoding="utf-8") as handle:
-            known = parse_known(handle.read())
-    except OSError as error:
-        print(f"No known-failures list: {error}")
+
+    lists = load_lists(args)
+    if lists is None:
         return 1
-    lines, status = report(summary, known)
+    known, flaky = lists
+    lines, status = report(summary, known, flaky)
     for line in lines:
         print(line)
-    if len(argv) == 4:
-        tests = rerun_tests(summary, known)
-        with open(argv[3], "w", encoding="utf-8") as handle:
-            handle.writelines(f"{test}\n" for test in tests)
+    if args.rerun:
+        args.rerun.write_text("".join(f"{test}\n" for test in rerun_tests(summary, known, flaky)), encoding="utf-8")
+    if args.flagged:
+        log = args.log.read_text(encoding="utf-8", errors="replace") if args.log and args.log.exists() else ""
+        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(log)),
+                                encoding="utf-8")
+    if args.markdown:
+        with args.markdown.open("a", encoding="utf-8") as handle:
+            handle.write(markdown(summary, known, flaky))
     return status
 
 

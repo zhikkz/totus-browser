@@ -21,7 +21,23 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
    python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
    ```
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
-4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。在上游也失败的，才能加进 `scripts/totus/ci/known-test-failures.txt`，并写上基线运行的编号；列表里的测试照常运行和列出，只是不让 CI 失败。上游修好后从列表里删掉，CI 会提示哪些已知失败这次没有失败。名单外新失败的测试不超过 5 个时，CI 会把它们单独再跑一次（不重试）：单独跑通过的只是整套运行时负载太高（常见的是只等 1 秒的测试），记为偶发失败、在运行页面上给出警告，不让 CI 失败；单独跑仍失败、或者新失败超过 5 个，CI 失败。同一个测试反复被警告时，跑一次上游对照，确认后加进列表，或者查 Totus 的原因。
+4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。
+5. 重新核对测试名单：在新的上游基线上运行 `totus-baseline.yml`，`tests` 填 `python3 scripts/totus/ci/test_lists.py names` 的输出，`ref` 填合并进来的上游提交。上游已经通过的条目删掉，其余条目更新基线提交、对照运行链接和日期。
+6. 发版前运行 “Totus update block lists” 工作流更新拦截列表（合并时 Disconnect 列表的冲突取了上游版本）。
+
+### 测试名单
+
+三份名单都在 `scripts/totus/ci/`，格式由 `test_lists.py check` 检查（脚本测试里也会跑）：
+
+- `known-test-failures.txt`：在未修改的上游代码上每次对照运行都失败的测试。照常运行和列出，不让 CI 失败；CI 会提示这次没有失败的条目。
+- `upstream-flaky-tests.txt`：上游也偶发失败的测试（“上游偶发”）。照常运行，失败只给警告。
+- `fixed-flaky-tests.txt`：因为 Totus 的问题而不稳定、已经修好的测试，附修复提交；之前的偶发记录不再计数。
+
+前两份的每一条写明测试名、上游基线提交、对照运行的链接、核对日期和原因。只有对照运行在上游代码上同样失败的测试才能加进去。
+
+CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试一次后通过的，以及名单外的新失败（不超过 5 个）单独再跑一次通过的。两种都写进运行摘要，并给出 “Flaky test” 警告（名单里的测试是 “Upstream flaky test”）。“Check flaky tests” 一步从前面运行的警告里统计最近 10 次运行（只算跑到了单元测试的运行）：名单外的测试被警告 3 次及以上，这一步失败，直到做了上游对照运行——上游也不稳定，就移进 `upstream-flaky-tests.txt`；上游稳定通过，就当作 Totus 的 bug 修好，并把修复提交写进 `fixed-flaky-tests.txt`。里程碑汇报列出这期间所有重跑后通过的测试和次数。
+
+单元测试本来就是串行的（`UnitTest.xctestplan` 没有打开并行，日志里也没有克隆的模拟器），CI 现在显式加了 `-parallel-testing-enabled NO`，防止上游改测试计划后变成并行。
 
 ## 1. 脚本生成的改动
 
@@ -176,6 +192,6 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片 |
 | `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
 
-上游在 CI 运行器上本来就失败的测试（未修改的上游代码同样失败）记在 `scripts/totus/ci/known-test-failures.txt`，每条附基线运行编号。
+上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
 Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

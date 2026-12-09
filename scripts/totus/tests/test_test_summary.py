@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -28,8 +29,45 @@ SUMMARY = {
     ],
 }
 
+COMMIT = "0" * 40
+RUN = "https://github.com/owner/repo/actions/runs/1"
+
+LOG = """
+Test Case '-[ClientTests.TabManagerTests testLazy]' started.
+Test Case '-[ClientTests.TabManagerTests testLazy]' failed (1.204 seconds).
+Test Case '-[ClientTests.RouteTests testB]' failed (0.010 seconds).
+Test Case '-[ClientTests.TabManagerTests testLazy]' passed (0.300 seconds).
+Test Case '-[ClientTests.RouteTests testB]' failed (0.011 seconds).
+Test case 'HistoryTests.testRetried()' failed on 'iPhone' (1.0 seconds)
+Test case 'HistoryTests.testRetried()' passed on 'iPhone' (0.5 seconds)
+Test Case '-[ClientTests.OtherTests testFine]' passed (0.001 seconds).
+"""
+
+
+def entry(test, reason="reason"):
+    return f"{test} | {COMMIT} | {RUN} | 2026-12-08 | {reason}\n"
+
 
 class TestSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.folder = Path(self.directory.name)
+        self.summary = self.folder / "summary.json"
+        self.summary.write_text(json.dumps(SUMMARY))
+        self.known = self.folder / "known.txt"
+        self.flaky = self.folder / "flaky.txt"
+        self.known.write_text(entry("RouteTests/testB()"))
+        self.flaky.write_text("")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def run_main(self, *args):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = subject.main(["test_summary.py", *map(str, args)])
+        return status, output.getvalue()
+
     def test_totals(self):
         self.assertEqual(
             subject.totals(SUMMARY),
@@ -50,61 +88,57 @@ class TestSummaryTests(unittest.TestCase):
         self.assertEqual(len(line), len("testC(): ") + subject.MAX_TEXT + 1)
 
     def test_main_prints_summary(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "summary.json"
-            path.write_text(json.dumps(SUMMARY))
-            output = io.StringIO()
-            with redirect_stdout(output):
-                status = subject.main(["test_summary.py", str(path)])
+        status, output = self.run_main(self.summary)
         self.assertEqual(status, 0)
-        self.assertEqual(len(output.getvalue().splitlines()), 3)
+        self.assertEqual(len(output.splitlines()), 3)
 
     def test_main_reports_missing_file(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            status = subject.main(["test_summary.py", "/nonexistent/summary.json"])
+        status, output = self.run_main("/nonexistent/summary.json")
         self.assertEqual(status, 1)
-        self.assertIn("No test summary", output.getvalue())
+        self.assertIn("No test summary", output)
 
-    def test_parse_known_skips_comments_and_keeps_reasons(self):
-        known = subject.parse_known("# header\n\nRouteTests/testB()  slow runner; run 1\nOther/testC()\n")
-        self.assertEqual(known, {"RouteTests/testB()": "slow runner; run 1", "Other/testC()": ""})
-
-    def test_report_with_only_known_failures(self):
-        known = {"RouteTests/testB()": "", "HistoryTests/testA()": ""}
-        lines, status = subject.report(SUMMARY, known)
-        self.assertEqual(status, subject.ONLY_KNOWN_FAILURES)
-        self.assertIn("Known upstream failures (2), see the known-failures list:", lines)
+    def test_report_with_only_listed_failures(self):
+        known = {"RouteTests/testB()": None}
+        lines, status = subject.report(SUMMARY, known, {"HistoryTests/testA()": None})
+        self.assertEqual(status, subject.ONLY_LISTED_FAILURES)
+        self.assertIn("Known upstream failures (1):", lines)
+        self.assertIn("Upstream-flaky tests that failed (1):", lines)
         self.assertFalse(any(line.startswith("New failures") for line in lines))
 
     def test_report_with_a_new_failure(self):
-        lines, status = subject.report(SUMMARY, {"RouteTests/testB()": ""})
+        lines, status = subject.report(SUMMARY, {"RouteTests/testB()": None}, {})
         self.assertEqual(status, 1)
         self.assertIn("New failures (1):", lines)
         self.assertIn("  HistoryTests/testA(): Crash: Client: Fatal error: Index out of range", lines)
 
     def test_report_names_known_failures_that_did_not_fail(self):
         summary = {"result": "Passed", "testFailures": []}
-        lines, status = subject.report(summary, {"RouteTests/testB()": ""})
+        lines, status = subject.report(summary, {"RouteTests/testB()": None}, {})
         self.assertEqual(status, 0)
         self.assertTrue(lines[-1].endswith(": RouteTests/testB()"))
 
-    def test_main_with_known_list(self):
-        with tempfile.TemporaryDirectory() as folder:
-            summary_path = Path(folder) / "summary.json"
-            summary_path.write_text(json.dumps(SUMMARY))
-            known_path = Path(folder) / "known.txt"
-            known_path.write_text("RouteTests/testB()  reason\n")
-            output = io.StringIO()
-            with redirect_stdout(output):
-                status = subject.main(["test_summary.py", str(summary_path), str(known_path)])
-                missing = subject.main(["test_summary.py", str(summary_path), str(Path(folder) / "none.txt")])
+    def test_main_with_lists(self):
+        status, output = self.run_main(self.summary, "--known", self.known, "--flaky", self.flaky)
         self.assertEqual(status, 1)
-        self.assertEqual(missing, 1)
-        self.assertIn("No known-failures list", output.getvalue())
+        self.assertIn("Known upstream failures (1):", output)
+
+        self.flaky.write_text(entry("HistoryTests/testA()"))
+        status, _ = self.run_main(self.summary, "--known", self.known, "--flaky", self.flaky)
+        self.assertEqual(status, subject.ONLY_LISTED_FAILURES)
+
+    def test_main_with_missing_list(self):
+        status, output = self.run_main(self.summary, "--known", self.folder / "none.txt", "--flaky", self.flaky)
+        self.assertEqual(status, 1)
+        self.assertIn("No test list", output)
+
+    def test_main_prints_malformed_list_entries(self):
+        self.known.write_text("RouteTests/testB()  old format\n")
+        _, output = self.run_main(self.summary, "--known", self.known, "--flaky", self.flaky)
+        self.assertIn("expected 5 fields", output)
 
     def test_rerun_tests_lists_new_failures_without_parentheses(self):
-        self.assertEqual(subject.rerun_tests(SUMMARY, {"RouteTests/testB()": ""}), ["HistoryTests/testA"])
+        self.assertEqual(subject.rerun_tests(SUMMARY, {"RouteTests/testB()": None}), ["HistoryTests/testA"])
+        self.assertEqual(subject.rerun_tests(SUMMARY, {}, {"RouteTests/testB()": None}), ["HistoryTests/testA"])
         self.assertEqual(subject.rerun_tests(SUMMARY, {}), ["HistoryTests/testA", "RouteTests/testB"])
 
     def test_rerun_tests_is_empty_for_too_many_or_unnamed_failures(self):
@@ -114,25 +148,30 @@ class TestSummaryTests(unittest.TestCase):
         unnamed = {"testFailures": [{"testIdentifierString": "Tests/testA()"}, {"testName": "Client crashed"}]}
         self.assertEqual(subject.rerun_tests(unnamed, {}), [])
 
-    def test_main_writes_rerun_list(self):
-        with tempfile.TemporaryDirectory() as folder:
-            summary_path = Path(folder) / "summary.json"
-            summary_path.write_text(json.dumps(SUMMARY))
-            known_path = Path(folder) / "known.txt"
-            known_path.write_text("RouteTests/testB()  reason\n")
-            rerun_path = Path(folder) / "rerun.txt"
-            with redirect_stdout(io.StringIO()):
-                status = subject.main(["test_summary.py", str(summary_path), str(known_path), str(rerun_path)])
-            self.assertEqual(status, 1)
-            self.assertEqual(rerun_path.read_text(), "HistoryTests/testA\n")
+    def test_retried_passes_come_from_the_log(self):
+        self.assertEqual(subject.retried_passes(LOG), ["HistoryTests/testRetried()", "TabManagerTests/testLazy()"])
+        self.assertEqual(subject.retried_passes(""), [])
 
-    def test_repository_known_list_parses(self):
-        path = Path(__file__).resolve().parents[1] / "ci" / "known-test-failures.txt"
-        known = subject.parse_known(path.read_text(encoding="utf-8"))
-        self.assertTrue(known)
-        for test, reason in known.items():
-            self.assertRegex(test, r"^[A-Za-z0-9_]+/[A-Za-z0-9_]+\(\)$")
-            self.assertIn("baseline run", reason)
+    def test_main_writes_rerun_flagged_and_markdown(self):
+        log = self.folder / "test.log"
+        log.write_text(LOG)
+        rerun, flagged, summary_md = self.folder / "rerun.txt", self.folder / "flagged.txt", self.folder / "s.md"
+
+        status, _ = self.run_main(self.summary, "--known", self.known, "--flaky", self.flaky, "--log", log,
+                                  "--rerun", rerun, "--flagged", flagged, "--markdown", summary_md)
+
+        self.assertEqual(status, 1)
+        self.assertEqual(rerun.read_text(), "HistoryTests/testA\n")
+        self.assertEqual(flagged.read_text(), f"HistoryTests/testRetried()\t{subject.RETRY_PASS}\n"
+                                              f"TabManagerTests/testLazy()\t{subject.RETRY_PASS}\n")
+        text = summary_md.read_text()
+        self.assertIn("**New failures: 1**", text)
+        self.assertIn("- `RouteTests/testB()`: XCTAssertEqual failed", text)
+
+    def test_lists_require_each_other(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
+                unittest.mock.patch("sys.stderr", io.StringIO()):
+            subject.main(["test_summary.py", str(self.summary), "--known", str(self.known)])
 
 
 if __name__ == "__main__":

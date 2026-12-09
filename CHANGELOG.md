@@ -31,6 +31,12 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 新增 `scripts/totus/update_block_lists.py`：从远程设置下载 Disconnect 和 EasyList 列表，校验 SHA-256 和大小，按列表名放到各自协议所在的目录；出现没有登记协议的新列表、或服务器上已经没有的列表时报错，等人确认。新增 “Totus update block lists” 工作流（手动运行）：下载、提交到当前分支，再启动一次 CI。发布工作流在打 `v*` 标签时检查列表是否最新，不是最新就不发布。
 - 合并上游时，Disconnect 列表的冲突自动取上游版本（`scripts/totus/upstream-regenerated.txt`），发版前再重新下载。
 
+**测试名单和偶发失败**
+
+- 已知失败名单的每一条都写明测试名、上游基线提交、对照运行的链接、核对日期和原因（`test_lists.py` 检查格式）。上游也只是偶发失败的测试移到新的“上游偶发”名单 `upstream-flaky-tests.txt`：照常运行，失败只给警告。目前已知失败 4 个，上游偶发 1 个（`HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours`，三次对照运行只失败过一次）。合并上游后用 `test_lists.py names` 列出的测试在新基线上重新对照，上游已通过的删掉。
+- 所有“重跑后通过”的测试都写进 CI 运行摘要，并给出警告：包括整套运行时 xcodebuild 自动重试后通过的（以前不提示，例如 `TabManagerTests` 里只等 1 秒的两个懒加载测试），和单独再跑一次通过的。新增 “Check flaky tests” 一步：统计最近 10 次运行，名单外的测试被警告 3 次及以上就失败，直到做了上游对照——上游也不稳定就移进上游偶发名单，上游稳定通过就当作 Totus 的 bug 修好，修复提交记进 `fixed-flaky-tests.txt`。
+- 单元测试本来就串行运行（测试计划没有打开并行，日志里没有克隆的模拟器），所以没有更低的并行度可以对比；CI 显式加上 `-parallel-testing-enabled NO`。1 秒超时出在运行器负载上，不是并行测试互相影响。
+
 **其他**
 
 - 不再探测 Focus、Klar 是否安装，Info.plist 的 `LSApplicationQueriesSchemes` 删掉对应条目。Info.plist 的版本号和这项改动都由 `patch_plists.py` 生成，合并上游后重跑即可。

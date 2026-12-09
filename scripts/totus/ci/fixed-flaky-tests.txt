@@ -1,0 +1,9 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# Tests that Totus CI flagged as flaky because of a Totus bug, and the commit that fixed it. The flaky-test
+# history (scripts/totus/ci/flaky_history.py) ignores their warnings from runs older than that commit.
+#
+# Format (scripts/totus/ci/test_lists.py checks it):
+#   Class/test() | commit with the fix | reason
