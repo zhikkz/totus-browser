@@ -7,6 +7,8 @@ import Common
 @testable import Shared
 
 final class UserAgentTests: XCTestCase {
+#if !TOTUS
+    // TOTUS: Totus sends Safari's User-Agent, without the Firefox strings and per-domain overrides tested here.
     func testWaybackUserAgent_returnsExpectedUserAgent() {
         XCTAssertEqual(
             UserAgent.waybackUserAgent,
@@ -27,6 +29,7 @@ final class UserAgentTests: XCTestCase {
             XCTAssertEqual(agent, UserAgent.getUserAgent(domain: domain, platform: .Mobile))
         }
     }
+#endif
 
     func testIsGoogleDomain_withGoogleDomains_returnsTrue() {
         XCTAssertTrue(CustomUserAgentConstant.isGoogleDomain("google.com"))
@@ -44,6 +47,8 @@ final class UserAgentTests: XCTestCase {
         XCTAssertFalse(CustomUserAgentConstant.isGoogleDomain(""))
     }
 
+#if !TOTUS
+    // TOTUS: no Google-specific desktop User-Agent.
     func testGetUserAgentDesktop_withGoogleDomain_returnsGoogleDesktopUserAgent() {
         let ua = UserAgent.getUserAgent(domain: "www.google.com", platform: .Desktop)
 
@@ -57,6 +62,7 @@ final class UserAgentTests: XCTestCase {
         XCTAssertEqual(ua, CustomUserAgentConstant.googleDesktopUserAgent)
         XCTAssertTrue(ua.contains("FxiOS/"))
     }
+#endif
 
     func testGetUserAgentMobile_withGoogleDomain_returnsDefaultMobileUserAgent() {
         let ua = UserAgent.getUserAgent(domain: "www.google.com", platform: .Mobile)

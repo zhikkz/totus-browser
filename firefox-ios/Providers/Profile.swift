@@ -710,6 +710,15 @@ open class BrowserProfile: Profile,
         }
     }()
 
+    /// Remote Settings filter expressions compare versions.
+    private var remoteSettingsAppVersion: String {
+        #if TOTUS
+        return AppInfo.upstreamVersion
+        #else
+        return AppInfo.appVersion
+        #endif
+    }
+
     private func remoteSettingsAppContext() -> RemoteSettingsContext {
         let appInfo = BrowserKitInformation.shared
         let formFactor = switch UIDeviceDetails.userInterfaceIdiom {
@@ -722,7 +731,7 @@ open class BrowserProfile: Profile,
 
         return RemoteSettingsContext(
             channel: appInfo.buildChannel?.rawValue ?? "release",
-            appVersion: AppInfo.appVersion,
+            appVersion: remoteSettingsAppVersion,
             appId: AppInfo.bundleIdentifier,
             /// `Locale.current.identifier` uses an underscore (e.g. “en_US”), which is not supported by RS.
             /// Nimbus’s `getLocaleTag()` returns a Gecko-compatible locale (e.g. “en-US”).

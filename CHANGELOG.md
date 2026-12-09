@@ -4,6 +4,26 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 ## [未发布]
 
+### M1 汇报后的调整
+
+**帮助链接**
+
+- “了解更多”等帮助链接改为指向本仓库的 `docs/help.md`：`SupportUtils` 由 `TotusSupportUtils.swift` 取代，按上游的话题名对应到帮助页里的显式锚点（追踪保护、广告拦截、无痕浏览、密码与自动填充、密码锁、“连接不安全”），没有说明的话题指向帮助页开头。设置里的“帮助”打开这个帮助页；已隐藏功能的“了解更多”跟着功能一起隐藏。调试用的测试标签页改为 example.com。
+- 锚点沿用上游话题名，所以有的网址片段里带 firefox 字样（例如 `#block-ads-firefox-ios`）。
+
+**版本号**
+
+- App 版本改为 0.1.0（M8 之前的测试包都用这个），构建号取 CI 的运行编号。上游基线版本（163.0）写进 Info.plist 的 `TotusUpstreamVersion`，版本比较、升级判断、Nimbus 定向、搜索引擎配置和远程设置上下文都用它；只有显示的地方用 Totus 的版本号，关于页同时显示上游基线。发布工作流检查标签和版本号一致，预发布标签用 `v0.1.0-alpha.N`。
+
+**User-Agent**
+
+- 和 Safari 一致，去掉 FxiOS。网页视图只补上 Safari 的结尾（`Version/… Mobile/15E148 Safari/604.1`），设备和系统部分交给 WebKit 生成：iOS 26 起 WebKit 自己冻结系统版本，和同一台设备上的 Safari 一样。请求桌面版网站时用 Mac Safari 的字符串（WebKit 没有公开接口设置桌面版的结尾），并像 Safari 一样切到桌面内容模式（`navigator.platform` 为 `MacIntel`）。网页视图以外的请求（搜索建议、图片下载等）用 WebKit 在本机生成后缓存的同一个字符串。去掉上游按域名的 UA 例外表。
+- CI 新增对比：本地服务器记录 UA，在 iPhone 和 iPad 模拟器上分别用 Safari 和 Totus 打开同一个页面，Totus 再切换一次桌面版/移动版，最后用 Mac 上的 Safari 打开；逐项比较请求头、`navigator.userAgent` 和 `navigator.platform`。
+
+**其他**
+
+- 不再探测 Focus、Klar 是否安装，Info.plist 的 `LSApplicationQueriesSchemes` 删掉对应条目。Info.plist 的版本号和这项改动都由 `patch_plists.py` 生成，合并上游后重跑即可。
+
 ### M1：改名、去 Mozilla 化、CI 出安装包
 
 **名称和身份**

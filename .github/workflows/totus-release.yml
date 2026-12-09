@@ -4,7 +4,8 @@
 
 # Builds the release configuration for devices and packages it as an IPA without a certificate.
 # A tag v* publishes the IPA and its SHA-256 in a GitHub release (a prerelease if the tag has a
-# "-", e.g. v0.1.0-beta.1); a manual run only keeps them as a workflow artifact.
+# "-", e.g. v0.1.0-alpha.1); a manual run only keeps them as a workflow artifact. The tag must match
+# TOTUS_VERSION, and the build number is this workflow's run number, which only grows.
 
 name: Totus release
 
@@ -71,6 +72,7 @@ jobs:
             -skipMacroValidation -skipPackagePluginValidation \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            TOTUS_BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
             > "$RUNNER_TEMP/archive.log" 2>&1
           status=$?
           echo "Archive took $(( $(date +%s) - start ))s, exit status $status"
@@ -83,8 +85,15 @@ jobs:
           set -euo pipefail
           APP=$(find "$RUNNER_TEMP/Totus.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" -print -quit)
           VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          echo "Version $VERSION, build $BUILD"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            NAME="Totus-${GITHUB_REF_NAME#v}.ipa"
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "${TAG_VERSION%%-*}" != "$VERSION" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match the app version $VERSION (TOTUS_VERSION)"
+              exit 1
+            fi
+            NAME="Totus-$TAG_VERSION.ipa"
           else
             NAME="Totus-$VERSION-${GITHUB_RUN_NUMBER}.ipa"
           fi

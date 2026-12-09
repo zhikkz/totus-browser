@@ -481,9 +481,14 @@ class AppSettingsTableViewController: SettingsTableViewController,
 
     private func getSupportSettings() -> [SettingSection] {
         #if TOTUS
-        // Feedback, help, and data sharing all go to Mozilla services.
+        // Feedback and data sharing go to Mozilla services; Help opens the Totus help page.
         return [SettingSection(title: NSAttributedString(string: .AppSettingsSupport),
-                               children: [ShowIntroductionSetting(settings: self, settingsDelegate: self)])]
+                               children: [
+                                   ShowIntroductionSetting(settings: self, settingsDelegate: self),
+                                   OpenSupportPageSetting(delegate: settingsDelegate,
+                                                          theme: currentTheme(),
+                                                          settingsDelegate: parentCoordinator),
+                               ])]
         #else
         var supportSettings = [
             ShowIntroductionSetting(settings: self, settingsDelegate: self),

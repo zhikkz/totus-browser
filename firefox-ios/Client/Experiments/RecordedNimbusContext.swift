@@ -91,7 +91,12 @@ final class RecordedNimbusContext: RecordedContext, @unchecked Sendable {
         self.cannotUseAppleIntelligence = cannotUseAppleIntelligence
 
         let info = bundle.infoDictionary ?? [:]
+        #if TOTUS
+        // Targeting compares versions, so it reads upstream's version rather than Totus's own.
+        appVersion = info["TotusUpstreamVersion"] as? String
+        #else
         appVersion = info["CFBundleShortVersionString"] as? String
+        #endif
 
         locale = getLocaleTag()
         var inferredDateInstalledOn: Date? {

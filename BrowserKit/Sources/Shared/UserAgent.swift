@@ -17,6 +17,10 @@ public enum UserAgent {
     private static let defaults = UserDefaults(suiteName: AppInfo.sharedContainerIdentifier)!
 
     private static func clientUserAgent(prefix: String) -> String {
+#if TOTUS
+        // TOTUS: requests made outside a web view send the same User-Agent as the web views.
+        return getUserAgent()
+#else
         let versionStr: String
         if AppInfo.buildNumber != "1" {
             versionStr = "\(AppInfo.appVersion)b\(AppInfo.buildNumber)"
@@ -24,6 +28,7 @@ public enum UserAgent {
             versionStr = "dev"
         }
         return "\(prefix)/\(versionStr) (\(DeviceInfo.deviceModel()); iPhone OS \(UIDeviceDetails.systemVersion)) (\(AppInfo.displayName))"
+#endif
     }
 
     public static var syncUserAgent: String {
@@ -39,7 +44,11 @@ public enum UserAgent {
     }
 
     public static var waybackUserAgent: String {
+#if TOTUS
+        return getUserAgent()
+#else
         return "firefox-ios-neterr/\(AppInfo.appVersion) (+https://mzl.la/3RNfZFB)"
+#endif
     }
 
     public static var defaultClientUserAgent: String {
@@ -51,11 +60,24 @@ public enum UserAgent {
     }
 
     public static func desktopUserAgent() -> String {
+#if TOTUS
+        // TOTUS: Safari's desktop User-Agent. WebKit has no public API for its desktop application name, so the web
+        // views get this whole string when they ask for a desktop site.
+        return UserAgentBuilder.defaultDesktopUserAgent().clone(extensions: TotusUserAgent.desktopApplicationName)
+#else
         return UserAgentBuilder.defaultDesktopUserAgent().userAgent()
+#endif
     }
 
     public static func mobileUserAgent() -> String {
+#if TOTUS
+        // TOTUS: the User-Agent WebKit generated for the web views; until it has been read once on this system,
+        // upstream's mobile template with Safari's application name.
+        return TotusUserAgentCache().mobile
+            ?? UserAgentBuilder.defaultMobileUserAgent().clone(extensions: TotusUserAgent.applicationName)
+#else
         return UserAgentBuilder.defaultMobileUserAgent().userAgent()
+#endif
     }
 
     public static func oppositeUserAgent(domain: String) -> String {
@@ -68,6 +90,13 @@ public enum UserAgent {
     }
 
     public static func getUserAgent(domain: String, platform: UserAgentPlatform) -> String {
+#if TOTUS
+        // TOTUS: Safari's User-Agent needs none of the per-domain workarounds for the FxiOS token.
+        switch platform {
+        case .Desktop: return desktopUserAgent()
+        case .Mobile: return mobileUserAgent()
+        }
+#else
         switch platform {
         case .Desktop:
             if CustomUserAgentConstant.isGoogleDomain(domain) {
@@ -84,6 +113,7 @@ public enum UserAgent {
             }
             return customUA
         }
+#endif
     }
 
     public static func getUserAgent(domain: String = "") -> String {

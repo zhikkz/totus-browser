@@ -123,6 +123,18 @@ final class DefaultWKEngineConfigurationProviderTests: XCTestCase {
         XCTAssertEqual(try webTransportEnabled(on: preferences), false)
     }
 
+#if TOTUS
+    func testApplicationNameForUserAgent_isMobileSafarisEnding() {
+        let subject = createSubject()
+
+        let normal = subject.createConfiguration(parameters: normalParams()).webViewConfiguration
+        let privateConfiguration = subject.createConfiguration(parameters: privateParams()).webViewConfiguration
+
+        XCTAssertEqual(normal.applicationNameForUserAgent, TotusUserAgent.applicationName)
+        XCTAssertEqual(privateConfiguration.applicationNameForUserAgent, TotusUserAgent.applicationName)
+    }
+#endif
+
     // MARK: - Helpers
 
     private func webTransportEnabled(on preferences: WKPreferences) throws -> Bool {

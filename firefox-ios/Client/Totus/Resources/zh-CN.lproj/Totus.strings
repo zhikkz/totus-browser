@@ -1,0 +1,6 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Settings > About: the upstream version Totus is built from, after the app version. %@ is a version such as 163.0. */
+"Settings.Version.Upstream" = "上游版本 %@";

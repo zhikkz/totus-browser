@@ -735,6 +735,37 @@ extension BrowserViewController: WKNavigationDelegate {
         decisionHandler(.cancel)
     }
 
+#if TOTUS
+    /// TOTUS: Safari switches the content mode along with the User-Agent, so a desktop site also sees a desktop
+    /// platform (`navigator.platform` and the viewport). Everything else is decided by the method above.
+    @MainActor
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        preferences: WKWebpagePreferences,
+        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
+    ) {
+        self.webView(webView, decidePolicyFor: navigationAction) { [weak self] policy in
+            if let self,
+               navigationAction.targetFrame?.isMainFrame ?? false,
+               let url = navigationAction.request.url,
+               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+               !InternalURL.isValid(url: url),
+               let tab = self.tabManager[webView] {
+                preferences.preferredContentMode = self.wantsDesktopSite(tab) ? .desktop : .mobile
+            }
+            decisionHandler(policy, preferences)
+        }
+    }
+
+    private func wantsDesktopSite(_ tab: Tab) -> Bool {
+        return TotusUserAgent.wantsDesktop(
+            changedUserAgent: tab.changedUserAgent,
+            isPad: UIDeviceDetails.userInterfaceIdiom == .pad
+        )
+    }
+#endif
+
     private func handleAdsTelemetryForNavigation(url: URL, tab: Tab) {
         let adUrl = url.absoluteString
         if tab.adsTelemetryUrlList.contains(adUrl) {
@@ -912,12 +943,18 @@ extension BrowserViewController: WKNavigationDelegate {
 
         pendingRequests[url.absoluteString] = navigationAction.request
 
+#if TOTUS
+        // TOTUS: WebKit generates the mobile User-Agent from the configuration's application name. Only a desktop
+        // site needs a whole string, because WebKit has no public API for Safari's desktop ending.
+        webView.customUserAgent = wantsDesktopSite(tab) ? UserAgent.desktopUserAgent() : nil
+#else
         if tab.changedUserAgent {
             let platformSpecificUserAgent = UserAgent.oppositeUserAgent(domain: url.baseDomain ?? "")
             webView.customUserAgent = platformSpecificUserAgent
         } else {
             webView.customUserAgent = UserAgent.getUserAgent(domain: url.baseDomain ?? "")
         }
+#endif
 
         if url.isFileURL,
            tab.shouldDownloadDocument(navigationAction.request),

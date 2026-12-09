@@ -23,4 +23,18 @@ final class TotusTelemetryTests: XCTestCase {
             XCTAssertEqual(GleanMetrics.InstalledMozillaProducts.focus.testGetValue(), isEnabled)
         }
     }
+
+    @MainActor
+    func testBackgroundMetrics_doNotLookForOtherApps() {
+        let profile = makeProfile()
+        Self.setupTelemetry(with: profile)
+        TelemetryWrapper.shared.setup(profile: profile)
+        defer { Self.tearDownTelemetry() }
+
+        TelemetryWrapper.shared.recordEnteredBackgroundPreferenceMetrics()
+
+        XCTAssertNotNil(GleanMetrics.Search.defaultEngine.testGetValue(), "the background metrics were not recorded")
+        XCTAssertNil(GleanMetrics.InstalledMozillaProducts.focus.testGetValue())
+        XCTAssertNil(GleanMetrics.InstalledMozillaProducts.klar.testGetValue())
+    }
 }

@@ -144,11 +144,17 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
     }
 
     func setUpPostLaunchDependencies() {
+        #if TOTUS
+        // Install and upgrade checks follow upstream's version; Totus's own version stays the same for many builds.
+        let currentVersion = AppInfo.upstreamVersion
+        #else
+        let currentVersion = AppInfo.appVersion
+        #endif
         let persistedCurrentVersion = InstallType.persistedCurrentVersion()
         // upgrade install - Intro screen shown & persisted current version does not match
-        if !introScreenManager.shouldShowIntroScreen && persistedCurrentVersion != AppInfo.appVersion {
+        if !introScreenManager.shouldShowIntroScreen && persistedCurrentVersion != currentVersion {
             InstallType.set(type: .upgrade)
-            InstallType.updateCurrentVersion(version: AppInfo.appVersion)
+            InstallType.updateCurrentVersion(version: currentVersion)
         }
 
         // We need to check if the app is a clean install to use for
@@ -156,10 +162,10 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
         if introScreenManager.shouldShowIntroScreen {
             // fresh install - Intro screen not yet shown
             InstallType.set(type: .fresh)
-            InstallType.updateCurrentVersion(version: AppInfo.appVersion)
+            InstallType.updateCurrentVersion(version: currentVersion)
 
             // Profile setup
-            profile.prefs.setString(AppInfo.appVersion, forKey: PrefsKeys.AppVersion.Latest)
+            profile.prefs.setString(currentVersion, forKey: PrefsKeys.AppVersion.Latest)
             UserDefaults.standard.set(Date.now(), forKey: PrefsKeys.Session.FirstAppUse)
         } else if profile.prefs.boolForKey(PrefsKeys.KeySecondRun) == nil {
             profile.prefs.setBool(true, forKey: PrefsKeys.KeySecondRun)
@@ -173,6 +179,12 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
     private func setUserAgent() {
         // Record the user agent for use by search suggestion clients.
         SearchViewModel.userAgent = UserAgent.getUserAgent()
+#if TOTUS
+        // TOTUS: the first launch on a system reads the mobile User-Agent from WebKit, then records it again.
+        TotusUserAgentLearner().learnIfNeeded {
+            SearchViewModel.userAgent = UserAgent.getUserAgent()
+        }
+#endif
     }
 
     private func initializeExperiments() {

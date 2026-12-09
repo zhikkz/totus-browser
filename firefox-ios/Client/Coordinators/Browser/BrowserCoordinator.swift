@@ -670,7 +670,11 @@ final class BrowserCoordinator: BaseCoordinator,
     }
 
     func openDebugTestTabs(count: Int) {
+        #if TOTUS
+        guard let url = URL(string: "https://example.com") else { return }
+        #else
         guard let url = URL(string: "https://www.mozilla.org") else { return }
+        #endif
         browserViewController.debugOpen(numberOfNewTabs: count, at: url)
     }
 

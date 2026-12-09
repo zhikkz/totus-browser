@@ -38,6 +38,15 @@ final class ASSearchEngineSelector: ASSearchEngineSelectorProtocol {
         self.logger = logger
     }
 
+    /// Search configurations filter engines by version range.
+    private static var configurationVersion: String {
+        #if TOTUS
+        return AppInfo.upstreamVersion
+        #else
+        return AppInfo.appVersion
+        #endif
+    }
+
     // MARK: - ASSearchEngineSelectorProtocol
 
     func fetchSearchEngines(locale: String,
@@ -56,7 +65,7 @@ final class ASSearchEngineSelector: ASSearchEngineSelectorProtocol {
                                             distributionId: "",    // Confirmed with AS: leave empty, no distr on iOS
                                             experiment: "",        // Confirmed with AS: leave empty
                                             appName: .firefoxIos,
-                                            version: AppInfo.appVersion,
+                                            version: ASSearchEngineSelector.configurationVersion,
                                             deviceType: deviceType)
 
             // FXIOS-12307 For now we force a sync() when hitting any servers other than prod, otherwise we get API errors
@@ -106,7 +115,7 @@ final class ASSearchEngineSelector: ASSearchEngineSelectorProtocol {
                                               distributionId: "",
                                               experiment: "",
                                               appName: .firefoxIos,
-                                              version: AppInfo.appVersion,
+                                              version: ASSearchEngineSelector.configurationVersion,
                                               deviceType: .smartphone)
 
             let remoteSettingsEnv = syncIfNonProdEnvironment()

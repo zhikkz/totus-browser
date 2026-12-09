@@ -1,0 +1,76 @@
+# Totus 帮助 / Totus Help
+
+Totus 是基于 Firefox for iOS 源码修改的浏览器，与 Mozilla 无关联。请不要向 Mozilla 报告 Totus 的问题，问题请提到本仓库的 Issues。
+
+Totus 不收集任何使用数据，不上传崩溃报告，也不连接开发者的服务器；它只访问你打开的网页。你的书签、历史、密码和下载都只保存在本机。
+
+Totus is a browser modified from the Firefox for iOS source code. It is not affiliated with Mozilla: please report Totus problems in this repository's Issues, not to Mozilla. Totus collects no usage data, sends no crash reports and contacts no developer server; it only loads the pages you open. Bookmarks, history, passwords and downloads stay on your device.
+
+- [追踪保护 / Tracking protection](#tracking-protection-ios)
+- [广告拦截 / Ad blocking](#block-ads-firefox-ios)
+- [无痕浏览 / Private browsing](#private-browsing-ios)
+- [密码与自动填充 / Passwords and autofill](#manage-saved-passwords-firefox-ios)
+- [下载 / Downloads](#downloads)
+- [“连接不安全”提示 / “Connection not secure”](#what-does-your-connection-is-not-secure-mean)
+
+<a id="tracking-protection-ios"></a>
+## 追踪保护 / Tracking protection
+
+增强型跟踪保护会拦截已知的跟踪器，例如社交网络跟踪器、跨站跟踪 Cookie、加密货币挖矿和指纹识别脚本。在“设置 → 隐私 → 跟踪保护”里可以选择保护等级：
+
+- **标准**：拦截大多数跟踪器，同时尽量不影响网站功能。
+- **严格**：拦截更多跟踪器和跟踪内容，页面可能更快，但部分网站的视频、评论或登录可能无法正常工作。
+
+如果某个网站不正常，轻点地址栏里的挂锁图标，可以只对这个网站关闭跟踪保护。
+
+拦截名单是随 App 一起发布的 Disconnect 名单（协议 CC BY-NC-SA 4.0），App 运行时不会联网更新，名单随 Totus 的新版本更新。跟踪保护能减少跟踪，但不能阻止所有跟踪方式，网站仍然能看到你的 IP 地址。
+
+Enhanced Tracking Protection blocks known trackers such as social media trackers, cross-site tracking cookies, cryptominers and fingerprinters. Choose a level in Settings → Privacy → Tracking Protection: **Standard** blocks most trackers while keeping sites working; **Strict** blocks more, which can break video, comments or sign-in on some sites. If a site misbehaves, tap the padlock in the address bar to turn protection off for that site only. The block lists are the Disconnect lists (CC BY-NC-SA 4.0) bundled with the app; they are never downloaded at run time and are updated with each Totus release. Tracking protection reduces tracking but cannot stop every technique, and sites still see your IP address.
+
+<a id="block-ads-firefox-ios"></a>
+## 广告拦截 / Ad blocking
+
+广告拦截器使用随 App 一起发布的过滤名单，拦截广告和与广告相关的跟踪器。名单同样不在运行时联网更新，随 Totus 的新版本更新。如果网站功能异常，可以在“设置 → 浏览”里关闭广告拦截器，或者对单个网站关闭跟踪保护。
+
+The ad blocker uses filter lists bundled with the app to block ads and ad-related trackers. The lists are not downloaded at run time and are updated with each Totus release. If a site breaks, turn the ad blocker off in Settings → Browsing, or turn tracking protection off for that site.
+
+<a id="private-browsing-ios"></a>
+## 无痕浏览 / Private browsing
+
+在标签页列表里切换到“无痕”，新建的标签就是无痕标签。无痕标签不写入浏览历史；关闭全部无痕标签后，Totus 会丢弃它们的 Cookie、网站数据和缓存。
+
+无痕浏览**不会**让你匿名上网：
+
+- 你访问的网站、你的网络运营商、公司或学校的网络管理员仍然能看到你的访问；
+- 你在无痕标签里登录的账号，网站照样知道是你；
+- 下载的文件和新建的书签会保留下来。
+
+Switch to Private in the tab list to open private tabs. They are not added to your history, and once all of them are closed Totus discards their cookies, site data and cache. Private browsing does **not** make you anonymous: the sites you visit, your network provider and your employer's or school's network can still see your traffic; sites still know who you are once you sign in; and downloads and bookmarks you create are kept.
+
+<a id="manage-saved-passwords-firefox-ios"></a>
+<a id="set-passcode-and-touch-id-firefox"></a>
+## 密码与自动填充 / Passwords and autofill
+
+登录网站时，Totus 会询问是否保存密码；保存后，下次在同一网站可以自动填充。在“设置 → 密码”里可以查看、编辑和删除已保存的密码。
+
+- 查看密码需要设备已经设置锁屏密码，并通过面容 ID、触控 ID 或锁屏密码验证。
+- 密码加密保存在本机，Totus 不提供同步。
+- Totus 不能为其他 App 自动填充密码（没有安装密码自动填充扩展）。
+
+When you sign in to a site, Totus offers to save the password and fills it in next time. View, edit and delete saved passwords in Settings → Passwords; viewing them requires a device passcode and Face ID, Touch ID or the passcode. Passwords are stored encrypted on the device and are not synced. Totus cannot fill passwords in other apps.
+
+<a id="downloads"></a>
+## 下载 / Downloads
+
+在网页上轻点下载链接，或者长按链接选择下载，文件会保存到 Totus 的下载文件夹。在 Totus 的“下载”列表里可以打开、分享和删除文件；在“文件”App 的“我的 iPhone/iPad → Totus”里也能找到它们。无痕标签里下载的文件同样会保留。
+
+Tap a download link, or long-press a link and choose to download it, and the file is saved to the Totus downloads folder. Open, share or delete files from the Downloads list in Totus, or find them in the Files app under On My iPhone/iPad → Totus. Files downloaded in private tabs are kept too.
+
+<a id="what-does-your-connection-is-not-secure-mean"></a>
+## “连接不安全”提示 / “Connection not secure”
+
+当网站的安全证书无法验证时（证书过期、域名不匹配、由不受信任的机构签发，或者有人在拦截你的网络连接），Totus 会显示“连接不安全”，不加载这个页面。
+
+通常的处理办法：检查设备的日期和时间是否正确；换一个网络（例如从公共 Wi-Fi 换到移动数据）再试；稍后再访问。不要在这样的页面上输入密码或银行卡信息。
+
+Totus shows “Connection not secure” instead of loading a page when the site's certificate cannot be verified: it has expired, is for another domain, was issued by an untrusted authority, or someone is intercepting the connection. Check that the device date and time are correct, try another network (for example mobile data instead of public Wi-Fi), or try again later. Do not enter passwords or card details on such a page.

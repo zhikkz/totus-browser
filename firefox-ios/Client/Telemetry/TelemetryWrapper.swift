@@ -358,8 +358,11 @@ class TelemetryWrapper: TelemetryWrapperProtocol,
         }
 
         // Installed Mozilla applications
+        #if !TOTUS
+        // TOTUS: Totus does not look for other apps; Info.plist no longer lists these schemes either.
         GleanMetrics.InstalledMozillaProducts.focus.set(UIApplication.shared.canOpenURL(URL(string: "firefox-focus://")!))
         GleanMetrics.InstalledMozillaProducts.klar.set(UIApplication.shared.canOpenURL(URL(string: "firefox-klar://")!))
+        #endif
 
         // Device Authentication
         GleanMetrics.Device.authentication.set(AppAuthenticator().canAuthenticateDeviceOwner)

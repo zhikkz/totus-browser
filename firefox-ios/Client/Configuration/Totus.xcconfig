@@ -25,6 +25,11 @@ CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = Apple Development
 PROVISIONING_PROFILE_SPECIFIER =
 
+// Totus's own version, shown to users. APP_VERSION stays upstream's version (version.xcconfig) and reaches
+// Info.plist as TotusUpstreamVersion. CI sets TOTUS_BUILD_NUMBER to the workflow run number.
+TOTUS_VERSION = 0.1.0
+TOTUS_BUILD_NUMBER = 1
+
 IPHONEOS_DEPLOYMENT_TARGET = 18.4
 // Target-level settings append -DMOZ_CHANNEL_$(CHANNEL) to OTHER_SWIFT_FLAGS_common, so TOTUS goes here.
 OTHER_SWIFT_FLAGS_common = -DMOZ_TARGET_CLIENT -DTOTUS

@@ -9,6 +9,8 @@ import Shared
 import WebKit
 
 class ClientTests: XCTestCase {
+#if !TOTUS
+    // TOTUS: the sync User-Agent is Safari's; TotusUserAgentTests covers it.
     @MainActor
     func testSyncUA() {
         let ua = UserAgent.syncUserAgent
@@ -23,6 +25,7 @@ class ClientTests: XCTestCase {
             XCTAssertTrue(ua.contains("dev"))
         }
     }
+#endif
 
     func testMobileUserAgent() {
         let compare: (String) -> Bool = { ua in

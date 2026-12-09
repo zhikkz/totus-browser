@@ -153,6 +153,10 @@ public struct DefaultWKEngineConfigurationProvider: WKEngineConfigurationProvide
         configuration.userContentController = WKUserContentController()
         configuration.allowsInlineMediaPlayback = true
         configuration.dataDetectorTypes = DefaultWKEngineConfigurationProvider.defaultDataDetectorTypes
+#if TOTUS
+        // TOTUS: WebKit writes the device and system part of the User-Agent; this adds Mobile Safari's ending.
+        configuration.applicationNameForUserAgent = TotusUserAgent.applicationName
+#endif
         if #unavailable(iOS 27.2) {
             disableWebTransport(on: configuration.preferences)
         }

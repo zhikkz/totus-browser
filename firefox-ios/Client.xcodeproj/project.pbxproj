@@ -13110,6 +13110,7 @@
 		7075A0000000000000000001 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus/Sources; sourceTree = "<group>"; };
 		7075A0000000000000000002 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus; sourceTree = "<group>"; };
 		7075A0000000000000000003 /* Totus */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Totus; path = Totus; sourceTree = "<group>"; };
+		7075A0000000000000000004 /* TotusResources */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = TotusResources; path = Totus/Resources; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -18570,6 +18571,7 @@
 		F84B21C01A090F8100AAB793 /* Client */ = {
 			isa = PBXGroup;
 			children = (
+				7075A0000000000000000004 /* TotusResources */,
 				7075A0000000000000000001 /* Totus */,
 				6114442B306F51CB000A7343 /* VPN */,
 				F84B21E41A0910F600AAB793 /* Application */,
@@ -19389,6 +19391,7 @@
 				F84B22521A0920C600AAB793 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				7075A0000000000000000004 /* TotusResources */,
 				7075A0000000000000000001 /* Totus */,
 				034784BA2E2690F600D04A84 /* TermsOfUse */,
 				BCBE04E22E3A52D4004B6039 /* Summarize */,

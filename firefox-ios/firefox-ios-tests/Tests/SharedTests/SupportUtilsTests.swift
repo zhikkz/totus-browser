@@ -7,6 +7,8 @@ import Foundation
 import Shared
 import XCTest
 
+// TOTUS: Totus points these links at its help page; TotusSupportUtilsTests covers them.
+#if !TOTUS
 class SupportUtilsTests: XCTestCase {
     func testURLForTopic() {
         let appVersion = AppInfo.appVersion
@@ -46,3 +48,4 @@ class SupportUtilsTests: XCTestCase {
         )
     }
 }
+#endif

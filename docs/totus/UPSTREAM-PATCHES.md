@@ -27,8 +27,8 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 
 | 脚本 | 改动的文件 | 改动内容 |
 | --- | --- | --- |
-| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources`、`ClientTests/Totus` 和 `XCUITests/Totus` 加成同步文件夹；发布配置（Firefox）不再把 UI 测试用的网页（`test-fixtures`，含 Mozilla 网站的存档）复制进 App |
-| `scripts/totus/patch_plists.py` | `firefox-ios/Client/Info.plist` | 删除广告归因（SKAdNetwork、归因端点）、远程推送后台模式和 Mozilla 字样 |
+| `scripts/totus/patch_xcodeproj.py` | `firefox-ios/Client.xcodeproj/project.pbxproj` | 只嵌入 ShareTo 扩展；签名设置交给 `Totus.xcconfig`；最低系统 iOS 18.4；ShareTo 加 `TOTUS` 开关和 Totus entitlements；只用 `TotusAppIcon`，排除上游图标；把 `Client/Totus/Sources`、`Client/Totus/Resources`、`ClientTests/Totus` 和 `XCUITests/Totus` 加成同步文件夹；发布配置（Firefox）不再把 UI 测试用的网页（`test-fixtures`，含 Mozilla 网站的存档）复制进 App |
+| `scripts/totus/patch_plists.py` | `firefox-ios/Client/Info.plist`、`firefox-ios/Extensions/ShareTo/Info.plist` | 删除广告归因（SKAdNetwork、归因端点）、远程推送后台模式、对 Focus/Klar 的查询和 Mozilla 字样；版本号改用 `TOTUS_VERSION`、构建号 `TOTUS_BUILD_NUMBER`，App 的 Info.plist 另存上游版本 `TotusUpstreamVersion` |
 | `scripts/totus/rebrand_strings.py` | 所有 `.strings`、`.stringsdict`，`firefox-ios/Shared/Strings.swift` | 把可见文字里的 Firefox、Mozilla（含各语言音译）换成 Totus，只改值不改键（键带不带引号、值是否跨行都处理）；网址里的品牌名不动 |
 | `scripts/totus/brand_assets.py` | 带狐狸或 Firefox 字样的图片、引导视频 | 换成占位的 Totus 图形，文件名和尺寸不变，见 `docs/totus/BRANDING.md` |
 | `scripts/totus/mirror_rust_components.py` | `MozillaRustComponents/Package.swift` | Rust 组件包的下载地址改成本仓库 Release 的镜像，checksum 不变 |
@@ -50,7 +50,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `BrowserKit/Sources/Common/Logger/Wrapper/SentryWrapper.swift` | 没有 DSN，不启动 Sentry |
 | `firefox-ios/Client/Telemetry/GleanWrapper.swift` | 设置里的数据收集开关不再调用 Glean：Glean 启动时收集就是关的，开关打不开它，也不会有排队的开关调用在 Glean 重新启动后才生效 |
 | `firefox-ios/Client/Telemetry/GleanUsageReporting.swift` | 不发送使用情况 ping |
-| `firefox-ios/Client/Telemetry/TelemetryWrapper.swift` | Glean 从第一次启动起上传关闭，上报地址 `https://telemetry.invalid`，ping 交给丢弃数据的 `TotusDiscardingPingUploader`，UI 测试启动方式也一样；退出类 ping 和每日使用 ping 关闭；“发送使用数据”等设置读到的都是关闭 |
+| `firefox-ios/Client/Telemetry/TelemetryWrapper.swift` | Glean 从第一次启动起上传关闭，上报地址 `https://telemetry.invalid`，ping 交给丢弃数据的 `TotusDiscardingPingUploader`，UI 测试启动方式也一样；退出类 ping 和每日使用 ping 关闭；“发送使用数据”等设置读到的都是关闭；进入后台时不探测 Focus、Klar 是否安装 |
 | `firefox-ios/Client/Experiments/Experiments.swift` | 使用 `NimbusDisabled`（只用本地默认值）；引导页条件交给 `TotusMessagingHelper` |
 | `firefox-ios/Client/Nimbus/NimbusFeatureFlagLayer.swift` | `TotusPolicy.disabledFeatures` 里的功能总是关闭，调试开关也打不开 |
 | `firefox-ios/Client/FeatureFlags/UserFeaturePreferenceManager.swift` | 同上，用户设置也打不开 |
@@ -62,7 +62,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | --- | --- |
 | `firefox-ios/Client/Application/AppDelegate+PushNotifications.swift` | 不注册远程推送 |
 | `firefox-ios/Client/Application/RemoteSettings/Application Services/ASRemoteSettingsCollection.swift` | 不给任何远程设置集合创建客户端，只读 App 里的内置数据 |
-| `firefox-ios/Providers/Profile.swift` | 不创建远程设置同步 |
+| `firefox-ios/Providers/Profile.swift` | 不创建远程设置同步；远程设置上下文的版本用上游版本 |
 | `firefox-ios/Providers/Merino/MerinoProvider.swift` | 首页故事直接返回错误，不发请求 |
 | `firefox-ios/Providers/TopSitesProvider.swift` | 不加日本地区的 Firefox 指南常用网站 |
 | `firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift` | 不查询数据泄露 |
@@ -75,7 +75,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/AppName.swift` | 名称返回 Totus |
-| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策、支持链接和 App 图标设置 |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务） |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
@@ -83,8 +83,23 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `firefox-ios/Client/Frontend/Browser/Tabs/State/TabTrayPanelType.swift`、`TabTrayState.swift` | 请求同步标签面板时打开普通标签面板 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabTrayViewController.swift` | 标签托盘不显示同步标签分段 |
 | `firefox-ios/Client/Coordinators/TabTray/TabTrayCoordinator.swift` | 不创建同步标签面板 |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理；移动版 UA 交给 WebKit 生成，桌面版用 Mac Safari 的字符串；新增带 `preferences` 的导航决定方法，按 Safari 的做法切换内容模式 |
 | `firefox-ios/Extensions/ShareTo/ShareViewController.swift` | 分享扩展用 `totus://` 打开 App |
+| `firefox-ios/Client/Coordinators/Browser/BrowserCoordinator.swift` | 调试菜单的“打开测试标签页”用 example.com |
+
+### 版本号、帮助链接和 User-Agent
+
+新的 BrowserKit 文件：`Common/Utilities/TotusAppInfo.swift`（上游基线版本）、`Common/Utilities/TotusUserAgent.swift`（Safari 的 UA 片段）、`Shared/TotusSupportUtils.swift`（帮助页链接）、`Shared/TotusUserAgentCache.swift`（WebKit 生成的 UA 缓存）。
+
+| 文件 | 改动 |
+| --- | --- |
+| `BrowserKit/Sources/Shared/SupportUtils.swift` | 整个文件放进 `#if !TOTUS`，由 `TotusSupportUtils.swift` 取代：所有链接指向 `docs/help.md` |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 升级判断和记录的版本用 `AppInfo.upstreamVersion`；启动时读取 WebKit 生成的 UA（`TotusUserAgentLearner`），再更新搜索建议用的 UA |
+| `firefox-ios/Client/Experiments/RecordedNimbusContext.swift` | Nimbus 上下文的 `appVersion` 用上游版本 |
+| `firefox-ios/Client/Application/RemoteSettings/Application Services/ASSearchEngineSelector.swift` | 搜索引擎配置的版本用上游版本 |
+| `firefox-ios/Client/Frontend/Settings/Main/About/VersionSetting.swift` | 关于页显示 Totus 的版本、构建号和上游版本 |
+| `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版是 Mac Safari 的；没有按域名的例外 |
+| `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 网页视图的 `applicationNameForUserAgent` 设为 Mobile Safari 的结尾 |
 
 ## 3. 不带编译开关的改动
 
@@ -132,6 +147,9 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 | `TelemetryWrapperTests.swift` | 2 个 Nimbus 事件测试、2 个每日使用 ping 测试 | Nimbus 不记录事件；每日使用 ping 关闭 |
 | `TermsOfUse/TermsOfUseCoordinatorTests.swift`、`Coordinators/LaunchView/LaunchScreenViewModelTests.swift` | 2 个、2 个 | 使用条款和服务条款页已关闭 |
 | `UserFeaturePreferenceManagerTests.swift` | 4 个读取已关闭功能用户设置的测试 | 这些功能已关闭 |
+| `ClientTests.swift` | `testSyncUA` | 同步 UA 是 Safari 的，`TotusUserAgentTests` 覆盖 |
+| `../SharedTests/SupportUtilsTests.swift` | 整个类 | 链接改为帮助页，`TotusSupportUtilsTests` 覆盖 |
+| `../SharedTests/UserAgentTests.swift` | 5 个 | 检查的是 Firefox 字符串和按域名的 UA 例外 |
 
 用 `#if TOTUS` 改期望值：
 
@@ -144,4 +162,4 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 
 上游在 CI 运行器上本来就失败的测试（未修改的上游代码同样失败）记在 `scripts/totus/ci/known-test-failures.txt`，每条附基线运行编号。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`；抓包时用来打开网页的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过 `TOTUS_URL_SCHEME` 运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

@@ -1,0 +1,146 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import io
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from contextlib import redirect_stdout
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+
+import ua_compare as subject  # noqa: E402
+import ua_echo_server as server  # noqa: E402
+
+TAIL = "AppleWebKit/605.1.15 (KHTML, like Gecko)"
+IPHONE = f"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) {TAIL} Version/27.1 Mobile/15E148 Safari/604.1"
+IPAD = f"Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) {TAIL} Version/27.1 Mobile/15E148 Safari/604.1"
+DESKTOP = f"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) {TAIL} Version/27.1 Safari/605.1.15"
+
+
+def visit(user_agent, platform):
+    return {"header": user_agent, "js": user_agent, "platform": platform}
+
+
+def matching_results():
+    return {
+        "iphone-safari": [visit(IPHONE, "iPhone")],
+        "iphone-totus": [visit(IPHONE, "iPhone"), visit(DESKTOP, "MacIntel")],
+        "ipad-safari": [visit(DESKTOP, "MacIntel")],
+        "ipad-totus": [visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad")],
+    }
+
+
+class CompareTests(unittest.TestCase):
+    def failures(self, results):
+        return subject.compare(results)[1]
+
+    def test_matching_user_agents_pass(self):
+        self.assertEqual(self.failures(matching_results()), [])
+
+    def test_firefox_token_fails(self):
+        results = matching_results()
+        results["iphone-totus"][0] = visit(IPHONE.replace("Version/27.1", "FxiOS/0.1.0 Version/27.1"), "iPhone")
+        failures = self.failures(results)
+        self.assertIn("iphone-totus #1 has no Firefox token", failures)
+        self.assertIn("iPhone: Totus = Safari", failures)
+
+    def test_header_differing_from_script_fails(self):
+        results = matching_results()
+        results["ipad-totus"][0]["js"] = IPAD
+        self.assertIn("ipad-totus #1 header = navigator.userAgent", self.failures(results))
+
+    def test_platform_difference_fails(self):
+        results = matching_results()
+        results["iphone-totus"][1] = visit(DESKTOP, "iPhone")
+        self.assertEqual(self.failures(results), ["iPhone desktop site: Totus = Safari's desktop site"])
+
+    def test_ipad_mobile_site_must_be_webkits_ipad_form(self):
+        results = matching_results()
+        results["ipad-totus"][1] = visit(IPHONE, "iPhone")
+        self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's iPad form"])
+
+    def test_missing_visit_fails(self):
+        results = matching_results()
+        results["ipad-totus"] = results["ipad-totus"][:1]
+        self.assertEqual(self.failures(results), ["ipad-totus visited"])
+
+    def test_visit_without_script_report_is_incomplete(self):
+        results = matching_results()
+        results["iphone-safari"] = [{"header": IPHONE}]
+        self.assertEqual(self.failures(results), ["iphone-safari visited"])
+
+    def test_mac_safari_with_another_version_only_compares_the_rest(self):
+        results = matching_results()
+        results["mac-safari"] = [visit(DESKTOP.replace("Version/27.1", "Version/26.3.1"), "MacIntel")]
+        self.assertEqual(self.failures(results), [])
+        results["mac-safari"] = [visit(DESKTOP.replace("10_15_7", "10_15_8"), "MacIntel")]
+        self.assertEqual(self.failures(results), ["Mac Safari = desktop site"])
+
+    def test_main_writes_summary_and_exit_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "results.json"
+            summary = Path(directory) / "summary.md"
+            path.write_text(json.dumps(matching_results()))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(subject.main(["ua_compare.py", str(path), "--summary", str(summary)]), 0)
+            self.assertIn("| iPhone: Totus = Safari | pass |", summary.read_text())
+            path.write_text(json.dumps({}))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(subject.main(["ua_compare.py", str(path)]), 1)
+
+
+class EchoServerTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.path = Path(self.directory.name) / "results.json"
+        handler = server.make_handler(server.Results(str(self.path)))
+        handler.log_message = lambda *args: None
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.directory.cleanup()
+
+    def get(self, path, user_agent="test-agent"):
+        request = urllib.request.Request(self.base + path, headers={"User-Agent": user_agent})
+        with urllib.request.urlopen(request) as response:
+            return response.read().decode()
+
+    def test_page_and_report_make_one_visit(self):
+        page = self.get("/page/iphone-safari", IPHONE)
+        self.assertIn('"/report/iphone-safari?ua="', page)
+        self.get("/report/iphone-safari?ua=" + urllib.parse.quote(IPHONE) + "&platform=iPhone")
+
+        results = json.loads(self.get("/results"))
+        self.assertEqual(results, {"iphone-safari": [visit(IPHONE, "iPhone")]})
+        self.assertEqual(json.loads(self.path.read_text()), results)
+
+    def test_second_page_load_is_a_second_visit(self):
+        for user_agent, platform in ((IPHONE, "iPhone"), (DESKTOP, "MacIntel")):
+            self.get("/page/iphone-totus", user_agent)
+            self.get("/report/iphone-totus?ua=" + urllib.parse.quote(user_agent) + "&platform=" + platform)
+
+        visits = json.loads(self.get("/results"))["iphone-totus"]
+        self.assertEqual(visits, [visit(IPHONE, "iPhone"), visit(DESKTOP, "MacIntel")])
+
+    def test_unknown_paths_and_labels_are_not_found(self):
+        for path in ("/favicon.ico", "/page/Bad_Label", "/page/a/b"):
+            with self.assertRaises(urllib.error.HTTPError) as context:
+                self.get(path)
+            self.assertEqual(context.exception.code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

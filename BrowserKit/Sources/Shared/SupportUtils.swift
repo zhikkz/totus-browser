@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+// TOTUS: TotusSupportUtils.swift replaces this file and points every link at the Totus help page.
+#if !TOTUS
 import Common
 import Foundation
 import UIKit
@@ -83,3 +85,4 @@ public enum SupportUtils {
         return URL(string: privacyNoticeString) ?? defaultURL
     }
 }
+#endif

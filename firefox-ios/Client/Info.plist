@@ -32,6 +32,8 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
+	<string>$(TOTUS_VERSION)</string>
+	<key>TotusUpstreamVersion</key>
 	<string>$(APP_VERSION)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
@@ -50,7 +52,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(TOTUS_BUILD_NUMBER)</string>
 	<key>CHANNEL</key>
 	<string>$(CHANNEL)</string>
 	<key>INIntentsSupported</key>
@@ -65,8 +67,6 @@
 		<string>instagram</string>
 		<string>youtube</string>
 		<string>pocket</string>
-		<string>firefox-focus</string>
-		<string>firefox-klar</string>
 		<string>ymail</string>
 		<string>ms-outlook</string>
 		<string>airmail</string>

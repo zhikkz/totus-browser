@@ -27,6 +27,7 @@ env:
   CONFIGURATION: Debug
   APP_NAME: Client.app
   UI_TEST: XCUITests/TotusTrafficScenarioTests
+  UA_TEST: XCUITests/TotusUserAgentComparisonTests
 
 jobs:
   scripts:
@@ -83,21 +84,24 @@ jobs:
             -project Client.xcodeproj -scheme "$SCHEME" \
             -derivedDataPath "$RUNNER_TEMP/dd"
 
-      - name: Pick a simulator
+      # An iPhone and an iPad on the newest iOS runtime that has both.
+      - name: Pick simulators
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          read -r UDID IPAD_UDID < <(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin)["devices"]
           runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
           for runtime in runtimes:
-              for device in data[runtime]:
-                  name = device["name"]
-                  if name.startswith("iPhone") and "Duo" not in name and "Fold" not in name:
-                      print(device["udid"]); sys.exit(0)
+              names = [(d["name"], d["udid"]) for d in data[runtime]]
+              iphone = [u for n, u in names if n.startswith("iPhone") and "Duo" not in n and "Fold" not in n]
+              ipad = [u for n, u in names if n.startswith("iPad")]
+              if iphone and ipad:
+                  print(iphone[0], ipad[0]); sys.exit(0)
           sys.exit(1)
           ')
-          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl list devices | grep -E "$UDID|$IPAD_UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+          echo "IPAD_UDID=$IPAD_UDID" >> "$GITHUB_ENV"
 
       - name: Build app and tests
         id: build
@@ -116,6 +120,7 @@ jobs:
             -skipMacroValidation -skipPackagePluginValidation \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            TOTUS_BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
             > "$RUNNER_TEMP/build.log" 2>&1
           status=$?
           echo "Build took $(( $(date +%s) - start ))s, exit status $status"
@@ -142,11 +147,13 @@ jobs:
             -configuration "$CONFIGURATION" \
             -testPlan Smoketest \
             -only-testing:"$UI_TEST" \
+            -only-testing:"$UA_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            TOTUS_BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
             > "$RUNNER_TEMP/ui-build.log" 2>&1
           status=$?
           grep -E "error:|\*\* (TEST )?BUILD" "$RUNNER_TEMP/ui-build.log" | tail -100
@@ -237,6 +244,52 @@ jobs:
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
             status=1
           fi
+          exit $status
+
+      # Opens one page in Safari and in Totus on the iPhone and iPad simulators, and in Safari on the Mac. A local
+      # server records the User-Agent header and what the page's script sees; ua_compare.py checks they match.
+      - name: Compare the User-Agent with Safari
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
+        run: |
+          set -uo pipefail
+          APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
+          URL_SCHEME=$(/usr/libexec/PlistBuddy -c "Print :MozPublicURLScheme" "$APP/Info.plist")
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          RESULTS="$RUNNER_TEMP/artifacts/user-agents.json"
+          python3 scripts/totus/ci/ua_echo_server.py 8765 "$RESULTS" 2> "$RUNNER_TEMP/artifacts/ua-server.log" &
+          SERVER_PID=$!
+          sleep 2
+          status=0
+          for device in iphone ipad; do
+            if [ "$device" = iphone ]; then id="$UDID"; else id="$IPAD_UDID"; fi
+            xcrun simctl boot "$id" || true
+            xcrun simctl bootstatus "$id" -b
+            (cd firefox-ios && TEST_RUNNER_TOTUS_UA_SERVER="http://localhost:8765" \
+              TEST_RUNNER_TOTUS_UA_DEVICE="$device" TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
+              xcodebuild test-without-building \
+              -project Client.xcodeproj \
+              -scheme "$SCHEME" \
+              -testPlan Smoketest \
+              -only-testing:"$UA_TEST" \
+              -destination "platform=iOS Simulator,id=$id" \
+              -derivedDataPath "$RUNNER_TEMP/dd" \
+              -resultBundlePath "$RUNNER_TEMP/UA-$device.xcresult" \
+              > "$RUNNER_TEMP/artifacts/ua-test-$device.log" 2>&1) || status=1
+            grep -E "error:|\*\* TEST" "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
+            xcrun simctl io "$id" screenshot "$RUNNER_TEMP/artifacts/ua-$device.png" || true
+            xcrun simctl shutdown "$id" || true
+            xcrun simctl erase "$id" || true
+          done
+          # The Mac's Safari version can differ from the simulator's; ua_compare.py allows for that.
+          open -a Safari "http://localhost:8765/page/mac-safari" || true
+          for _ in $(seq 1 30); do
+            python3 -c 'import json, sys; sys.exit(0 if any("js" in v for v in json.load(open(sys.argv[1])).get("mac-safari", [])) else 1)' \
+              "$RESULTS" && break
+            sleep 2
+          done
+          osascript -e 'quit app "Safari"' || true
+          kill "$SERVER_PID" || true
+          python3 scripts/totus/ci/ua_compare.py "$RESULTS" --summary "$GITHUB_STEP_SUMMARY" || status=1
           exit $status
 
       - name: Run ClientTests

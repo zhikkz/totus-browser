@@ -10,7 +10,12 @@ import Shared
 class VersionSetting: Setting {
     private weak var settingsDelegate: DebugSettingsDelegate?
 
+    #if TOTUS
+    private var versionString = "\(AppName.shortName) \(AppInfo.appVersion) (\(AppInfo.buildNumber)) · "
+        + String(format: TotusStrings.Settings.upstreamVersion, AppInfo.upstreamVersion)
+    #else
     private var versionString = "\(AppName.shortName) \(AppInfo.appVersion) (\(AppInfo.buildNumber))"
+    #endif
 
     override var accessibilityIdentifier: String? {
         return AccessibilityIdentifiers.Settings.Version.title
