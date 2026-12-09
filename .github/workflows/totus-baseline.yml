@@ -106,7 +106,10 @@ jobs:
           grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -50
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
-          python3 ../totus-ci/scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" || true
+          python3 ../totus-ci/scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
+            --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" || true
+          echo "Passed only on xcodebuild's retry:"
+          cat "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
           exit $status
 
       - name: Upload logs
@@ -117,5 +120,6 @@ jobs:
           path: |
             ${{ runner.temp }}/test.log
             ${{ runner.temp }}/test-summary.json
+            ${{ runner.temp }}/flagged.txt
           retention-days: 14
           if-no-files-found: ignore
