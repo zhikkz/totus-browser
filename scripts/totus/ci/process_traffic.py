@@ -99,12 +99,15 @@ def read_pktap(text):
 
 
 def read_processes(text):
-    """Maps process IDs to executable paths; the last snapshot that lists a process ID wins."""
+    """Maps process IDs to executable paths. The last snapshot that lists a process ID wins, except that a bare
+    name never replaces a path: ps prints `(Client)` for a process that is exiting."""
     paths = {}
     for line in text.splitlines():
         parts = line.strip().split(None, 1)
         if len(parts) == 2 and parts[0].isdigit():
-            paths[parts[0]] = parts[1]
+            pid, path = parts
+            if path.startswith("/") or not paths.get(pid, "").startswith("/"):
+                paths[pid] = path
     return paths
 
 
@@ -130,7 +133,7 @@ def phase_at(phases, time):
 
 def kind_of(flow, paths, app_path, simulator):
     path = paths.get(flow.pid)
-    if path is None:
+    if path is None or not path.startswith("/"):
         if app_path and flow.process == Path(app_path.rstrip("/")).stem:
             return APP
         return WEBKIT if flow.process.startswith("com.apple.WebK") else UNKNOWN

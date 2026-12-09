@@ -24,11 +24,12 @@ final class TotusTrafficScenarioTests: XCTestCase {
         AccessibilityIdentifiers.Settings.Version.title,
         AccessibilityIdentifiers.Settings.Logins.title,
     ]
-    /// Pages whose rows act outside Settings (changing the app icon shows a system alert); the walk opens them
-    /// but not their rows.
+    /// Pages whose rows act outside Settings (changing the app icon shows a system alert, a Siri shortcut opens
+    /// iOS's Add to Siri sheet); the walk opens them but not their rows.
     private static let leafPages: Set<String> = [
         AccessibilityIdentifiers.Settings.AppIconSelection.settingsRowTitle,
         AccessibilityIdentifiers.Settings.Licenses.title,
+        "SiriSettings",
     ]
     private static let settingsBudget: TimeInterval = 18 * 60
 
@@ -120,9 +121,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
     /// shows Eruda, which must not load anything from elsewhere.
     func test5DeveloperTools() throws {
         let app = Self.makeApp()
+        Self.mark("developer tools")
         app.open(try Self.openURL(scheme: scheme, page: Self.pages[0]))
         XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(Self.pages[0]) showed no link")
-        Self.mark("developer tools")
         ToolbarScreen(app: app).tapSettingsMenuButton()
         let menuItem = app.cells["MainMenu.TotusDeveloperTools"]
         guard menuItem.waitForExistence(timeout: 10) else {

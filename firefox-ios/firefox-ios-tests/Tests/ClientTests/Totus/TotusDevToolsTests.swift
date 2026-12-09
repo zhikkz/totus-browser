@@ -220,8 +220,12 @@ final class TotusDevToolsTests: XCTestCase {
         try await load(Self.page(csp: nil), in: webView)
         let startedOnNextPage = await devTools.isStarted(in: webView)
         XCTAssertTrue(startedOnNextPage)
+        // Eruda adds console entries to its view only while it is shown.
+        let shownOnNextPage = await devTools.show(in: webView)
+        XCTAssertTrue(shownOnNextPage)
         let state = try await pageState(in: webView)
         XCTAssertEqual(state["logShown"] as? Bool, true)
+        XCTAssertEqual(webView.configuration.userContentController.userScripts.count, 1)
     }
 
     // MARK: - Inspector

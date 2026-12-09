@@ -106,6 +106,8 @@ class ParsingTests(unittest.TestCase):
     def test_reads_processes_and_phases(self):
         self.assertEqual(subject.read_processes(PROCESSES + "  100 /bin/other\nnot a pid\n")["100"], "/bin/other")
         self.assertEqual(subject.read_processes(PROCESSES)["200"], WEBKIT_PATH)
+        self.assertEqual(subject.read_processes(PROCESSES + "  100 (Client)\n")["100"], APP_PATH)
+        self.assertEqual(subject.read_processes("  600 (Client)\n  600 /bin/other\n")["600"], "/bin/other")
 
         phases = subject.read_phases(PHASES)
 
@@ -128,6 +130,8 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(kind("100", {}), subject.APP)
         self.assertEqual(kind("200", {}), subject.WEBKIT)
         self.assertEqual(kind("500", {}), subject.UNKNOWN)
+        self.assertEqual(kind("100", {"100": "(Client)"}), subject.APP)
+        self.assertEqual(kind("200", {"200": "(com.apple.WebKit.Networking)"}), subject.WEBKIT)
 
     def test_names_from_dns_answers_and_client_hellos(self):
         names, server_names = subject.capture_names(capture())

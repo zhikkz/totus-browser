@@ -37,6 +37,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 - 新增 `TotusDevToolsTests`：设置和功能开关、响应头记录、脚本拼装、注入条件，以及在真实网页视图里验证 Eruda 在严格 CSP 页面上启动并显示早期日志、不暴露 `window.eruda`、不改网站存储；面板读写存储、Cookie（含 HttpOnly）、DOM 源代码不含 Eruda、表达式和语句只运行一次。
 - 抓包场景新增“使用开发者工具”：逐个打开面板的每一页、加载原始 HTML、运行代码、打开 Eruda，确认 Eruda 不访问页面以外的地址。
+- 抓包按进程归类时，Mac 上的 `ps` 对正在退出的进程只给出 `(Client)` 这样的名字，以前会把 App 和它的网页进程记成运行器的进程；现在保留之前记下的完整路径。设置页遍历不再打开 Siri 页里的条目：它们会弹出 iOS 的“添加到 Siri”界面，离开设置。
 - `scripts/totus/tests/test_update_eruda.py` 检查打包的 Eruda 文件和 THIRD_PARTY_NOTICES 里记录的哈希、版本一致。
 
 **文档**
