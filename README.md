@@ -23,7 +23,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 - 没有遥测、崩溃上报、统计分析和广告，也没有远程配置和远程实验。
 - App 只访问你打开的网页，以及你选择的搜索引擎（输入时的搜索建议）。不连接开发者或 Mozilla 的任何服务器。
 - 依赖 Mozilla 服务的功能（账号与同步、推送、首页故事、Suggest、VPN、Relay、翻译、AI 摘要等）都已关闭，入口隐藏。
-- CI 每次构建都会在模拟器里抓包，从第一次启动开始记录 App 访问的域名，出现 Mozilla 或遥测服务的域名就判定失败。脚本在 `scripts/totus/ci/network_hosts.py`。
+- CI 每次构建都会在模拟器里抓包，从第一次启动开始记录 App 访问的域名，出现 Mozilla 或遥测服务的域名就判定失败。场景包括第一次和第二次启动、浏览网页、进后台再回来、逐个打开设置页、新建无痕标签；每个连接都记下发出它的进程和所在场景，App 和它的网页视图访问了场景页面以外的域名会给出警告。脚本在 `scripts/totus/ci/network_hosts.py` 和 `process_traffic.py`。
 
 ## 安装
 

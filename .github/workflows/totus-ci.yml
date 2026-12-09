@@ -165,6 +165,10 @@ jobs:
       # through the host's network stack, so the capture sees everything the app sends. Only packets
       # from this Mac's own addresses are kept: queries and handshakes are outbound, downloads are not.
       # (Addresses, not the MAC: some runner VMs report a placeholder MAC that no frame carries.)
+      # DNS answers are kept too: they name the server behind each address.
+      # A second capture through PKTAP records the process that sent each packet; simulator apps and
+      # daemons are processes on the Mac, so process_traffic.py can tell the app from everything else.
+      # phases.txt marks when each scenario started.
       - name: Launch in simulator and capture traffic
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
         run: |
@@ -181,15 +185,24 @@ jobs:
           IFACE=$(route -n get default | awk '/interface:/ { print $2 }')
           ADDRESSES=$(ifconfig "$IFACE" | awk '$1 == "inet" || $1 == "inet6" { sub(/%.*/, "", $2); print $2 }')
           test -n "$ADDRESSES" || (echo "No addresses on $IFACE" && exit 1)
-          SOURCES=$(printf 'src host %s or ' $ADDRESSES)
+          SOURCES="$(printf 'src host %s or ' $ADDRESSES)"
+          SOURCES="(${SOURCES% or })"
+          SERVICES="(udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)"
           echo "Capturing packets sent from $IFACE:" $ADDRESSES
           sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
-            "(${SOURCES% or }) and (udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)" \
+            "($SOURCES and $SERVICES) or udp src port 53" \
             > "$RUNNER_TEMP/artifacts/tcpdump.log" 2>&1 &
+          sudo tcpdump -i "pktap,$IFACE" -n -tt -kNP -l "$SOURCES and $SERVICES" \
+            > "$RUNNER_TEMP/artifacts/pktap.txt" 2> "$RUNNER_TEMP/artifacts/pktap.log" &
+          (while true; do ps -axww -o pid=,comm=; sleep 2; done) > "$RUNNER_TEMP/artifacts/processes.txt" &
+          PS_LOOP=$!
+          PHASES="$RUNNER_TEMP/artifacts/phases.txt"
+          phase() { echo "$(date +%s) $*" >> "$PHASES"; }
           sleep 5
 
           # 1. First launch as a user sees it: onboarding is shown, nothing is tapped.
           xcrun simctl install "$UDID" "$APP"
+          phase "first launch"
           xcrun simctl launch "$UDID" "$BUNDLE_ID"
           sleep 45
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch.png"
@@ -198,9 +211,20 @@ jobs:
           sleep 75
           xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
-          # 2. Browsing. A UI test relaunches the app with the arguments that mark onboarding as seen
-          # (onboarding holds back links), then opens two pages through the app's own links:
-          # `simctl openurl` stops at a confirmation that nothing taps.
+          # 2. Second launch: what a returning user's launch sends, once first-run work is done.
+          sleep 5
+          phase "second launch"
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          sleep 30
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch2.png"
+          sleep 30
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+
+          # 3. UI tests, which mark their own phases: browsing, background and back, every Settings page,
+          # a new private tab. They relaunch the app with the arguments that mark onboarding as seen
+          # (onboarding holds back links) and open pages through the app's own links: `simctl openurl`
+          # stops at a confirmation that nothing taps.
+          phase "UI tests"
           set +e
           (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" xcodebuild test-without-building \
             -project Client.xcodeproj \
@@ -213,16 +237,23 @@ jobs:
             > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
           ui_status=$?
           set -e
-          grep -E "error:|\*\* TEST" "$RUNNER_TEMP/artifacts/ui-test.log" | tail -20 || true
+          grep -E "error:|\*\* TEST|Settings walk" "$RUNNER_TEMP/artifacts/ui-test.log" | tail -40 || true
+          grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
           python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
 
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          phase "after the UI tests"
           sleep 5
           sudo pkill -INT -x tcpdump || true
+          kill "$PS_LOOP" || true
           sleep 3
           cat "$RUNNER_TEMP/artifacts/tcpdump.log"
+          echo "--- PKTAP capture: $(wc -l < "$RUNNER_TEMP/artifacts/pktap.txt") lines ---"
+          head -5 "$RUNNER_TEMP/artifacts/pktap.txt" || true
+          cat "$RUNNER_TEMP/artifacts/pktap.log" || true
+          cat "$PHASES"
           xcrun simctl spawn "$UDID" log show --last 15m --style compact \
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
           echo "--- App log lines about the test pages ---"
@@ -242,6 +273,14 @@ jobs:
           python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" \
             --expect example.com --expect www.wikipedia.org
           status=$?
+          # Hosts the app and its web views reached, by process and scenario; any host outside the
+          # scenario's pages is a warning, a blocked host from any process an error.
+          A="$RUNNER_TEMP/artifacts"
+          python3 scripts/totus/ci/process_traffic.py "$A/pktap.txt" "$A/capture.pcap" \
+            --processes "$A/processes.txt" --phases "$A/phases.txt" \
+            --app-path "/$APP_NAME/" --simulator /CoreSimulator/ \
+            --allow example.com --allow wikipedia.org --allow wikimedia.org \
+            --markdown "$GITHUB_STEP_SUMMARY" || status=1
           if [ "${dropped:-unknown}" != 0 ]; then
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
             status=1
@@ -315,6 +354,9 @@ jobs:
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
           grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -100
+          echo "--- Totus tests ---"
+          grep -oE "Test [Cc]ase '(-\[ClientTests\.Totus[[:alnum:]_]+ [[:alnum:]_]+\]|(ClientTests\.)?Totus[[:alnum:]_]+\.[[:alnum:]_]+\(\))' (passed|failed)" \
+            "$RUNNER_TEMP/test.log" | sort | uniq -c || true
           echo "--- Failures, crashes included ---"
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true

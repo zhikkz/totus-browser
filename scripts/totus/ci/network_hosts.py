@@ -161,6 +161,58 @@ def dns_query_names(message):
     return names
 
 
+def skip_name(message, offset):
+    """Returns the offset after a possibly compressed DNS name."""
+    while offset < len(message):
+        length = message[offset]
+        if length & 0xC0 == 0xC0:
+            return offset + 2
+        offset += 1 + length
+        if length == 0:
+            return offset
+    return offset
+
+
+def read_name(message, offset, depth=0):
+    labels = []
+    while offset < len(message) and depth < 10:
+        length = message[offset]
+        if length & 0xC0 == 0xC0:
+            pointer = struct.unpack("!H", message[offset:offset + 2])[0] & 0x3FFF
+            return ".".join(labels + [read_name(message, pointer, depth + 1)]).strip(".")
+        if length == 0:
+            break
+        labels.append(message[offset + 1:offset + 1 + length].decode("ascii", "replace"))
+        offset += 1 + length
+    return ".".join(labels)
+
+
+def dns_answers(message):
+    """Returns (name asked for, address bytes) for each A and AAAA record in a DNS response."""
+    if len(message) < 12:
+        return []
+    flags, question_count, answer_count = struct.unpack("!HHH", message[2:8])
+    if not flags & 0x8000:
+        return []
+    offset, asked = 12, None
+    for _ in range(question_count):
+        asked = asked or read_name(message, offset)
+        offset = skip_name(message, offset) + 4
+    found = []
+    for _ in range(answer_count):
+        offset = skip_name(message, offset)
+        if offset + 10 > len(message):
+            break
+        record_type, _, _, length = struct.unpack("!HHIH", message[offset:offset + 10])
+        offset += 10
+        if offset + length > len(message):
+            break
+        if record_type in (1, 28) and length in (4, 16) and asked:
+            found.append((normalize(asked), bytes(message[offset:offset + length])))
+        offset += length
+    return found
+
+
 def tls_server_name(stream):
     """Returns the SNI of a TLS ClientHello at the start of a client byte stream, or None."""
     handshake = bytearray()

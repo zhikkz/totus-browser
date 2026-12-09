@@ -191,7 +191,8 @@ final class TotusUserAgentTests: XCTestCase {
 
         TotusUserAgentLearner(cache: cache, device: UIDevice.current.model).learnIfNeeded { completed.fulfill() }
 
-        await fulfillment(of: [completed], timeout: 30)
+        // Starting a web content process took over 30 s once on a CI runner busy with the rest of the suite.
+        await fulfillment(of: [completed], timeout: 120)
         let userAgent = try XCTUnwrap(cache.mobile, "WebKit's User-Agent did not end with the application name")
         XCTAssertTrue(userAgent.hasPrefix("Mozilla/5.0 (\(UIDevice.current.model); CPU "), userAgent)
         XCTAssertTrue(userAgent.hasSuffix(" like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "

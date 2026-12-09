@@ -68,6 +68,15 @@ class CompareTests(unittest.TestCase):
         results["ipad-totus"][1] = visit(IPHONE, "iPhone")
         self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's iPad form"])
 
+    def test_reloads_before_the_switch_are_ignored(self):
+        results = matching_results()
+        results["iphone-totus"].insert(1, visit(IPHONE, "iPhone"))
+        results["ipad-totus"].insert(1, visit(DESKTOP, "MacIntel"))
+        self.assertEqual(self.failures(results), [])
+
+        results["ipad-totus"].append(visit(DESKTOP, "MacIntel"))
+        self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's iPad form"])
+
     def test_missing_visit_fails(self):
         results = matching_results()
         results["ipad-totus"] = results["ipad-totus"][:1]

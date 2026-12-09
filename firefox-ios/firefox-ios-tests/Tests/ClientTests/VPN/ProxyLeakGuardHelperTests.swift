@@ -113,8 +113,15 @@ final class ProxyLeakGuardHelperTests: XCTestCase {
         let url = try XCTUnwrap(ProxyLeakGuardHelper.learnMoreURL)
         let locale = try XCTUnwrap(Locale.preferredLanguages.first)
 
+        // TOTUS: support links open the Totus help page.
+        #if TOTUS
+        XCTAssertEqual(url.host, "github.com")
+        XCTAssertTrue(url.path.hasSuffix("/docs/help.md"))
+        _ = locale
+        #else
         XCTAssertEqual(url.host, "support.mozilla.org")
         XCTAssertTrue(url.path.hasSuffix("/iOS/\(locale)/mobile-ios-vpn"))
+        #endif
         XCTAssertEqual(url.fragment, "note_about_leaks")
     }
 

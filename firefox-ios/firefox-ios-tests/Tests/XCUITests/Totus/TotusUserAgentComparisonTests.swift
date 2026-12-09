@@ -6,7 +6,8 @@ import Common
 import XCTest
 
 /// Opens the page of CI's User-Agent echo server in Safari and in Totus, then switches Totus to the other site mode
-/// (desktop on iPhone, mobile on iPad). The server records every visit; `ua_compare.py` checks them afterwards.
+/// (desktop on iPhone, mobile on iPad) once the page has stopped reloading. The server records every visit;
+/// `ua_compare.py` checks them afterwards.
 /// CI passes the server in `TOTUS_UA_SERVER`, the device kind (`iphone` or `ipad`) in `TOTUS_UA_DEVICE` and the
 /// app's URL scheme in `TOTUS_URL_SCHEME`; without them the test is skipped.
 @MainActor
@@ -40,9 +41,23 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         ]
         app.open(try openURL(scheme: scheme, page: page(totusLabel)))
         try waitForVisits(totusLabel, count: 1)
+        let loaded = try settledVisits(totusLabel)
 
-        ToolbarScreen(app: app).toggleRequestDesktopSiteFromReloadMenu()
-        try waitForVisits(totusLabel, count: 2)
+        toggleDesktopSite(app)
+        try waitForVisits(totusLabel, count: loaded + 1)
+    }
+
+    /// Switches between the desktop and the mobile site from the main menu, or from the Reload button's menu where
+    /// the main menu has no such item.
+    private func toggleDesktopSite(_ app: XCUIApplication) {
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        let item = MainMenuSelectors().DESKTOP_SITE.element(in: app)
+        if item.waitForExistence(timeout: 10) {
+            item.tap()
+        } else {
+            MainMenuScreen(app: app).closeMenu()
+            ToolbarScreen(app: app).toggleRequestDesktopSiteFromReloadMenu()
+        }
     }
 
     private func page(_ label: String) throws -> URL {
@@ -59,17 +74,42 @@ final class TotusUserAgentComparisonTests: XCTestCase {
 
     /// Waits until the server has `count` visits to `label` that the page's script reported back.
     private func waitForVisits(_ label: String, count: Int, timeout: TimeInterval = 90) throws {
-        let results = try XCTUnwrap(URL(string: "\(server)/results"))
         let deadline = Date().addingTimeInterval(timeout)
         var visits = 0
         while Date() < deadline {
-            if let data = try? Data(contentsOf: results),
-               let json = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: String]]] {
-                visits = json[label]?.filter { $0["js"] != nil }.count ?? 0
-                if visits >= count { return }
-            }
-            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Waiting for \(label)")], timeout: 2)
+            visits = try reportedVisits(label)
+            if visits >= count { return }
+            pause(2, label)
         }
         XCTFail("\(label): \(visits) of \(count) visits reported within \(Int(timeout)) s")
+    }
+
+    /// The number of visits to `label` once no new one has come for `quiet` seconds: the app reloads its tabs when
+    /// its content blockers are ready, which can happen after the first load.
+    private func settledVisits(_ label: String, quiet: TimeInterval = 10, timeout: TimeInterval = 60) throws -> Int {
+        let deadline = Date().addingTimeInterval(timeout)
+        var visits = try reportedVisits(label)
+        var lastChange = Date()
+        while Date() < deadline && Date().timeIntervalSince(lastChange) < quiet {
+            pause(2, label)
+            let current = try reportedVisits(label)
+            if current != visits {
+                visits = current
+                lastChange = Date()
+            }
+        }
+        return visits
+    }
+
+    private func reportedVisits(_ label: String) throws -> Int {
+        let results = try XCTUnwrap(URL(string: "\(server)/results"))
+        guard let data = try? Data(contentsOf: results),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: String]]]
+        else { return 0 }
+        return json[label]?.filter { $0["js"] != nil }.count ?? 0
+    }
+
+    private func pause(_ seconds: TimeInterval, _ label: String) {
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Waiting for \(label)")], timeout: seconds)
     }
 }

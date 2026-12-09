@@ -18,6 +18,23 @@ def dns_query(name):
     return struct.pack("!HHHHHH", 0x1234, 0x0100, 1, 0, 0, 0) + question + struct.pack("!HH", 1, 1)
 
 
+def encode_name(name):
+    return b"".join(bytes([len(label)]) + label.encode() for label in name.split(".")) + b"\x00"
+
+
+def dns_response(name, alias, addresses):
+    """A response with a CNAME from `name` to `alias` and A/AAAA records for `alias`, using compressed names."""
+    question = encode_name(name) + struct.pack("!HH", 1, 1)
+    cname_data = encode_name(alias)
+    answers = struct.pack("!HHHIH", 0xC00C, 5, 1, 60, len(cname_data)) + cname_data
+    alias_offset = 12 + len(question) + 12
+    for address in addresses:
+        record_type = 1 if len(address) == 4 else 28
+        answers += struct.pack("!HHHIH", 0xC000 | alias_offset, record_type, 1, 60, len(address)) + address
+    header = struct.pack("!HHHHHH", 0x1234, 0x8180, 1, 1 + len(addresses), 0, 0)
+    return header + question + answers
+
+
 def client_hello(server_name):
     name = server_name.encode()
     server_name_list = struct.pack("!BH", 0, len(name)) + name
@@ -98,6 +115,28 @@ class NetworkHostsTests(unittest.TestCase):
             file.write(pcap([ethernet(udp(53, dns_query("location.services.mozilla.com")))]))
             file.flush()
             self.assertEqual(subject.main([file.name]), 1)
+
+    def test_dns_answers_follow_compressed_names(self):
+        ipv6 = bytes(15) + b"\x01"
+        message = dns_response("www.example.com", "edge.example.net", [bytes([93, 184, 216, 34]), ipv6])
+
+        answers = subject.dns_answers(message)
+
+        self.assertEqual(answers, [("www.example.com", bytes([93, 184, 216, 34])), ("www.example.com", ipv6)])
+        self.assertEqual(subject.read_name(message, 12 + len(encode_name("www.example.com")) + 4 + 12),
+                         "edge.example.net")
+
+    def test_dns_answers_ignore_queries_and_truncated_messages(self):
+        message = dns_response("example.com", "edge.example.net", [bytes([93, 184, 216, 34])])
+
+        self.assertEqual(subject.dns_answers(dns_query("example.com")), [])
+        self.assertEqual(subject.dns_answers(message[:-3]), [])
+        self.assertEqual(subject.dns_answers(b"\x00" * 5), [])
+
+    def test_dns_responses_do_not_count_as_lookups(self):
+        message = dns_response("location.services.mozilla.com", "edge.example.net", [bytes([93, 184, 216, 34])])
+
+        self.assertEqual(set(subject.hosts_in_capture(pcap([ethernet(udp(53, message))]))), set())
 
     def test_rejects_pcapng(self):
         with self.assertRaises(ValueError):

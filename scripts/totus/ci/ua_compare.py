@@ -9,9 +9,10 @@ Usage: ua_compare.py RESULTS.json [--summary FILE]
 
 Expected visits, each with the request header and what the page's script saw:
   iphone-safari  Safari on the iPhone simulator
-  iphone-totus   Totus on the iPhone simulator: the default (mobile) site, then the desktop site
+  iphone-totus   Totus on the iPhone simulator: the default (mobile) site first, the desktop site last
   ipad-safari    Safari on the iPad simulator (desktop site by default)
-  ipad-totus     Totus on the iPad simulator: the default (desktop) site, then the mobile site
+  ipad-totus     Totus on the iPad simulator: the default (desktop) site first, the mobile site last
+The visits in between are reloads (the app reloads tabs once its content blockers are ready).
   mac-safari     Safari on the Mac running the simulators (optional)
 
 Checks:
@@ -71,16 +72,16 @@ def compare(results):
     if ipad_safari and ipad_totus:
         same("iPad: Totus = Safari (desktop site)", ipad_totus[0], ipad_safari)
     if ipad_safari and len(iphone_totus) >= 2:
-        same("iPhone desktop site: Totus = Safari's desktop site", iphone_totus[1], ipad_safari)
+        same("iPhone desktop site: Totus = Safari's desktop site", iphone_totus[-1], ipad_safari)
     if iphone_safari and len(ipad_totus) >= 2:
         expected = iphone_safari["header"].replace("(iPhone; CPU iPhone OS ", "(iPad; CPU OS ", 1)
-        mobile = ipad_totus[1]
+        mobile = ipad_totus[-1]
         check("iPad mobile site: Totus = Safari's iPad form", mobile["header"] == expected and mobile["platform"] == "iPad",
               f"Totus `{mobile['header']}` ({mobile['platform']}), expected `{expected}` (iPad)")
 
     if visits["mac-safari"] and len(iphone_totus) >= 2:
         mac = visits["mac-safari"][-1]["header"]
-        desktop = iphone_totus[1]["header"]
+        desktop = iphone_totus[-1]["header"]
         mac_version = VERSION.search(mac)
         desktop_version = VERSION.search(desktop)
         if mac_version and desktop_version and mac_version.group() != desktop_version.group():

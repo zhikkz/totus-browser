@@ -5,16 +5,230 @@
 import Common
 import XCTest
 
-/// Loads public web pages while CI records the app's network traffic. CI passes the app's URL scheme in
-/// `TOTUS_URL_SCHEME`; without it the test is skipped.
+/// Drives the app through the scenarios CI records network traffic for. CI passes the app's URL scheme in
+/// `TOTUS_URL_SCHEME`; without it the tests are skipped. Each scenario prints `TOTUS-PHASE <epoch> <name>` when
+/// it starts, so the capture can tell which one a connection belongs to. XCTest runs them in name order.
 @MainActor
 final class TotusTrafficScenarioTests: XCTestCase {
     private static let pages = ["https://example.com/", "https://www.wikipedia.org/"]
+    /// Rows that leave Settings (web pages, the App Store, the iOS Settings app, onboarding), copy text, or ask
+    /// for the device passcode. The walk does not open them.
+    private static let skippedRows: Set<String> = [
+        "DefaultBrowserSettings",
+        AccessibilityIdentifiers.Settings.ShowIntroduction.title,
+        AccessibilityIdentifiers.Settings.Help.title,
+        AccessibilityIdentifiers.Settings.SendFeedback.title,
+        AccessibilityIdentifiers.Settings.RateOnAppStore.title,
+        AccessibilityIdentifiers.Settings.YourRights.title,
+        AccessibilityIdentifiers.Settings.PrivacyPolicy.title,
+        AccessibilityIdentifiers.Settings.Version.title,
+        AccessibilityIdentifiers.Settings.Logins.title,
+    ]
+    /// Pages whose rows act outside Settings (changing the app icon shows a system alert); the walk opens them
+    /// but not their rows.
+    private static let leafPages: Set<String> = [
+        AccessibilityIdentifiers.Settings.AppIconSelection.settingsRowTitle,
+        AccessibilityIdentifiers.Settings.Licenses.title,
+    ]
+    private static let settingsBudget: TimeInterval = 12 * 60
 
-    func testBrowsePublicPages() throws {
+    private var scheme = ""
+
+    override func setUp() async throws {
+        try await super.setUp()
+        continueAfterFailure = true
         guard let scheme = ProcessInfo.processInfo.environment["TOTUS_URL_SCHEME"], !scheme.isEmpty else {
             throw XCTSkip("TOTUS_URL_SCHEME is not set")
         }
+        self.scheme = scheme
+        addUIInterruptionMonitor(withDescription: "System alert") { (alert) -> Bool in
+            for title in ["Don’t Allow", "Don't Allow", "Cancel", "OK"] where alert.buttons[title].exists {
+                alert.buttons[title].tap()
+                return true
+            }
+            return false
+        }
+    }
+
+    func test1BrowsePublicPages() throws {
+        let app = Self.makeApp()
+        Self.mark("browsing")
+        for page in Self.pages {
+            let link = try Self.openURL(scheme: scheme, page: page)
+            // Hands the link to the app directly, without the confirmation iOS shows for `simctl openurl`.
+            app.open(link)
+            XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(page) showed no link")
+            // Gives the page's later requests, and anything the app sends after a page load, time to go out.
+            Self.idle(15, "on \(page)")
+        }
+    }
+
+    func test2BackgroundAndForeground() {
+        let app = Self.makeApp()
+        app.launch()
+        Self.idle(10, "after launch")
+        Self.mark("background")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 30) || app.state == .runningBackground)
+        Self.idle(30, "in the background")
+        Self.mark("foreground")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        Self.idle(20, "back in the foreground")
+    }
+
+    func test3SettingsPages() {
+        let app = Self.makeApp()
+        app.launch()
+        Self.mark("settings")
+        let deadline = Date().addingTimeInterval(Self.settingsBudget)
+        guard openSettings(app) else { return }
+        let rows = rowKeys(app)
+        XCTAssertFalse(rows.isEmpty, "Settings shows no rows")
+        var visited: [String] = []
+        for row in rows where Date() < deadline && open(row, in: app) {
+            Self.mark("settings/\(row)")
+            visited.append(row)
+            Self.idle(3, row)
+            guard returnToRoot(app) else { break }
+        }
+        for row in rows where !Self.leafPages.contains(row) && Date() < deadline && open(row, in: app) {
+            Self.mark("settings/\(row)")
+            visited += walkChildren(of: row, in: app, deadline: deadline)
+            guard returnToRoot(app) else { break }
+        }
+        print("Settings walk opened \(visited.count) pages: \(visited.joined(separator: ", "))")
+        if Date() >= deadline {
+            print("Settings walk stopped at its \(Int(Self.settingsBudget)) s budget")
+        }
+        let done = SettingsSelectors().DONE_BUTTON.element(in: app)
+        if done.waitForExistence(timeout: 5) { done.tap() }
+    }
+
+    func test4NewPrivateTab() {
+        let app = Self.makeApp()
+        app.launch()
+        Self.mark("private tab")
+        ToolbarScreen(app: app).tapOnTabsButton()
+        let tabTray = TabTrayScreen(app: app)
+        tabTray.switchToPrivateMode()
+        tabTray.tapOnNewTabButton()
+        Self.idle(20, "on a new private tab")
+    }
+
+    // MARK: Settings walk
+
+    private func openSettings(_ app: XCUIApplication) -> Bool {
+        if settingsRoot(app).exists { return true }
+        ToolbarScreen(app: app).openSettingsFromMenu()
+        let opened = settingsRoot(app).waitForExistence(timeout: 20)
+        XCTAssertTrue(opened, "Settings did not open")
+        return opened
+    }
+
+    private func settingsRoot(_ app: XCUIApplication) -> XCUIElement {
+        app.tables[AccessibilityIdentifiers.Settings.tableViewController]
+    }
+
+    /// The identifier, or the label when there is none, of every row on the current page that is not a switch.
+    /// Hidden cells (the browser's, under the Settings sheet) are left out.
+    private func rowKeys(_ app: XCUIApplication) -> [String] {
+        var keys: [String] = []
+        var unchanged = 0
+        while unchanged < 2 && keys.count < 100 {
+            let count = keys.count
+            for cell in app.cells.allElementsBoundByIndex
+            where cell.exists && cell.isHittable && cell.switches.count == 0 {
+                let key = cell.identifier.isEmpty ? cell.label : cell.identifier
+                if !key.isEmpty && !keys.contains(key) && !Self.skippedRows.contains(key) {
+                    keys.append(key)
+                }
+            }
+            unchanged = keys.count == count ? unchanged + 1 : 0
+            scroll(app, up: true)
+        }
+        for _ in 0..<8 { scroll(app, up: false) }
+        return keys
+    }
+
+    /// Scrolls the page's table or collection view; does nothing on a page without one.
+    private func scroll(_ app: XCUIApplication, up: Bool) {
+        let list = app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch
+        guard list.exists else { return }
+        if up {
+            list.swipeUp()
+        } else {
+            list.swipeDown()
+        }
+    }
+
+    private func open(_ key: String, in app: XCUIApplication) -> Bool {
+        let cell = app.cells[key].firstMatch
+        for attempt in 0..<20 {
+            if cell.exists && cell.isHittable {
+                cell.tap()
+                return true
+            }
+            scroll(app, up: attempt < 8)
+        }
+        print("Settings walk could not reach \(key)")
+        return false
+    }
+
+    /// Opens each row of the page `row` opened, and returns the pages that took the walk one level deeper.
+    private func walkChildren(of row: String, in app: XCUIApplication, deadline: Date) -> [String] {
+        let page = app.navigationBars.firstMatch.identifier
+        var visited: [String] = []
+        for child in rowKeys(app) where Date() < deadline && open(child, in: app) {
+            Self.mark("settings/\(row)/\(child)")
+            Self.idle(2, "\(row)/\(child)")
+            dismissAlerts(app)
+            if app.navigationBars.firstMatch.identifier != page {
+                visited.append("\(row)/\(child)")
+                goBack(app)
+            }
+            if app.navigationBars.firstMatch.identifier != page { break }
+        }
+        return visited
+    }
+
+    private func dismissAlerts(_ app: XCUIApplication) {
+        for container in [app.alerts.firstMatch, app.sheets.firstMatch] where container.exists {
+            let cancel = container.buttons["Cancel"]
+            let count = container.buttons.count
+            if cancel.exists {
+                cancel.tap()
+            } else if count > 0 {
+                container.buttons.element(boundBy: count - 1).tap()
+            }
+        }
+    }
+
+    private func goBack(_ app: XCUIApplication) {
+        let back = app.navigationBars.buttons["BackButton"]
+        if back.exists {
+            back.tap()
+        } else if app.navigationBars.buttons.count > 0 {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    /// Returns to the first Settings page, reopening Settings if a row left it.
+    private func returnToRoot(_ app: XCUIApplication) -> Bool {
+        for _ in 0..<5 {
+            dismissAlerts(app)
+            if settingsRoot(app).exists && settingsRoot(app).isHittable { return true }
+            guard app.navigationBars.buttons.count > 0 else { break }
+            goBack(app)
+        }
+        if settingsRoot(app).waitForExistence(timeout: 3) { return true }
+        print("Settings walk left Settings; reopening it")
+        return openSettings(app)
+    }
+
+    // MARK: Helpers
+
+    private static func makeApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             LaunchArguments.Test,
@@ -25,14 +239,15 @@ final class TotusTrafficScenarioTests: XCTestCase {
             LaunchArguments.SkipTermsOfUse,
             LaunchArguments.SkipDefaultBrowserOnboarding,
         ]
-        for page in Self.pages {
-            let link = try Self.openURL(scheme: scheme, page: page)
-            // Hands the link to the app directly, without the confirmation iOS shows for `simctl openurl`.
-            app.open(link)
-            XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(page) showed no link")
-            // Gives the page's later requests, and anything the app sends after a page load, time to go out.
-            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Idle on \(page)")], timeout: 15)
-        }
+        return app
+    }
+
+    private static func mark(_ phase: String) {
+        print("TOTUS-PHASE \(Date().timeIntervalSince1970) \(phase)")
+    }
+
+    private static func idle(_ seconds: TimeInterval, _ description: String) {
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Idle \(description)")], timeout: seconds)
     }
 
     private static func openURL(scheme: String, page: String) throws -> URL {

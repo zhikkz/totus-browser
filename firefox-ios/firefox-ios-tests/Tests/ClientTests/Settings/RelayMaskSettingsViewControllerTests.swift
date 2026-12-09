@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Shared
 import XCTest
 
 @testable import Client
@@ -48,7 +49,12 @@ final class RelayMaskSettingsViewControllerTests: XCTestCase {
 
     func test_manageRelayMaskSettingURL() throws {
         let setting = try createSubjectAndReturnManageMasksSettingForTesting()
+        // TOTUS: the Relay account link opens the Totus help page.
+        #if TOTUS
+        XCTAssertEqual(setting.manageMasksURL, SupportUtils.URLForRelayAccountManagement)
+        #else
         XCTAssertEqual(setting.manageMasksURL, URL(string: "https://relay.firefox.com/accounts/profile"))
+        #endif
     }
 
     func test_manageRelayMaskSettingsOption_opensNewTab() throws {

@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Shared
 import XCTest
 
 @testable import Client
@@ -59,7 +60,13 @@ final class MicrosurveyCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(mockRouter.dismissCalled, 1)
         XCTAssertEqual(mockTabManager.addTabsForURLsCalled, 1)
+        // TOTUS: the privacy notice link opens the Totus help page.
+        #if TOTUS
+        XCTAssertEqual(mockTabManager.addTabsURLs, [SupportUtils.URLForPrivacyNotice])
+        _ = languageIdentifier
+        #else
         XCTAssertEqual(mockTabManager.addTabsURLs, [URL(string: "https://www.mozilla.org/\(languageIdentifier)/privacy/firefox/?utm_medium=firefox-mobile&utm_source=modal&utm_campaign=microsurvey")])
+        #endif
     }
 
     @MainActor
@@ -72,7 +79,13 @@ final class MicrosurveyCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(mockRouter.dismissCalled, 1)
         XCTAssertEqual(mockTabManager.addTabsForURLsCalled, 1)
+        // TOTUS: the privacy notice link opens the Totus help page.
+        #if TOTUS
+        XCTAssertEqual(mockTabManager.addTabsURLs, [SupportUtils.URLForPrivacyNotice])
+        _ = languageIdentifier
+        #else
         XCTAssertEqual(mockTabManager.addTabsURLs, [URL(string: "https://www.mozilla.org/\(languageIdentifier)/privacy/firefox/?utm_medium=firefox-mobile&utm_source=modal&utm_campaign=microsurvey&utm_content=homepage")])
+        #endif
     }
 
     private func createSubject(file: StaticString = #filePath,
