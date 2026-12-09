@@ -103,6 +103,29 @@ class TestSummaryTests(unittest.TestCase):
         self.assertEqual(missing, 1)
         self.assertIn("No known-failures list", output.getvalue())
 
+    def test_rerun_tests_lists_new_failures_without_parentheses(self):
+        self.assertEqual(subject.rerun_tests(SUMMARY, {"RouteTests/testB()": ""}), ["HistoryTests/testA"])
+        self.assertEqual(subject.rerun_tests(SUMMARY, {}), ["HistoryTests/testA", "RouteTests/testB"])
+
+    def test_rerun_tests_is_empty_for_too_many_or_unnamed_failures(self):
+        many = {"testFailures": [{"testIdentifierString": f"Tests/test{index}()"}
+                                 for index in range(subject.MAX_RERUN + 1)]}
+        self.assertEqual(subject.rerun_tests(many, {}), [])
+        unnamed = {"testFailures": [{"testIdentifierString": "Tests/testA()"}, {"testName": "Client crashed"}]}
+        self.assertEqual(subject.rerun_tests(unnamed, {}), [])
+
+    def test_main_writes_rerun_list(self):
+        with tempfile.TemporaryDirectory() as folder:
+            summary_path = Path(folder) / "summary.json"
+            summary_path.write_text(json.dumps(SUMMARY))
+            known_path = Path(folder) / "known.txt"
+            known_path.write_text("RouteTests/testB()  reason\n")
+            rerun_path = Path(folder) / "rerun.txt"
+            with redirect_stdout(io.StringIO()):
+                status = subject.main(["test_summary.py", str(summary_path), str(known_path), str(rerun_path)])
+            self.assertEqual(status, 1)
+            self.assertEqual(rerun_path.read_text(), "HistoryTests/testA\n")
+
     def test_repository_known_list_parses(self):
         path = Path(__file__).resolve().parents[1] / "ci" / "known-test-failures.txt"
         known = subject.parse_known(path.read_text(encoding="utf-8"))

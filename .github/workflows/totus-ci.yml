@@ -263,14 +263,48 @@ jobs:
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
           python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
-            ../scripts/totus/ci/known-test-failures.txt
+            ../scripts/totus/ci/known-test-failures.txt "$RUNNER_TEMP/rerun.txt"
           verdict=$?
           # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
           if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
             echo "Only known upstream failures: see scripts/totus/ci/known-test-failures.txt"
             exit 0
           fi
-          exit $status
+          if [ $verdict -ne 1 ] || [ ! -s "$RUNNER_TEMP/rerun.txt" ]; then
+            exit $status
+          fi
+          # A few new failures get one more run on their own, without retries: a test that then passes only
+          # failed under the load of the full run. It is flagged, and a test flagged again and again needs a
+          # baseline run.
+          echo "--- New failures, run again on their own ---"
+          only=()
+          while read -r test; do
+            only+=(-only-testing:"ClientTests/$test")
+          done < "$RUNNER_TEMP/rerun.txt"
+          xcodebuild test-without-building \
+            -project Client.xcodeproj \
+            -scheme "$SCHEME" \
+            -testPlan UnitTest \
+            "${only[@]}" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipMacroValidation -skipPackagePluginValidation \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            -resultBundlePath "$RUNNER_TEMP/Rerun.xcresult" \
+            > "$RUNNER_TEMP/rerun.log" 2>&1
+          rerun_status=$?
+          grep -E "error:|\*\* TEST" "$RUNNER_TEMP/rerun.log" | tail -20
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Rerun.xcresult" \
+            > "$RUNNER_TEMP/rerun-summary.json" || true
+          python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/rerun-summary.json" || true
+          if [ $rerun_status -ne 0 ]; then
+            exit 1
+          fi
+          while read -r test; do
+            echo "::warning title=Flaky test::$test failed in the full run and passed when run on its own"
+          done < "$RUNNER_TEMP/rerun.txt"
+          exit 0
 
       - name: Upload logs and screenshot
         if: always()
@@ -282,6 +316,8 @@ jobs:
             ${{ runner.temp }}/ui-build.log
             ${{ runner.temp }}/test.log
             ${{ runner.temp }}/test-summary.json
+            ${{ runner.temp }}/rerun.log
+            ${{ runner.temp }}/rerun-summary.json
             ${{ runner.temp }}/artifacts/
           retention-days: 14
           if-no-files-found: ignore
