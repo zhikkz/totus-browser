@@ -12,3 +12,4 @@
 #   Class/test() | upstream base commit | control runs | date checked | reason
 
 HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastTwentyFourHours() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48123024982, https://github.com/zhikkz/totus-browser/actions/runs/48138781639, https://github.com/zhikkz/totus-browser/actions/runs/48152285533 | 2026-12-08 | failed in the first control run (places read after deletion), passed in the other two and in Totus CI runs 14 to 16
+TabManagerTests/testSelectTab_lazyMode_atFirstIndex_preloadsSelectedAndRightNeighbourOnly() | 0061391675e717625b02842d152cc528dccb0c75 | https://github.com/zhikkz/totus-browser/actions/runs/48386509542, https://github.com/zhikkz/totus-browser/actions/runs/48398836764 | 2026-12-09 | passed in the first control run, failed then passed on xcodebuild's retry in the second; waits only 1 second for the screenshot preload under full-run load
