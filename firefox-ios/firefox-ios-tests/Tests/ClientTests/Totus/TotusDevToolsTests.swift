@@ -10,7 +10,7 @@ import XCTest
 
 @MainActor
 final class TotusDevToolsTests: XCTestCase {
-    private let name = "_totustest"
+    private let apiName = "_totustest"
 
     // MARK: - Feature flag and settings
 
@@ -90,7 +90,7 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     func testRecordedResponse_isKeptPerWebView() throws {
-        let devTools = TotusDevTools(name: name, prefs: MockProfilePrefs())
+        let devTools = TotusDevTools(name: apiName, prefs: MockProfilePrefs())
         let first = WKWebView(frame: .zero)
         let second = WKWebView(frame: .zero)
         let url = try XCTUnwrap(URL(string: "https://example.com/"))
@@ -112,8 +112,8 @@ final class TotusDevToolsTests: XCTestCase {
             loader: "var NAME = \"__TOTUS_DEVTOOLS_NAME__\"; var OPTIONS = __TOTUS_DEVTOOLS_OPTIONS__; /*__ERUDA__*/",
             eruda: "eruda($&, \"__TOTUS_DEVTOOLS_NAME__\")")
         let options = TotusDevToolsScript.Options(entryButton: false, show: true, strings: .localized)
-        let source = try script.source(name: name, options: options)
-        XCTAssertTrue(source.hasPrefix("var NAME = \"\(name)\"; var OPTIONS = {"))
+        let source = try script.source(name: apiName, options: options)
+        XCTAssertTrue(source.hasPrefix("var NAME = \"\(apiName)\"; var OPTIONS = {"))
         XCTAssertTrue(source.contains("\"entryButton\":false"))
         XCTAssertTrue(source.contains("\"show\":true"))
         XCTAssertTrue(source.hasSuffix("; eruda($&, \"__TOTUS_DEVTOOLS_NAME__\")"))
@@ -126,7 +126,7 @@ final class TotusDevToolsTests: XCTestCase {
             XCTAssertEqual(error as? TotusDevToolsScript.BuildError, .invalidName("a\"b"))
         }
         XCTAssertThrowsError(try script.source(name: "", options: options))
-        XCTAssertThrowsError(try script.source(name: name, options: options)) { error in
+        XCTAssertThrowsError(try script.source(name: apiName, options: options)) { error in
             XCTAssertEqual(error as? TotusDevToolsScript.BuildError, .missingPlaceholder("/*__ERUDA__*/"))
         }
     }
@@ -134,7 +134,7 @@ final class TotusDevToolsTests: XCTestCase {
     func testScript_isBundled() throws {
         let script = try XCTUnwrap(TotusDevToolsScript(bundle: .main))
         let options = TotusDevToolsScript.Options(entryButton: true, show: false, strings: .localized)
-        let source = try script.source(name: name, options: options)
+        let source = try script.source(name: apiName, options: options)
         XCTAssertTrue(source.contains("eruda v3.4.3"))
         XCTAssertFalse(source.contains("cdn.jsdelivr.net"))
         XCTAssertFalse(source.contains(TotusDevToolsScript.namePlaceholder))
@@ -152,7 +152,7 @@ final class TotusDevToolsTests: XCTestCase {
 
     func testInjection_followsTheSettingsAndTheFeature() {
         let prefs = MockProfilePrefs()
-        let devTools = TotusDevTools(name: name, prefs: prefs)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
         let webView = WKWebView(frame: .zero)
         XCTAssertFalse(devTools.shouldInject(into: webView))
         devTools.injectIfNeeded(into: webView)
@@ -183,7 +183,7 @@ final class TotusDevToolsTests: XCTestCase {
     func testEruda_startsWithThePage_onAStrictCSPPage() async throws {
         let prefs = MockProfilePrefs()
         prefs.setBool(true, forKey: TotusDevToolsSettings.Keys.startsOnEveryPage)
-        let devTools = TotusDevTools(name: name, prefs: prefs)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
         let webView = makeWebView()
         devTools.injectIfNeeded(into: webView)
         try await load(Self.page(csp: "style-src 'self'; font-src 'self'"), in: webView)
@@ -204,7 +204,7 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     func testEruda_startsOnDemand_andStaysWithTheTab() async throws {
-        let devTools = TotusDevTools(name: name, prefs: MockProfilePrefs())
+        let devTools = TotusDevTools(name: apiName, prefs: MockProfilePrefs())
         let webView = makeWebView()
         try await load(Self.page(csp: nil), in: webView)
         let startedBefore = await devTools.isStarted(in: webView)
@@ -241,7 +241,7 @@ final class TotusDevToolsTests: XCTestCase {
             });
             return true;
             """, contentWorld: .page)
-        let inspector = TotusWebViewInspector(webView: webView, devTools: TotusDevTools(name: name, prefs: nil))
+        let inspector = TotusWebViewInspector(webView: webView, devTools: TotusDevTools(name: apiName, prefs: nil))
 
         let snapshot = try await inspector.storage()
         XCTAssertEqual(snapshot.local.items, [.init(key: "site", value: "1")])
@@ -263,7 +263,7 @@ final class TotusDevToolsTests: XCTestCase {
     func testInspector_runsExpressionsAndStatementsOnce() async throws {
         let webView = makeWebView()
         try await load(Self.page(csp: "script-src 'self' 'unsafe-inline'"), in: webView)
-        let inspector = TotusWebViewInspector(webView: webView, devTools: TotusDevTools(name: name, prefs: nil))
+        let inspector = TotusWebViewInspector(webView: webView, devTools: TotusDevTools(name: apiName, prefs: nil))
 
         let title = await inspector.run("document.title")
         XCTAssertEqual(title, TotusScriptResult(type: "string", text: "Totus test"))
@@ -289,7 +289,7 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     func testInspector_domSourceLeavesOutEruda() async throws {
-        let devTools = TotusDevTools(name: name, prefs: MockProfilePrefs())
+        let devTools = TotusDevTools(name: apiName, prefs: MockProfilePrefs())
         let webView = makeWebView()
         try await load(Self.page(csp: nil), in: webView)
         await devTools.show(in: webView)
@@ -311,7 +311,7 @@ final class TotusDevToolsTests: XCTestCase {
         let other = try XCTUnwrap(HTTPCookie(properties: [.name: "other", .value: "1", .domain: "other.test", .path: "/"]))
         await store.setCookie(hidden)
         await store.setCookie(other)
-        let inspector = TotusWebViewInspector(webView: webView, devTools: TotusDevTools(name: name, prefs: nil))
+        let inspector = TotusWebViewInspector(webView: webView, devTools: TotusDevTools(name: apiName, prefs: nil))
 
         let cookies = await inspector.cookies()
         XCTAssertEqual(cookies.map(\.name), ["hidden"])
@@ -442,7 +442,7 @@ final class TotusDevToolsTests: XCTestCase {
                 violations: window.violations.length,
                 violationKinds: JSON.stringify(kinds)
             };
-            """, arguments: ["name": name], contentWorld: .page)
+            """, arguments: ["name": apiName], contentWorld: .page)
         return try XCTUnwrap(value as? [String: Any])
     }
 }
