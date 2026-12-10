@@ -5158,10 +5158,10 @@ extension BrowserViewController {
     func getImageData(_ url: URL,
                       success: @escaping @MainActor @Sendable (Data) -> Void,
                       failure: @escaping @MainActor @Sendable () -> Void) {
-        makeURLSession(
+        let session = makeURLSession(
             userAgent: UserAgent.fxaUserAgent,
-            configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy()).dataTask(with: url
-            ) { (data, response, error) in
+            configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy())
+        let completion: @Sendable (Data?, URLResponse?, Error?) -> Void = { (data, response, error) in
             if validatedHTTPResponse(response, statusCode: 200..<300) != nil,
                let data = data {
                 ensureMainThread {
@@ -5172,7 +5172,13 @@ extension BrowserViewController {
                     failure()
                 }
             }
-        }.resume()
+        }
+#if TOTUS
+        // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        session.totusDataTask(with: URLRequest(url: url), completionHandler: completion)
+#else
+        session.dataTask(with: url, completionHandler: completion).resume()
+#endif
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {

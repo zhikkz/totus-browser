@@ -32,6 +32,8 @@ final class HeroImageFetcherTests: XCTestCase {
 
     // MARK: - LPMetadataProvider
 
+    // TOTUS: Totus never uses LPMetadataProvider; it always reads the meta tags (tested below).
+#if !TOTUS
     func testHeroImageLoading_whenError_throwsError() async {
         metadataProvider.errorResult = TestError.invalidResult
         let subject = createSubject()
@@ -95,6 +97,7 @@ final class HeroImageFetcherTests: XCTestCase {
             XCTFail("Should have succeed with image")
         }
     }
+#endif
 
     // MARK: - VPN proxy active
 

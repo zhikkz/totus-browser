@@ -21,9 +21,17 @@ struct DefaultHTMLDataRequest: HTMLDataRequest {
 
     func fetchDataForURL(_ url: URL) async throws -> Data {
         let configuration = URLSessionConfiguration.ephemeral.withVPNProxy()
+#if TOTUS
+        // TOTUS: the web views' User-Agent, not an old desktop Safari's; nothing is sent without it.
+        guard let userAgent = try? await TotusNetwork.shared.mobileUserAgent() else {
+            throw SiteImageError.invalidHTML
+        }
+#else
+        let userAgent = RequestConstants.userAgent
+#endif
         // Some websites (e.g. crates.io as a search engine) respond with 404 if we are missing the Accept header
         configuration.httpAdditionalHeaders = [
-            "User-Agent": RequestConstants.userAgent,
+            "User-Agent": userAgent,
             "Accept": RequestConstants.accept
         ]
         configuration.timeoutIntervalForRequest = RequestConstants.timeout

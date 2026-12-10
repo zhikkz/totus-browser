@@ -40,8 +40,14 @@ final class DefaultHeroImageFetcher: HeroImageFetcher {
     ]
 
     private static var isVPNProxyActive: Bool {
+#if TOTUS
+        // TOTUS: always reads the meta tags through Totus's own requests, which send the web views' User-Agent;
+        // LPMetadataProvider sends its own and ignores the app's proxy.
+        return true
+#else
         guard #available(iOS 17.0, *) else { return false }
         return VPNProxySessionProvider.shared.isProxyActive
+#endif
     }
 
     func fetchHeroImage(from siteURL: URL,

@@ -207,7 +207,13 @@ final class DefaultTemporaryDocument: NSObject,
         if let tempFile = queryTempFile() {
             return tempFile
         }
+#if TOTUS
+        // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        guard let unprepared = request,
+              let request = try? await TotusNetwork.shared.prepare(unprepared) else { return nil }
+#else
         guard let request else { return nil }
+#endif
         let response = try? await sessionProvider().download(for: request)
         guard let location = response?.0, let tempFileURL = storeTempDownloadFile(at: location) else { return nil }
 
@@ -228,6 +234,22 @@ final class DefaultTemporaryDocument: NSObject,
             return
         }
         onDownload = completion
+#if TOTUS
+        // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        Task { @MainActor [weak self] in
+            do {
+                let request = try await TotusNetwork.shared.prepare(request)
+                self?.startDownloadTask(with: request)
+            } catch {
+                self?.onDownloadError?(error)
+            }
+        }
+#else
+        startDownloadTask(with: request)
+#endif
+    }
+
+    private func startDownloadTask(with request: URLRequest) {
         currentDownloadTask = sessionProvider().downloadTask(with: request)
         currentDownloadTask?.delegate = WeakURLSessionDelegate(delegate: self)
         currentDownloadTask?.resume()

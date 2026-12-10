@@ -240,10 +240,12 @@ class WebContextMenuActionsProvider {
                 application.endBackgroundTask(backgroundTask.id)
             })
 
-            makeURLSession(
+            let session = makeURLSession(
                 userAgent: UserAgent.fxaUserAgent,
                 configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy()
-            ).dataTask(with: url) { [taskId = backgroundTask.id] (data, response, error) in
+            )
+            let taskId = backgroundTask.id
+            let completion: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
                 ensureMainThread {
                     guard validatedHTTPResponse(response, statusCode: 200..<300) != nil else {
                         application.endBackgroundTask(taskId)
@@ -261,7 +263,13 @@ class WebContextMenuActionsProvider {
 
                     application.endBackgroundTask(taskId)
                 }
-            }.resume()
+            }
+#if TOTUS
+            // TOTUS: sent with the web views' User-Agent, and not at all without it.
+            session.totusDataTask(with: URLRequest(url: url), completionHandler: completion)
+#else
+            session.dataTask(with: url, completionHandler: completion).resume()
+#endif
             Self.recordOptionSelectedTelemetry(option: .copyImage, originExtra: origin)
         })
     }

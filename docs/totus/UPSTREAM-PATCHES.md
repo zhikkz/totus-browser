@@ -21,6 +21,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
    python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
    ```
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
+   上游新加了在网页视图之外发请求的地方时，脚本测试里的 `scripts/totus/ci/request_sites.py` 会失败：看过以后记进 `scripts/totus/ci/request-sites.txt`。替用户发的请求要改成经过 `TotusNetwork`（`prepare(_:)` 或 `totusDataTask`），依赖 Mozilla 服务的在源头关掉，并写明关在哪里。
 4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。
 5. 重新核对测试名单：在新的上游基线上运行 `totus-baseline.yml`，`tests` 填 `python3 scripts/totus/ci/test_lists.py names` 的输出，`ref` 填合并进来的上游提交。上游已经通过的条目删掉，其余条目更新基线提交、对照运行链接和日期。
 6. 发版前运行 “Totus update block lists” 工作流更新拦截列表（合并时 Disconnect 列表的冲突取了上游版本）。
@@ -87,6 +88,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Share/ShareManager.swift` | 分享菜单不提供“发送到设备”（需要 Mozilla 账号） |
 | `firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift` | 用 `TotusSearchEngineProvider` 的内置引擎（Google、Bing、DuckDuckGo、百度） |
 | `firefox-ios/Storage/RustKeychain.swift` | 使用默认钥匙串访问组，不依赖 Mozilla 的开发者团队 ID |
+| `firefox-ios/Client/Coordinators/BaseCoordinator.swift` | 链接、二维码和快捷方式打开的路由先经过 `TotusPolicy.allows`：Mozilla 账号的登录链接、配对二维码和账号设置页不处理 |
 
 ### 广告拦截（D4）
 
@@ -102,7 +104,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/AppName.swift` | 名称返回 Totus |
-| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务） |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务） |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
@@ -116,16 +118,17 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### 版本号、帮助链接和 User-Agent
 
-新的 BrowserKit 文件：`Common/Utilities/TotusAppInfo.swift`（上游基线版本）、`Common/Utilities/TotusUserAgent.swift`（Safari 的 UA 片段）、`Shared/TotusSupportUtils.swift`（帮助页链接）、`Shared/TotusUserAgentCache.swift`（WebKit 生成的 UA 缓存）。
+新的 BrowserKit 文件：`Common/Utilities/TotusAppInfo.swift`（上游基线版本）、`Common/Utilities/TotusNetwork.swift`（App 自己发请求时用的 UA，见下一小节）、`Common/Utilities/TotusUserAgent.swift`（Safari 的 UA 片段）、`Shared/TotusSupportUtils.swift`（帮助页链接）、`Shared/TotusUserAgentCache.swift`（WebKit 生成的 UA 缓存）。
 
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/SupportUtils.swift` | 整个文件放进 `#if !TOTUS`，由 `TotusSupportUtils.swift` 取代：所有链接指向 `docs/help.md` |
-| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 升级判断和记录的版本用 `AppInfo.upstreamVersion`；启动时读取 WebKit 生成的 UA（`TotusUserAgentLearner`），再更新搜索建议用的 UA（广告拦截的改动见上一节） |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 升级判断和记录的版本用 `AppInfo.upstreamVersion`；启动时把 `TotusUserAgentIdentity`（读取并缓存 WebKit 生成的 UA）交给 `TotusNetwork.shared`，读到以后更新搜索建议用的 UA（广告拦截的改动见上一节） |
+| `firefox-ios/Client/Application/UnitTestAppDelegate.swift` | 单元测试的宿主 App 给 `TotusNetwork.shared` 一个立刻回答的来源（`UserAgent.mobileUserAgent()`），上游请求类的测试不用等 WebKit；真正的读取由 `TotusUserAgentTests` 测 |
 | `firefox-ios/Client/Experiments/RecordedNimbusContext.swift` | Nimbus 上下文的 `appVersion` 用上游版本 |
 | `firefox-ios/Client/Application/RemoteSettings/Application Services/ASSearchEngineSelector.swift` | 搜索引擎配置的版本用上游版本 |
 | `firefox-ios/Client/Frontend/Settings/Main/About/VersionSetting.swift` | 关于页显示 Totus 的版本、构建号和上游版本 |
-| `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版和 Safari 请求桌面版网站时的一样；没有按域名的例外 |
+| `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版和 Safari 请求桌面版网站时的一样；没有按域名的例外。缓存为空时同步的 `mobileUserAgent()` 返回按上游模板拼的 UA，但没有请求会带着它发出去（见下一小节） |
 | `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 网页视图的 `applicationNameForUserAgent` 设为 Mobile Safari 的结尾 |
 
 ### 开发者工具（M2）
@@ -144,6 +147,25 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuCoordinator.swift` | 这个目标交给导航处理者（`BrowserCoordinator` 实现 `TotusDevToolsNavigating`） |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 网页上的主菜单在“桌面版网站”后面加“开发者工具” |
 | `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 隐私分区后面加“开发者工具”分区 |
+
+### App 在网页视图之外发的请求
+
+这些请求以前各自设 UA（有的是写死的 Mac Safari 16，有的是 CFNetwork 默认值），现在都经过 `TotusNetwork`：它从 `TotusUserAgentIdentity` 拿 WebKit 生成的 UA，还没读到时等着，读不到就报错，请求不发出去，所以不会有请求带着临时 UA 发出去。M3 再在这里加上配置文件的代理和 Cookie。完整的清单（包括已关闭和只读本地文件的）在 `scripts/totus/ci/request-sites.txt`，CI 用 `request_sites.py` 核对。
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift` | 搜索建议先准备请求再发送；取消时连准备中的任务一起取消 |
+| `firefox-ios/Client/Frontend/Browser/SearchEngines/TrendingSearchClient.swift` | 热门搜索的请求带上 UA |
+| `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift` | 读网站 HTML（找图标和头图）用学到的 UA，不再用写死的 Mac Safari 16 |
+| `BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 下载图标和头图前先拿到 UA，交给 Kingfisher |
+| `BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift` | 总是自己读 meta 标签找头图，不用 `LPMetadataProvider`（它自己发请求，UA 和代理都不受 App 控制） |
+| `firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift` | 下载开始前先拿到 UA，拿不到就按下载失败处理 |
+| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 打开链接里的文档（PDF 等）时带上 UA |
+| `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 下载 Wallet 卡券时带上 UA |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制时用 `totusDataTask` |
+| `firefox-ios/Client/GeneralizedImageFetcher.swift` | 标签托盘的网站图标用 `totusDataTask` |
+| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift` | 连接详情页取证书的请求带上 UA（上游用 CFNetwork 的默认 UA） |
+| `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift` | 设置里打开的网页不设 `customUserAgent`，让 WebKit 生成和网页视图一样的移动版 UA |
 
 ## 3. 删除的上游文件
 
@@ -199,6 +221,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `ClientTests.swift` | `testSyncUA` | 同步 UA 是 Safari 的，`TotusUserAgentTests` 覆盖 |
 | `../SharedTests/SupportUtilsTests.swift` | 整个类 | 链接改为帮助页，`TotusSupportUtilsTests` 覆盖 |
 | `../SharedTests/UserAgentTests.swift` | 5 个 | 检查的是 Firefox 字符串和按域名的 UA 例外 |
+| `BrowserKit/Tests/SiteImageViewTests/ImageProcessing/HeroImageFetcherTests.swift` | 4 个 `LPMetadataProvider` 测试 | Totus 不用 `LPMetadataProvider` |
 
 用 `#if TOTUS` 改期望值：
 
@@ -221,4 +244,4 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 各加了一个 `#if TOTUS` 测试（账号路由不处理、调试菜单不出现）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

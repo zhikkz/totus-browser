@@ -58,6 +58,23 @@ final class BaseCoordinatorTests: XCTestCase {
         XCTAssertNil(subject.savedRoute)
     }
 
+    #if TOTUS
+    func testFindAndHandle_refusesAccountRoutes() throws {
+        let subject = BaseCoordinator(router: router)
+        let child = MockAnyRouteCoordinator(router: router)
+        subject.add(child: child)
+        let url = try XCTUnwrap(URL(string: "https://example.com/pair"))
+
+        XCTAssertNil(subject.findAndHandle(route: .fxaPairing(url: url)))
+        XCTAssertNil(subject.findAndHandle(route: .settings(section: .fxa)))
+        XCTAssertNil(subject.savedRoute)
+        XCTAssertTrue(child.handledRoutes.isEmpty)
+
+        XCTAssertEqual(subject.findAndHandle(route: .settings(section: .general))?.id, child.id)
+        XCTAssertEqual(child.handledRoutes.count, 1)
+    }
+    #endif
+
     func testFindNoMatchingCoordinator() {
         // Given
         let subject = BaseCoordinator(router: router)
@@ -114,3 +131,15 @@ final class BaseCoordinatorTests: XCTestCase {
 class NonDismissableCoordinator: BaseCoordinator {
     override var isDismissible: Bool { false }
 }
+
+#if TOTUS
+final class MockAnyRouteCoordinator: BaseCoordinator {
+    private(set) var handledRoutes: [Route] = []
+
+    override func canHandle(route: Route) -> Bool { true }
+
+    override func handle(route: Route) {
+        handledRoutes.append(route)
+    }
+}
+#endif

@@ -54,6 +54,9 @@ jobs:
       - name: Check help links
         run: python3 scripts/totus/ci/help_links.py
 
+      - name: Check requests outside the web views
+        run: python3 scripts/totus/ci/request_sites.py
+
   # One job on one runner: macOS runners are scarce, and the unit tests reuse the app it builds.
   simulator:
     name: Build, scan, capture traffic and test (simulator)

@@ -49,8 +49,7 @@ final class CertificatesFetcher {
                                  delegate: CertificateDelegate(completion: completion),
                                  delegateQueue: nil)
 
-        // Start a data task to trigger the certificate retrieval
-        let task = session.dataTask(with: url) { _, _, error in
+        let handler: @Sendable (Data?, URLResponse?, Error?) -> Void = { _, _, error in
             if let error = error {
                 logger.log("\(error)",
                            level: .warning,
@@ -59,11 +58,28 @@ final class CertificatesFetcher {
             }
         }
 
+#if TOTUS
+        // TOTUS: the request that follows the handshake carries the web views' User-Agent, and none is sent
+        // without it.
+        Task {
+            do {
+                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url))
+                session.dataTask(with: request, completionHandler: handler).resume()
+            } catch {
+                handler(nil, nil, error)
+            }
+            session.finishTasksAndInvalidate()
+        }
+#else
+        // Start a data task to trigger the certificate retrieval
+        let task = session.dataTask(with: url, completionHandler: handler)
+
         task.resume()
         // Fix: Stop a memory leak.
         // URLSession holds onto this code block forever.
         // We must shut down the session when the task finishes to clear it from memory.
         session.finishTasksAndInvalidate()
+#endif
     }
 }
 

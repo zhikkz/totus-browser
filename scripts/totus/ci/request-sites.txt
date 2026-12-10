@@ -1,0 +1,78 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# Every file of the app that can send a request outside the web views, and how Totus handles it.
+# scripts/totus/ci/request_sites.py checks this list against the code in CI: a new file that uses a request API
+# fails the job until it is reviewed and listed here, so the list stays complete after upstream merges.
+#
+# Kinds:
+#   gated              sends through TotusNetwork (the learned User-Agent; nothing is sent until it is known)
+#   via PATH[, PATH]   hands its requests to the listed gated files
+#   off                the feature is off in Totus; the note says where it is stopped
+#   helper             builds sessions or declares types, and sends nothing itself
+#   local              reads only files in the app bundle or its container
+#
+# M3 adds the profile's proxy and cookies to TotusNetwork, so every gated file gets them too.
+#
+# Format: path | kind | note
+
+# Requests Totus sends for the user
+BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift | gated | a site's HTML, for its icon and hero image links
+BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift | gated | site icons and hero images (Kingfisher)
+BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift | via BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift, BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift | Totus never uses LPMetadataProvider, which sends its own User-Agent outside the app's sessions
+firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift | gated | search suggestions from the chosen search engine
+firefox-ios/Client/Frontend/Browser/SearchEngines/TrendingSearchClient.swift | gated | trending searches from the chosen search engine
+firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift | gated | downloads the web view hands to the app
+firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift | gated | documents (PDF and others) opened from a link
+firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift | gated | Wallet passes
+firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift | gated | an image from the long-press menu (save, share)
+firefox-ios/Client/Frontend/Browser/BrowserViewController/Actions/WebContextMenuActionsProvider.swift | gated | an image from the long-press menu (copy)
+firefox-ios/Client/GeneralizedImageFetcher.swift | gated | site icons for the tab tray
+firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page
+firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | gated | the page's original HTML for the developer tools
+
+# Off in Totus
+BrowserKit/Sources/LLMKit/LiteLLMClient.swift | off | hosted summarizer and Quick Answers on Mozilla's LLM service: flags off in TotusPolicy, no endpoint or key in Info.plist
+BrowserKit/Sources/MLPAKit/MLPAAppAttestServer.swift | off | App Attest for Mozilla's LLM service: summarizerAppAttestAuth and hostedSummarizer off in TotusPolicy
+BrowserKit/Sources/VPNKit/VPNAppAttestServer.swift | off | Mozilla VPN: vpnFeature off in TotusPolicy
+BrowserKit/Sources/VPNKit/VPNProxyTokenService.swift | off | Mozilla VPN: vpnFeature off in TotusPolicy
+firefox-ios/Client/Application/AppDelegate.swift | off | Viaduct, the HTTP client of the Rust components; the ones that send (accounts, sync, Remote Settings, Firefox Suggest, Nimbus) are off or hidden (D7)
+firefox-ios/Client/Experiments/Settings/ExperimentsSettingsViewController.swift | off | experiments page of the upstream debug menu, which Totus hides (AppSettingsTableViewController)
+firefox-ios/Client/Frontend/Home/Homepage/Wallpapers/v1/NetworkServices/WallpaperImageLoader.swift | off | wallpaper server address MOZ_WALLPAPER_ASSET_URL is empty in Totus.xcconfig
+firefox-ios/Client/Frontend/Home/Homepage/Wallpapers/v1/NetworkServices/WallpaperMetadataLoader.swift | off | wallpaper server address MOZ_WALLPAPER_ASSET_URL is empty in Totus.xcconfig
+firefox-ios/Client/Frontend/Home/Homepage/Wallpapers/v1/NetworkServices/WallpaperNetworkModule.swift | off | wallpaper server address MOZ_WALLPAPER_ASSET_URL is empty in Totus.xcconfig
+firefox-ios/Client/Frontend/Home/UnifiedAds/UnifiedAdsUserDataRemover.swift | off | sponsored shortcuts setting is hidden and adsClient is off in TotusPolicy
+firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift | off | TotusPolicy.isBreachAlertsEnabled
+firefox-ios/Client/Frontend/Wayback/WaybackService.swift | off | waybackMachine off in TotusPolicy
+firefox-ios/Client/Utils/GleanHttpUploader.swift | off | telemetry upload off (D1, TotusPolicy.isTelemetryUploadEnabled)
+firefox-ios/Client/Utils/GleanOhttpUploader.swift | off | telemetry upload off (D1, TotusPolicy.isTelemetryUploadEnabled)
+firefox-ios/Extensions/NotificationService/NotificationService.swift | off | extension not embedded in Totus
+firefox-ios/Extensions/ShareTo/ShareViewController.swift | off | Viaduct for the Mozilla account code, which sends nothing without a signed-in account; Totus hides sign-in (D7)
+firefox-ios/Storage/Rust/RustFirefoxSuggest.swift | off | firefoxSuggestFeature off in TotusPolicy
+
+# Helpers
+BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift | helper | the Mozilla VPN proxy session; M3 replaces it with the profile's proxy
+BrowserKit/Sources/Shared/NetworkUtils.swift | helper | session factories; the Glean ping session serves only the upload that is off
+firefox-ios/Client/Extensions/URLSession+Extension.swift | helper | shared sessions
+
+# Local files
+BrowserKit/Sources/ContentBlockingGenerator/JsonHelper.swift | local | block list JSON while generating content blockers (build tool)
+BrowserKit/Sources/SiteImageView/FaviconURLProcessing/Cache/URLCacheFileManager.swift | local | icon URL cache
+BrowserKit/Sources/TabDataStore/TabFileManager.swift | local | tab session files
+BrowserKit/Sources/TabDataStore/TabSessionStore.swift | local | tab session files
+firefox-ios/Client/Application/RemoteSettings/RemoteDataType.swift | local | Remote Settings data bundled in the app
+firefox-ios/Client/Application/UITestAppDelegate.swift | local | files the UI tests hand to the app
+firefox-ios/Client/ContentBlocker/ContentBlocker+Safelist.swift | local | tracking protection safelist
+firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift | local | custom search engines
+firefox-ios/Client/Frontend/Reader/SchemeHandler/ReaderFileRoute.swift | local | reader view files in the app
+firefox-ios/Client/Frontend/Translations/SchemeHandler/StaticFileRoute.swift | local | translation page files in the app
+firefox-ios/Client/TabManagement/Tab+ChangeUserAgent.swift | local | sites shown as desktop
+firefox-ios/Client/TabManagement/TabGroupStorage.swift | local | tab groups
+firefox-ios/Client/Totus/Sources/DevTools/TotusDevToolsScript.swift | local | the bundled Eruda
+firefox-ios/Client/Totus/Sources/TotusBundledAdBlockerList.swift | local | the bundled block lists
+firefox-ios/Client/Utils/CuratedRecommendationCacheUtility.swift | local | stories cache
+firefox-ios/RustFxA/FxAWebViewModel.swift | local | a data: URL the account page creates
+firefox-ios/Storage/DiskImageStore.swift | local | image store
+firefox-ios/Storage/ZoomLevelStore.swift | local | page zoom levels
+firefox-ios/fastlane/SnapshotHelper.swift | local | fastlane screenshot helper, not part of the app

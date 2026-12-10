@@ -130,12 +130,22 @@ final class TotusWebViewInspector: TotusPageInspecting {
         for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
             request.setValue(value, forHTTPHeaderField: name)
         }
-        if let userAgent = try? await call("return navigator.userAgent;", in: Self.readerWorld) as? String {
-            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        }
+        request.setValue(try await userAgent(of: webView), forHTTPHeaderField: "User-Agent")
         request.httpShouldHandleCookies = false
         let (data, response) = try await session.data(for: request)
         return Self.text(from: data, encodingName: response.textEncodingName)
+    }
+
+    /// What the page reports, which follows the tab's desktop or mobile mode; if it cannot be read, the tab's own
+    /// User-Agent, and never one Totus composed.
+    private func userAgent(of webView: WKWebView) async throws -> String {
+        if let userAgent = try? await call("return navigator.userAgent;", in: Self.readerWorld) as? String {
+            return userAgent
+        }
+        if let userAgent = webView.customUserAgent, !userAgent.isEmpty {
+            return userAgent
+        }
+        return try await TotusNetwork.shared.mobileUserAgent()
     }
 
     static func text(from data: Data, encodingName: String?) -> String {

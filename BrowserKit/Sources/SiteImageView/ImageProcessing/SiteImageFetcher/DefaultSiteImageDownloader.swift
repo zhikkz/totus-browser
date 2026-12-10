@@ -22,10 +22,19 @@ final class DefaultSiteImageDownloader: ImageDownloader, @unchecked Sendable, Si
 
     /// Downloads an image at the given URL. Throws `SiteImageError` errors.
     func downloadImage(with url: URL) async throws -> SiteImageLoadingResult {
+#if TOTUS
+        // TOTUS: the web views' User-Agent instead of CFNetwork's default; nothing is sent without it.
+        guard let userAgent = try? await TotusNetwork.shared.mobileUserAgent() else {
+            throw SiteImageError.unableToDownloadImage("The User-Agent is not known yet")
+        }
+#endif
         // Override Kingfisher's default timeout (which is 15s)
         let modifier = AnyModifier { [weak self] request in
             var modifiedRequest = request
             modifiedRequest.timeoutInterval = self?.timeoutDelay ?? 15
+#if TOTUS
+            modifiedRequest.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+#endif
             return modifiedRequest
         }
 

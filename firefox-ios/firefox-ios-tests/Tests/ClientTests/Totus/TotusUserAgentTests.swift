@@ -145,61 +145,173 @@ final class TotusUserAgentTests: XCTestCase {
         XCTAssertTrue(subject.needsUpdate(device: "iPad"))
     }
 
-    // MARK: - Learner
+    // MARK: - Identity
 
-    @MainActor
-    func testLearner_storesWhatWebKitReports() {
-        let cache = createCache()
-        let completed = expectation(description: "completion")
-        let userAgent = webKitUserAgent()
-
-        TotusUserAgentLearner(cache: cache, device: "iPhone", read: { $0(userAgent) })
-            .learnIfNeeded { completed.fulfill() }
-
-        wait(for: [completed], timeout: 1)
-        XCTAssertEqual(cache.mobile, userAgent)
-    }
-
-    @MainActor
-    func testLearner_doesNotReadAgainWhenTheCacheIsCurrent() {
+    func testIdentity_returnsTheCachedUserAgentWithoutAskingWebKit() async throws {
         let cache = createCache()
         cache.store(webKitUserAgent(), device: "iPhone")
-        let completed = expectation(description: "completion")
+        let reader = StubReader(answers: [])
 
-        TotusUserAgentLearner(cache: cache, device: "iPhone", read: { _ in XCTFail("read WebKit again") })
-            .learnIfNeeded { completed.fulfill() }
+        let userAgent = try await createIdentity(cache: cache, reader: reader).mobileUserAgent()
 
-        wait(for: [completed], timeout: 1)
+        XCTAssertEqual(userAgent, webKitUserAgent())
+        let reads = await reader.reads
+        XCTAssertEqual(reads, 0)
     }
 
-    @MainActor
-    func testLearner_keepsNothingWhenWebKitFails() {
+    func testIdentity_readsAndStoresWhenTheCacheIsEmpty() async throws {
         let cache = createCache()
-        let completed = expectation(description: "completion")
+        let reader = StubReader(answers: [webKitUserAgent()])
 
-        TotusUserAgentLearner(cache: cache, device: "iPhone", read: { $0(nil) })
-            .learnIfNeeded { completed.fulfill() }
+        let userAgent = try await createIdentity(cache: cache, reader: reader).mobileUserAgent()
 
-        wait(for: [completed], timeout: 1)
+        XCTAssertEqual(userAgent, webKitUserAgent())
+        XCTAssertEqual(cache.mobile, webKitUserAgent())
+    }
+
+    func testIdentity_callersWaitForOneRead() async throws {
+        let reader = StubReader(answers: [webKitUserAgent()], delay: 0.2)
+        let identity = createIdentity(cache: createCache(), reader: reader)
+
+        async let first = identity.mobileUserAgent()
+        async let second = identity.mobileUserAgent()
+        let userAgents = try await [first, second]
+
+        XCTAssertEqual(userAgents, [webKitUserAgent(), webKitUserAgent()])
+        let reads = await reader.reads
+        XCTAssertEqual(reads, 1)
+    }
+
+    func testIdentity_asksAgainAfterNoAnswer() async throws {
+        let reader = StubReader(answers: [nil, webKitUserAgent()])
+
+        let userAgent = try await createIdentity(cache: createCache(), reader: reader).mobileUserAgent()
+
+        XCTAssertEqual(userAgent, webKitUserAgent())
+        let reads = await reader.reads
+        XCTAssertEqual(reads, 2)
+    }
+
+    func testIdentity_throwsWhenWebKitNeverAnswers() async {
+        let cache = createCache()
+        let reader = StubReader(answers: [nil, nil, nil])
+
+        do {
+            _ = try await createIdentity(cache: cache, reader: reader).mobileUserAgent()
+            XCTFail("returned a User-Agent WebKit did not report")
+        } catch {
+            XCTAssertEqual(error as? TotusNetworkError, .userAgentUnavailable)
+        }
+        let reads = await reader.reads
+        XCTAssertEqual(reads, 3)
         XCTAssertNil(cache.mobile)
+    }
+
+    func testIdentity_refusesAUserAgentWithoutTheApplicationName() async {
+        let template = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+        let reader = StubReader(answers: [template, template, template])
+
+        do {
+            _ = try await createIdentity(cache: createCache(), reader: reader).mobileUserAgent()
+            XCTFail("accepted a User-Agent WebKit did not generate for Totus")
+        } catch {
+            XCTAssertEqual(error as? TotusNetworkError, .userAgentUnavailable)
+        }
+    }
+
+    func testIdentity_readsAgainOnAnotherDevice() async throws {
+        let cache = createCache()
+        cache.store(webKitUserAgent(), device: "iPhone")
+        let iPad = webKitUserAgent().replacingOccurrences(of: "(iPhone; CPU iPhone OS", with: "(iPad; CPU OS")
+        let reader = StubReader(answers: [iPad])
+
+        let userAgent = try await createIdentity(cache: cache, device: "iPad", reader: reader).mobileUserAgent()
+
+        XCTAssertEqual(userAgent, iPad)
     }
 
     @MainActor
     func testLearner_readsMobileSafarisUserAgentFromWebKit() async throws {
-        let cache = TotusUserAgentCache(defaults: defaults)
-        let completed = expectation(description: "WebKit reports its User-Agent")
+        let started = Date()
 
-        TotusUserAgentLearner(cache: cache, device: UIDevice.current.model).learnIfNeeded { completed.fulfill() }
+        let read = await TotusUserAgentLearner.read(timeout: 120)
 
-        // Starting a web content process took over 30 s once on a CI runner busy with the rest of the suite.
-        await fulfillment(of: [completed], timeout: 120)
-        let userAgent = try XCTUnwrap(cache.mobile, "WebKit's User-Agent did not end with the application name")
+        // How long WebKit takes to answer, for the CI log: starting its web content process once took over
+        // 30 s on a busy runner, where the test host cannot hold WebKit's process assertions.
+        print("TotusUserAgentLearner: WebKit answered in \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
+        let userAgent = try XCTUnwrap(read, "WebKit did not report its User-Agent")
         XCTAssertTrue(userAgent.hasPrefix("Mozilla/5.0 (\(UIDevice.current.model); CPU "), userAgent)
         XCTAssertTrue(userAgent.hasSuffix(" like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
                                           + TotusUserAgent.applicationName), userAgent)
     }
 
+    // MARK: - Requests outside web views
+
+    func testNetwork_withoutAnIdentity_throws() async {
+        do {
+            _ = try await TotusNetwork().prepare(URLRequest(url: pageURL))
+            XCTFail("prepared a request without a User-Agent")
+        } catch {
+            XCTAssertEqual(error as? TotusNetworkError, .userAgentUnavailable)
+        }
+    }
+
+    func testNetwork_prepareSetsTheUserAgent() async throws {
+        var request = URLRequest(url: pageURL)
+        request.setValue("Totus/1 CFNetwork/3826 Darwin/25.0", forHTTPHeaderField: "User-Agent")
+
+        let prepared = try await TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent())).prepare(request)
+
+        XCTAssertEqual(prepared.value(forHTTPHeaderField: "User-Agent"), webKitUserAgent())
+    }
+
+    func testDataTask_sendsTheUserAgent() async throws {
+        let session = recordingSession()
+        let finished = expectation(description: "request finished")
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
+
+        session.totusDataTask(with: URLRequest(url: pageURL), network: network) { _, _, error in
+            XCTAssertNil(error)
+            finished.fulfill()
+        }
+
+        await fulfillment(of: [finished], timeout: 10)
+        let requests = TotusRecordingURLProtocol.recorder.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "User-Agent"), webKitUserAgent())
+    }
+
+    func testDataTask_withoutAUserAgent_sendsNothing() async {
+        let session = recordingSession()
+        let finished = expectation(description: "completion called")
+
+        session.totusDataTask(with: URLRequest(url: pageURL), network: TotusNetwork()) { data, response, error in
+            XCTAssertNil(data)
+            XCTAssertNil(response)
+            XCTAssertEqual(error as? TotusNetworkError, .userAgentUnavailable)
+            finished.fulfill()
+        }
+
+        await fulfillment(of: [finished], timeout: 10)
+        XCTAssertTrue(TotusRecordingURLProtocol.recorder.requests.isEmpty)
+    }
+
     // MARK: - Helpers
+
+    private let pageURL = URL(string: "https://example.com/")!
+
+    private func createIdentity(cache: TotusUserAgentCache,
+                                device: String = "iPhone",
+                                reader: StubReader) -> TotusUserAgentIdentity {
+        return TotusUserAgentIdentity(cache: cache, device: device, read: { await reader.next() })
+    }
+
+    private func recordingSession() -> URLSession {
+        TotusRecordingURLProtocol.recorder.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [TotusRecordingURLProtocol.self]
+        return URLSession(configuration: configuration)
+    }
 
     private func createCache(systemBuild: String? = nil, applicationName: String? = nil) -> TotusUserAgentCache {
         return TotusUserAgentCache(defaults: defaults,
@@ -211,4 +323,75 @@ final class TotusUserAgentTests: XCTestCase {
         return "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
             + applicationName
     }
+}
+
+/// Answers in turn with each of `answers`, then with nil, and counts how often it was asked.
+private actor StubReader {
+    private var answers: [String?]
+    private let delay: TimeInterval
+    private(set) var reads = 0
+
+    init(answers: [String?], delay: TimeInterval = 0) {
+        self.answers = answers
+        self.delay = delay
+    }
+
+    func next() async -> String? {
+        reads += 1
+        if delay > 0 {
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        }
+        return answers.isEmpty ? nil : answers.removeFirst()
+    }
+}
+
+private struct StubIdentity: TotusRequestIdentity {
+    let userAgent: String
+
+    func mobileUserAgent() async throws -> String {
+        return userAgent
+    }
+}
+
+/// Answers every request with an empty 200 response, and records what was sent.
+final class TotusRecordingURLProtocol: URLProtocol {
+    final class Recorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var recorded: [URLRequest] = []
+
+        var requests: [URLRequest] {
+            lock.withLock { recorded }
+        }
+
+        func record(_ request: URLRequest) {
+            lock.withLock { recorded.append(request) }
+        }
+
+        func reset() {
+            lock.withLock { recorded = [] }
+        }
+    }
+
+    static let recorder = Recorder()
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        return true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        return request
+    }
+
+    override func startLoading() {
+        Self.recorder.record(request)
+        let url = request.url ?? URL(fileURLWithPath: "/")
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)
+        if let response {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        }
+        client?.urlProtocol(self, didLoad: Data())
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

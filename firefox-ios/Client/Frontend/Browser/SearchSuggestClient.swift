@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
 import Foundation
 import Shared
 
@@ -20,6 +21,9 @@ final class SearchSuggestClient: @unchecked Sendable {
     fileprivate let searchEngine: OpenSearchEngine
     fileprivate let userAgent: String
     fileprivate var task: URLSessionTask?
+#if TOTUS
+    private var pendingQuery: Task<Void, Never>?
+#endif
 
     fileprivate lazy var urlSession: URLSession = makeURLSession(
         userAgent: self.userAgent,
@@ -46,7 +50,28 @@ final class SearchSuggestClient: @unchecked Sendable {
             return
         }
 
-        task = urlSession.dataTask(with: url!) { [weak self] (data, response, error) in
+#if TOTUS
+        // TOTUS: sent once the User-Agent WebKit generated is known, and never without it.
+        pendingQuery?.cancel()
+        pendingQuery = Task { @MainActor [weak self] in
+            do {
+                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url!))
+                guard !Task.isCancelled else { return }
+                self?.startTask(with: request, callback: callback)
+            } catch {
+                callback(nil, error as NSError)
+            }
+        }
+#else
+        startTask(with: URLRequest(url: url!), callback: callback)
+#endif
+    }
+
+    private func startTask(
+        with request: URLRequest,
+        callback: @escaping @Sendable (_ response: [String]?, _ error: NSError?) -> Void
+    ) {
+        task = urlSession.dataTask(with: request) { [weak self] (data, response, error) in
             if let error = error {
                 callback(nil, error as NSError?)
                 return
@@ -91,6 +116,9 @@ final class SearchSuggestClient: @unchecked Sendable {
     }
 
     func cancelPendingRequest() {
+#if TOTUS
+        pendingQuery?.cancel()
+#endif
         task?.cancel()
     }
 }

@@ -96,7 +96,12 @@ final class OpenPassBookHelper: @unchecked Sendable {
             return nil
         }
         do {
+#if TOTUS
+            // TOTUS: sent with the web views' User-Agent, and not at all without it.
+            let (data, response) = try await session.data(for: TotusNetwork.shared.prepare(URLRequest(url: url)))
+#else
             let (data, response) = try await session.data(from: url)
+#endif
             if validatedHTTPResponse(response, statusCode: 200..<300) != nil {
                 return data
             } else {
@@ -122,7 +127,13 @@ final class OpenPassBookHelper: @unchecked Sendable {
         }
 
         do {
+#if TOTUS
+            let (passData, _) = try await URLSession.sharedWithVPNProxy.data(
+                for: TotusNetwork.shared.prepare(URLRequest(url: url))
+            )
+#else
             let (passData, _) = try await URLSession.sharedWithVPNProxy.data(from: url)
+#endif
             try open(passData: passData)
         } catch {
             sendLogError(with: error.localizedDescription)

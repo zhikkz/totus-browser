@@ -341,9 +341,12 @@ class AppSettingsTableViewController: SettingsTableViewController,
         settings += getSupportSettings()
         settings += getAboutSettings()
 
+        // TOTUS: the debug menu reaches Mozilla services and loads a typed URL outside the per-profile network
+        #if !TOTUS
         if showDebugSettings {
             settings += getDebugSettings()
         }
+        #endif
 
         return settings
     }

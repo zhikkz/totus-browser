@@ -141,6 +141,20 @@ class AppSettingsTableViewControllerTests: XCTestCase {
         XCTAssertFalse(subject.settings.isEmpty)
     }
 
+    #if TOTUS
+    func testPressedVersionFiveTimes_doesNotShowTheDebugMenu() {
+        let subject = createSubject()
+        subject.settings = subject.generateSettings()
+
+        for _ in 0..<5 { subject.pressedVersion() }
+
+        let children = subject.settings.flatMap { $0.children }
+        XCTAssertFalse(subject.settings.contains { $0.title?.string == "Debug" })
+        XCTAssertFalse(children.contains { $0 is ExperimentsSettings })
+        XCTAssertFalse(children.contains { $0 is ForceRSSyncSetting })
+    }
+    #endif
+
     #if MOZ_CHANNEL_beta || MOZ_CHANNEL_developer
     func testInstallationFlowPicker_doesNotChangeStateBeforeSelection() throws {
         let settings = ResetHistorySettingsSpy(windowUUID: .XCTestDefaultUUID)

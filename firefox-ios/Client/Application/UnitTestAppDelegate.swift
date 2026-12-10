@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
+import Shared
 import UIKit
 import MozillaAppServices
 
@@ -25,6 +27,11 @@ final class UnitTestAppDelegate: UIResponder, UIApplicationDelegate {
             application.perform(Selector(("_removeSessionFromSessionSet:")), with: sceneSession)
         }
         UserDefaults.standard.setValue(true, forKey: "_FennecLaunchedUnitTestDelegate")
+#if TOTUS
+        // TOTUS: requests outside web views take their User-Agent from `TotusNetwork`. Here it answers at once, so
+        // tests of the request clients do not wait for WebKit; TotusUserAgentTests cover the app's reader.
+        TotusNetwork.shared.setIdentity(UnitTestRequestIdentity())
+#endif
         return true
     }
 
@@ -39,3 +46,11 @@ final class UnitTestAppDelegate: UIResponder, UIApplicationDelegate {
         return sceneConfiguration
     }
 }
+
+#if TOTUS
+private struct UnitTestRequestIdentity: TotusRequestIdentity {
+    func mobileUserAgent() async throws -> String {
+        return UserAgent.mobileUserAgent()
+    }
+}
+#endif

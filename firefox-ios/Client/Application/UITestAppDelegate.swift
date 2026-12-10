@@ -9,8 +9,6 @@ import Storage
 import Kingfisher
 import WebKit
 
-import struct MozillaAppServices.UnencryptedCreditCardFields
-
 import class MozillaAppServices.HardcodedNimbusFeatures
 
 class UITestAppDelegate: AppDelegate {

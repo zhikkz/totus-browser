@@ -189,9 +189,14 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
         // Record the user agent for use by search suggestion clients.
         SearchViewModel.userAgent = UserAgent.getUserAgent()
 #if TOTUS
-        // TOTUS: the first launch on a system reads the mobile User-Agent from WebKit, then records it again.
-        TotusUserAgentLearner().learnIfNeeded {
-            SearchViewModel.userAgent = UserAgent.getUserAgent()
+        // TOTUS: requests outside the web views take WebKit's User-Agent from `TotusNetwork`, which waits until it
+        // has been read. The first launch on a system starts reading it here, before any of them.
+        let identity = TotusUserAgentIdentity(device: UIDevice.current.model)
+        TotusNetwork.shared.setIdentity(identity)
+        Task {
+            if let userAgent = try? await identity.mobileUserAgent() {
+                SearchViewModel.userAgent = userAgent
+            }
         }
 #endif
     }

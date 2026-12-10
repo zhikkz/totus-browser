@@ -75,7 +75,12 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     }
 
     private func fetch(from url: URL) async throws -> Data {
+#if TOTUS
+        // TOTUS: sent with the User-Agent WebKit generated, and never without it.
+        let (data, response) = try await urlSession.data(for: TotusNetwork.shared.prepare(URLRequest(url: url)))
+#else
         let (data, response) = try await urlSession.data(from: url)
+#endif
         let isValidResponse = validatedHTTPResponse(response, statusCode: 200..<300)
 
         guard isValidResponse != nil else {

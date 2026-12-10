@@ -33,6 +33,17 @@ enum TotusPolicy {
     /// Send to Device shares tabs through a Mozilla account, so the share sheet leaves it out.
     static let isSendToDeviceEnabled = false
 
+    /// Whether a link, QR code or shortcut may open `route`. Sign-in links, pairing codes and the account
+    /// settings page lead to the Mozilla account, which Totus hides.
+    static func allows(_ route: Route) -> Bool {
+        switch route {
+        case .fxaSignIn, .fxaPairing, .settings(section: .fxa):
+            return false
+        default:
+            return true
+        }
+    }
+
     /// Features that need Mozilla servers, contact third parties on their own, or show Mozilla marketing.
     /// Their flags read as off, whatever Nimbus defaults or the debug menu say.
     static let disabledFeatures: Set<FeatureFlagID> = [

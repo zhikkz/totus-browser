@@ -3,40 +3,76 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Foundation
 import Shared
-import UIKit
 import WebKit
 
-/// Reads the mobile User-Agent WebKit generates for Totus's web views and keeps it in `TotusUserAgentCache`, so
-/// that requests made outside a web view send the same string without Totus composing it.
-@MainActor
-struct TotusUserAgentLearner {
-    /// Hands the User-Agent of a web view configured like Totus's tabs to the completion, or nil if it can't be read.
-    typealias Reader = @MainActor (_ completion: @escaping @MainActor (String?) -> Void) -> Void
+/// The mobile User-Agent WebKit generates for Totus's web views, for requests made outside them. It is read once
+/// per system from an off-screen web view and kept in `TotusUserAgentCache`; until then requests wait for it, so
+/// none goes out with a User-Agent Totus composed itself.
+actor TotusUserAgentIdentity: TotusRequestIdentity {
+    /// Hands the User-Agent of a web view configured like Totus's tabs, or nil if WebKit did not answer.
+    typealias Reader = @Sendable () async -> String?
 
     private let cache: TotusUserAgentCache
     private let device: String
+    private let attempts: Int
     private let read: Reader
+    private var reading: Task<String?, Never>?
 
+    /// - Parameters:
+    ///   - device: `UIDevice.current.model`; a cached User-Agent read on another kind of device is read again.
+    ///   - attempts: how many times WebKit is asked before requests fail.
     init(cache: TotusUserAgentCache = TotusUserAgentCache(),
-         device: String = UIDevice.current.model,
-         read: @escaping Reader = TotusUserAgentLearner.readFromWebKit) {
+         device: String,
+         attempts: Int = 3,
+         read: @escaping Reader = { await TotusUserAgentLearner.read(timeout: 60) }) {
         self.cache = cache
         self.device = device
+        self.attempts = attempts
         self.read = read
     }
 
-    /// Reads the User-Agent unless the cache already holds one for this system and device, then calls `completion`.
-    func learnIfNeeded(completion: @escaping @MainActor () -> Void = {}) {
-        guard cache.needsUpdate(device: device) else {
-            completion()
-            return
+    /// The cached User-Agent, or the one WebKit reports now. Callers that arrive while WebKit is being asked
+    /// wait for the same answer. Throws if WebKit gave no usable answer in `attempts` tries; the next call
+    /// asks again.
+    func mobileUserAgent() async throws -> String {
+        if !cache.needsUpdate(device: device), let userAgent = cache.mobile {
+            return userAgent
         }
-        read { [cache, device] userAgent in
-            if let userAgent {
-                cache.store(userAgent, device: device)
+        let task = reading ?? Task { [cache, device, attempts, read] in
+            for _ in 0..<attempts {
+                if let userAgent = await read(), cache.store(userAgent, device: device) {
+                    return userAgent
+                }
             }
-            completion()
+            return nil
+        }
+        reading = task
+        let userAgent = await task.value
+        reading = nil
+        guard let userAgent else { throw TotusNetworkError.userAgentUnavailable }
+        return userAgent
+    }
+}
+
+@MainActor
+enum TotusUserAgentLearner {
+    /// What WebKit reports as `navigator.userAgent` in a web view configured like Totus's tabs, or nil if it
+    /// fails or does not answer within `timeout` seconds.
+    static func read(timeout: TimeInterval) async -> String? {
+        let once = Once()
+        return await withCheckedContinuation { continuation in
+            let finish: @MainActor @Sendable (String?) -> Void = { userAgent in
+                guard !once.done else { return }
+                once.done = true
+                continuation.resume(returning: userAgent)
+            }
+            readFromWebKit { finish($0) }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                finish(nil)
+            }
         }
     }
 
@@ -49,5 +85,10 @@ struct TotusUserAgentLearner {
             _ = webView
             completion(result as? String)
         }
+    }
+
+    @MainActor
+    private final class Once {
+        var done = false
     }
 }

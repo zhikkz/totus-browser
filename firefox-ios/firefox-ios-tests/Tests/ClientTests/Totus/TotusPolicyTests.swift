@@ -30,6 +30,17 @@ final class TotusPolicyTests: XCTestCase {
         XCTAssertFalse(TotusPolicy.isBreachAlertsEnabled)
     }
 
+    func testAccountRoutesAreRefused() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/pair"))
+        let params = FxALaunchParams(entrypoint: .fxaDeepLinkNavigation, query: ["signin": "code"])
+
+        XCTAssertFalse(TotusPolicy.allows(.fxaSignIn(params: params)))
+        XCTAssertFalse(TotusPolicy.allows(.fxaPairing(url: url)))
+        XCTAssertFalse(TotusPolicy.allows(.settings(section: .fxa)))
+        XCTAssertTrue(TotusPolicy.allows(.settings(section: .general)))
+        XCTAssertTrue(TotusPolicy.allows(.search(url: url, isPrivate: false)))
+    }
+
     func testSentryHasNoDSN() {
         XCTAssertNil(DefaultSentry().dsn)
     }

@@ -154,13 +154,19 @@ class SettingsContentViewController: UIViewController, WKNavigationDelegate, The
 
         let config = DefaultWKEngineConfigurationProvider().createConfiguration(parameters: parameters).webViewConfiguration
 
+#if TOTUS
+        // TOTUS: the mobile site with WebKit's own User-Agent, as in the tabs.
+        config.defaultWebpagePreferences.preferredContentMode = .mobile
+#endif
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.translatesAutoresizingMaskIntoConstraints = false
         webView.allowsLinkPreview = false
         webView.navigationDelegate = self
 
+#if !TOTUS
         // This is not shown full-screen, use mobile UA
         webView.customUserAgent = UserAgent.mobileUserAgent()
+#endif
 
         return webView
     }

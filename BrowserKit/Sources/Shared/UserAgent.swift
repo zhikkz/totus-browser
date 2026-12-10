@@ -72,7 +72,8 @@ public enum UserAgent {
     public static func mobileUserAgent() -> String {
 #if TOTUS
         // TOTUS: the User-Agent WebKit generated for the web views; until it has been read once on this system,
-        // upstream's mobile template with Safari's application name.
+        // upstream's mobile template with Safari's application name. No request sends this value: requests outside
+        // the web views take their User-Agent from `TotusNetwork`, which waits for WebKit's.
         return TotusUserAgentCache().mobile
             ?? UserAgentBuilder.defaultMobileUserAgent().clone(extensions: TotusUserAgent.applicationName)
 #else

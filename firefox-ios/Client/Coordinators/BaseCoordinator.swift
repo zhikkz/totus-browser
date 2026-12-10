@@ -46,6 +46,9 @@ open class BaseCoordinator: NSObject, Coordinator {
 
     @discardableResult
     func findAndHandle(route: Route) -> Coordinator? {
+        #if TOTUS
+        guard TotusPolicy.allows(route) else { return nil }
+        #endif
         guard let matchingCoordinator = find(route: route) else { return nil }
 
         // Dismiss any child of the matching coordinator that handles a route

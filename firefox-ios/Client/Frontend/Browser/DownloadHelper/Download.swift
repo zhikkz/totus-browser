@@ -111,6 +111,9 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
     fileprivate(set) var cookieStore: WKHTTPCookieStore
 
     private var resumeData: Data?
+#if TOTUS
+    private var userAgent: String?
+#endif
 
     init?(originWindow: WindowUUID,
           cookieStore: WKHTTPCookieStore,
@@ -166,6 +169,20 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
     }
 
     override func resume() {
+#if TOTUS
+        // TOTUS: the download is requested with the web views' User-Agent, and not at all without it.
+        guard let userAgent else {
+            Task { @MainActor [self] in
+                do {
+                    userAgent = try await TotusNetwork.shared.mobileUserAgent()
+                    resume()
+                } catch {
+                    delegate?.download(self, didCompleteWithError: error)
+                }
+            }
+            return
+        }
+#endif
         cookieStore.getAllCookies { [self] cookies in
             // A paused download gets a fresh session so it picks up the current VPN proxy stack.
             if self.resumeData != nil {
@@ -184,7 +201,13 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
             guard let resumeData = self.resumeData else {
                 if task == nil {
+#if TOTUS
+                    var request = self.request
+                    request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+                    task = session?.downloadTask(with: request)
+#else
                     task = session?.downloadTask(with: self.request)
+#endif
                 }
                 self.task?.resume()
                 return

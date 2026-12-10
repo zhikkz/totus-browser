@@ -43,7 +43,7 @@ struct GeneralizedImageFetcher: URLCaching {
         request: URLRequest,
         completion: @escaping @Sendable (UIImage?) -> Void
     ) {
-        urlSession.dataTask(with: request) { data, response, error in
+        let handler: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
             guard error == nil else {
                 DefaultLogger.shared.log(
                     "Error while attempting to fetch image! Error: \(String(describing: error?.localizedDescription))",
@@ -76,6 +76,12 @@ struct GeneralizedImageFetcher: URLCaching {
             DispatchQueue.main.async {
                 completion(UIImage(data: data))
             }
-        }.resume()
+        }
+#if TOTUS
+        // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        urlSession.totusDataTask(with: request, completionHandler: handler)
+#else
+        urlSession.dataTask(with: request, completionHandler: handler).resume()
+#endif
     }
 }
