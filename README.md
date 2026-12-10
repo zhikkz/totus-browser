@@ -51,7 +51,7 @@ open firefox-ios/Client.xcodeproj
 - Scheme：`TotusDebug`（调试）或 `Totus`（发布配置）。
 - 用自己的开发者账号签名：在 `firefox-ios/Client/Configuration/` 下新建 `TotusLocal.xcconfig`（已加入 `.gitignore`），写入 `TOTUS_DEVELOPMENT_TEAM = <你的 Team ID>`；如果 Bundle ID 被占用，再加一行 `TOTUS_BUNDLE_ID_PREFIX = <你自己的前缀>`。
 - 改了 `firefox-ios/Client/Frontend/UserContent/UserScripts` 下的 JavaScript 以后，运行 `npm run build`。
-- 打包无证书的 IPA：见 `.github/workflows/totus-release.yml` 和 `scripts/totus/ci/package_ipa.sh`。推送 `v*` 标签会自动构建并发布到 Releases。
+- 打包无证书的 IPA：见 `.github/workflows/totus-release.yml` 和 `scripts/totus/ci/package_ipa.sh`。推送 `v*` 标签会自动构建并发布到 Releases。`scripts/totus/release-blockers.txt` 里还有未解决的问题时（目前是开着代理时 WebRTC 可能暴露真实 IP），标签不会发布。
 
 ## 反馈问题
 

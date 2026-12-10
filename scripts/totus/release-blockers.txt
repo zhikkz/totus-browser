@@ -1,0 +1,5 @@
+# Problems that must be fixed before any release, prerelease included. The release workflow refuses to publish
+# a tag while a line here is not a comment; a manual run only warns. Delete the line in the commit that fixes it.
+#
+# id: what is wrong (where it is tracked)
+webrtc-ip-leak: with a proxy on, WebRTC can still reach STUN servers directly and give pages the device's real IP address (M3 records it in the capture's proxy scenario; M4 fixes it)
