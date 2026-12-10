@@ -70,6 +70,7 @@ firefox-ios/Client/Frontend/Translations/SchemeHandler/StaticFileRoute.swift | l
 firefox-ios/Client/TabManagement/Tab+ChangeUserAgent.swift | local | sites shown as desktop
 firefox-ios/Client/TabManagement/TabGroupStorage.swift | local | tab groups
 firefox-ios/Client/Totus/Sources/DevTools/TotusDevToolsScript.swift | local | the bundled Eruda
+firefox-ios/Client/Totus/Sources/Profiles/TotusProfileStore.swift | local | the profile list
 firefox-ios/Client/Totus/Sources/TotusBundledAdBlockerList.swift | local | the bundled block lists
 firefox-ios/Client/Utils/CuratedRecommendationCacheUtility.swift | local | stories cache
 firefox-ios/RustFxA/FxAWebViewModel.swift | local | a data: URL the account page creates

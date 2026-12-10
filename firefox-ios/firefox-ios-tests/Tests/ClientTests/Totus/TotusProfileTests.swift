@@ -1,0 +1,247 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import Network
+import Security
+import XCTest
+
+@testable import Client
+
+final class TotusProfileTests: XCTestCase {
+    private var directory: URL!
+
+    override func setUp() {
+        super.setUp()
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TotusProfileTests-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: directory)
+        directory = nil
+        super.tearDown()
+    }
+
+    // MARK: - Model
+
+    func testDefaultProfile_isWhatTabsWithoutAProfileBelongTo() {
+        let list = TotusProfileList.initial
+        XCTAssertEqual(list.profiles.count, 1)
+        XCTAssertTrue(list.defaultProfile.isDefault)
+        XCTAssertNil(list.defaultProfile.tabProfileID)
+        XCTAssertEqual(list.profile(forTab: nil)?.id, TotusProfile.defaultID)
+        XCTAssertEqual(TotusProfile.defaultID, TotusProxyRoutes.defaultProfileID)
+
+        let work = TotusProfile(name: "Work", color: .blue)
+        XCTAssertEqual(work.tabProfileID, work.id)
+        XCTAssertNil(list.profile(forTab: work.id))
+    }
+
+    func testList_keepsTheDefaultProfileFirstAndOnce() throws {
+        let work = TotusProfile(name: "Work", color: .blue)
+        let renamedDefault = TotusProfile(id: TotusProfile.defaultID, name: "Mine", color: .green)
+        var list = TotusProfileList(profiles: [work, renamedDefault, work])
+        XCTAssertEqual(list.profiles.map(\.id), [TotusProfile.defaultID, work.id])
+        XCTAssertEqual(list.defaultProfile.name, "Mine")
+
+        XCTAssertNil(list.remove(TotusProfile.defaultID))
+        XCTAssertEqual(list.remove(work.id), work)
+        XCTAssertEqual(list.profiles.map(\.id), [TotusProfile.defaultID])
+
+        let withoutDefault = TotusProfileList(profiles: [work])
+        XCTAssertEqual(withoutDefault.profiles.map(\.id), [TotusProfile.defaultID, work.id])
+    }
+
+    func testList_savesAndReplacesProfiles() {
+        var list = TotusProfileList.initial
+        var work = TotusProfile(name: "Work", color: .blue)
+        list.save(work)
+        work.name = "Office"
+        list.save(work)
+        XCTAssertEqual(list.profiles.count, 2)
+        XCTAssertEqual(list.profile(withID: work.id)?.name, "Office")
+    }
+
+    func testList_decodesAFileWithOnlyTheFieldsItNeeds() throws {
+        let json = """
+            {"profiles": [{"id": "6E2B5F57-7D0B-4D7C-9C55-2F5E2A1C4B10", "color": "magenta", "future": 1}]}
+            """
+        let list = try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: Data(json.utf8))
+        XCTAssertEqual(list.version, TotusProfileList.currentVersion)
+        XCTAssertEqual(list.profiles.count, 2)
+        let profile = try XCTUnwrap(list.profiles.last)
+        XCTAssertEqual(profile.name, "")
+        XCTAssertEqual(profile.color, .gray)
+        XCTAssertNil(profile.proxy)
+    }
+
+    func testDuplicate_copiesTheSettingsButNotTheIdentity() {
+        let proxy = TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080, hasCredential: true)
+        let original = TotusProfile(name: "Work", color: .red, note: "note", proxy: proxy)
+        let copy = original.duplicate(named: "Work 2")
+        XCTAssertNotEqual(copy.id, original.id)
+        XCTAssertEqual(copy.name, "Work 2")
+        XCTAssertEqual(copy.color, .red)
+        XCTAssertEqual(copy.note, "note")
+        XCTAssertEqual(copy.proxy, proxy)
+    }
+
+    func testProxySettings_validation() {
+        XCTAssertTrue(TotusProxySettings(kind: .http, host: "proxy.example", port: 8080).isValid)
+        XCTAssertTrue(TotusProxySettings(kind: .socks5, host: " 10.0.0.1 ", port: 1080).isValid)
+        XCTAssertTrue(TotusProxySettings(kind: .https, host: "[::1]", port: 443).isValid)
+        XCTAssertEqual(TotusProxySettings(kind: .https, host: "[::1]", port: 443).normalizedHost, "::1")
+        XCTAssertFalse(TotusProxySettings(kind: .http, host: "", port: 8080).isValid)
+        XCTAssertFalse(TotusProxySettings(kind: .http, host: "proxy example", port: 8080).isValid)
+        XCTAssertFalse(TotusProxySettings(kind: .http, host: "http://proxy.example", port: 8080).isValid)
+        XCTAssertFalse(TotusProxySettings(kind: .http, host: "proxy.example", port: 0).isValid)
+    }
+
+    func testProfileJSON_hasNoUsernameOrPassword() throws {
+        let proxy = TotusProxySettings(kind: .http, host: "proxy.example", port: 3128, hasCredential: true)
+        let list = TotusProfileList(profiles: [TotusProfile(name: "Work", color: .blue, proxy: proxy)])
+        let json = String(decoding: try JSONEncoder.totusProfiles.encode(list), as: UTF8.self)
+        XCTAssertTrue(json.contains("\"hasCredential\" : true"))
+        XCTAssertFalse(json.lowercased().contains("password"))
+        XCTAssertFalse(json.lowercased().contains("username"))
+    }
+
+    // MARK: - File store
+
+    func testFileStore_withoutAFile_hasOnlyTheDefaultProfile() {
+        let store = TotusProfileFileStore(directory: directory)
+        XCTAssertEqual(store.load(), .initial)
+    }
+
+    func testFileStore_savesAndLoads() throws {
+        let store = TotusProfileFileStore(directory: directory)
+        let proxy = TotusProxySettings(kind: .https, host: "proxy.example", port: 443)
+        let created = Date(timeIntervalSince1970: 1_800_000_000)
+        let list = TotusProfileList(profiles: [TotusProfile(name: "Work", color: .teal, proxy: proxy, createdAt: created)])
+        try store.save(list)
+        XCTAssertEqual(store.load(), list)
+    }
+
+    func testFileStore_movesAnUnreadableFileAsideInsteadOfOverwritingIt() throws {
+        let store = TotusProfileFileStore(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: store.fileURL)
+
+        XCTAssertEqual(store.load(), .initial)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let aside = try XCTUnwrap(files.first { $0.hasPrefix("profiles-unreadable-") })
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(aside)), Data("not json".utf8))
+    }
+
+    func testFileStore_keepsEachProfilesDataApart() throws {
+        let store = TotusProfileFileStore(directory: directory)
+        XCTAssertNil(store.dataDirectory(for: TotusProfile.defaultID))
+        let id = UUID()
+        let dataDirectory = try XCTUnwrap(store.dataDirectory(for: id))
+        XCTAssertEqual(dataDirectory.lastPathComponent, id.uuidString)
+        try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+        try Data().write(to: dataDirectory.appendingPathComponent("places.db"))
+
+        try store.removeData(for: id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dataDirectory.path))
+        XCTAssertNoThrow(try store.removeData(for: id))
+    }
+
+    // MARK: - Keychain
+
+    func testKeychain_savesReplacesAndDeletesACredential() throws {
+        let store = TotusKeychainProxyCredentialStore(service: "totus.proxy-credential.test.\(UUID().uuidString)")
+        let id = UUID()
+        defer { try? store.setCredential(nil, for: id) }
+        XCTAssertNil(try store.credential(for: id))
+
+        try store.setCredential(TotusProxyCredential(username: "user", password: "first"), for: id)
+        XCTAssertEqual(try store.credential(for: id), TotusProxyCredential(username: "user", password: "first"))
+        try store.setCredential(TotusProxyCredential(username: "user", password: "second"), for: id)
+        XCTAssertEqual(try store.credential(for: id)?.password, "second")
+        XCTAssertNil(try store.credential(for: UUID()))
+
+        try store.setCredential(nil, for: id)
+        XCTAssertNil(try store.credential(for: id))
+    }
+
+    // MARK: - Proxy configurations
+
+    func testRoute_followsTheProfilesProxyAndCredential() {
+        let credentials = MockProxyCredentialStore()
+        var profile = TotusProfile(name: "Work", color: .blue)
+        XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials), .direct)
+
+        let proxy = TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080)
+        profile.proxy = proxy
+        XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials), .proxy(proxy))
+
+        profile.proxy?.hasCredential = true
+        XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials), .blocked)
+        credentials.credentials[profile.id] = TotusProxyCredential(username: "user", password: "secret")
+        XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials),
+                       .proxy(TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080, hasCredential: true)))
+        credentials.failsToRead = true
+        XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials), .blocked)
+
+        profile.proxy = TotusProxySettings(kind: .http, host: "", port: 8080)
+        XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials), .blocked)
+    }
+
+    func testConfigurations_neverFallBackToADirectConnection() {
+        XCTAssertTrue(TotusProxyConfigurations.configurations(for: .direct, credential: nil).isEmpty)
+        let routes: [TotusProxyRoute] = [
+            .blocked,
+            .proxy(TotusProxySettings(kind: .http, host: "proxy.example", port: 3128)),
+            .proxy(TotusProxySettings(kind: .https, host: "proxy.example", port: 443)),
+            .proxy(TotusProxySettings(kind: .socks5, host: "10.0.0.1", port: 1080)),
+            .proxy(TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080, hasCredential: true)),
+        ]
+        for route in routes {
+            let configurations = TotusProxyConfigurations.configurations(for: route, credential: nil)
+            XCTAssertEqual(configurations.count, 1, "\(route)")
+            XCTAssertEqual(configurations.map(\.allowFailover), [false], "\(route)")
+        }
+    }
+
+    func testRoutes_unknownProfilesCannotConnect() {
+        let routes = TotusProxyRoutes()
+        let id = UUID()
+        XCTAssertEqual(routes.configurations(forProfile: nil).map(\.allowFailover), [false])
+        XCTAssertEqual(routes.configurations(forProfile: id).map(\.allowFailover), [false])
+
+        routes.setConfigurations([], forProfile: nil)
+        XCTAssertTrue(routes.configurations(forProfile: nil).isEmpty)
+        XCTAssertTrue(routes.activeConfigurations.isEmpty)
+
+        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: id)
+        routes.activeProfileID = id
+        XCTAssertEqual(routes.activeProfileID, id)
+        XCTAssertEqual(routes.activeConfigurations.count, 1)
+        let session = URLSessionConfiguration.ephemeral.totusActiveProxy(routes: routes)
+        XCTAssertEqual(session.proxyConfigurations.count, 1)
+
+        routes.removeProfile(id)
+        XCTAssertEqual(routes.configurations(forProfile: id).map(\.allowFailover), [false])
+        routes.activeProfileID = nil
+        XCTAssertNil(routes.activeProfileID)
+        XCTAssertTrue(URLSessionConfiguration.ephemeral.totusProxy(profile: nil, routes: routes).proxyConfigurations.isEmpty)
+    }
+}
+
+private final class MockProxyCredentialStore: TotusProxyCredentialStoring, @unchecked Sendable {
+    var credentials: [UUID: TotusProxyCredential] = [:]
+    var failsToRead = false
+
+    func credential(for profileID: UUID) throws -> TotusProxyCredential? {
+        if failsToRead { throw TotusProxyCredentialError.keychain(errSecInteractionNotAllowed) }
+        return credentials[profileID]
+    }
+
+    func setCredential(_ credential: TotusProxyCredential?, for profileID: UUID) throws {
+        credentials[profileID] = credential
+    }
+}
