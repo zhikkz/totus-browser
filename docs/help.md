@@ -6,15 +6,15 @@ Totus 不收集任何使用数据，不上传崩溃报告，也不连接开发�
 
 Totus is a browser modified from the Firefox for iOS source code. It is not affiliated with Mozilla: please report Totus problems in this repository's Issues, not to Mozilla. Totus collects no usage data, sends no crash reports and contacts no developer server; it only loads the pages you open. Bookmarks, history, passwords and downloads stay on your device.
 
-- [追踪保护 / Tracking protection](#tracking-protection-ios)
-- [广告拦截 / Ad blocking](#block-ads-firefox-ios)
-- [无痕浏览 / Private browsing](#private-browsing-ios)
-- [密码与自动填充 / Passwords and autofill](#manage-saved-passwords-firefox-ios)
+- [追踪保护 / Tracking protection](#tracking-protection)
+- [广告拦截 / Ad blocking](#block-ads)
+- [无痕浏览 / Private browsing](#private-browsing)
+- [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
 - [开发者工具 / Developer tools](#developer-tools)
-- [“连接不安全”提示 / “Connection not secure”](#what-does-your-connection-is-not-secure-mean)
+- [“连接不安全”提示 / “Connection not secure”](#connection-not-secure)
 
-<a id="tracking-protection-ios"></a>
+<a id="tracking-protection"></a>
 ## 追踪保护 / Tracking protection
 
 增强型跟踪保护会拦截已知的跟踪器，例如社交网络跟踪器、跨站跟踪 Cookie、加密货币挖矿和指纹识别脚本。在“设置 → 隐私 → 跟踪保护”里可以选择保护等级：
@@ -28,14 +28,14 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 
 Enhanced Tracking Protection blocks known trackers such as social media trackers, cross-site tracking cookies, cryptominers and fingerprinters. Choose a level in Settings → Privacy → Tracking Protection: **Standard** blocks most trackers while keeping sites working; **Strict** blocks more, which can break video, comments or sign-in on some sites. If a site misbehaves, tap the padlock in the address bar to turn protection off for that site only. The block lists are the Disconnect lists (CC BY-NC-SA 4.0) bundled with the app; they are never downloaded at run time and are updated with each Totus release. Tracking protection reduces tracking but cannot stop every technique, and sites still see your IP address.
 
-<a id="block-ads-firefox-ios"></a>
+<a id="block-ads"></a>
 ## 广告拦截 / Ad blocking
 
 广告拦截器默认关闭，在“设置 → 浏览”里打开。它使用随 App 一起发布的 [EasyList](https://easylist.to/) 名单（协议 GPL-3.0 或 CC BY-SA 3.0），拦截广告和与广告相关的跟踪器。名单同样不在运行时联网更新，随 Totus 的新版本更新。第一次打开后，Totus 需要几秒钟编译名单，之后打开的网页才开始拦截。如果网站功能异常，可以关闭广告拦截器，或者轻点地址栏的锁形图标，对这个网站关闭保护（同时关闭跟踪保护和广告拦截）。
 
 The ad blocker is off by default; turn it on in Settings → Browsing. It uses the [EasyList](https://easylist.to/) list (GPL-3.0 or CC BY-SA 3.0) bundled with the app to block ads and ad-related trackers. The list is not downloaded at run time and is updated with each Totus release. After you turn it on, Totus takes a few seconds to compile the list before pages start being filtered. If a site breaks, turn the ad blocker off, or tap the padlock in the address bar to turn protection off for that site (this turns off both tracking protection and ad blocking there).
 
-<a id="private-browsing-ios"></a>
+<a id="private-browsing"></a>
 ## 无痕浏览 / Private browsing
 
 在标签页列表里切换到“无痕”，新建的标签就是无痕标签。无痕标签不写入浏览历史；关闭全部无痕标签后，Totus 会丢弃它们的 Cookie、网站数据和缓存。
@@ -48,8 +48,7 @@ The ad blocker is off by default; turn it on in Settings → Browsing. It uses t
 
 Switch to Private in the tab list to open private tabs. They are not added to your history, and once all of them are closed Totus discards their cookies, site data and cache. Private browsing does **not** make you anonymous: the sites you visit, your network provider and your employer's or school's network can still see your traffic; sites still know who you are once you sign in; and downloads and bookmarks you create are kept.
 
-<a id="manage-saved-passwords-firefox-ios"></a>
-<a id="set-passcode-and-touch-id-firefox"></a>
+<a id="passwords"></a>
 ## 密码与自动填充 / Passwords and autofill
 
 登录网站时，Totus 会询问是否保存密码；保存后，下次在同一网站可以自动填充。在“设置 → 密码”里可以查看、编辑和删除已保存的密码。
@@ -100,7 +99,7 @@ Show Eruda in Page opens [Eruda](https://github.com/liriliri/eruda) inside the p
 
 Limitations: Eruda runs inside the page, so **pages can detect it**; open it only when you need it. It is bundled with the app and loads nothing from the network. Its interface is in English and its settings last only for the current page. On sites with a Content Security Policy, Eruda's styles need special handling to show, and a site that collects CSP violation reports may receive reports caused by Eruda's inline styles. Pages cannot read response bodies or some status codes, so Eruda's network panel shows only what it can see, and the Totus panel's resource list comes from the browser's resource timing; cookie-setting headers of the main document are kept from Eruda and shown only in the native panel. Pages cannot call into Totus: only Totus calls Eruda, through a non-enumerable property with a random name for each launch, and the native panel reads the DOM, storage and cookies from Totus's own script environment, which the page's scripts cannot change.
 
-<a id="what-does-your-connection-is-not-secure-mean"></a>
+<a id="connection-not-secure"></a>
 ## “连接不安全”提示 / “Connection not secure”
 
 当网站的安全证书无法验证时（证书过期、域名不匹配、由不受信任的机构签发，或者有人在拦截你的网络连接），Totus 会显示“连接不安全”，不加载这个页面。

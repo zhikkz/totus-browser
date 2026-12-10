@@ -1,0 +1,12 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+# Hosts trackers.html loads an image from, one per line: HOST CATEGORY.
+# "control" must load. Every other host is on a Disconnect list Totus compiles in both its Standard and
+# Strict modes (fingerprinting, cryptomining); CI fails if any process looks it up or connects to it.
+www.wikipedia.org control
+openfpcdn.io fingerprinting
+fpjscdn.net fingerprinting
+www.maxmind.com fingerprinting
+webminepool.com cryptomining

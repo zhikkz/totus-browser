@@ -110,7 +110,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/Tabs/State/TabTrayPanelType.swift`、`TabTrayState.swift` | 请求同步标签面板时打开普通标签面板 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabTrayViewController.swift` | 标签托盘不显示同步标签分段 |
 | `firefox-ios/Client/Coordinators/TabTray/TabTrayCoordinator.swift` | 不创建同步标签面板 |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理；移动版 UA 交给 WebKit 生成，桌面版用 Mac Safari 的字符串；新增带 `preferences` 的导航决定方法，按 Safari 的做法切换内容模式 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理；移动版 UA 交给 WebKit 生成，桌面版用 Safari 请求桌面版网站时的字符串；新增带 `preferences` 的导航决定方法，按 Safari 的做法切换内容模式 |
 | `firefox-ios/Extensions/ShareTo/ShareViewController.swift` | 分享扩展用 `totus://` 打开 App |
 | `firefox-ios/Client/Coordinators/Browser/BrowserCoordinator.swift` | 调试菜单的“打开测试标签页”用 example.com |
 
@@ -125,7 +125,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Experiments/RecordedNimbusContext.swift` | Nimbus 上下文的 `appVersion` 用上游版本 |
 | `firefox-ios/Client/Application/RemoteSettings/Application Services/ASSearchEngineSelector.swift` | 搜索引擎配置的版本用上游版本 |
 | `firefox-ios/Client/Frontend/Settings/Main/About/VersionSetting.swift` | 关于页显示 Totus 的版本、构建号和上游版本 |
-| `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版是 Mac Safari 的；没有按域名的例外 |
+| `BrowserKit/Sources/Shared/UserAgent.swift` | 所有 UA，包括同步、账号和 Wayback 用的客户端 UA，都是 Safari 的：移动版取 WebKit 生成的缓存，桌面版和 Safari 请求桌面版网站时的一样；没有按域名的例外 |
 | `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 网页视图的 `applicationNameForUserAgent` 设为 Mobile Safari 的结尾 |
 
 ### 开发者工具（M2）
@@ -212,6 +212,13 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `VPN/ProxyLeakGuardHelperTests.swift` | “了解更多”链接：期望帮助页 |
 | `Settings/RelayMaskSettingsViewControllerTests.swift` | Relay 账号管理链接：期望帮助页 |
 
+给 UI 测试用的启动参数（只在 UI 测试启动 App 时起作用）：
+
+| 文件 | 改动 |
+| --- | --- |
+| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard` |
+| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡 |
+
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

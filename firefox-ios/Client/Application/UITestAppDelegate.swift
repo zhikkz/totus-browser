@@ -5,8 +5,11 @@
 import Common
 import Foundation
 import Shared
+import Storage
 import Kingfisher
 import WebKit
+
+import struct MozillaAppServices.UnencryptedCreditCardFields
 
 import class MozillaAppServices.HardcodedNimbusFeatures
 
@@ -115,6 +118,12 @@ class UITestAppDelegate: AppDelegate {
             UIView.setAnimationsEnabled(false)
         }
 
+#if TOTUS
+        if launchArguments.contains(LaunchArguments.TotusAddTestCreditCard) {
+            addTestCreditCard(to: profile)
+        }
+#endif
+
         if launchArguments.contains(LaunchArguments.ResetMicrosurveyExpirationCount) {
             // String is pulled from our "evergreen" messages configurations
             // that are displayed via the Nimbus Messaging system.
@@ -125,6 +134,24 @@ class UITestAppDelegate: AppDelegate {
         self.profile = profile
         return profile
     }
+
+#if TOTUS
+    /// TOTUS: saves a test card (a well-known test number) unless the profile already has a card.
+    private func addTestCreditCard(to profile: Profile) {
+        let autofill = profile.autofill
+        _ = autofill.reopenIfClosed()
+        autofill.listCreditCards { cards, _ in
+            guard cards?.isEmpty ?? true else { return }
+            let card = UnencryptedCreditCardFields(ccName: "Totus Test",
+                                                   ccNumber: "4111111111111111",
+                                                   ccNumberLast4: "1111",
+                                                   ccExpMonth: 5,
+                                                   ccExpYear: 2040,
+                                                   ccType: "VISA")
+            autofill.addCreditCard(creditCard: card) { _, _ in }
+        }
+    }
+#endif
 
     private func configureWebserverPort(_ arg: String) {
         let portString = arg.replacingOccurrences(of: LaunchArguments.ServerPort, with: "")

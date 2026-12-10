@@ -6,8 +6,9 @@ import Common
 import XCTest
 
 /// Opens the page of CI's User-Agent echo server in Safari twice (a freshly erased iPad's Safari can send another
-/// string on its first load) and in Totus, then switches Totus to the other site mode (desktop on iPhone, mobile on
-/// iPad) once the page has stopped reloading. The server records every visit; `ua_compare.py` checks them afterwards.
+/// string on its first load), asks Safari for the other site form (desktop on iPhone, mobile on iPad), then does the
+/// same in Totus once the page has stopped reloading. The server records every visit; `ua_compare.py` checks that
+/// each form of Totus matches Safari's on the same simulator.
 /// CI passes the server in `TOTUS_UA_SERVER`, the device kind (`iphone` or `ipad`) in `TOTUS_UA_DEVICE` and the
 /// app's URL scheme in `TOTUS_URL_SCHEME`; without them the test is skipped.
 @MainActor
@@ -30,6 +31,9 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         let safariLoads = try settledVisits(safariLabel)
         XCUIDevice.shared.system.open(try page(safariLabel))
         try waitForVisits(safariLabel, count: safariLoads + 1)
+        let safariDefaultLoads = try settledVisits(safariLabel)
+        requestOtherSiteInSafari(device: device)
+        try waitForVisits(safariLabel, count: safariDefaultLoads + 1)
 
         let totusLabel = "\(device)-totus"
         let app = XCUIApplication()
@@ -48,6 +52,45 @@ final class TotusUserAgentComparisonTests: XCTestCase {
 
         toggleDesktopSite(app)
         try waitForVisits(totusLabel, count: loaded + 1)
+    }
+
+    /// Asks Safari for the desktop site on iPhone, or the mobile site on iPad, from its page menu. Where that menu sits
+    /// differs between Safari versions, so this tries each known way in, and on failure lists what Safari shows.
+    private func requestOtherSiteInSafari(device: String) {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.activate()
+        let item = device == "ipad" ? "Request Mobile Website" : "Request Desktop Website"
+        let openers = ["PageFormatMenuButton", "Page Menu", "Page Settings", "Format Options", "MoreMenuButton", "More"]
+        var seen: [String] = []
+        for opener in openers {
+            let button = element(named: opener, in: safari.buttons)
+            guard button.waitForExistence(timeout: 3), button.isHittable else { continue }
+            button.tap()
+            if tap(item, in: safari) { return }
+            for submenu in ["More", "Show More", "Website Settings"] where tap(submenu, in: safari) {
+                if tap(item, in: safari) { return }
+            }
+            seen.append("\(opener) → \(labels(in: safari))")
+            safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+        }
+        XCTFail("Safari shows no \"\(item)\". Opened: \(seen.joined(separator: " ; ")). Buttons: \(labels(in: safari))")
+    }
+
+    private func element(named name: String, in query: XCUIElementQuery) -> XCUIElement {
+        return query.matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name)).firstMatch
+    }
+
+    private func tap(_ name: String, in app: XCUIApplication) -> Bool {
+        let item = element(named: name, in: app.descendants(matching: .any))
+        guard item.waitForExistence(timeout: 3), item.isHittable else { return false }
+        item.tap()
+        return true
+    }
+
+    private func labels(in app: XCUIApplication) -> String {
+        let elements = app.buttons.allElementsBoundByIndex + app.menuItems.allElementsBoundByIndex
+        let names = elements.prefix(60).map { $0.identifier.isEmpty ? $0.label : "\($0.identifier)|\($0.label)" }
+        return names.joined(separator: ", ")
     }
 
     /// Switches between the desktop and the mobile site from the main menu, or from the Reload button's menu where

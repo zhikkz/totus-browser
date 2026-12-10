@@ -11,6 +11,7 @@ import XCTest
 @MainActor
 final class TotusTrafficScenarioTests: XCTestCase {
     private static let pages = ["https://example.com/", "https://www.wikipedia.org/"]
+    private static let article = "https://en.wikipedia.org/wiki/Web_browser"
     /// Rows that leave Settings (web pages, the App Store, the iOS Settings app, onboarding), copy text, or ask
     /// for the device passcode. The walk does not open them.
     private static let skippedRows: Set<String> = [
@@ -89,6 +90,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         var visited: [String] = []
         for row in rows where Date() < deadline && open(row, in: app) {
             Self.mark("settings/\(row)")
+            unlockIfAsked()
             visited.append(row)
             Self.idle(3, row)
             guard returnToRoot(app) else { break }
@@ -167,6 +169,65 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(15, "with Eruda open")
     }
 
+    /// Summarizes an article with Apple's on-device model, the only summarizer Totus keeps. While the summary is made
+    /// (`summarize/summary`), CI lets the app and its web views reach nothing but the article's site. Skipped where
+    /// Apple Intelligence is not available, since the app then offers no Summarize item.
+    func test6Summarize() throws {
+        let app = Self.makeApp()
+        Self.mark("summarize")
+        app.open(try Self.openURL(scheme: scheme, page: Self.article))
+        XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(Self.article) showed no link")
+        Self.idle(15, "on the article")
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        let menuItem = app.cells[AccessibilityIdentifiers.MainMenu.summarizePage]
+        guard menuItem.waitForExistence(timeout: 30) else {
+            print("Summarize: the main menu has no Summarize item")
+            throw XCTSkip("The main menu has no Summarize item: Apple Intelligence is not available")
+        }
+        Self.mark("summarize/summary")
+        menuItem.tap()
+        let allow = element(AccessibilityIdentifiers.Summarizer.tosAllowButton, in: app)
+        if allow.waitForExistence(timeout: 10) {
+            allow.tap()
+        }
+        let summary = element(AccessibilityIdentifiers.Summarizer.summaryTableView, in: app)
+        let error = element(AccessibilityIdentifiers.Summarizer.errorContentView, in: app)
+        let deadline = Date().addingTimeInterval(180)
+        while Date() < deadline && !Self.isShown(summary) && !Self.isShown(error) {
+            Self.idle(2, "summarizing")
+        }
+        let outcome = Self.isShown(summary) ? "a summary" : Self.isShown(error) ? "an error: \(error.label)" : "nothing"
+        print("Summarize: showed \(outcome)")
+        XCTAssertTrue(Self.isShown(summary), "Summarize showed \(outcome)")
+        Self.idle(10, "with the summary open")
+    }
+
+    /// Loads a local page that requests images from trackers on the Disconnect lists Totus bundles, and from one
+    /// ordinary site. CI fails if any process looks up or reaches a tracker. The page comes from CI's own server,
+    /// named in `TOTUS_PAGE_SERVER`; without it the test is skipped.
+    func test7TrackerBlocking() throws {
+        guard let server = ProcessInfo.processInfo.environment["TOTUS_PAGE_SERVER"], !server.isEmpty else {
+            throw XCTSkip("TOTUS_PAGE_SERVER is not set")
+        }
+        let app = Self.makeApp()
+        Self.mark("trackers")
+        app.open(try Self.openURL(scheme: scheme, page: "\(server)/trackers.html"))
+        let finished = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
+            .firstMatch
+        guard finished.waitForExistence(timeout: 90) else {
+            XCTFail("The tracker page did not finish")
+            return
+        }
+        print("Trackers: \(finished.label)")
+        let items = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '): '"))
+        for item in items.allElementsBoundByIndex {
+            print("Trackers: \(item.label)")
+        }
+        XCTAssertTrue(finished.label.contains("control loaded"), finished.label)
+        XCTAssertTrue(finished.label.contains(", 0 of "), finished.label)
+        Self.idle(10, "on the tracker page")
+    }
+
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -236,6 +297,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         var visited: [String] = []
         for child in rowKeys(app) where Date() < deadline && open(child, in: app) {
             Self.mark("settings/\(row)/\(child)")
+            unlockIfAsked()
             Self.idle(2, "\(row)/\(child)")
             dismissAlerts(app)
             if app.navigationBars.firstMatch.identifier != page {
@@ -245,6 +307,19 @@ final class TotusTrafficScenarioTests: XCTestCase {
             if app.navigationBars.firstMatch.identifier != page { break }
         }
         return visited
+    }
+
+    /// Answers the system's passcode prompt, which pages with passwords or payment methods show first. The simulator
+    /// accepts any passcode.
+    private func unlockIfAsked() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let passcode = springboard.otherElements.secureTextFields.firstMatch
+        guard passcode.waitForExistence(timeout: 3) else { return }
+        for _ in 0..<3 where passcode.exists {
+            passcode.tap()
+            passcode.typeText("0000\n")
+            if passcode.waitForNonExistence(timeout: 5) { return }
+        }
     }
 
     private func dismissAlerts(_ app: XCUIApplication) {
@@ -293,8 +368,13 @@ final class TotusTrafficScenarioTests: XCTestCase {
             LaunchArguments.SkipContextualHints,
             LaunchArguments.SkipTermsOfUse,
             LaunchArguments.SkipDefaultBrowserOnboarding,
+            LaunchArguments.TotusAddTestCreditCard,
         ]
         return app
+    }
+
+    private static func isShown(_ element: XCUIElement) -> Bool {
+        element.exists && element.isHittable
     }
 
     private static func mark(_ phase: String) {

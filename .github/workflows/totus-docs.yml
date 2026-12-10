@@ -1,0 +1,38 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Totus CI skips pushes that only change docs, so this checks them: no brand names in what users see
+# and every help link of the app still has its section.
+
+name: Totus docs
+
+on:
+  push:
+    branches:
+      - "claude/**"
+      - main
+    paths:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Check docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+
+      - name: Check brand names in docs
+        run: python3 scripts/totus/ci/brand_scan.py --docs docs
+
+      - name: Check help links
+        run: python3 scripts/totus/ci/help_links.py

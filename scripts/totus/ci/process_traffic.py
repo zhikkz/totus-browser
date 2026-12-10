@@ -18,9 +18,13 @@ Usage: process_traffic.py PKTAP.txt CAPTURE.pcap [options]
   --simulator TEXT     part of the path of every simulator process, e.g. /CoreSimulator/
   --allow DOMAIN       a domain the app may reach (the pages the scenario opens); other hosts the app or its
                        web views reach are warnings
+  --strict-phase NAME  in the scenarios named NAME or NAME/…, a host outside --allow that the app or its web views
+                       reach or look up is an error, not a warning; the report lists what they reached there
+  --forbid DOMAIN      a domain no process may reach or look up, such as trackers a scenario expects blocked
   --markdown FILE      append the report, e.g. to $GITHUB_STEP_SUMMARY
 
-Exits 1 when a process reached a blocked host (network_hosts.is_blocked), 0 otherwise. Without process
+Exits 1 when a process reached a blocked host (network_hosts.is_blocked) or a forbidden one, or the app reached
+an unexpected host in a strict scenario; 0 otherwise. Without process
 information in PKTAP.txt it warns and exits 0: network_hosts.py still checks every host name.
 """
 
@@ -235,13 +239,25 @@ def build_report(flows, paths, phases, names, server_names, app_path, simulator)
     return report
 
 
-def markdown_report(report, blocked, unexpected, coverage=""):
+def in_phase(phase, names):
+    return any(phase == name or phase.startswith(name + "/") for name in names)
+
+
+def phase_traffic(report, name):
+    """`(process, host, service)` for every connection or lookup by the app or its web views in scenario `name`."""
+    return sorted((label, host, service) for label, entry in report.items() if entry.kind in APP_KINDS
+                  for (host, service), phases in entry.hosts.items()
+                  if any(in_phase(phase, [name]) for phase in phases))
+
+
+def markdown_report(report, blocked, unexpected, coverage="", failures=frozenset()):
     text = "### Traffic by process\n\n" + (coverage + "\n\n" if coverage else "")
     text += "| Process | Kind | Host | Service | Scenarios |\n| --- | --- | --- | --- | --- |\n"
     order = {APP: 0, WEBKIT: 1, UNKNOWN: 2, SIMULATOR: 3, HOST: 4}
     for label, entry in sorted(report.items(), key=lambda item: (order[item[1].kind], item[0])):
         for (host, service), phases in sorted(entry.hosts.items()):
-            mark = " :x:" if host in blocked else (" :warning:" if (label, host) in unexpected else "")
+            failed = host in blocked or (label, host) in failures
+            mark = " :x:" if failed else (" :warning:" if (label, host) in unexpected else "")
             text += f"| {label} | {entry.kind} | `{host}`{mark} | {service} | {', '.join(sorted(phases))} |\n"
     return text
 
@@ -255,6 +271,8 @@ def main(argv=None):
     parser.add_argument("--app-path", default="")
     parser.add_argument("--simulator", default="")
     parser.add_argument("--allow", action="append", default=[])
+    parser.add_argument("--strict-phase", action="append", default=[])
+    parser.add_argument("--forbid", action="append", default=[])
     parser.add_argument("--markdown", type=Path)
     args = parser.parse_args(argv)
 
@@ -285,29 +303,48 @@ def main(argv=None):
     report = build_report(flows + unrecorded, read_processes(read(args.processes)), read_phases(read(args.phases)),
                           names, server_names, args.app_path, args.simulator)
     domains = [network_hosts.normalize(domain) for domain in args.allow]
+    forbidden = [network_hosts.normalize(domain) for domain in args.forbid]
 
-    blocked, unexpected = set(), set()
+    blocked, unexpected, failures, errors = set(), set(), set(), []
     for label, entry in sorted(report.items()):
         print(f"{label} [{entry.kind}]")
         for (host, service), phases in sorted(entry.hosts.items()):
             flags = []
+            strict = sorted(phase for phase in phases if in_phase(phase, args.strict_phase))
             if any(network_hosts.is_blocked(part) for part in host.split(" / ")):
                 blocked.add(host)
                 flags.append("BLOCKED")
+            elif allowed(host, forbidden):
+                failures.add((label, host))
+                flags.append("FORBIDDEN")
+                errors.append(f"::error title=Forbidden host::{label} reached {host} {service}, which the "
+                              "scenario expects to be blocked")
+            elif entry.kind in APP_KINDS and strict and not allowed(host, domains):
+                failures.add((label, host))
+                flags.append("STRICT")
+                errors.append(f"::error title=Unexpected host::{label} reached {host} {service} in "
+                              f"{', '.join(strict)}, where only the scenario's pages may be reached")
             elif entry.kind in APP_KINDS and service != "dns" and not allowed(host, domains):
                 unexpected.add((label, host))
                 flags.append("UNEXPECTED")
             print(f"  {' '.join(flags) + ' ' if flags else ''}{host} {service} ({', '.join(sorted(phases))})")
 
+    for name in args.strict_phase:
+        traffic = phase_traffic(report, name)
+        print(f"In {name}, the app and its web views reached "
+              + ("nothing" if not traffic else "; ".join(f"{host} {service} ({label})"
+                                                         for label, host, service in traffic)))
     for label, host in sorted(unexpected):
         print(f"::warning title=Unexpected host::{label} reached {host}, which is not one of the pages the "
               "scenario opens")
+    for error in errors:
+        print(error)
     for host in sorted(blocked):
         print(f"::error title=Blocked host::{host}")
     if args.markdown:
         with args.markdown.open("a", encoding="utf-8") as handle:
-            handle.write(markdown_report(report, blocked, unexpected, coverage))
-    return 1 if blocked else 0
+            handle.write(markdown_report(report, blocked, unexpected, coverage, failures))
+    return 1 if blocked or failures else 0
 
 
 if __name__ == "__main__":

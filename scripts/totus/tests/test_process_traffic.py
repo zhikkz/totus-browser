@@ -202,13 +202,13 @@ class ParsingTests(unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
-    def run_main(self, pktap, data, *extra):
+    def run_main(self, pktap, data, *extra, phases=PHASES):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             (folder / "pktap.txt").write_text(pktap)
             (folder / "capture.pcap").write_bytes(data)
             (folder / "processes.txt").write_text(PROCESSES)
-            (folder / "phases.txt").write_text(PHASES)
+            (folder / "phases.txt").write_text(phases)
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 status = subject.main([str(folder / "pktap.txt"), str(folder / "capture.pcap"),
@@ -245,6 +245,46 @@ class MainTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("::error title=Blocked host::incoming.telemetry.mozilla.org", output)
         self.assertIn("`incoming.telemetry.mozilla.org` :x:", summary)
+
+    def test_unexpected_app_host_in_a_strict_phase_fails(self):
+        status, output, summary = self.run_main(PKTAP, capture(), "--allow", "example.com",
+                                                "--strict-phase", "idle")
+
+        self.assertEqual(status, 1)
+        self.assertIn("::error title=Unexpected host::Client (100) reached www.wikipedia.org tcp/443 in idle,", output)
+        self.assertIn("In idle, the app and its web views reached www.wikipedia.org tcp/443 (Client (100))", output)
+        self.assertIn("`www.wikipedia.org` :x:", summary)
+
+    def test_strict_phase_covers_its_subphases_and_lists_allowed_traffic(self):
+        phases = PHASES + "1100.5 idle/page\n"
+        status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                          "--strict-phase", "idle", "--strict-phase", "second launch",
+                                          phases=phases)
+
+        self.assertEqual(status, 0)
+        self.assertIn("In idle, the app and its web views reached www.wikipedia.org tcp/443 (Client (100))", output)
+        self.assertIn("In second launch, the app and its web views reached nothing", output)
+
+    def test_app_lookups_count_in_a_strict_phase(self):
+        status, output, _ = self.run_main(PKTAP, capture(), "--strict-phase", "first launch")
+
+        self.assertEqual(status, 1)
+        self.assertIn("reached example.com dns in first launch", output)
+
+    def test_strict_phase_ignores_other_processes(self):
+        status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                          "--strict-phase", "second launch")
+
+        self.assertEqual(status, 0)
+        self.assertNotIn("::error", output)
+
+    def test_forbidden_host_fails_for_any_process(self):
+        status, output, summary = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                                "--forbid", "apple.com")
+
+        self.assertEqual(status, 1)
+        self.assertIn("::error title=Forbidden host::nsurlsessiond (300) reached mesu.apple.com tcp/443", output)
+        self.assertIn("`mesu.apple.com` :x:", summary)
 
     def test_flows_missing_from_pktap_warn_and_are_listed(self):
         status, output, summary = self.run_main(PKTAP, capture_with_unrecorded_flows(), "--allow", "example.com",

@@ -2,11 +2,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import io
 import plistlib
 import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
@@ -122,6 +124,64 @@ class BrandScanTests(unittest.TestCase):
         with zipfile.ZipFile(ipa, "w") as archive:
             archive.writestr("Payload/Client.app/en.lproj/Menu.strings", plistlib.dumps({"a": "Mozilla VPN"}))
         self.assertEqual(subject.main([str(ipa)]), 1)
+
+
+HELP_PAGE = """# Totus Help
+
+Totus 是基于 Firefox for iOS 源码修改的浏览器，与 Mozilla 无关联。请不要向 Mozilla 报告问题。
+
+It is not affiliated with Mozilla: report problems here, not to Mozilla.
+
+- [Ad blocking](#block-ads)
+
+<a id="block-ads"></a>
+## Ad blocking
+
+Uses [EasyList](https://easylist.to/), see https://www.mozilla.org/x and `firefox-ios/Client`.
+{line}
+"""
+
+
+class DocsScanTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.docs = Path(temporary.name) / "docs"
+        (self.docs / "totus").mkdir(parents=True)
+
+    def write(self, relative, text):
+        (self.docs / relative).write_text(text, encoding="utf-8")
+
+    def test_help_page_allows_disclaimers_urls_code_and_link_targets(self):
+        self.write("help.md", HELP_PAGE.format(line=""))
+        self.write("totus/PLAN.md", "# Plan\n\nUpstream Firefox sends telemetry to Mozilla.\n")
+        self.assertEqual(subject.scan_docs(self.docs), [])
+
+    def test_help_page_text_is_checked(self):
+        self.write("help.md", HELP_PAGE.format(line="Works like Firefox Focus."))
+        self.assertEqual(subject.scan_docs(self.docs), [("docs/help.md", "Works like Firefox Focus.")])
+
+    def test_anchors_are_checked_in_every_file(self):
+        self.write("help.md", HELP_PAGE.format(line='<a id="block-ads-firefox-ios"></a>'))
+        self.write("totus/PLAN.md", '<a name="mozilla-services"></a>\n# Mozilla services\n')
+        self.assertEqual(subject.scan_docs(self.docs), [
+            ("docs/help.md", "anchor #block-ads-firefox-ios"),
+            ("docs/totus/PLAN.md", "anchor #mozilla-services"),
+        ])
+
+    def test_main_with_docs(self):
+        self.write("help.md", HELP_PAGE.format(line=""))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(subject.main(["--docs", str(self.docs)]), 0)
+            self.write("help.md", HELP_PAGE.format(line="Mozilla VPN"))
+            self.assertEqual(subject.main(["--docs", str(self.docs)]), 1)
+
+    def test_main_needs_path_or_docs(self):
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                subject.main([])
+            with self.assertRaises(SystemExit):
+                subject.main(["Client.app", "--docs", "docs"])
 
 
 if __name__ == "__main__":

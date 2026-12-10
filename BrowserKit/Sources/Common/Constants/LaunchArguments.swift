@@ -40,6 +40,8 @@ public enum LaunchArguments {
     public static let DisableAnimations = "DISABLE_ANIMATIONS"
     public static let ResetMicrosurveyExpirationCount = "RESET_MICROSURVEY_EXPIRATION_COUNT"
     public static let SkipAppleIntelligence = "SKIP_APPLE_INTELLIGENCE"
+    // TOTUS: saves a test card in the profile, so UI tests can open the payment methods page with a card on it.
+    public static let TotusAddTestCreditCard = "TOTUS_ADD_TEST_CREDIT_CARD"
 
     // After the colon, put the name of the file to load from test bundle
     public static let LoadDatabasePrefix = "FIREFOX_LOAD_DB_NAMED:"

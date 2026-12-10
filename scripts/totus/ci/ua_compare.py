@@ -8,33 +8,40 @@
 Usage: ua_compare.py RESULTS.json [--summary FILE]
 
 Expected visits, each with the request header and what the page's script saw:
-  iphone-safari  Safari on the iPhone simulator, opened at least twice
+  iphone-safari  Safari on the iPhone simulator: the default (mobile) site at least twice, then the desktop site
+                 ("Request Desktop Website")
   iphone-totus   Totus on the iPhone simulator: the default (mobile) site first, the desktop site last
-  ipad-safari    Safari on the iPad simulator (desktop site by default), opened at least twice
+  ipad-safari    Safari on the iPad simulator: the default (desktop) site at least twice, then the mobile site
+                 ("Request Mobile Website")
   ipad-totus     Totus on the iPad simulator: the default (desktop) site first, the mobile site last
-  mac-safari     Safari on the Mac running the simulators (optional)
-Totus's visits in between are reloads (the app reloads tabs once its content blockers are ready). Only Safari's last
-visit counts: on a freshly erased iPad, Safari's first load can send `Version/... Mobile/15E148 Safari/604.1` after
-the Macintosh platform, and the loads after it `Version/... Safari/605.1.15`.
+A visit is a desktop one when its User-Agent names the Macintosh. Totus's visits in between are reloads (the app
+reloads tabs once its content blockers are ready). Only Safari's last visit of each form counts: on a freshly
+erased iPad, Safari's first load can send `Version/... Mobile/15E148 Safari/604.1` after the Macintosh platform,
+and the loads after it `Version/... Safari/605.1.15`.
 
-Checks:
+Checks, on each simulator:
   - every visit's header matches navigator.userAgent, and no Totus visit mentions Firefox;
-  - Totus's default site is byte for byte Safari's on the same simulator, navigator.platform included;
-  - Totus's desktop site on iPhone is Safari's desktop site on iPad (same system, so the same version);
-  - Totus's mobile site on iPad is WebKit's iPad form of Safari's iPhone string;
-  - Mac Safari, when present, matches the desktop string except for a different Safari version.
+  - Totus's default site is byte for byte Safari's default site, navigator.platform included;
+  - Totus's other site (desktop on iPhone, mobile on iPad) is byte for byte what Safari sends when asked for it,
+    Safari version and navigator.platform included.
 Exits 1 if a check fails or a visit is missing.
 """
 
 import json
-import re
 import sys
 
-VERSION = re.compile(r"Version/[0-9.]+")
+DEVICES = {
+    "iphone": ("iPhone", "mobile", "desktop"),
+    "ipad": ("iPad", "desktop", "mobile"),
+}
 
 
 def complete_visits(results, label):
     return [visit for visit in results.get(label, []) if visit.get("header") and visit.get("js")]
+
+
+def site_form(visit):
+    return "desktop" if "(Macintosh;" in visit["header"] else "mobile"
 
 
 def compare(results):
@@ -47,54 +54,31 @@ def compare(results):
         if not ok:
             failures.append(name)
 
-    visits = {label: complete_visits(results, label)
-              for label in ("iphone-safari", "iphone-totus", "ipad-safari", "ipad-totus", "mac-safari")}
-    for label, needed in (("iphone-safari", 2), ("iphone-totus", 2), ("ipad-safari", 2), ("ipad-totus", 2)):
-        check(f"{label} visited", len(visits[label]) >= needed,
-              f"{len(visits[label])} complete visit(s), {needed} needed")
-
-    for label, label_visits in visits.items():
-        for index, visit in enumerate(label_visits):
-            check(f"{label} #{index + 1} header = navigator.userAgent", visit["header"] == visit["js"], visit["header"])
-            if label.endswith("-totus"):
-                check(f"{label} #{index + 1} has no Firefox token",
-                      "firefox" not in visit["header"].lower() and "FxiOS" not in visit["header"])
-
     def same(name, totus, safari):
         check(name, totus["header"] == safari["header"] and totus["platform"] == safari["platform"],
               f"Totus `{totus['header']}` ({totus['platform']}), Safari `{safari['header']}` ({safari['platform']})")
 
-    iphone_safari = visits["iphone-safari"][-1] if visits["iphone-safari"] else None
-    ipad_safari = visits["ipad-safari"][-1] if visits["ipad-safari"] else None
-    iphone_totus = visits["iphone-totus"]
-    ipad_totus = visits["ipad-totus"]
+    for device, (name, default, other) in DEVICES.items():
+        safari = complete_visits(results, f"{device}-safari")
+        totus = complete_visits(results, f"{device}-totus")
+        safari_default = [visit for visit in safari if site_form(visit) == default]
+        safari_other = [visit for visit in safari if site_form(visit) == other]
+        check(f"{device}-safari visited", len(safari_default) >= 2 and len(safari_other) >= 1,
+              f"{len(safari_default)} {default} and {len(safari_other)} {other} visit(s), 2 and 1 needed")
+        check(f"{device}-totus visited", len(totus) >= 2, f"{len(totus)} complete visit(s), 2 needed")
 
-    if iphone_safari and iphone_totus:
-        same("iPhone: Totus = Safari", iphone_totus[0], iphone_safari)
-    if ipad_safari and ipad_totus:
-        same("iPad: Totus = Safari (desktop site)", ipad_totus[0], ipad_safari)
-    if ipad_safari and len(iphone_totus) >= 2:
-        same("iPhone desktop site: Totus = Safari's desktop site", iphone_totus[-1], ipad_safari)
-    if iphone_safari and len(ipad_totus) >= 2:
-        expected = iphone_safari["header"].replace("(iPhone; CPU iPhone OS ", "(iPad; CPU OS ", 1)
-        mobile = ipad_totus[-1]
-        check("iPad mobile site: Totus = Safari's iPad form", mobile["header"] == expected and mobile["platform"] == "iPad",
-              f"Totus `{mobile['header']}` ({mobile['platform']}), expected `{expected}` (iPad)")
+        for label, label_visits in ((f"{device}-safari", safari), (f"{device}-totus", totus)):
+            for index, visit in enumerate(label_visits):
+                check(f"{label} #{index + 1} header = navigator.userAgent", visit["header"] == visit["js"],
+                      visit["header"])
+                if label.endswith("-totus"):
+                    check(f"{label} #{index + 1} has no Firefox token",
+                          "firefox" not in visit["header"].lower() and "FxiOS" not in visit["header"])
 
-    if visits["mac-safari"] and len(iphone_totus) >= 2:
-        mac = visits["mac-safari"][-1]["header"]
-        desktop = iphone_totus[-1]["header"]
-        mac_version = VERSION.search(mac)
-        desktop_version = VERSION.search(desktop)
-        if mac_version and desktop_version and mac_version.group() != desktop_version.group():
-            check("Mac Safari = desktop site, apart from the Safari version",
-                  VERSION.sub("Version/x", mac) == VERSION.sub("Version/x", desktop),
-                  f"Mac `{mac}`, Totus `{desktop}`: the Mac runs {mac_version.group()}, "
-                  f"the simulator {desktop_version.group()}")
-        else:
-            check("Mac Safari = desktop site", mac == desktop, f"Mac `{mac}`, Totus `{desktop}`")
-    else:
-        rows.append(("Mac Safari = desktop site", "skipped", "no visit from Safari on the Mac"))
+        if safari_default and totus:
+            same(f"{name}: Totus = Safari", totus[0], safari_default[-1])
+        if safari_other and len(totus) >= 2:
+            same(f"{name} {other} site: Totus = Safari's {other} site", totus[-1], safari_other[-1])
 
     return rows, failures
 

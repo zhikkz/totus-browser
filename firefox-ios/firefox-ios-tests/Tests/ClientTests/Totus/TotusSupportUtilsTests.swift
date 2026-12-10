@@ -8,16 +8,36 @@ import XCTest
 final class TotusSupportUtilsTests: XCTestCase {
     private let helpPage = "https://github.com/zhikkz/totus-browser/blob/HEAD/docs/help.md"
 
-    func testURLForTopic_withSection_opensItsAnchor() {
+    func testURLForTopic_withSection_opensTotusAnchor() {
         XCTAssertEqual(SupportUtils.URLForTopic("tracking-protection-ios")?.absoluteString,
-                       "\(helpPage)#tracking-protection-ios")
+                       "\(helpPage)#tracking-protection")
+        XCTAssertEqual(SupportUtils.URLForTopic("block-ads-firefox-ios")?.absoluteString, "\(helpPage)#block-ads")
         XCTAssertEqual(SupportUtils.URLForTopic("private-browsing-ios", useMobilePath: false)?.absoluteString,
-                       "\(helpPage)#private-browsing-ios")
+                       "\(helpPage)#private-browsing")
+        XCTAssertEqual(SupportUtils.URLForTopic("set-passcode-and-touch-id-firefox")?.fragment, "passwords")
     }
 
     func testURLForTopic_withoutSection_opensTopOfPage() {
+        XCTAssertEqual(SupportUtils.topics["ios-studies"], .top)
         XCTAssertEqual(SupportUtils.URLForTopic("ios-studies")?.absoluteString, helpPage)
         XCTAssertEqual(SupportUtils.URLForTopic("Cheese & Crackers")?.absoluteString, helpPage)
+    }
+
+    func testTopics_noAnchorOrLinkNamesTheBrand() {
+        XCTAssertFalse(SupportUtils.topics.isEmpty)
+        for (topic, section) in SupportUtils.topics {
+            let url = SupportUtils.URLForTopic(topic)?.absoluteString ?? ""
+            XCTAssertTrue(url.hasPrefix(helpPage), topic)
+            if case .anchor(let anchor) = section {
+                XCTAssertEqual(URL(string: url)?.fragment, anchor, topic)
+                XCTAssertFalse(anchor.isEmpty, topic)
+            } else {
+                XCTAssertNil(URL(string: url)?.fragment, topic)
+            }
+            for brand in ["firefox", "mozilla"] {
+                XCTAssertFalse(url.lowercased().contains(brand), "\(topic) opens \(url)")
+            }
+        }
     }
 
     func testFixedLinks_openTheHelpPage() {
@@ -37,8 +57,7 @@ final class TotusSupportUtilsTests: XCTestCase {
         for link in links {
             XCTAssertTrue(link?.absoluteString.hasPrefix(helpPage) == true, "\(String(describing: link))")
         }
-        XCTAssertEqual(SupportUtils.URLForPrivateBrowsingLearnMore?.fragment, "private-browsing-ios")
-        XCTAssertEqual(SupportUtils.URLForConnectionNotSecureLearnMore?.fragment,
-                       "what-does-your-connection-is-not-secure-mean")
+        XCTAssertEqual(SupportUtils.URLForPrivateBrowsingLearnMore?.fragment, "private-browsing")
+        XCTAssertEqual(SupportUtils.URLForConnectionNotSecureLearnMore?.fragment, "connection-not-secure")
     }
 }

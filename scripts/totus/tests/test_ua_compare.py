@@ -33,9 +33,9 @@ def visit(user_agent, platform):
 
 def matching_results():
     return {
-        "iphone-safari": [visit(IPHONE, "iPhone"), visit(IPHONE, "iPhone")],
+        "iphone-safari": [visit(IPHONE, "iPhone"), visit(IPHONE, "iPhone"), visit(DESKTOP, "MacIntel")],
         "iphone-totus": [visit(IPHONE, "iPhone"), visit(DESKTOP, "MacIntel")],
-        "ipad-safari": [visit(FIRST_IPAD_SAFARI_LOAD, "MacIntel"), visit(DESKTOP, "MacIntel")],
+        "ipad-safari": [visit(FIRST_IPAD_SAFARI_LOAD, "MacIntel"), visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad")],
         "ipad-totus": [visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad")],
     }
 
@@ -64,10 +64,15 @@ class CompareTests(unittest.TestCase):
         results["iphone-totus"][1] = visit(DESKTOP, "iPhone")
         self.assertEqual(self.failures(results), ["iPhone desktop site: Totus = Safari's desktop site"])
 
-    def test_ipad_mobile_site_must_be_webkits_ipad_form(self):
+    def test_desktop_site_must_match_safaris_on_the_same_simulator_version_included(self):
+        results = matching_results()
+        results["iphone-safari"][-1] = visit(DESKTOP.replace("Version/27.1", "Version/27.0.1"), "MacIntel")
+        self.assertEqual(self.failures(results), ["iPhone desktop site: Totus = Safari's desktop site"])
+
+    def test_ipad_mobile_site_must_match_safaris_mobile_site(self):
         results = matching_results()
         results["ipad-totus"][1] = visit(IPHONE, "iPhone")
-        self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's iPad form"])
+        self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's mobile site"])
 
     def test_reloads_before_the_switch_are_ignored(self):
         results = matching_results()
@@ -76,22 +81,25 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(self.failures(results), [])
 
         results["ipad-totus"].append(visit(DESKTOP, "MacIntel"))
-        self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's iPad form"])
+        self.assertEqual(self.failures(results), ["iPad mobile site: Totus = Safari's mobile site"])
 
-    def test_only_safaris_last_visit_counts(self):
+    def test_only_safaris_last_visit_of_each_form_counts(self):
         results = matching_results()
-        results["ipad-safari"].reverse()
-        self.assertEqual(self.failures(results), [
-            "iPad: Totus = Safari (desktop site)",
-            "iPhone desktop site: Totus = Safari's desktop site",
-        ])
+        results["ipad-safari"] = [visit(DESKTOP, "MacIntel"), visit(FIRST_IPAD_SAFARI_LOAD, "MacIntel"),
+                                  visit(IPAD, "iPad")]
+        self.assertEqual(self.failures(results), ["iPad: Totus = Safari"])
+
+    def test_safari_must_be_asked_for_the_other_site(self):
+        results = matching_results()
+        results["iphone-safari"] = results["iphone-safari"][:2]
+        self.assertEqual(self.failures(results), ["iphone-safari visited"])
 
     def test_missing_visit_fails(self):
         results = matching_results()
         results["ipad-totus"] = results["ipad-totus"][:1]
         self.assertEqual(self.failures(results), ["ipad-totus visited"])
 
-    def test_one_safari_visit_is_not_enough(self):
+    def test_one_default_safari_visit_is_not_enough(self):
         results = matching_results()
         results["ipad-safari"] = results["ipad-safari"][1:]
         self.assertEqual(self.failures(results), ["ipad-safari visited"])
@@ -100,13 +108,6 @@ class CompareTests(unittest.TestCase):
         results = matching_results()
         results["iphone-safari"][0] = {"header": IPHONE}
         self.assertEqual(self.failures(results), ["iphone-safari visited"])
-
-    def test_mac_safari_with_another_version_only_compares_the_rest(self):
-        results = matching_results()
-        results["mac-safari"] = [visit(DESKTOP.replace("Version/27.1", "Version/26.3.1"), "MacIntel")]
-        self.assertEqual(self.failures(results), [])
-        results["mac-safari"] = [visit(DESKTOP.replace("10_15_7", "10_15_8"), "MacIntel")]
-        self.assertEqual(self.failures(results), ["Mac Safari = desktop site"])
 
     def test_main_writes_summary_and_exit_code(self):
         with tempfile.TemporaryDirectory() as directory:

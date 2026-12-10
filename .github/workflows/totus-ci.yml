@@ -48,6 +48,12 @@ jobs:
       - name: Check brand names in localized sources
         run: python3 scripts/totus/rebrand_strings.py --check
 
+      - name: Check brand names in docs
+        run: python3 scripts/totus/ci/brand_scan.py --docs docs
+
+      - name: Check help links
+        run: python3 scripts/totus/ci/help_links.py
+
   # One job on one runner: macOS runners are scarce, and the unit tests reuse the app it builds.
   simulator:
     name: Build, scan, capture traffic and test (simulator)
@@ -222,12 +228,17 @@ jobs:
           xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
           # 3. UI tests, which mark their own phases: browsing, background and back, every Settings page,
-          # a new private tab. They relaunch the app with the arguments that mark onboarding as seen
-          # (onboarding holds back links) and open pages through the app's own links: `simctl openurl`
-          # stops at a confirmation that nothing taps.
+          # a new private tab, the developer tools, Summarize, and a local page that loads trackers. They
+          # relaunch the app with the arguments that mark onboarding as seen (onboarding holds back links)
+          # and open pages through the app's own links: `simctl openurl` stops at a confirmation that
+          # nothing taps. Loopback traffic to the local page server is not captured.
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory scripts/totus/ci/pages \
+            > "$RUNNER_TEMP/artifacts/page-server.log" 2>&1 &
+          PAGE_SERVER=$!
           phase "UI tests"
           set +e
-          (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" xcodebuild test-without-building \
+          (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
+            TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" xcodebuild test-without-building \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
             -testPlan Smoketest \
@@ -238,7 +249,9 @@ jobs:
             > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
           ui_status=$?
           set -e
-          grep -E "error:|\*\* TEST|Settings walk" "$RUNNER_TEMP/artifacts/ui-test.log" | tail -40 || true
+          kill "$PAGE_SERVER" || true
+          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:" "$RUNNER_TEMP/artifacts/ui-test.log" \
+            | tail -60 || true
           grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
@@ -276,12 +289,19 @@ jobs:
             --expect example.com --expect www.wikipedia.org
           status=$?
           # Hosts the app and its web views reached, by process and scenario; any host outside the
-          # scenario's pages is a warning, a blocked host from any process an error.
+          # scenario's pages is a warning, a blocked host from any process an error. While a summary is
+          # made, and on the tracker page, any other host is an error, and so is any lookup of or
+          # connection to a tracker the page loads.
           A="$RUNNER_TEMP/artifacts"
+          forbid=()
+          while read -r host category; do
+            [ "$category" = control ] || forbid+=(--forbid "$host")
+          done < <(grep -v -e '^#' -e '^$' scripts/totus/ci/pages/trackers.txt)
           python3 scripts/totus/ci/process_traffic.py "$A/pktap.txt" "$A/capture.pcap" \
             --processes "$A/processes.txt" --phases "$A/phases.txt" \
             --app-path "/$APP_NAME/" --simulator /CoreSimulator/ \
             --allow example.com --allow wikipedia.org --allow wikimedia.org \
+            --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           if [ "${dropped:-unknown}" != 0 ]; then
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
@@ -289,8 +309,9 @@ jobs:
           fi
           exit $status
 
-      # Opens one page in Safari and in Totus on the iPhone and iPad simulators, and in Safari on the Mac. A local
-      # server records the User-Agent header and what the page's script sees; ua_compare.py checks they match.
+      # Opens one page in Safari and in Totus on the iPhone and iPad simulators, in each app's default form and
+      # in the other one (desktop on iPhone, mobile on iPad). A local server records the User-Agent header and
+      # what the page's script sees; ua_compare.py checks each form of Totus matches Safari's exactly.
       - name: Compare the User-Agent with Safari
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
         run: |
@@ -327,14 +348,6 @@ jobs:
             xcrun simctl shutdown "$id" || true
             xcrun simctl erase "$id" || true
           done
-          # The Mac's Safari version can differ from the simulator's; ua_compare.py allows for that.
-          open -a Safari "http://localhost:8765/page/mac-safari" || true
-          for _ in $(seq 1 30); do
-            python3 -c 'import json, sys; sys.exit(0 if any("js" in v for v in json.load(open(sys.argv[1])).get("mac-safari", [])) else 1)' \
-              "$RESULTS" && break
-            sleep 2
-          done
-          osascript -e 'quit app "Safari"' || true
           kill "$SERVER_PID" || true
           python3 scripts/totus/ci/ua_compare.py "$RESULTS" --summary "$GITHUB_STEP_SUMMARY" || status=1
           exit $status

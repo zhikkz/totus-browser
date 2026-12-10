@@ -11,15 +11,38 @@ import Foundation
 public enum SupportUtils {
     public static let helpPage = "https://github.com/zhikkz/totus-browser/blob/HEAD/docs/help.md"
 
-    /// Upstream support topics that have a section in the help page. Each section starts with an explicit anchor
-    /// named after the topic; any other topic opens the top of the page.
-    public static let topicsWithSection: Set<String> = [
-        "block-ads-firefox-ios",
-        "manage-saved-passwords-firefox-ios",
-        "private-browsing-ios",
-        "set-passcode-and-touch-id-firefox",
-        "tracking-protection-ios",
-        "what-does-your-connection-is-not-secure-mean",
+    /// Where a help link opens in the help page.
+    public enum HelpPageSection: Equatable, Sendable {
+        /// The section that starts with this explicit anchor. Totus names its anchors itself, without
+        /// upstream's product names.
+        case anchor(String)
+        /// The top of the page, for topics the help page has no section on.
+        case top
+    }
+
+    /// Every upstream support topic the app links to, and where it opens. A topic missing here opens the top
+    /// of the page too, but `scripts/totus/ci/help_links.py` fails CI until each topic in the code is listed.
+    public static let topics: [String: HelpPageSection] = [
+        "block-ads-firefox-ios": .anchor("block-ads"),
+        "manage-saved-passwords-firefox-ios": .anchor("passwords"),
+        "private-browsing-ios": .anchor("private-browsing"),
+        "set-passcode-and-touch-id-firefox": .anchor("passwords"),
+        "tracking-protection-ios": .anchor("tracking-protection"),
+        "what-does-your-connection-is-not-secure-mean": .anchor("connection-not-secure"),
+        "firefox-terms-of-use-faq": .top,
+        "ios-ai-controls": .top,
+        "ios-crash-reports": .top,
+        "ios-studies": .top,
+        "mobile-ios-vpn": .top,
+        "mobile-technical-and-interaction-data": .top,
+        "quick-answers-mobile": .top,
+        "remote-improvements": .top,
+        "report-broken-site": .top,
+        "search-suggestions-firefox": .top,
+        "sponsor-privacy": .top,
+        "summarize-pages-ios": .top,
+        "sync-status-ios": .top,
+        "usage-ping-settings-mobile": .top,
     ]
 
     public static var URLForPrivateBrowsingLearnMore: URL? {
@@ -65,8 +88,8 @@ public enum SupportUtils {
     /// The help page section for an upstream support topic, or the top of the page when it has no section.
     /// `useMobilePath` is kept for upstream callers and has no effect.
     public static func URLForTopic(_ topic: String, useMobilePath: Bool = true) -> URL? {
-        guard topicsWithSection.contains(topic) else { return helpPageURL }
-        return URL(string: "\(helpPage)#\(topic)")
+        guard case .anchor(let anchor) = topics[topic] else { return helpPageURL }
+        return URL(string: "\(helpPage)#\(anchor)")
     }
 
     public static func URLForPrivacyNotice(source: String, campaign: String, content: String?) -> URL? {

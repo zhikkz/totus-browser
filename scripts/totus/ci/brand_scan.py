@@ -16,9 +16,18 @@ Checks, in the app and every extension and resource bundle inside it:
 Brand names inside URLs and domains are allowed, as in rebrand_strings.py. Text compiled into
 code is not checked here; strings shown in the UI come from the localized files.
 
+With --docs, checks the Markdown files of a docs folder instead:
+- in every file, the explicit anchors (<a id="...">), which show in the address bar
+- in the pages the app opens (APP_PAGES), all text outside URLs and code, except paragraphs that say
+  Totus is not affiliated with Mozilla
+The other docs describe the upstream code for developers and have to name it, so only their anchors
+are checked.
+
 Usage: brand_scan.py PATH [--exclude DIR ...]
+       brand_scan.py --docs DIR
   PATH            an .app, an .ipa or a directory
   --exclude DIR   skip every folder named DIR, e.g. test-fixtures in debug builds
+  --docs DIR      a docs folder, e.g. docs
 """
 
 import argparse
@@ -42,6 +51,10 @@ INVISIBLE_HTML = re.compile(r"(?is)<script\b.*?</script>|<style\b.*?</style>|<!-
 HEADINGS = re.compile(r"(?is)<(title|h[1-6])\b[^>]*>(.*?)</\1>")
 TAG = re.compile(r"(?s)<[^>]*>")
 NIB_TEXT = re.compile(rb"[^\x00-\x08\x0e-\x1f]{4,}")
+APP_PAGES = {"help.md"}
+DISCLAIMERS = ("与 Mozilla 无关联", "not affiliated with Mozilla")
+MD_ANCHOR = re.compile(r'<a\s+(?:id|name)="([^"]*)"')
+MD_HIDDEN = re.compile(r"(?s)```.*?```|`[^`\n]*`|<!--.*?-->|\]\([^)]*\)|<[^>]*>|https?://\S+")
 
 
 def plist_values(value):
@@ -130,18 +143,45 @@ def scan(root, excluded=()):
     return findings
 
 
+def markdown_findings(text, app_page):
+    findings = [f"anchor #{anchor}" for anchor in MD_ANCHOR.findall(text) if remaining(anchor)]
+    if app_page:
+        for paragraph in re.split(r"\n\s*\n", MD_HIDDEN.sub(" ", text)):
+            if any(disclaimer in paragraph for disclaimer in DISCLAIMERS):
+                continue
+            findings += [line.strip() for line in paragraph.splitlines() if remaining(line)]
+    return findings
+
+
+def scan_docs(docs):
+    """Returns (relative path, value) for every brand name the docs folder shows to users."""
+    findings = []
+    for path in sorted(docs.rglob("*.md")):
+        relative = path.relative_to(docs)
+        app_page = str(relative) in APP_PAGES
+        for value in markdown_findings(path.read_text(encoding="utf-8"), app_page):
+            findings.append((str(Path(docs.name) / relative), value))
+    return findings
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("path")
+    parser.add_argument("path", nargs="?")
     parser.add_argument("--exclude", action="append", default=[])
+    parser.add_argument("--docs")
     args = parser.parse_args(argv)
-    target = Path(args.path)
-    with tempfile.TemporaryDirectory() as temporary:
-        if target.suffix == ".ipa":
-            with zipfile.ZipFile(target) as archive:
-                archive.extractall(temporary)
-            target = Path(temporary)
-        findings = scan(target, args.exclude)
+    if bool(args.path) == bool(args.docs):
+        parser.error("give either PATH or --docs DIR")
+    if args.docs:
+        findings = scan_docs(Path(args.docs))
+    else:
+        target = Path(args.path)
+        with tempfile.TemporaryDirectory() as temporary:
+            if target.suffix == ".ipa":
+                with zipfile.ZipFile(target) as archive:
+                    archive.extractall(temporary)
+                target = Path(temporary)
+            findings = scan(target, args.exclude)
 
     for path, value in findings:
         print(f"{path}: {value[:200]!r}")
