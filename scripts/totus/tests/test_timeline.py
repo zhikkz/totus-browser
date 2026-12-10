@@ -1,0 +1,98 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import io
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+
+import timeline as subject  # noqa: E402
+
+LOG = """
+Test Suite 'ClientTests.xctest' started at 2026-12-10 12:00:00.000.
+TotusTimeline: 1000.000 start -[ClientTests.TranslationsMiddlewareTests test_a]
+TotusTimeline: 1000.200 stall 900ms
+TotusTimeline: 1001.500 end -[ClientTests.TranslationsMiddlewareTests test_a]
+TotusTimeline: 1001.600 start -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
+TotusTimeline: 1001.700 stall 1400ms
+Test Case '-[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]' failed (1.1 seconds).
+TotusTimeline: 1002.700 end -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
+TotusTimeline: 1002.750 stall 600ms
+TotusTimeline: 1010.000 start -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
+TotusTimeline: 1010.100 end -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
+TotusTimeline: 1020.000 start -[ClientTests.TabTests testCrash]
+"""
+
+
+class TimelineTests(unittest.TestCase):
+    def test_readEvents_pairsStartsWithEndsAndKeepsRetries(self):
+        runs, stalls = subject.read_events(LOG)
+        self.assertEqual(runs, [
+            ("TranslationsMiddlewareTests/test_a", 1000.0, 1001.5),
+            ("TranslationsSchemeHandlerTests/test_start_validModelsRequest", 1001.6, 1002.7),
+            ("TranslationsSchemeHandlerTests/test_start_validModelsRequest", 1010.0, 1010.1),
+            ("TabTests/testCrash", 1020.0, None),
+        ])
+        self.assertEqual(stalls, [(1000.2, 900), (1001.7, 1400), (1002.75, 600)])
+
+    def test_runningAt_namesTheTestOrTheOneBefore(self):
+        runs, _ = subject.read_events(LOG)
+        self.assertEqual(subject.running_at(runs, 1000.2), "TranslationsMiddlewareTests/test_a")
+        self.assertEqual(subject.running_at(runs, 1002.75),
+                         "after TranslationsSchemeHandlerTests/test_start_validModelsRequest")
+        self.assertEqual(subject.running_at(runs, 999), "before the first test")
+        self.assertEqual(subject.running_at(runs, 5000), "TabTests/testCrash")
+
+    def test_report_listsTheStallsAroundEachRunOfATest(self):
+        lines = subject.report(LOG, ["TranslationsSchemeHandlerTests/test_start_validModelsRequest"], window=2)
+        self.assertEqual(lines[:7], [
+            "TranslationsSchemeHandlerTests/test_start_validModelsRequest",
+            "  run 1: 00:16:41.600, 1.10 s",
+            "    stall 900 ms at 00:16:40.200, in TranslationsMiddlewareTests/test_a",
+            "    stall 1400 ms at 00:16:41.700, in TranslationsSchemeHandlerTests/test_start_validModelsRequest",
+            "  run 2: 00:16:50.000, 0.10 s",
+            "    no stall",
+            "Longest main-thread stalls (3 in all):",
+        ])
+        self.assertEqual(lines[7], "  1400 ms at 00:16:41.700, in TranslationsSchemeHandlerTests/test_start_validModelsRequest")
+
+    def test_report_namesTestsThatNeverStartedOrEnded(self):
+        lines = subject.report(LOG, ["TabTests/testCrash", "TabTests/testMissing"], longest=0)
+        self.assertEqual(lines, [
+            "TabTests/testCrash",
+            "  run 1: 00:17:00.000, did not end",
+            "    no stall",
+            "TabTests/testMissing",
+            "  never started",
+            "Longest main-thread stalls (3 in all):",
+        ])
+
+    def test_report_withoutATimeline_saysSo(self):
+        self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
+
+    def test_main_readsTheTestsFromRerunAndFlaggedFiles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory, "test.log")
+            log.write_text(LOG, encoding="utf-8")
+            rerun = Path(directory, "rerun.txt")
+            rerun.write_text("TabTests/testCrash\n", encoding="utf-8")
+            flagged = Path(directory, "flagged.txt")
+            flagged.write_text("TabTests/testCrash()\tfailed, then passed\nTranslationsMiddlewareTests/test_a()\tx\n",
+                               encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = subject.main([str(log), str(rerun), str(flagged), str(Path(directory, "missing.txt"))])
+        self.assertEqual(status, 0)
+        printed = output.getvalue().splitlines()
+        self.assertEqual([line for line in printed if not line.startswith(" ")],
+                         ["TabTests/testCrash", "TranslationsMiddlewareTests/test_a",
+                          "Longest main-thread stalls (3 in all):"])
+
+
+if __name__ == "__main__":
+    unittest.main()

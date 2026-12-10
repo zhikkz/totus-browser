@@ -282,4 +282,6 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
+`firefox-ios-tests/Tests/ClientTests/Info.plist` 加了 `NSPrincipalClass`（`TotusTestTimeline`，在 `ClientTests/Totus/` 里）：单元测试运行时记下每个测试的开始和结束，以及主线程半秒以上没有响应的时刻。CI 用 `scripts/totus/ci/timeline.py` 把新失败和重跑才通过的测试前后的主线程卡顿打印出来，用来查只等 1 秒左右的测试为什么超时。
+
 Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 各加了一个 `#if TOTUS` 测试（账号路由不处理、调试菜单不出现）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截、在设置里新建配置文件并在其中打开新标签页、经过测试代理打开网页）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

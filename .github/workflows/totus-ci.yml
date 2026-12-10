@@ -409,6 +409,9 @@ jobs:
             --log "$RUNNER_TEMP/test.log" --rerun "$RUNNER_TEMP/rerun.txt" --flagged "$RUNNER_TEMP/flagged.txt" \
             --markdown "$GITHUB_STEP_SUMMARY"
           verdict=$?
+          echo "--- Main-thread stalls around new failures and retried tests ---"
+          python3 ../scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/rerun.txt" \
+            "$RUNNER_TEMP/flagged.txt" || true
           # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
           if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
             echo "Only listed upstream failures: see scripts/totus/ci/known-test-failures.txt and upstream-flaky-tests.txt"

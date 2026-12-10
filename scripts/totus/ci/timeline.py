@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""Shows what held up the main thread around the ClientTests that failed or passed only when run again.
+
+The ClientTests bundle (firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimeline.swift) prints a line when each
+test starts and ends, and one for each time the main thread took half a second or more to answer. For each test
+in the given files, this prints every stall that began from WINDOW seconds before one of its runs to that run's
+end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run.
+
+Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15]
+TESTS files hold one `Class/test` or `Class/test()` per line, optionally followed by a tab and a note
+(rerun.txt and flagged.txt from test_summary.py).
+"""
+
+import argparse
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+PREFIX = "TotusTimeline:"
+LINE = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) (start|end|stall) ?(.*)$")
+TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)\]")
+STALL = re.compile(r"(\d+)ms")
+
+
+def test_id(name):
+    """`Class/test` for an XCTestCase name such as `-[ClientTests.Class test]`."""
+    match = TEST_NAME.search(name)
+    return f"{match.group(1)}/{match.group(2)}" if match else name.strip()
+
+
+def read_events(log):
+    """`(runs, stalls)`: runs are `(test, start, end)` in order (end is None if the run never ended), stalls are
+    `(start, milliseconds)`."""
+    runs, stalls, open_runs = [], [], {}
+    for line in log.splitlines():
+        match = LINE.search(line)
+        if not match:
+            continue
+        time, kind, rest = float(match.group(1)), match.group(2), match.group(3)
+        if kind == "stall":
+            duration = STALL.search(rest)
+            if duration:
+                stalls.append((time, int(duration.group(1))))
+        elif kind == "start":
+            test = test_id(rest)
+            open_runs[test] = len(runs)
+            runs.append((test, time, None))
+        else:
+            index = open_runs.pop(test_id(rest), None)
+            if index is not None:
+                test, start, _ = runs[index]
+                runs[index] = (test, start, time)
+    return runs, sorted(stalls)
+
+
+def running_at(runs, time):
+    """The test running at `time`, or `after <test>` between tests."""
+    previous = None
+    for test, start, end in runs:
+        if start > time:
+            break
+        if end is None or time <= end:
+            return test
+        previous = test
+    return f"after {previous}" if previous else "before the first test"
+
+
+def read_tests(paths):
+    tests = []
+    for path in paths:
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            test = line.split("\t", 1)[0].strip().removesuffix("()")
+            if test and test not in tests:
+                tests.append(test)
+    return tests
+
+
+def clock(time):
+    return datetime.fromtimestamp(time, tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+
+
+def report(log, tests, window=5.0, longest=15):
+    runs, stalls = read_events(log)
+    if not runs:
+        return ["No timeline in the log."]
+    lines = []
+    for test in tests:
+        attempts = [(start, end) for name, start, end in runs if name == test]
+        lines.append(test)
+        if not attempts:
+            lines.append("  never started")
+        for number, (start, end) in enumerate(attempts, 1):
+            last = end if end is not None else float("inf")
+            length = f"{end - start:.2f} s" if end is not None else "did not end"
+            lines.append(f"  run {number}: {clock(start)}, {length}")
+            near = [(time, ms) for time, ms in stalls if start - window <= time <= last]
+            for time, ms in near:
+                lines.append(f"    stall {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+            if not near:
+                lines.append("    no stall")
+    lines.append(f"Longest main-thread stalls ({len(stalls)} in all):")
+    for time, ms in sorted(stalls, key=lambda stall: -stall[1])[:longest]:
+        lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+    return lines
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("log", type=Path)
+    parser.add_argument("tests", type=Path, nargs="*")
+    parser.add_argument("--window", type=float, default=5.0)
+    parser.add_argument("--longest", type=int, default=15)
+    args = parser.parse_args(argv)
+    log = args.log.read_text(encoding="utf-8", errors="replace") if args.log.exists() else ""
+    print("\n".join(report(log, read_tests(args.tests), args.window, args.longest)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
