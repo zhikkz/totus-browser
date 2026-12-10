@@ -12,7 +12,7 @@
 #   via PATH[, PATH]   hands its requests to the listed gated files
 #   off                the feature is off in Totus; the note says where it is stopped
 #   helper             builds sessions or declares types, and sends nothing itself
-#   local              reads only files in the app bundle or its container
+#   local              reads only files: in the app bundle or its container, or one the user picks in the file picker
 #
 # A gated request goes through the proxy of its profile: the tab's for a request made for a tab, the profile in front
 # for the rest. Its session has a cookie store of its own and no cache; a tab's cookies are added only where noted.
@@ -74,6 +74,7 @@ firefox-ios/Client/TabManagement/Tab+ChangeUserAgent.swift | local | sites shown
 firefox-ios/Client/TabManagement/TabGroupStorage.swift | local | tab groups
 firefox-ios/Client/Totus/Sources/DevTools/TotusDevToolsScript.swift | local | the bundled Eruda
 firefox-ios/Client/Totus/Sources/Profiles/TotusProfileStore.swift | local | the profile list
+firefox-ios/Client/Totus/Sources/Profiles/TotusProfilesModel.swift | local | a profile export file the user picks to import
 firefox-ios/Client/Totus/Sources/TotusBundledAdBlockerList.swift | local | the bundled block lists
 firefox-ios/Client/Utils/CuratedRecommendationCacheUtility.swift | local | stories cache
 firefox-ios/RustFxA/FxAWebViewModel.swift | local | a data: URL the account page creates

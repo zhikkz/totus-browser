@@ -289,3 +289,51 @@
 
 /* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
 "Profiles.Color.Gray" = "灰色";
+
+/* Settings > Profiles: VoiceOver label of the button with the export and import actions. */
+"Profiles.More" = "更多";
+
+/* Settings > Profiles: menu action that starts an export of profiles. */
+"Profiles.Export.Action" = "导出…";
+
+/* Settings > Profiles > export: title of the export sheet. */
+"Profiles.Export.Title" = "导出配置文件";
+
+/* Settings > Profiles > export: button that writes the export file. */
+"Profiles.Export.Button" = "导出";
+
+/* Settings > Profiles > export: header of the list of profiles to export. */
+"Profiles.Export.Profiles" = "要导出的配置文件";
+
+/* Settings > Profiles > export: note under the list of profiles to export. */
+"Profiles.Export.Footer" = "文件里有每个配置文件的名称、颜色、备注和代理服务器。代理的用户名和密码不会导出。";
+
+/* Settings > Profiles > export: switch that adds each profile's cookies to the export. */
+"Profiles.Export.Cookies" = "包含 Cookie";
+
+/* Settings > Profiles > export: warning under the switch that adds cookies to the export. */
+"Profiles.Export.Cookies.Footer" = "Cookie 里有网站的登录状态，拿到文件的人可能登录你的账号。只在你信任的设备之间传这个文件，用完删除。";
+
+/* Settings > Profiles > export: error when the export file cannot be written. */
+"Profiles.Export.Failed" = "无法导出配置文件。";
+
+/* Settings > Profiles: menu action that adds the profiles of an export file. */
+"Profiles.Import.Action" = "导入…";
+
+/* Settings > Profiles > import: title of the alert after an import. */
+"Profiles.Import.Done" = "已导入配置文件";
+
+/* Settings > Profiles > import: how many profiles an import added. Takes the number. */
+"Profiles.Import.Count" = "已添加 %d 个配置文件。";
+
+/* Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number. */
+"Profiles.Import.Credentials" = "其中 %d 个需要重新填写代理用户名和密码。";
+
+/* Settings > Profiles > import: error when the chosen file is not a profile export. */
+"Profiles.Import.NotAProfileFile" = "这个文件不是导出的配置文件。";
+
+/* Settings > Profiles > import: error when the export file is from a newer app version. */
+"Profiles.Import.NewerVersion" = "这个文件来自更新版本的 App，请更新后再导入。";
+
+/* Settings > Profiles > import: error when the profiles of an export file cannot be added. */
+"Profiles.Import.Failed" = "无法导入配置文件。";

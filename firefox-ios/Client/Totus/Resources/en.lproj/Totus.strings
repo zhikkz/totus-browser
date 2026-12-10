@@ -289,3 +289,51 @@
 
 /* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
 "Profiles.Color.Gray" = "Gray";
+
+/* Settings > Profiles: VoiceOver label of the button with the export and import actions. */
+"Profiles.More" = "More";
+
+/* Settings > Profiles: menu action that starts an export of profiles. */
+"Profiles.Export.Action" = "Export…";
+
+/* Settings > Profiles > export: title of the export sheet. */
+"Profiles.Export.Title" = "Export Profiles";
+
+/* Settings > Profiles > export: button that writes the export file. */
+"Profiles.Export.Button" = "Export";
+
+/* Settings > Profiles > export: header of the list of profiles to export. */
+"Profiles.Export.Profiles" = "Profiles to Export";
+
+/* Settings > Profiles > export: note under the list of profiles to export. */
+"Profiles.Export.Footer" = "The file has each profile’s name, color, note and proxy server. Proxy usernames and passwords are never exported.";
+
+/* Settings > Profiles > export: switch that adds each profile's cookies to the export. */
+"Profiles.Export.Cookies" = "Include Cookies";
+
+/* Settings > Profiles > export: warning under the switch that adds cookies to the export. */
+"Profiles.Export.Cookies.Footer" = "Cookies keep you signed in to websites, so anyone with the file may get into your accounts. Only move it between devices you trust, and delete it afterwards.";
+
+/* Settings > Profiles > export: error when the export file cannot be written. */
+"Profiles.Export.Failed" = "The profiles could not be exported.";
+
+/* Settings > Profiles: menu action that adds the profiles of an export file. */
+"Profiles.Import.Action" = "Import…";
+
+/* Settings > Profiles > import: title of the alert after an import. */
+"Profiles.Import.Done" = "Profiles Imported";
+
+/* Settings > Profiles > import: how many profiles an import added. Takes the number. */
+"Profiles.Import.Count" = "Profiles added: %d.";
+
+/* Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number. */
+"Profiles.Import.Credentials" = "Enter the proxy username and password again for %d of them.";
+
+/* Settings > Profiles > import: error when the chosen file is not a profile export. */
+"Profiles.Import.NotAProfileFile" = "This file is not a profile export.";
+
+/* Settings > Profiles > import: error when the export file is from a newer app version. */
+"Profiles.Import.NewerVersion" = "This file comes from a newer version of the app. Update the app to import it.";
+
+/* Settings > Profiles > import: error when the profiles of an export file cannot be added. */
+"Profiles.Import.Failed" = "The profiles could not be imported.";

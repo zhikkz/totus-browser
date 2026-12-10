@@ -11,17 +11,28 @@ final class TotusProfilesModel: ObservableObject {
     @Published private(set) var profiles: [TotusProfile]
     /// The profile being edited or added, shown in a sheet.
     @Published var editing: TotusProfileDraft?
-    /// A failed save or deletion, shown in an alert.
+    /// A failed save, deletion, export or import, shown in an alert.
     @Published var failure: String?
+    /// The choices of an export being prepared, shown in a sheet.
+    @Published var exporting: TotusProfileExportOptions?
+    /// The file of a finished export, for the system's file exporter to save.
+    @Published var exportDocument: TotusProfileExportDocument?
+    /// Whether the system's file importer is showing.
+    @Published var isImporting = false
+    /// What an import added, shown in an alert.
+    @Published var importMessage: String?
 
     private let manager: TotusProfileManager
+    private let transfer: TotusProfileTransfer
     private let openTab: @MainActor (TotusProfile) -> Void
     private var subscription: AnyCancellable?
 
     init(manager: TotusProfileManager = .shared,
+         transfer: TotusProfileTransfer? = nil,
          notificationCenter: NotificationCenter = .default,
          openTab: @escaping @MainActor (TotusProfile) -> Void) {
         self.manager = manager
+        self.transfer = transfer ?? TotusProfileTransfer(manager: manager)
         self.openTab = openTab
         profiles = manager.profiles
         subscription = notificationCenter
@@ -86,6 +97,76 @@ final class TotusProfilesModel: ObservableObject {
     func openNewTab(in profile: TotusProfile) {
         openTab(profile)
     }
+
+    // MARK: - Export and import
+
+    func startExport() {
+        exporting = TotusProfileExportOptions(profileIDs: Set(profiles.map(\.id)))
+    }
+
+    /// Writes the chosen profiles to a file for the file exporter.
+    func export(_ options: TotusProfileExportOptions) async {
+        guard !options.profileIDs.isEmpty else { return }
+        let file = await transfer.export(options.profileIDs, includingCookies: options.includesCookies)
+        do {
+            exportDocument = try TotusProfileExportDocument(file: file)
+        } catch {
+            failure = TotusStrings.Profiles.Export.failed
+        }
+    }
+
+    /// Closes the export sheet once the file is saved.
+    func exportDidFinish(_ result: Result<URL, Error>) {
+        exportDocument = nil
+        switch result {
+        case .success:
+            exporting = nil
+        case .failure:
+            failure = TotusStrings.Profiles.Export.failed
+        }
+    }
+
+    func exportWasCancelled() {
+        exportDocument = nil
+    }
+
+    func startImport() {
+        isImporting = true
+    }
+
+    /// Adds the profiles of the export file at `url`, which the file importer gave.
+    func importFile(at url: URL) async {
+        let isAccessing = url.startAccessingSecurityScopedResource()
+        defer {
+            if isAccessing { url.stopAccessingSecurityScopedResource() }
+        }
+        do {
+            let file = try TotusProfileTransfer.read(Data(contentsOf: url))
+            let summary = try await transfer.importProfiles(from: file)
+            importMessage = Self.importMessage(for: summary)
+        } catch TotusProfileImportError.notAProfileFile {
+            failure = TotusStrings.Profiles.Import.notAProfileFile
+        } catch TotusProfileImportError.newerVersion {
+            failure = TotusStrings.Profiles.Import.newerVersion
+        } catch {
+            failure = TotusStrings.Profiles.Import.failed
+        }
+    }
+
+    static func importMessage(for summary: TotusProfileImportSummary) -> String {
+        var message = String(format: TotusStrings.Profiles.Import.count, summary.profiles.count)
+        if summary.credentialsToEnter > 0 {
+            message += " " + String(format: TotusStrings.Profiles.Import.credentials, summary.credentialsToEnter)
+        }
+        return message
+    }
+}
+
+/// What an export includes.
+struct TotusProfileExportOptions: Equatable, Identifiable {
+    let id = UUID()
+    var profileIDs: Set<UUID>
+    var includesCookies = false
 }
 
 extension TotusProxySettings.Kind {

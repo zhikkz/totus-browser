@@ -520,6 +520,90 @@ enum TotusStrings {
                 value: "Gray",
                 comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
         }
+        static let more = NSLocalizedString(
+            "Profiles.More",
+            tableName: TotusStrings.table,
+            value: "More",
+            comment: "Settings > Profiles: VoiceOver label of the button with the export and import actions.")
+        enum Export {
+            static let action = NSLocalizedString(
+                "Profiles.Export.Action",
+                tableName: TotusStrings.table,
+                value: "Export…",
+                comment: "Settings > Profiles: menu action that starts an export of profiles.")
+            static let title = NSLocalizedString(
+                "Profiles.Export.Title",
+                tableName: TotusStrings.table,
+                value: "Export Profiles",
+                comment: "Settings > Profiles > export: title of the export sheet.")
+            static let button = NSLocalizedString(
+                "Profiles.Export.Button",
+                tableName: TotusStrings.table,
+                value: "Export",
+                comment: "Settings > Profiles > export: button that writes the export file.")
+            static let profiles = NSLocalizedString(
+                "Profiles.Export.Profiles",
+                tableName: TotusStrings.table,
+                value: "Profiles to Export",
+                comment: "Settings > Profiles > export: header of the list of profiles to export.")
+            static let footer = NSLocalizedString(
+                "Profiles.Export.Footer",
+                tableName: TotusStrings.table,
+                value: "The file has each profile’s name, color, note and proxy server. Proxy usernames and passwords are never exported.",
+                comment: "Settings > Profiles > export: note under the list of profiles to export.")
+            static let cookies = NSLocalizedString(
+                "Profiles.Export.Cookies",
+                tableName: TotusStrings.table,
+                value: "Include Cookies",
+                comment: "Settings > Profiles > export: switch that adds each profile's cookies to the export.")
+            static let cookiesFooter = NSLocalizedString(
+                "Profiles.Export.Cookies.Footer",
+                tableName: TotusStrings.table,
+                value: "Cookies keep you signed in to websites, so anyone with the file may get into your accounts. Only move it between devices you trust, and delete it afterwards.",
+                comment: "Settings > Profiles > export: warning under the switch that adds cookies to the export.")
+            static let failed = NSLocalizedString(
+                "Profiles.Export.Failed",
+                tableName: TotusStrings.table,
+                value: "The profiles could not be exported.",
+                comment: "Settings > Profiles > export: error when the export file cannot be written.")
+        }
+        enum Import {
+            static let action = NSLocalizedString(
+                "Profiles.Import.Action",
+                tableName: TotusStrings.table,
+                value: "Import…",
+                comment: "Settings > Profiles: menu action that adds the profiles of an export file.")
+            static let doneTitle = NSLocalizedString(
+                "Profiles.Import.Done",
+                tableName: TotusStrings.table,
+                value: "Profiles Imported",
+                comment: "Settings > Profiles > import: title of the alert after an import.")
+            static let count = NSLocalizedString(
+                "Profiles.Import.Count",
+                tableName: TotusStrings.table,
+                value: "Profiles added: %d.",
+                comment: "Settings > Profiles > import: how many profiles an import added. Takes the number.")
+            static let credentials = NSLocalizedString(
+                "Profiles.Import.Credentials",
+                tableName: TotusStrings.table,
+                value: "Enter the proxy username and password again for %d of them.",
+                comment: "Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number.")
+            static let notAProfileFile = NSLocalizedString(
+                "Profiles.Import.NotAProfileFile",
+                tableName: TotusStrings.table,
+                value: "This file is not a profile export.",
+                comment: "Settings > Profiles > import: error when the chosen file is not a profile export.")
+            static let newerVersion = NSLocalizedString(
+                "Profiles.Import.NewerVersion",
+                tableName: TotusStrings.table,
+                value: "This file comes from a newer version of the app. Update the app to import it.",
+                comment: "Settings > Profiles > import: error when the export file is from a newer app version.")
+            static let failed = NSLocalizedString(
+                "Profiles.Import.Failed",
+                tableName: TotusStrings.table,
+                value: "The profiles could not be imported.",
+                comment: "Settings > Profiles > import: error when the profiles of an export file cannot be added.")
+        }
     }
 }
 // swiftlint:enable line_length

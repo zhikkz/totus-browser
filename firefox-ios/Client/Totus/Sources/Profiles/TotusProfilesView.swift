@@ -4,11 +4,15 @@
 
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 enum TotusProfilesIdentifiers {
     static let setting = "TotusProfiles.Setting"
     static let list = "TotusProfiles.List"
     static let add = "TotusProfiles.Add"
+    static let more = "TotusProfiles.More"
+    static let exportButton = "TotusProfiles.ExportButton"
+    static let exportCookies = "TotusProfiles.ExportCookies"
     static let name = "TotusProfiles.Name"
     static let note = "TotusProfiles.Note"
     static let usesProxy = "TotusProfiles.UsesProxy"
@@ -38,7 +42,19 @@ final class TotusProfilesViewController: UIHostingController<TotusProfilesView> 
         let add = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak model] _ in model?.add() })
         add.accessibilityLabel = TotusStrings.Profiles.add
         add.accessibilityIdentifier = TotusProfilesIdentifiers.add
-        navigationItem.rightBarButtonItem = add
+        let export = UIAction(title: TotusStrings.Profiles.Export.action,
+                              image: UIImage(systemName: "square.and.arrow.up")) { [weak model] _ in
+            model?.startExport()
+        }
+        let importFile = UIAction(title: TotusStrings.Profiles.Import.action,
+                                  image: UIImage(systemName: "square.and.arrow.down")) { [weak model] _ in
+            model?.startImport()
+        }
+        let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"),
+                                   menu: UIMenu(children: [export, importFile]))
+        more.accessibilityLabel = TotusStrings.Profiles.more
+        more.accessibilityIdentifier = TotusProfilesIdentifiers.more
+        navigationItem.rightBarButtonItems = [add, more]
     }
 
     @available(*, unavailable)
@@ -89,6 +105,20 @@ struct TotusProfilesView: View {
         .alert(model.failure ?? "", isPresented: isFailing) {
             Button(Strings.ok) {}
         }
+        .sheet(item: $model.exporting) { options in
+            NavigationStack {
+                TotusProfileExportView(model: model, options: options)
+            }
+        }
+        .fileImporter(isPresented: $model.isImporting, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            Task { await model.importFile(at: url) }
+        }
+        .alert(Strings.Import.doneTitle, isPresented: isShowingImportMessage) {
+            Button(Strings.ok) {}
+        } message: {
+            Text(model.importMessage ?? "")
+        }
     }
 
     @ViewBuilder
@@ -112,9 +142,98 @@ struct TotusProfilesView: View {
         Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
     }
 
-    /// Failures while the editor is open show there.
+    /// Failures while the editor or the export sheet is open show there.
     private var isFailing: Binding<Bool> {
-        Binding(get: { model.failure != nil && model.editing == nil }, set: { if !$0 { model.failure = nil } })
+        Binding(get: { model.failure != nil && model.editing == nil && model.exporting == nil },
+                set: { if !$0 { model.failure = nil } })
+    }
+
+    private var isShowingImportMessage: Binding<Bool> {
+        Binding(get: { model.importMessage != nil }, set: { if !$0 { model.importMessage = nil } })
+    }
+}
+
+private struct TotusProfileExportView: View {
+    @ObservedObject var model: TotusProfilesModel
+    @State var options: TotusProfileExportOptions
+    @State private var isPreparing = false
+
+    var body: some View {
+        typealias Strings = TotusStrings.Profiles.Export
+        return Form {
+            Section {
+                ForEach(model.profiles) { profile in
+                    Toggle(isOn: isSelected(profile)) {
+                        Label {
+                            Text(verbatim: TotusProfilesModel.displayName(of: profile))
+                        } icon: {
+                            TotusProfileColorDot(color: profile.color, size: 14)
+                        }
+                    }
+                }
+            } header: {
+                Text(Strings.profiles)
+            } footer: {
+                Text(Strings.footer)
+            }
+            Section {
+                Toggle(Strings.cookies, isOn: $options.includesCookies)
+                    .accessibilityIdentifier(TotusProfilesIdentifiers.exportCookies)
+            } footer: {
+                Text(Strings.cookiesFooter)
+            }
+        }
+        .navigationTitle(Strings.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbar }
+        .fileExporter(isPresented: isSaving,
+                      document: model.exportDocument,
+                      contentType: .json,
+                      defaultFilename: "totus-profiles") { result in
+            model.exportDidFinish(result)
+        } onCancellation: {
+            model.exportWasCancelled()
+        }
+        .alert(model.failure ?? "", isPresented: isFailing) {
+            Button(TotusStrings.Profiles.ok) {}
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button(TotusStrings.Profiles.cancel) { model.exporting = nil }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button(TotusStrings.Profiles.Export.button) {
+                isPreparing = true
+                Task {
+                    await model.export(options)
+                    isPreparing = false
+                }
+            }
+            .disabled(options.profileIDs.isEmpty || isPreparing)
+            .accessibilityIdentifier(TotusProfilesIdentifiers.exportButton)
+        }
+    }
+
+    private func isSelected(_ profile: TotusProfile) -> Binding<Bool> {
+        Binding(get: { options.profileIDs.contains(profile.id) },
+                set: { isOn in
+                    if isOn {
+                        options.profileIDs.insert(profile.id)
+                    } else {
+                        options.profileIDs.remove(profile.id)
+                    }
+                })
+    }
+
+    private var isSaving: Binding<Bool> {
+        Binding(get: { model.exportDocument != nil }, set: { if !$0 { model.exportDocument = nil } })
+    }
+
+    private var isFailing: Binding<Bool> {
+        Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
     }
 }
 
@@ -266,7 +385,8 @@ private struct TotusProxySection: View {
         return draft.problems.compactMap { problem in
             switch problem {
             case .missingName: return nil
-            case .invalidServer: return draft.host.isEmpty && draft.port.isEmpty ? nil : TotusStrings.Profiles.invalidServer
+            case .invalidServer:
+                return draft.host.isEmpty && draft.port.isEmpty ? nil : TotusStrings.Profiles.invalidServer
             case .passwordWithoutUsername: return TotusStrings.Profiles.passwordWithoutUsername
             case .credentialTooLong: return TotusStrings.Profiles.credentialTooLong
             }
