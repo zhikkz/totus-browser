@@ -60,6 +60,7 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.activate()
         let item = device == "ipad" ? "Request Mobile Website" : "Request Desktop Website"
+        let toggle = "ToggleDesktopMobileWebsite"
         let openers = ["PageFormatMenuButton", "Page Menu", "Page Settings", "Format Options", "MoreMenuButton", "More"]
         var seen: [String] = []
         for opener in openers {
@@ -67,6 +68,8 @@ final class TotusUserAgentComparisonTests: XCTestCase {
             guard button.waitForExistence(timeout: 3), button.isHittable else { continue }
             button.tap()
             if tap(item, in: safari) { return }
+            let toggleButton = element(named: toggle, in: safari.buttons)
+            if toggleButton.exists, toggleButton.label == item, tap(toggle, in: safari) { return }
             for submenu in ["More", "Show More", "Website Settings"] where tap(submenu, in: safari) {
                 if tap(item, in: safari) { return }
             }
@@ -80,9 +83,19 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         return query.matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name)).firstMatch
     }
 
+    /// Taps the button, or else any element, named `name`. Safari's page menu is longer than an iPhone's screen, so a
+    /// button below its fold is scrolled to first.
     private func tap(_ name: String, in app: XCUIApplication) -> Bool {
-        let item = element(named: name, in: app.descendants(matching: .any))
-        guard item.waitForExistence(timeout: 3), item.isHittable else { return false }
+        let button = element(named: name, in: app.buttons)
+        let item = button.waitForExistence(timeout: 3) ? button : element(named: name, in: app.descendants(matching: .any))
+        guard item.waitForExistence(timeout: 1) else { return false }
+        for _ in 0..<6 where !item.isHittable {
+            guard let list = [app.collectionViews, app.tables, app.scrollViews]
+                .map(\.firstMatch)
+                .first(where: { $0.exists && $0.isHittable }) else { break }
+            list.swipeUp(velocity: .slow)
+        }
+        guard item.isHittable else { return false }
         item.tap()
         return true
     }

@@ -251,10 +251,13 @@ final class TotusDevToolsTests: XCTestCase {
         let prefs = MockProfilePrefs()
         prefs.setBool(true, forKey: TotusDevToolsSettings.Keys.startsOnEveryPage)
         let devTools = TotusDevTools(name: apiName, prefs: prefs)
-        let server = TotusTestPageServer()
-        server.pages["/reports"] = (Self.page(csp: nil), ["Content-Security-Policy": "img-src *; report-uri /csp"])
-        server.pages["/quiet"] = (Self.page(csp: nil), [:])
-        let webView = makeWebView(server: server)
+        let server = try TotusLocalHTTPServer()
+        try await server.start()
+        defer { server.stop() }
+        let reporting = ["Content-Security-Policy": "img-src *; report-uri /csp"]
+        server.setPage(.init(body: Self.page(csp: nil), headers: reporting), at: "/reports")
+        server.setPage(.init(body: Self.page(csp: nil)), at: "/quiet")
+        let webView = makeWebView()
         devTools.injectIfNeeded(into: webView)
         let waiter = NavigationWaiter()
         waiter.onResponse = { webView, response in
@@ -471,12 +474,9 @@ final class TotusDevToolsTests: XCTestCase {
             """
     }
 
-    private func makeWebView(server: TotusTestPageServer? = nil) -> WKWebView {
+    private func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        if let server {
-            configuration.setURLSchemeHandler(server, forURLScheme: TotusTestPageServer.scheme)
-        }
         return WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
     }
 
@@ -557,33 +557,4 @@ private final class NavigationWaiter: NSObject, WKNavigationDelegate {
         continuation?.resume(throwing: error)
         continuation = nil
     }
-}
-
-/// Serves pages with the response headers a test gives them, as a web server would.
-private final class TotusTestPageServer: NSObject, WKURLSchemeHandler {
-    static let scheme = "totus-test"
-    var pages: [String: (html: String, headers: [String: String])] = [:]
-
-    func url(_ path: String) -> URL {
-        URL(string: "\(Self.scheme)://site\(path)")!
-    }
-
-    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
-        guard let url = urlSchemeTask.request.url,
-              let page = pages[url.path],
-              let response = HTTPURLResponse(url: url,
-                                             statusCode: 200,
-                                             httpVersion: "HTTP/1.1",
-                                             headerFields: page.headers.merging(
-                                                ["Content-Type": "text/html; charset=utf-8"]) { $1 })
-        else {
-            urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
-            return
-        }
-        urlSchemeTask.didReceive(response)
-        urlSchemeTask.didReceive(Data(page.html.utf8))
-        urlSchemeTask.didFinish()
-    }
-
-    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {}
 }

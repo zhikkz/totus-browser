@@ -572,6 +572,10 @@ class Tab: NSObject,
         // which allows the content appear beneath the toolbars in the BrowserViewController
         webView.scrollView.layer.masksToBounds = false
 
+#if TOTUS
+        // TOTUS: the first request of a new web view already has the User-Agent its page will see.
+        totusPrepareUserAgent(of: webView, for: url)
+#endif
         restore(webView, interactionState: restoreSessionData)
 
         self.webView = webView
@@ -745,6 +749,10 @@ class Tab: NSObject,
             if let url = request.url, url.isFileURL, request.isPrivileged {
                 return webView.loadFileURL(url, allowingReadAccessTo: url)
             }
+#if TOTUS
+            // TOTUS: a new web view sends its first request before the navigation delegate sets the User-Agent.
+            totusPrepareUserAgent(of: webView, for: request.url)
+#endif
             return webView.load(request)
         }
         return nil

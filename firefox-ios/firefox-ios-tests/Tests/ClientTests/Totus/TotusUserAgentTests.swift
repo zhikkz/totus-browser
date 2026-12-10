@@ -57,6 +57,20 @@ final class TotusUserAgentTests: XCTestCase {
         XCTAssertFalse(TotusUserAgent.wantsDesktop(changedUserAgent: true, isPad: true))
     }
 
+    @MainActor
+    func testTabUserAgent_isSetForTheDesktopSiteBeforeTheFirstRequest() throws {
+        let url = try XCTUnwrap(URL(string: "https://www.example.org/page"))
+        XCTAssertNil(Tab.totusCustomUserAgent(for: url, isPrivate: true, isPad: false))
+        XCTAssertEqual(Tab.totusCustomUserAgent(for: url, isPrivate: true, isPad: true), UserAgent.desktopUserAgent())
+        XCTAssertNil(Tab.totusCustomUserAgent(for: nil, isPrivate: true, isPad: false))
+        XCTAssertEqual(Tab.totusCustomUserAgent(for: nil, isPrivate: true, isPad: true), UserAgent.desktopUserAgent())
+
+        Tab.ChangeUserAgent.updateDomainList(forUrl: url, isChangedUA: true, isPrivate: true)
+        defer { Tab.ChangeUserAgent.updateDomainList(forUrl: url, isChangedUA: false, isPrivate: true) }
+        XCTAssertEqual(Tab.totusCustomUserAgent(for: url, isPrivate: true, isPad: false), UserAgent.desktopUserAgent())
+        XCTAssertNil(Tab.totusCustomUserAgent(for: url, isPrivate: true, isPad: true))
+    }
+
     func testEveryUserAgent_isSafarisWithoutFirefox() {
         let userAgents = [
             UserAgent.syncUserAgent,
