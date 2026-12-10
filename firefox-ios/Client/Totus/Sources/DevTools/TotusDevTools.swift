@@ -12,6 +12,9 @@ import WebKit
 /// Eruda runs in the page's content world, because a console has to see the page's own objects and output.
 /// There is no message handler: the app calls into the page, never the other way, through a non-enumerable
 /// window property whose name is random for each launch.
+///
+/// On a page whose Content-Security-Policy asks for violation reports, Eruda waits for the user: it does not
+/// start with the page, and `show(in:)` refuses until `allowReports(in:)`.
 @MainActor
 final class TotusDevTools {
     static let shared = TotusDevTools()
@@ -23,11 +26,15 @@ final class TotusDevTools {
     private lazy var script: TotusDevToolsScript? = loadScript()
     private var sources: [TotusDevToolsScript.Options: String] = [:]
     private let attachedWebViews = NSHashTable<WKWebView>.weakObjects()
+    /// Web views whose user content controller holds Eruda's user script.
+    private let scriptedWebViews = NSHashTable<WKWebView>.weakObjects()
     private let responses = NSMapTable<WKWebView, ResponseBox>.weakToStrongObjects()
     private let logger: Logger
 
     private final class ResponseBox {
         let response: TotusDocumentResponse
+        /// The user agreed to start Eruda on this page although its site may receive violation reports.
+        var allowsReports = false
 
         init(_ response: TotusDocumentResponse) {
             self.response = response
@@ -68,9 +75,25 @@ final class TotusDevTools {
 
     // MARK: - Injection
 
-    /// Whether pages in `webView` start Eruda as they load: on every page, or in tabs the tools were opened in.
+    /// Whether pages in `webView` start Eruda as they load: on every page, or in tabs the tools were opened in,
+    /// unless the page waits for the user's consent to violation reports.
     func shouldInject(into webView: WKWebView) -> Bool {
         isEnabled && (settings.startsOnEveryPage || attachedWebViews.contains(webView))
+            && !needsReportConsent(in: webView)
+    }
+
+    /// Whether Eruda waits for the user before it starts on the page in `webView`: the page's
+    /// Content-Security-Policy asks for violation reports, and the user has not agreed to open Eruda anyway.
+    func needsReportConsent(in webView: WKWebView) -> Bool {
+        guard let box = responses.object(forKey: webView) else { return false }
+        return !box.allowsReports && !box.response.reportDestinations.isEmpty
+    }
+
+    /// The user agreed to open Eruda on the page in `webView` although its site may receive violation reports.
+    /// Holds for this page only; the next page asks again.
+    func allowReports(in webView: WKWebView) {
+        responses.object(forKey: webView)?.allowsReports = true
+        addUserScriptIfNeeded(to: webView)
     }
 
     func isAttached(_ webView: WKWebView) -> Bool {
@@ -80,8 +103,16 @@ final class TotusDevTools {
     /// Adds the user script that starts Eruda if `webView` should have it. `UserScriptManager` calls this
     /// after it replaces a web view's user scripts.
     func injectIfNeeded(into webView: WKWebView) {
-        guard shouldInject(into: webView), let userScript = userScript() else { return }
+        scriptedWebViews.remove(webView)
+        addUserScriptIfNeeded(to: webView)
+    }
+
+    private func addUserScriptIfNeeded(to webView: WKWebView) {
+        guard shouldInject(into: webView), !scriptedWebViews.contains(webView), let userScript = userScript() else {
+            return
+        }
         webView.configuration.userContentController.addUserScript(userScript)
+        scriptedWebViews.add(webView)
     }
 
     func userScript() -> WKUserScript? {
@@ -94,7 +125,7 @@ final class TotusDevTools {
     /// Opens Eruda in the page and keeps starting it on the next pages of this web view.
     @discardableResult
     func show(in webView: WKWebView) async -> Bool {
-        guard isEnabled, let source = source(show: true) else { return false }
+        guard isEnabled, !needsReportConsent(in: webView), let source = source(show: true) else { return false }
         attach(webView)
         do {
             _ = try await webView.callAsyncJavaScript(source + "\nreturn true;", contentWorld: .page)
@@ -127,11 +158,8 @@ final class TotusDevTools {
     }
 
     private func attach(_ webView: WKWebView) {
-        let wasInjected = shouldInject(into: webView)
         attachedWebViews.add(webView)
-        if !wasInjected, let userScript = userScript() {
-            webView.configuration.userContentController.addUserScript(userScript)
-        }
+        addUserScriptIfNeeded(to: webView)
     }
 
     private func source(show: Bool) -> String? {
@@ -154,10 +182,22 @@ final class TotusDevTools {
 
     // MARK: - Document responses
 
-    /// Keeps the response of the main document `webView` is loading.
-    func record(_ response: URLResponse, for webView: WKWebView) {
+    /// Keeps the response of the main document `webView` is loading. Called before the document starts, so
+    /// Eruda's user script can still be taken out for a page that asks for violation reports (`reinject`
+    /// replaces the web view's user scripts), or put back for one that does not.
+    func record(_ response: URLResponse, for webView: WKWebView, reinject: () -> Void) {
         guard isEnabled else { return }
         responses.setObject(ResponseBox(TotusDocumentResponse(response: response)), forKey: webView)
+        if scriptedWebViews.contains(webView), !shouldInject(into: webView) {
+            reinject()
+            if scriptedWebViews.contains(webView) {
+                logger.log("Eruda's user script is still in a web view that should not start it",
+                           level: .warning,
+                           category: .webview)
+            }
+        } else {
+            addUserScriptIfNeeded(to: webView)
+        }
     }
 
     func response(for webView: WKWebView) -> TotusDocumentResponse? {

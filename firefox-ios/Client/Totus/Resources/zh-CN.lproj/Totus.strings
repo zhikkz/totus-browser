@@ -14,6 +14,18 @@
 /* Developer tools panel: note under the button that opens Eruda. */
 "DevTools.ShowInPage.Footer" = "Eruda 运行在网页里，有控制台、元素、网络、存储等面板。网页可以检测到它。";
 
+/* Alert before Eruda opens on a page whose Content Security Policy reports violations. */
+"DevTools.Reports.Title" = "这个网站可能会收到违规报告";
+
+/* Alert before Eruda opens on a page whose Content Security Policy reports violations. */
+"DevTools.Reports.Message" = "这个网页的内容安全策略（CSP）要求浏览器把违规情况报告给网站。Eruda 的样式和控制台可能触发违规，网站可能因此收到报告，并得知你打开了开发者工具。";
+
+/* Button in the violation reports alert that opens Eruda. */
+"DevTools.Reports.Open" = "仍然打开";
+
+/* Button in the violation reports alert that leaves Eruda closed. */
+"DevTools.Reports.Cancel" = "取消";
+
 /* Keyboard shortcut title that shows or hides Eruda in the current page. */
 "DevTools.KeyCommand.Toggle" = "显示或隐藏 Eruda";
 

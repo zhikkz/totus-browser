@@ -98,7 +98,32 @@ extension BrowserViewController {
               ["http", "https"].contains(scheme)
         else { return }
         Task {
-            await TotusDevTools.shared.toggle(in: webView)
+            let devTools = TotusDevTools.shared
+            if devTools.needsReportConsent(in: webView) {
+                guard await totusConfirmReports() else { return }
+                devTools.allowReports(in: webView)
+            }
+            await devTools.toggle(in: webView)
+        }
+    }
+
+    /// Asks before Eruda opens on a page whose site may receive violation reports.
+    func totusConfirmReports() async -> Bool {
+        var presenter: UIViewController = self
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+        guard !presenter.isBeingDismissed else { return false }
+        typealias Strings = TotusStrings.DevTools.Reports
+        return await withCheckedContinuation { continuation in
+            let alert = UIAlertController(title: Strings.title, message: Strings.message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: Strings.cancel, style: .cancel) { _ in
+                continuation.resume(returning: false)
+            })
+            alert.addAction(UIAlertAction(title: Strings.open, style: .default) { _ in
+                continuation.resume(returning: true)
+            })
+            presenter.present(alert, animated: true)
         }
     }
 

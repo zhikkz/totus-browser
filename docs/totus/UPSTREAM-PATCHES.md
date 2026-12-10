@@ -140,7 +140,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusDevTools`（开发者工具的设置存在这里） |
 | `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，按设置给这个网页视图加上启动 Eruda 的脚本 |
 | `firefox-ios/Client/TabManagement/Tab.swift` | 网页视图只在“允许网页检查器”打开时 `isInspectable`（上游总是打开） |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 记录主文档的响应（状态码和响应头）；页面加载完把响应交给 Eruda 的 Totus 面板 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 记录主文档的响应（状态码和响应头），CSP 要求违规报告的网页在文档开始前把 Eruda 的用户脚本拿掉（重新注入这个标签页的用户脚本）；页面加载完把响应交给 Eruda 的 Totus 面板 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+KeyCommands.swift` | 加上 ⌘⌥I；为此 `let commands` 改为 `var commands`（这一处不在编译开关里，只有注释） |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/Redux/MenuNavigationDestination.swift` | 新的导航目标 `totusDeveloperTools`（不加进 `allCasesForTests`） |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/Redux/MainMenuMiddleware.swift` | 这个目标不记遥测 |

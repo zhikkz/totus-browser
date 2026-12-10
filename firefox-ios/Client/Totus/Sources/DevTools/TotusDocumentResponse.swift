@@ -46,6 +46,29 @@ struct TotusDocumentResponse: Equatable, Sendable {
         headers.filter { !Self.cookieHeaders.contains($0.name.lowercased()) }
     }
 
+    /// Headers that carry a Content-Security-Policy, enforced or report-only.
+    static let policyHeaders: Set<String> = ["content-security-policy", "content-security-policy-report-only"]
+
+    /// Where the page's Content-Security-Policy has the browser send violation reports: the `report-uri`
+    /// addresses and `report-to` groups of the enforced and the report-only policy. Eruda's styles and
+    /// console can cause violations, so a site with any of these may learn that the developer tools opened.
+    var reportDestinations: [String] {
+        headers
+            .filter { Self.policyHeaders.contains($0.name.lowercased()) }
+            .flatMap { Self.reportDestinations(inPolicy: $0.value) }
+    }
+
+    /// The `report-uri` and `report-to` values of a policy header, which may hold several policies.
+    static func reportDestinations(inPolicy policy: String) -> [String] {
+        policy.split(whereSeparator: { $0 == ";" || $0 == "," }).flatMap { directive -> [String] in
+            let tokens = directive.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard let name = tokens.first?.lowercased(), name == "report-uri" || name == "report-to" else {
+                return []
+            }
+            return Array(tokens.dropFirst())
+        }
+    }
+
     /// The value handed to the in-page panel's `setDocument`.
     var pageValue: [String: Any] {
         var pageHeaderValues = [String: String]()

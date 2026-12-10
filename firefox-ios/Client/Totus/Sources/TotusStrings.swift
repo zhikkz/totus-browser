@@ -35,6 +35,28 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Eruda runs inside the page, with console, elements, network and storage panels. Pages can detect it.",
             comment: "Developer tools panel: note under the button that opens Eruda.")
+        enum Reports {
+            static let title = NSLocalizedString(
+                "DevTools.Reports.Title",
+                tableName: TotusStrings.table,
+                value: "This Site May Receive Violation Reports",
+                comment: "Alert before Eruda opens on a page whose Content Security Policy reports violations.")
+            static let message = NSLocalizedString(
+                "DevTools.Reports.Message",
+                tableName: TotusStrings.table,
+                value: "This page’s Content Security Policy reports violations to the site. Eruda can cause violations, so the site may learn that the developer tools are open.",
+                comment: "Alert before Eruda opens on a page whose Content Security Policy reports violations.")
+            static let open = NSLocalizedString(
+                "DevTools.Reports.Open",
+                tableName: TotusStrings.table,
+                value: "Open Anyway",
+                comment: "Button in the violation reports alert that opens Eruda.")
+            static let cancel = NSLocalizedString(
+                "DevTools.Reports.Cancel",
+                tableName: TotusStrings.table,
+                value: "Cancel",
+                comment: "Button in the violation reports alert that leaves Eruda closed.")
+        }
         static let toggleKeyCommand = NSLocalizedString(
             "DevTools.KeyCommand.Toggle",
             tableName: TotusStrings.table,

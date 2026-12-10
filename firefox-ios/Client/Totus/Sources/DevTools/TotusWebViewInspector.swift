@@ -61,6 +61,9 @@ struct TotusScriptResult: Decodable, Equatable, Sendable {
 protocol TotusPageInspecting: AnyObject {
     var url: URL? { get }
     var response: TotusDocumentResponse? { get }
+    /// The page's site may receive violation reports, and the user has not agreed to open Eruda anyway.
+    var needsReportConsent: Bool { get }
+    func allowReports()
     func showEruda() async
     func domSource() async throws -> String
     func originalSource() async throws -> String
@@ -109,6 +112,15 @@ final class TotusWebViewInspector: TotusPageInspecting {
 
     var response: TotusDocumentResponse? {
         webView.flatMap { devTools.response(for: $0) }
+    }
+
+    var needsReportConsent: Bool {
+        webView.map { devTools.needsReportConsent(in: $0) } ?? false
+    }
+
+    func allowReports() {
+        guard let webView else { return }
+        devTools.allowReports(in: webView)
     }
 
     func showEruda() async {

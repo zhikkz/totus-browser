@@ -95,9 +95,28 @@ final class TotusDevToolsTests: XCTestCase {
         let second = WKWebView(frame: .zero)
         let url = try XCTUnwrap(URL(string: "https://example.com/"))
         devTools.record(try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)),
-                        for: first)
+                        for: first) {}
         XCTAssertEqual(devTools.response(for: first)?.statusCode, 200)
         XCTAssertNil(devTools.response(for: second))
+    }
+
+    func testResponse_findsWhereViolationReportsGo() {
+        func response(_ headers: [String: String]) -> TotusDocumentResponse {
+            TotusDocumentResponse(url: "https://example.com/",
+                                  statusCode: 200,
+                                  mimeType: "text/html",
+                                  headers: headers.map { TotusDocumentResponse.Header(name: $0.key, value: $0.value) })
+        }
+
+        XCTAssertEqual(response(["Content-Security-Policy": "default-src 'self'; report-uri /csp https://r.example"])
+            .reportDestinations, ["/csp", "https://r.example"])
+        XCTAssertEqual(response(["content-security-policy-report-only": "script-src 'none'; REPORT-TO csp-group"])
+            .reportDestinations, ["csp-group"])
+        XCTAssertEqual(response(["Content-Security-Policy": "img-src *, style-src 'self'; report-to main"])
+            .reportDestinations, ["main"])
+        XCTAssertEqual(response(["Content-Security-Policy": "default-src 'self'; report-uri"]).reportDestinations, [])
+        XCTAssertEqual(response(["Content-Security-Policy": "default-src 'self'"]).reportDestinations, [])
+        XCTAssertEqual(response(["Reporting-Endpoints": "main=\"https://r.example\""]).reportDestinations, [])
     }
 
     func testWithoutFragment() {
@@ -226,6 +245,47 @@ final class TotusDevToolsTests: XCTestCase {
         let state = try await pageState(in: webView)
         XCTAssertEqual(state["logShown"] as? Bool, true)
         XCTAssertEqual(webView.configuration.userContentController.userScripts.count, 1)
+    }
+
+    func testEruda_waitsForConsent_onAPageThatSendsViolationReports() async throws {
+        let prefs = MockProfilePrefs()
+        prefs.setBool(true, forKey: TotusDevToolsSettings.Keys.startsOnEveryPage)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
+        let server = TotusTestPageServer()
+        server.pages["/reports"] = (Self.page(csp: nil), ["Content-Security-Policy": "img-src *; report-uri /csp"])
+        server.pages["/quiet"] = (Self.page(csp: nil), [:])
+        let webView = makeWebView(server: server)
+        devTools.injectIfNeeded(into: webView)
+        let waiter = NavigationWaiter()
+        waiter.onResponse = { webView, response in
+            devTools.record(response.response, for: webView) {
+                webView.configuration.userContentController.removeAllUserScripts()
+                devTools.injectIfNeeded(into: webView)
+            }
+        }
+
+        try await load(server.url("/reports"), in: webView, waiter: waiter)
+        XCTAssertTrue(devTools.needsReportConsent(in: webView))
+        XCTAssertTrue(webView.configuration.userContentController.userScripts.isEmpty)
+        let startedWithThePage = await devTools.isStarted(in: webView)
+        XCTAssertFalse(startedWithThePage)
+        let shownWithoutConsent = await devTools.show(in: webView)
+        XCTAssertFalse(shownWithoutConsent)
+        XCTAssertFalse(devTools.isAttached(webView))
+
+        devTools.allowReports(in: webView)
+        XCTAssertFalse(devTools.needsReportConsent(in: webView))
+        let shown = await devTools.show(in: webView)
+        XCTAssertTrue(shown)
+
+        try await load(server.url("/quiet"), in: webView, waiter: waiter)
+        let startedOnAQuietPage = await devTools.isStarted(in: webView)
+        XCTAssertTrue(startedOnAQuietPage)
+
+        try await load(server.url("/reports"), in: webView, waiter: waiter)
+        XCTAssertTrue(devTools.needsReportConsent(in: webView))
+        let startedAgain = await devTools.isStarted(in: webView)
+        XCTAssertFalse(startedAgain)
     }
 
     // MARK: - Inspector
@@ -411,10 +471,21 @@ final class TotusDevToolsTests: XCTestCase {
             """
     }
 
-    private func makeWebView() -> WKWebView {
+    private func makeWebView(server: TotusTestPageServer? = nil) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        if let server {
+            configuration.setURLSchemeHandler(server, forURLScheme: TotusTestPageServer.scheme)
+        }
         return WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
+    }
+
+    private func load(_ url: URL, in webView: WKWebView, waiter: NavigationWaiter) async throws {
+        webView.navigationDelegate = waiter
+        try await waiter.wait {
+            webView.load(URLRequest(url: url))
+        }
+        webView.navigationDelegate = nil
     }
 
     private func load(_ html: String, in webView: WKWebView) async throws {
@@ -454,12 +525,22 @@ final class TotusDevToolsTests: XCTestCase {
 @MainActor
 private final class NavigationWaiter: NSObject, WKNavigationDelegate {
     private var continuation: CheckedContinuation<Void, Error>?
+    /// Called with each main frame response before the page loads, as the browser records it.
+    var onResponse: ((WKWebView, WKNavigationResponse) -> Void)?
 
     func wait(_ start: () -> Void) async throws {
         try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             start()
         }
+    }
+
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if navigationResponse.isForMainFrame {
+            onResponse?(webView, navigationResponse)
+        }
+        return .allow
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
@@ -476,4 +557,33 @@ private final class NavigationWaiter: NSObject, WKNavigationDelegate {
         continuation?.resume(throwing: error)
         continuation = nil
     }
+}
+
+/// Serves pages with the response headers a test gives them, as a web server would.
+private final class TotusTestPageServer: NSObject, WKURLSchemeHandler {
+    static let scheme = "totus-test"
+    var pages: [String: (html: String, headers: [String: String])] = [:]
+
+    func url(_ path: String) -> URL {
+        URL(string: "\(Self.scheme)://site\(path)")!
+    }
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url,
+              let page = pages[url.path],
+              let response = HTTPURLResponse(url: url,
+                                             statusCode: 200,
+                                             httpVersion: "HTTP/1.1",
+                                             headerFields: page.headers.merging(
+                                                ["Content-Type": "text/html; charset=utf-8"]) { $1 })
+        else {
+            urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didReceive(Data(page.html.utf8))
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {}
 }

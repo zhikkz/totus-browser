@@ -36,18 +36,31 @@ struct TotusDevToolsView: View {
 private struct TotusDevToolsHomeView: View {
     let inspector: TotusPageInspecting
     let close: () -> Void
+    @State private var isConfirmingReports = false
 
     var body: some View {
         typealias Strings = TotusStrings.DevTools
         return List {
             Section {
                 Button {
-                    close()
-                    Task { await inspector.showEruda() }
+                    if inspector.needsReportConsent {
+                        isConfirmingReports = true
+                    } else {
+                        showEruda()
+                    }
                 } label: {
                     Label(Strings.showInPage, systemImage: "terminal")
                 }
                 .accessibilityIdentifier(TotusDevToolsIdentifiers.showEruda)
+                .alert(Strings.Reports.title, isPresented: $isConfirmingReports) {
+                    Button(Strings.Reports.cancel, role: .cancel) {}
+                    Button(Strings.Reports.open) {
+                        inspector.allowReports()
+                        showEruda()
+                    }
+                } message: {
+                    Text(Strings.Reports.message)
+                }
             } header: {
                 Text(verbatim: inspector.url?.absoluteString ?? "")
                     .textCase(nil)
@@ -88,6 +101,11 @@ private struct TotusDevToolsHomeView: View {
                 .accessibilityIdentifier(TotusDevToolsIdentifiers.console)
             }
         }
+    }
+
+    private func showEruda() {
+        close()
+        Task { await inspector.showEruda() }
     }
 }
 

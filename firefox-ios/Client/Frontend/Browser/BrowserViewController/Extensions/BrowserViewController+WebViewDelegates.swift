@@ -1020,8 +1020,11 @@ extension BrowserViewController: WKNavigationDelegate {
             tabManager[webView]?.mimeType = response.mimeType
             notificationCenter.post(name: .TabMimeTypeDidSet, withUserInfo: windowUUID.userInfo)
             #if TOTUS
-            // TOTUS: the developer tools show the main document's status and headers.
-            TotusDevTools.shared.record(response, for: webView)
+            // TOTUS: the developer tools show the main document's status and headers, and hold Eruda back on a
+            // page that asks for violation reports.
+            TotusDevTools.shared.record(response, for: webView) {
+                tabManager[webView]?.totusReinjectUserScripts()
+            }
             #endif
         }
 
