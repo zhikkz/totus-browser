@@ -4,6 +4,10 @@
 
 import Foundation
 import XCTest
+#if TOTUS
+// TOTUS: for `TotusSessionSlot`.
+import Common
+#endif
 
 @testable import Client
 
