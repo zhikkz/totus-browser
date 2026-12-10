@@ -89,6 +89,21 @@ class ProxyTests(unittest.TestCase):
         self.assertEqual(subject.recv_exact(connection, 4), b"ping")
         self.assertIn(f"HTTP CONNECT target.example:{self.echo_port}", self.log.getvalue())
 
+    def test_tunnels_log_when_they_close_with_their_byte_counts(self):
+        connection, _, _ = self.http_connect(f"target.example:{self.echo_port}")
+        client_port = connection.getsockname()[1]
+        connection.sendall(b"ping")
+        self.assertEqual(subject.recv_exact(connection, 4), b"ping")
+        connection.close()
+
+        deadline = time.time() + 5
+        while "CLOSED" not in self.log.getvalue() and time.time() < deadline:
+            time.sleep(0.05)
+        log = self.log.getvalue()
+        self.assertIn(f"ACCEPT http {client_port}", log)
+        self.assertRegex(log, rf"CLOSED target\.example:{self.echo_port} client {client_port}: [0-9.]+ s, 4 up, "
+                              r"4 down, first bytes up after [0-9.]+ s")
+
     def test_http_connect_refuses_names_it_was_not_given(self):
         _, head, _ = self.http_connect("example.org:443")
 

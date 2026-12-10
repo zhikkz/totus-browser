@@ -109,6 +109,15 @@ class CompareTests(unittest.TestCase):
         results["iphone-safari"][0] = {"header": IPHONE}
         self.assertEqual(self.failures(results), ["iphone-safari visited"])
 
+    def test_app_requests_without_a_report_must_send_one_of_safaris_user_agents(self):
+        results = matching_results()
+        results["ipad-totus"].insert(1, {"header": IPAD})
+        self.assertEqual(self.failures(results), [])
+
+        results["ipad-totus"].insert(1, {"header": "Totus/0.1 CFNetwork"})
+        self.assertEqual(self.failures(results),
+                         ["ipad-totus request #1 without a page report sends one of Safari's User-Agents"])
+
     def test_main_writes_summary_and_exit_code(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "results.json"
@@ -144,8 +153,8 @@ class EchoServerTests(unittest.TestCase):
 
     def test_page_and_report_make_one_visit(self):
         page = self.get("/page/iphone-safari", IPHONE)
-        self.assertIn('"/report/iphone-safari?ua="', page)
-        self.get("/report/iphone-safari?ua=" + urllib.parse.quote(IPHONE) + "&platform=iPhone")
+        self.assertIn('"/report/iphone-safari?visit=1&ua="', page)
+        self.get("/report/iphone-safari?visit=1&ua=" + urllib.parse.quote(IPHONE) + "&platform=iPhone")
 
         results = json.loads(self.get("/results"))
         self.assertEqual(results, {"iphone-safari": [visit(IPHONE, "iPhone")]})
@@ -158,6 +167,14 @@ class EchoServerTests(unittest.TestCase):
 
         visits = json.loads(self.get("/results"))["iphone-totus"]
         self.assertEqual(visits, [visit(IPHONE, "iPhone"), visit(DESKTOP, "MacIntel")])
+
+    def test_report_goes_to_the_visit_that_served_the_page(self):
+        self.get("/page/ipad-totus", DESKTOP)
+        self.get("/page/ipad-totus", IPAD)
+        self.get("/report/ipad-totus?visit=1&ua=" + urllib.parse.quote(DESKTOP) + "&platform=MacIntel")
+
+        visits = json.loads(self.get("/results"))["ipad-totus"]
+        self.assertEqual(visits, [visit(DESKTOP, "MacIntel"), {"header": IPAD}])
 
     def test_unknown_paths_and_labels_are_not_found(self):
         for path in ("/favicon.ico", "/page/Bad_Label", "/page/a/b"):

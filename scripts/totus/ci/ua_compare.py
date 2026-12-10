@@ -19,8 +19,12 @@ reloads tabs once its content blockers are ready). Only Safari's last visit of e
 erased iPad, Safari's first load can send `Version/... Mobile/15E148 Safari/604.1` after the Macintosh platform,
 and the loads after it `Version/... Safari/605.1.15`.
 
+Totus also fetches the page outside its web views (to find the site's icon); those requests have no script report
+and are left out of the visits above.
+
 Checks, on each simulator:
   - every visit's header matches navigator.userAgent, and no Totus visit mentions Firefox;
+  - each Totus request without a script report sends a User-Agent Safari sent on the same simulator;
   - Totus's default site is byte for byte Safari's default site, navigator.platform included;
   - Totus's other site (desktop on iPhone, mobile on iPad) is byte for byte what Safari sends when asked for it,
     Safari version and navigator.platform included.
@@ -74,6 +78,12 @@ def compare(results):
                 if label.endswith("-totus"):
                     check(f"{label} #{index + 1} has no Firefox token",
                           "firefox" not in visit["header"].lower() and "FxiOS" not in visit["header"])
+
+        safari_headers = {visit["header"] for visit in safari}
+        app_requests = [visit for visit in results.get(f"{device}-totus", []) if not visit.get("js")]
+        for index, visit in enumerate(app_requests):
+            check(f"{device}-totus request #{index + 1} without a page report sends one of Safari's User-Agents",
+                  visit.get("header") in safari_headers, visit.get("header", ""))
 
         if safari_default and totus:
             same(f"{name}: Totus = Safari", totus[0], safari_default[-1])

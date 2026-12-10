@@ -89,7 +89,8 @@ final class TotusProfileTransferTests: XCTestCase {
     }
 
     func testCookie_keepsItsAttributes() throws {
-        let expires = Date(timeIntervalSince1970: 1_900_000_000)
+        // Within 400 days: the system shortens a cookie's life to that.
+        let expires = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 + 30 * 86_400).rounded())
         let cookie = try makeCookie(name: "id", value: "v", expires: expires, sameSite: .sameSiteLax)
         let exported = TotusExportedCookie(cookie)
 

@@ -290,7 +290,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/http")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=http"))
-        XCTAssertTrue(app.webViews.staticTexts[targetText].waitForExistence(timeout: 60),
+        XCTAssertTrue(Self.waitForPage(app, text: targetText, timeout: 180, "the page through the HTTP proxy"),
                       "The page did not load through the HTTP proxy")
         Self.idle(10, "on the page through the HTTP proxy")
         app.terminate()
@@ -299,7 +299,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/socks")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))
-        XCTAssertTrue(app.webViews.staticTexts[targetText].waitForExistence(timeout: 60),
+        XCTAssertTrue(Self.waitForPage(app, text: targetText, timeout: 180, "the page through the SOCKS5 proxy"),
                       "The page did not load through the SOCKS5 proxy")
         Self.idle(10, "on the page through the SOCKS5 proxy")
 
@@ -307,7 +307,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         app.open(try Self.openURL(scheme: scheme, page: "http://webrtc.totus.test/"))
         let finished = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
             .firstMatch
-        if finished.waitForExistence(timeout: 60) {
+        if finished.waitForExistence(timeout: 120) {
             print("WebRTC: \(finished.label)")
             let candidates = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Candidate:'"))
             for candidate in candidates.allElementsBoundByIndex {
@@ -319,11 +319,11 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
         Self.mark("proxy/stopped")
         app.open(try Self.openURL(scheme: scheme, page: "http://control.totus.test/stop"))
-        XCTAssertTrue(app.webViews.staticTexts["Totus test proxy stopped"].waitForExistence(timeout: 30),
+        XCTAssertTrue(Self.waitForPage(app, text: "Totus test proxy stopped", timeout: 120, "the control page"),
                       "The proxy's control page did not load")
         Self.idle(3, "while the proxy stops")
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=nothing"))
-        XCTAssertFalse(app.webViews.staticTexts[targetText].waitForExistence(timeout: 30),
+        XCTAssertFalse(Self.waitForPage(app, text: targetText, timeout: 90, "the page without the proxy"),
                        "The page loaded without the proxy")
         Self.idle(10, "after the proxy stopped")
         app.terminate()
@@ -412,7 +412,11 @@ final class TotusTrafficScenarioTests: XCTestCase {
             }
             unreachable = 0
             Self.mark("settings/\(row)/\(child)")
-            unlockIfAsked(timeout: Self.authenticatedRows.contains(child) ? 30 : 3)
+            if Self.authenticatedRows.contains(child) {
+                waitForAuthenticatedPage(child, leaving: page, in: app)
+            } else {
+                unlockIfAsked()
+            }
             Self.idle(2, "\(row)/\(child)")
             dismissAlerts(app)
             if app.navigationBars.firstMatch.identifier != page {
@@ -424,20 +428,37 @@ final class TotusTrafficScenarioTests: XCTestCase {
         return visited
     }
 
+    /// Waits up to a minute for the page of a row that asks for the passcode first, answering the prompt when it
+    /// comes. On CI the prompt can take many seconds to appear, and a tap can go unanswered: the row is tapped once
+    /// more if neither the prompt nor the page has come after 20 seconds.
+    private func waitForAuthenticatedPage(_ child: String, leaving page: String, in app: XCUIApplication) {
+        let start = Date()
+        var tappedAgain = false
+        while Date().timeIntervalSince(start) < 60 && app.navigationBars.firstMatch.identifier == page {
+            if unlockIfAsked() { continue }
+            if !tappedAgain && Date().timeIntervalSince(start) > 20 {
+                tappedAgain = true
+                print("Settings walk: neither \(child) nor a passcode prompt after 20 s; tapping it again")
+                _ = open(child, in: app)
+            }
+        }
+        let outcome = app.navigationBars.firstMatch.identifier != page ? "opened" : "did not open"
+        print("Settings walk: \(child) \(outcome) after \(Int(Date().timeIntervalSince(start))) s")
+    }
+
     /// Answers the system's passcode prompt, which pages with passwords or payment methods show first. The simulator
-    /// accepts any passcode. On CI the prompt can take many seconds to appear.
-    private func unlockIfAsked(timeout: TimeInterval = 3) {
+    /// accepts any passcode. Returns whether a prompt came.
+    @discardableResult
+    private func unlockIfAsked(timeout: TimeInterval = 3) -> Bool {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let passcode = springboard.otherElements.secureTextFields.firstMatch
-        guard passcode.waitForExistence(timeout: timeout) else {
-            if timeout > 3 { print("Settings walk: no passcode prompt within \(Int(timeout)) s") }
-            return
-        }
+        guard passcode.waitForExistence(timeout: timeout) else { return false }
         for _ in 0..<3 where passcode.exists {
             passcode.tap()
             passcode.typeText("0000\n")
-            if passcode.waitForNonExistence(timeout: 5) { return }
+            if passcode.waitForNonExistence(timeout: 5) { break }
         }
+        return true
     }
 
     private func dismissAlerts(_ app: XCUIApplication) {
@@ -501,6 +522,23 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     private static func mark(_ phase: String) {
         print("TOTUS-PHASE \(Date().timeIntervalSince1970) \(phase)")
+    }
+
+    /// Waits for `text` in a web view, and prints how long that took or what the web views showed instead.
+    private static func waitForPage(_ app: XCUIApplication,
+                                    text: String,
+                                    timeout: TimeInterval,
+                                    _ description: String) -> Bool {
+        let start = Date()
+        let found = app.webViews.staticTexts[text].waitForExistence(timeout: timeout)
+        let seconds = Int(Date().timeIntervalSince(start))
+        if found {
+            print("Proxy: \(description) loaded after \(seconds) s")
+        } else {
+            let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
+            print("Proxy: \(description) not loaded after \(seconds) s; the web views show \(shown)")
+        }
+        return found
     }
 
     private static func idle(_ seconds: TimeInterval, _ description: String) {

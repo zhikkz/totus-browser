@@ -515,8 +515,12 @@ final class TotusProfileManagerTests: XCTestCase {
 
     func testTabConfiguration_usesTheStoreOfTheTabsProfile() {
         let profile = makeProfile()
+        DependencyHelperMock().bootstrapDependencies(injectedProfile: profile)
         let provider = TabConfigurationProvider(profile: profile, tabManager: MockTabManager())
-        defer { TotusWebsiteDataStores.shared.endPrivateBrowsing() }
+        defer {
+            TotusWebsiteDataStores.shared.endPrivateBrowsing()
+            DependencyHelperMock().reset()
+        }
         let work = UUID()
         let privateTab = Tab(profile: profile, isPrivate: true, windowUUID: .XCTestDefaultUUID)
         privateTab.profileID = work

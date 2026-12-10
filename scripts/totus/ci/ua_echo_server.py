@@ -5,9 +5,12 @@
 
 """Serves a page that reports the browser's User-Agent, so CI can compare Totus with Safari.
 
-GET /page/<label>    records the User-Agent request header under <label> and returns a page that reports
-                     navigator.userAgent and navigator.platform back to /report/<label>
-GET /report/<label>  records what the page saw, on the latest visit to <label>
+GET /page/<label>    records the User-Agent request header under <label> as a new visit and returns a page that
+                     reports navigator.userAgent and navigator.platform back to /report/<label> with the visit's
+                     number
+GET /report/<label>  records what the page saw, on the visit it names (the latest visit if it names none). A
+                     request the app makes for the page outside its web views (to find the site's icon) is a
+                     visit the page never reports on.
 GET /results         returns every visit as JSON: {label: [{"header", "js", "platform"}, ...]}
 
 Usage: ua_echo_server.py PORT RESULTS.json
@@ -36,7 +39,7 @@ PAGE = """<!DOCTYPE html>
 <p><a href="/page/{label}">{label}</a></p>
 <script>
 document.getElementById("ua").textContent = navigator.userAgent;
-new Image().src = "/report/{label}?ua=" + encodeURIComponent(navigator.userAgent)
+new Image().src = "/report/{label}?visit={visit}&ua=" + encodeURIComponent(navigator.userAgent)
     + "&platform=" + encodeURIComponent(navigator.platform) + "&t=" + Date.now();
 </script>
 </body>
@@ -51,16 +54,23 @@ class Results:
         self.visits = {}
 
     def visit(self, label, header):
-        with self.lock:
-            self.visits.setdefault(label, []).append({"header": header})
-            self._save()
-
-    def report(self, label, user_agent, platform):
+        """Records a visit and returns its number, counted from 1 for each label."""
         with self.lock:
             visits = self.visits.setdefault(label, [])
-            if not visits or "js" in visits[-1]:
-                visits.append({})
-            visits[-1].update({"js": user_agent, "platform": platform})
+            visits.append({"header": header})
+            self._save()
+            return len(visits)
+
+    def report(self, label, user_agent, platform, number=None):
+        with self.lock:
+            visits = self.visits.setdefault(label, [])
+            if number is not None and 1 <= number <= len(visits):
+                visit = visits[number - 1]
+            else:
+                if not visits or "js" in visits[-1]:
+                    visits.append({})
+                visit = visits[-1]
+            visit.update({"js": user_agent, "platform": platform})
             self._save()
 
     def snapshot(self):
@@ -80,11 +90,13 @@ def make_handler(results):
             if parts == ["results"]:
                 self._send(200, "application/json", results.snapshot())
             elif len(parts) == 2 and parts[0] == "page" and LABEL.match(parts[1]):
-                results.visit(parts[1], self.headers.get("User-Agent", ""))
-                self._send(200, "text/html; charset=utf-8", PAGE.format(label=html.escape(parts[1])))
+                number = results.visit(parts[1], self.headers.get("User-Agent", ""))
+                self._send(200, "text/html; charset=utf-8", PAGE.format(label=html.escape(parts[1]), visit=number))
             elif len(parts) == 2 and parts[0] == "report" and LABEL.match(parts[1]):
                 query = parse_qs(url.query)
-                results.report(parts[1], query.get("ua", [""])[0], query.get("platform", [""])[0])
+                number = query.get("visit", [""])[0]
+                results.report(parts[1], query.get("ua", [""])[0], query.get("platform", [""])[0],
+                               int(number) if number.isdigit() else None)
                 self._send(204, "text/plain", "")
             else:
                 self._send(404, "text/plain", "not found")

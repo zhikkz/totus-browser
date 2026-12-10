@@ -270,8 +270,8 @@ jobs:
           set -e
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
-          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:|WebRTC:" "$RUNNER_TEMP/artifacts/ui-test.log" \
-            | tail -80 || true
+          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:" \
+            "$RUNNER_TEMP/artifacts/ui-test.log" | tail -80 || true
           echo "--- Test proxy ---"
           cat "$RUNNER_TEMP/artifacts/proxy.log" || true
           grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true

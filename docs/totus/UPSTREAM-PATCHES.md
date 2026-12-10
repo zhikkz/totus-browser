@@ -272,6 +272,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `Microsurvey/MicrosurveyCoordinatorTests.swift` | 2 个隐私声明链接测试：期望帮助页 |
 | `VPN/ProxyLeakGuardHelperTests.swift` | “了解更多”链接：期望帮助页；页面加载最多等 30 秒，不是 5 秒。签名的 Totus 构建没有 `web-browser` 权限，模拟器里第一个页面要等 AuthKit 大约 15 秒（日志 “Failed to fetch authorized URLs”）；上游构建和不签名的 Totus 构建都不等（对照运行 48625555157、48621400045、48629856702、48635170312） |
 | `Settings/RelayMaskSettingsViewControllerTests.swift` | Relay 账号管理链接：期望帮助页 |
+| `VPN/VPNProxySessionProviderTests.swift` | 2 个 `sharedWithVPNProxy` 测试：期望连不上的代理（`allowFailover` 关），有没有 VPN 代理都一样 |
 
 给 UI 测试用的启动参数（只在 UI 测试启动 App 时起作用）：
 

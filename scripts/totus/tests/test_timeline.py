@@ -26,6 +26,8 @@ TotusTimeline: 1002.750 stall 600ms
 TotusTimeline: 1010.000 start -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
 TotusTimeline: 1010.100 end -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
 TotusTimeline: 1020.000 start -[ClientTests.TabTests testCrash]
+Common/AppContainer.swift:33: Fatal error: No definition registered for type: Client.DocumentLogger
+2026-12-10 21:51:43.06 Client[16116:555250] Common/AppContainer.swift:33: Fatal error: No definition registered for type: Client.DocumentLogger
 """
 
 
@@ -70,7 +72,16 @@ class TimelineTests(unittest.TestCase):
             "TabTests/testMissing",
             "  never started",
             "Longest main-thread stalls (3 in all):",
+            "Crash in TabTests/testCrash: Fatal error: No definition registered for type: Client.DocumentLogger",
         ])
+
+    def test_report_namesTheTestRunningAtEachCrash(self):
+        lines = subject.report(LOG, [], longest=0)
+        self.assertEqual(lines[-1],
+                         "Crash in TabTests/testCrash: Fatal error: No definition registered for type: Client.DocumentLogger")
+        self.assertEqual(subject.crashes("Fatal error: boom"), [(None, "Fatal error: boom")])
+        self.assertEqual(subject.report("TotusTimeline: 1.0 start -[A b]\nFatal error: boom", [], longest=0)[-1],
+                         "Crash in A/b: Fatal error: boom")
 
     def test_report_withoutATimeline_saysSo(self):
         self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
@@ -91,7 +102,8 @@ class TimelineTests(unittest.TestCase):
         printed = output.getvalue().splitlines()
         self.assertEqual([line for line in printed if not line.startswith(" ")],
                          ["TabTests/testCrash", "TranslationsMiddlewareTests/test_a",
-                          "Longest main-thread stalls (3 in all):"])
+                          "Longest main-thread stalls (3 in all):",
+                          "Crash in TabTests/testCrash: Fatal error: No definition registered for type: Client.DocumentLogger"])
 
 
 if __name__ == "__main__":

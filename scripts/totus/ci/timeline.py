@@ -8,7 +8,8 @@
 The ClientTests bundle (firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimeline.swift) prints a line when each
 test starts and ends, and one for each time the main thread took half a second or more to answer. For each test
 in the given files, this prints every stall that began from WINDOW seconds before one of its runs to that run's
-end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run.
+end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run, and
+the test that was running at each crash of the test process.
 
 Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15]
 TESTS files hold one `Class/test` or `Class/test()` per line, optionally followed by a tab and a note
@@ -25,6 +26,7 @@ PREFIX = "TotusTimeline:"
 LINE = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) (start|end|stall) ?(.*)$")
 TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)\]")
 STALL = re.compile(r"(\d+)ms")
+FATAL = re.compile(r"(Fatal error: .*)$")
 
 
 def test_id(name):
@@ -70,6 +72,22 @@ def running_at(runs, time):
     return f"after {previous}" if previous else "before the first test"
 
 
+def crashes(log):
+    """`(test, message)` for each fatal error in the log, with the test that had started and not ended before it."""
+    found, running = [], None
+    for line in log.splitlines():
+        match = LINE.search(line)
+        if match and match.group(2) == "start":
+            running = test_id(match.group(3))
+        elif match and match.group(2) == "end":
+            running = None
+        else:
+            fatal = FATAL.search(line)
+            if fatal and (not found or found[-1] != (running, fatal.group(1))):
+                found.append((running, fatal.group(1)))
+    return found
+
+
 def read_tests(paths):
     tests = []
     for path in paths:
@@ -108,6 +126,8 @@ def report(log, tests, window=5.0, longest=15):
     lines.append(f"Longest main-thread stalls ({len(stalls)} in all):")
     for time, ms in sorted(stalls, key=lambda stall: -stall[1])[:longest]:
         lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+    for test, message in crashes(log):
+        lines.append(f"Crash in {test or 'no running test'}: {message}")
     return lines
 
 

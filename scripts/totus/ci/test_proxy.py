@@ -13,8 +13,10 @@ http://control.totus.test/stop closes both ports and every tunnel and ends the p
 fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that lists the WebRTC ICE candidates.
 
 Every request is logged on one line:
+    ACCEPT <http|socks> <client port>
     HTTP CONNECT <host>:<port>       SOCKS CONNECT <host>:<port> (name|address)
     PAGE <host><path>                REFUSED <host>       STOPPED
+    CLOSED <host>:<port> client <port>: <seconds> s, <bytes> up, <bytes> down, first bytes up after <seconds> s
 """
 
 import argparse
@@ -96,20 +98,27 @@ def split_authority(authority):
 
 
 def relay(first, second):
-    """Copies bytes both ways until either side closes."""
+    """Copies bytes both ways until either side closes. Returns the bytes sent from `first`, the bytes sent from
+    `second`, and the time `first` first sent something (None if it never did)."""
     sockets = [first, second]
+    counts = {id(first): 0, id(second): 0}
+    first_data = None
     try:
         while True:
             readable, _, _ = select.select(sockets, [], [], 120)
             if not readable:
-                return
+                break
             for source in readable:
                 data = source.recv(65536)
                 if not data:
-                    return
+                    return counts[id(first)], counts[id(second)], first_data
+                if source is first and first_data is None:
+                    first_data = time.time()
+                counts[id(source)] += len(data)
                 (second if source is first else first).sendall(data)
     except (OSError, ValueError):
-        return
+        pass
+    return counts[id(first)], counts[id(second)], first_data
 
 
 def response(status, body, content_type="text/html; charset=utf-8"):
@@ -195,14 +204,23 @@ class Proxy:
             return
         upstream.settimeout(None)
         self.track(upstream)
+        opened = time.time()
+        first_data = opened if rest else None
+        sent = len(rest)
+        received = 0
         try:
             client.sendall(ready)
             if rest:
                 upstream.sendall(rest)
-            relay(client, upstream)
+            up, received, relayed_first = relay(client, upstream)
+            sent += up
+            first_data = first_data or relayed_first
         finally:
             self.untrack(upstream)
             upstream.close()
+            waited = f"{first_data - opened:.1f} s" if first_data else "never"
+            self.log(f"CLOSED {host}:{port} client {client_port(client)}: {time.time() - opened:.1f} s, {sent} up, "
+                     f"{received} down, first bytes up after {waited}")
 
     def serve_page(self, client, host, buffered=b""):
         head, _ = read_head(client, buffered)
@@ -217,6 +235,13 @@ class Proxy:
             client.sendall(response("404 Not Found", "<!DOCTYPE html><title>Not found</title>"))
 
 
+def client_port(connection):
+    try:
+        return connection.getpeername()[1]
+    except (OSError, IndexError):
+        return "?"
+
+
 class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -227,8 +252,11 @@ class Server(socketserver.ThreadingTCPServer):
 
 
 class Handler(socketserver.BaseRequestHandler):
+    kind = ""
+
     def handle(self):
         proxy = self.server.proxy
+        proxy.log(f"ACCEPT {self.kind} {client_port(self.request)}")
         proxy.track(self.request)
         try:
             self.handle_client(proxy, self.request)
@@ -242,6 +270,8 @@ class Handler(socketserver.BaseRequestHandler):
 
 
 class HTTPHandler(Handler):
+    kind = "http"
+
     def handle_client(self, proxy, client):
         head, rest = read_head(client)
         method, target, _ = head.split(b"\r\n", 1)[0].decode("latin-1").split(" ", 2)
@@ -261,6 +291,8 @@ class HTTPHandler(Handler):
 
 
 class SOCKSHandler(Handler):
+    kind = "socks"
+
     def handle_client(self, proxy, client):
         version, count = recv_exact(client, 2)
         if version != 5:
