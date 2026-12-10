@@ -487,10 +487,10 @@ extension BrowserViewController: WKUIDelegate {
                                        writeToPhotoAlbum: writeToPhotoAlbum)
 
 #if TOTUS
-            actionBuilder.addCopyImage(url: url, profileID: currentTab.totusProfileKey)
-#else
-            actionBuilder.addCopyImage(url: url)
+            // TOTUS: the image is fetched through the proxy of the tab's profile.
+            actionBuilder.totusProfileID = currentTab.totusProfileKey
 #endif
+            actionBuilder.addCopyImage(url: url)
 
             actionBuilder.addCopyImageLink(url: url)
         }

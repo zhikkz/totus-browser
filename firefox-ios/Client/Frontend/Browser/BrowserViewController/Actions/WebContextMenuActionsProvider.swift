@@ -17,6 +17,10 @@ class WebContextMenuActionsProvider {
 
     private var actions = [UIAction]()
     private let menuType: MenuType
+#if TOTUS
+    // TOTUS: the profile of the tab the menu is for, whose proxy fetches the image to copy.
+    var totusProfileID = TotusProfile.defaultID
+#endif
 
     private var telemetryOrigin: ContextMenuTelemetry.OriginExtra {
         menuType == .image ? .imageLink : .webLink
@@ -217,15 +221,12 @@ class WebContextMenuActionsProvider {
         })
     }
 
-#if TOTUS
-    // TOTUS: the image is fetched through the proxy of the profile of the tab it is shown in.
-    @MainActor
-    func addCopyImage(url: URL, profileID: UUID) {
-#else
     @MainActor
     func addCopyImage(url: URL) {
-#endif
         let origin = telemetryOrigin
+#if TOTUS
+        let profileID = totusProfileID
+#endif
         // The handler captures values only, never `self`. The provider is deallocated as soon as the menu is built,
         // so capturing `self` would drop the telemetry and abort the copy once the handler runs
         actions.append(UIAction(
