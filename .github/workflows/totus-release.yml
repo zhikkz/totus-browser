@@ -174,17 +174,23 @@ jobs:
           set -euo pipefail
           TAG="$GITHUB_REF_NAME"
           SHA=$(cut -d ' ' -f 1 "out/$IPA.sha256")
-          cat > notes.md <<EOF
+          PRERELEASE=()
+          : > notes.md
+          if [[ "$TAG" == *-* ]]; then
+            PRERELEASE=(--prerelease)
+            printf '%s\n\n' "**开发测试版，功能没有完成，请勿日常使用。**" >> notes.md
+          fi
+          cat >> notes.md <<EOF
           未签名的 iOS 安装包（iOS 18.4 及以上，iPhone 与 iPad）。安装前需用自己的证书重新签名，例如 AltStore 或 Sideloadly。
 
           - \`$IPA\`
           - SHA-256：\`$SHA\`
           - 源码：https://github.com/$GITHUB_REPOSITORY/tree/$TAG
 
+          Totus 基于 Firefox for iOS 源码修改，与 Mozilla 无关联。第三方组件和协议见 [THIRD_PARTY_NOTICES.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/THIRD_PARTY_NOTICES.md)，App 里的“设置 → 许可”也能看到。
+
           更新内容见 [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md)。
           EOF
-          PRERELEASE=()
-          if [[ "$TAG" == *-* ]]; then PRERELEASE=(--prerelease); fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "out/$IPA" "out/$IPA.sha256" --clobber --repo "$GITHUB_REPOSITORY"
           else
