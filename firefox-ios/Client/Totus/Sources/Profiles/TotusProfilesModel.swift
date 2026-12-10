@@ -126,6 +126,7 @@ final class TotusProfilesModel: ObservableObject {
         }
     }
 
+    /// Called whenever the file exporter closes, after `exportDidFinish(_:)` too; keeps the export sheet open.
     func exportWasCancelled() {
         exportDocument = nil
     }

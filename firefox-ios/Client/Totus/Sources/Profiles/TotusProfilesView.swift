@@ -191,8 +191,6 @@ private struct TotusProfileExportView: View {
                       contentType: .json,
                       defaultFilename: "totus-profiles") { result in
             model.exportDidFinish(result)
-        } onCancellation: {
-            model.exportWasCancelled()
         }
         .alert(model.failure ?? "", isPresented: isFailing) {
             Button(TotusStrings.Profiles.ok) {}
@@ -229,7 +227,7 @@ private struct TotusProfileExportView: View {
     }
 
     private var isSaving: Binding<Bool> {
-        Binding(get: { model.exportDocument != nil }, set: { if !$0 { model.exportDocument = nil } })
+        Binding(get: { model.exportDocument != nil }, set: { if !$0 { model.exportWasCancelled() } })
     }
 
     private var isFailing: Binding<Bool> {
