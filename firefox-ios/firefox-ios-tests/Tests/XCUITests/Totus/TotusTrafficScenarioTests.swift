@@ -101,14 +101,17 @@ final class TotusTrafficScenarioTests: XCTestCase {
             Self.idle(3, row)
             guard returnToRoot(app) else { break }
         }
-        for row in rows where !Self.leafPages.contains(row) && Date() < deadline && open(row, in: app) {
+        // The payment methods page, which the walk must reach, goes first.
+        let settings = AccessibilityIdentifiers.Settings.self
+        let autofill = settings.AutofillsPasswords.title
+        let walkOrder = rows.filter { $0 == autofill } + rows.filter { $0 != autofill }
+        for row in walkOrder where !Self.leafPages.contains(row) && Date() < deadline && open(row, in: app) {
             Self.mark("settings/\(row)")
             visited += walkChildren(of: row, in: app, deadline: deadline)
             guard returnToRoot(app) else { break }
         }
         print("Settings walk opened \(visited.count) pages: \(visited.joined(separator: ", "))")
-        let settings = AccessibilityIdentifiers.Settings.self
-        let paymentMethods = "\(settings.AutofillsPasswords.title)/\(settings.CreditCard.title)"
+        let paymentMethods = "\(autofill)/\(settings.CreditCard.title)"
         XCTAssertTrue(visited.contains(paymentMethods), "The walk did not open the payment methods page")
         if Date() >= deadline {
             print("Settings walk stopped at its \(Int(Self.settingsBudget)) s budget")
@@ -389,13 +392,25 @@ final class TotusTrafficScenarioTests: XCTestCase {
         return false
     }
 
-    /// Opens each row of the page `row` opened, and returns the pages that took the walk one level deeper.
+    /// Opens each row of the page `row` opened, and returns the pages that took the walk one level deeper. The walk
+    /// leaves the page after two consecutive rows it cannot reach.
     private func walkChildren(of row: String, in app: XCUIApplication, deadline: Date) -> [String] {
+        // A tap during the previous page's animation can leave the first Settings page showing.
+        guard settingsRoot(app).waitForNonExistence(timeout: 5) else {
+            print("Settings walk: \(row) did not open a page")
+            return []
+        }
         let page = app.navigationBars.firstMatch.identifier
         var visited: [String] = []
         let children = rowKeys(app)
         print("Settings walk: \(row) has rows \(children.joined(separator: ", "))")
-        for child in children where Date() < deadline && open(child, in: app) {
+        var unreachable = 0
+        for child in children where Date() < deadline && unreachable < 2 {
+            guard open(child, in: app) else {
+                unreachable += 1
+                continue
+            }
+            unreachable = 0
             Self.mark("settings/\(row)/\(child)")
             unlockIfAsked(timeout: Self.authenticatedRows.contains(child) ? 30 : 3)
             Self.idle(2, "\(row)/\(child)")
