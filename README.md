@@ -1,10 +1,15 @@
 # Totus
 
+> [!WARNING]
+> **项目还在开发中，没有正式版。** Releases 里只有开发测试版，功能没有完成，请勿日常使用。
+>
+> **Totus 与 Mozilla 无关联。** 它基于 Firefox for iOS 源码修改，不是 Mozilla 的产品，也没有得到 Mozilla 的认可。
+
 Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView）渲染。
 
 基于 Firefox for iOS 源码修改，与 Mozilla 无关联。Firefox 是 Mozilla 基金会的商标。
 
-> 项目还在开发中，目前完成到 M2（开发者工具）。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
+目前完成到 M2（开发者工具）。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
 
 ## 功能
 
