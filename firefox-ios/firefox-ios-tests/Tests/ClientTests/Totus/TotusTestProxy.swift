@@ -4,6 +4,7 @@
 
 import Foundation
 import Network
+@testable import Client
 
 enum TotusTestServerError: Error {
     case closed

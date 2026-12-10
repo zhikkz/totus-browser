@@ -32,9 +32,9 @@ class TotusLocalServer: @unchecked Sendable {
                 switch state {
                 case .ready:
                     guard let port = self?.listener.port?.rawValue else { return }
-                    once.run { continuation.resume(returning: port) }
+                    if once.claim() { continuation.resume(returning: port) }
                 case .failed(let error):
-                    once.run { continuation.resume(throwing: error) }
+                    if once.claim() { continuation.resume(throwing: error) }
                 default:
                     break
                 }
@@ -161,19 +161,5 @@ final class TotusLocalHTTPServer: TotusLocalServer, @unchecked Sendable {
         ]) { current, _ in current }
         lines += allHeaders.map { "\($0.key): \($0.value)" }.sorted()
         return Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8) + bodyData
-    }
-}
-
-/// Runs a closure once, however many times `run` is called.
-final class TotusResumeOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var done = false
-
-    func run(_ body: () -> Void) {
-        let shouldRun = lock.withLock {
-            defer { done = true }
-            return !done
-        }
-        if shouldRun { body() }
     }
 }
