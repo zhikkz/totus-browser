@@ -171,6 +171,8 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 新代码在 `firefox-ios/Client/Totus/Sources/Profiles/`；BrowserKit 里新增 `Common/Utilities/TotusProxyRoutes.swift`（每个配置文件的代理、`TotusRoute` 和 `TotusSessionSlot`）。
 
+每个非默认配置文件有自己的历史库 `totus/<配置文件 ID>/places.db`（`TotusProfilePlaces`，App 进后台时关闭，删除配置文件时先关再删）；默认配置文件用原来的 `places.db`，书签和固定的常用网站所有配置文件共用默认库。
+
 每个配置文件有自己的网站数据：默认配置文件用 `WKWebsiteDataStore.default()`（原来的数据），其他配置文件用 `WKWebsiteDataStore(forIdentifier:)`，无痕标签用各配置文件自己的非持久存储。网页视图和 App 替配置文件发的请求都用它的代理；还没设置代理的配置文件用一个连不上的代理，不会直连。代理改了以后，旧的会话不再发请求（`TotusNetwork` 抛 `proxyChanged`），`TotusSessionSlot` 换新的会话。
 
 | 文件 | 改动 |
@@ -194,6 +196,12 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/GeneralizedImageFetcher.swift` | 会话从 `TotusSessionSlot` 拿 |
 | `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift` | 用前台标签页配置文件的代理 |
 | `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | “开发者工具”前面加“配置文件”分区（功能开关 `profiles` 关掉时不显示） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 访问记录写进标签页所属配置文件的历史（`TotusProfileVisitRecorder`）；搜索框的最近搜索用前台配置文件的历史 |
+| `firefox-ios/Client/Frontend/Browser/Toolbars/Redux/ToolbarMiddleware.swift` | 最近搜索用前台配置文件的历史 |
+| `firefox-ios/Client/Frontend/Browser/SearchLoader.swift` | 地址栏的历史建议用前台配置文件的历史（书签仍用共用的默认库） |
+| `firefox-ios/Client/Frontend/Library/HistoryPanel/HistoryPanelViewModel.swift` | 历史面板的列表、搜索和删除用前台配置文件的历史 |
+| `firefox-ios/Client/Utils/HistoryDeletionUtility.swift` | 历史面板里“清除最近历史”清前台配置文件的历史和网站数据 |
+| `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/TopSiteHistoryManager.swift`、`TopSitesManager.swift` | 常用网站来自前台配置文件的历史，从常用网站里移除时删它的访问记录 |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法。
 

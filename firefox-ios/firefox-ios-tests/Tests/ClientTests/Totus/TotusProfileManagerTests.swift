@@ -25,6 +25,8 @@ final class TotusProfileManagerTests: XCTestCase {
     private var notificationCenter: NotificationCenter!
     private var defaultStore: WKWebsiteDataStore!
     private var dataStores: TotusWebsiteDataStores!
+    private var historyDatabases: TotusProfilePlaces!
+    private var historyRoot: URL!
     private var removedStores: [UUID] = []
 
     override func setUp() async throws {
@@ -37,6 +39,8 @@ final class TotusProfileManagerTests: XCTestCase {
         defaultStore = .nonPersistent()
         removedStores = []
         dataStores = makeDataStores()
+        historyDatabases = TotusProfilePlaces(notificationCenter: NotificationCenter())
+        historyRoot = FileManager.default.temporaryDirectory.appendingPathComponent("totus-\(UUID().uuidString)")
     }
 
     override func tearDown() async throws {
@@ -47,6 +51,10 @@ final class TotusProfileManagerTests: XCTestCase {
         notificationCenter = nil
         defaultStore = nil
         dataStores = nil
+        historyDatabases.suspend()
+        historyDatabases = nil
+        try? FileManager.default.removeItem(at: historyRoot)
+        historyRoot = nil
         try await super.tearDown()
     }
 
@@ -427,6 +435,8 @@ final class TotusProfileManagerTests: XCTestCase {
         let window = WindowUUID()
         manager.didSelectTab(ofProfile: work.id, in: window)
         _ = dataStores.store(forProfile: work.id, isPrivate: false)
+        let history = historyDatabases.places(forProfile: work.id, rootPath: historyRoot.path)
+        XCTAssertTrue(history.isOpen)
         var stateWhenTabsClosed: (current: UUID?, removedStores: [UUID])?
         host.onEvent = { [unowned self] _ in
             stateWhenTabsClosed = (manager.currentProfileID(in: window), self.removedStores)
@@ -444,6 +454,8 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertNil(credentials.credentials[work.id])
         XCTAssertEqual(removedStores, [work.id])
         XCTAssertEqual(store.removedData, [work.id])
+        XCTAssertFalse(history.isOpen, "The history database is closed before its directory is deleted")
+        XCTAssertFalse(historyDatabases.places(forProfile: work.id, rootPath: historyRoot.path).isOpen)
     }
 
     func testRemove_theDefaultProfile_fails() async {
@@ -535,6 +547,7 @@ final class TotusProfileManagerTests: XCTestCase {
         return TotusProfileManager(credentials: credentials,
                                    routes: routes,
                                    dataStores: dataStores,
+                                   historyDatabases: historyDatabases,
                                    notificationCenter: notificationCenter,
                                    logger: MockLogger(),
                                    tabHosts: { [host] in [host] })

@@ -40,6 +40,7 @@ final class TotusProfileManager {
     private let credentials: TotusProxyCredentialStoring
     private let routes: TotusProxyRoutes
     private let dataStores: TotusWebsiteDataStores
+    private let historyDatabases: TotusProfilePlaces
     private let notificationCenter: NotificationCenter
     private let logger: Logger
     private let tabHosts: @MainActor () -> [TotusProfileTabHosting]
@@ -50,12 +51,14 @@ final class TotusProfileManager {
     init(credentials: TotusProxyCredentialStoring = TotusKeychainProxyCredentialStore(),
          routes: TotusProxyRoutes = .shared,
          dataStores: TotusWebsiteDataStores = .shared,
+         historyDatabases: TotusProfilePlaces = .shared,
          notificationCenter: NotificationCenter = .default,
          logger: Logger = DefaultLogger.shared,
          tabHosts: @escaping @MainActor () -> [TotusProfileTabHosting] = TotusProfileManager.windowTabHosts) {
         self.credentials = credentials
         self.routes = routes
         self.dataStores = dataStores
+        self.historyDatabases = historyDatabases
         self.notificationCenter = notificationCenter
         self.logger = logger
         self.tabHosts = tabHosts
@@ -189,6 +192,7 @@ final class TotusProfileManager {
         } catch {
             logger.log("Could not delete a profile's website data: \(error)", level: .warning, category: .storage)
         }
+        historyDatabases.removeProfile(profileID)
         do {
             try store?.removeData(for: profileID)
         } catch {

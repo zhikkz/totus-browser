@@ -50,7 +50,13 @@ final class ToolbarMiddleware {
         self.toolbarHelper = toolbarHelper
         self.toolbarTelemetry = toolbarTelemetry
         self.prefs = profile.prefs
+#if TOTUS
+        // TOTUS: recent searches of the profile in front.
+        self.recentSearchProvider = recentSearchProvider
+            ?? DefaultRecentSearchProvider(historyStorage: TotusActiveProfileHistory(profile: profile))
+#else
         self.recentSearchProvider = recentSearchProvider ?? DefaultRecentSearchProvider(historyStorage: profile.places)
+#endif
         self.windowManager = windowManager
         self.logger = logger
     }

@@ -59,7 +59,13 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
     ) {
         guard let date = dateFor(dateOption, requiringAllTimeAsPresent: false) else { return }
 
-        WKWebsiteDataStore.default().removeData(
+#if TOTUS
+        // TOTUS: the website data of the profile in front, whose history the history panel shows.
+        let dataStore = TotusWebsiteDataStores.shared.activeStore()
+#else
+        let dataStore = WKWebsiteDataStore.default()
+#endif
+        dataStore.removeData(
             ofTypes: types,
             modifiedSince: date,
             completionHandler: { }
@@ -70,14 +76,20 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
         _ dateOption: HistoryDeletionUtilityDateOptions,
         completion: @Sendable @escaping (Bool?) -> Void
     ) {
+#if TOTUS
+        // TOTUS: the history of the profile in front, which the history panel shows.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
         switch dateOption {
         case .allTime:
-            profile.places.deleteEverythingHistory().uponQueue(.global()) { result in
+            places.deleteEverythingHistory().uponQueue(.global()) { result in
                 completion(result.isSuccess)
             }
         default:
             guard let date = dateFor(dateOption) else { return }
-            profile.places.deleteVisitsBetween(date).uponQueue(.global()) { result in
+            places.deleteVisitsBetween(date).uponQueue(.global()) { result in
                 completion(result.isSuccess)
             }
         }
@@ -87,7 +99,12 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
         guard let date = dateFor(dateOption) else { return }
         let dateInMilliseconds = date.toMillisecondsSince1970()
 
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        profile.totusHistory.deleteHistoryMetadata(since: dateInMilliseconds) { _ in }
+#else
         profile.places.deleteHistoryMetadata(since: dateInMilliseconds) { _ in }
+#endif
     }
 
     func deleteHistoryMetadataOlderThan(_ dateOption: HistoryDeletionUtilityDateOptions) {

@@ -52,8 +52,14 @@ final class SearchLoader: Loader<Cursor<Site>, SearchViewModel>, @unchecked Send
         limit: Int,
         completionHandler: @escaping (@Sendable ([Site]) -> Void)
     ) {
-        profile.places.interruptReader()
-        profile.places.queryAutocomplete(matchingSearchQuery: query, limit: limit).upon { [logger] result in
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
+        places.interruptReader()
+        places.queryAutocomplete(matchingSearchQuery: query, limit: limit).upon { [logger] result in
             guard let historyItems = result.successValue else {
                 logger.log(
                     "Error searching history",

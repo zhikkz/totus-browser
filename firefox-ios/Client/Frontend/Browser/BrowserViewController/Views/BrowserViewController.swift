@@ -562,7 +562,12 @@ class BrowserViewController: UIViewController,
         self.toolbarTelemetry = ToolbarTelemetry(gleanWrapper: gleanWrapper)
         self.vpnTelemetry = DefaultVPNTelemetry(gleanWrapper: gleanWrapper)
         self.userInitiatedQueue = userInitiatedQueue
+#if TOTUS
+        // TOTUS: each tab's visits go to the history of its profile.
+        self.recordVisitManager = recordVisitManager ?? TotusProfileVisitRecorder(profile: profile)
+#else
         self.recordVisitManager = recordVisitManager ?? RecordVisitObservationManager(historyHandler: profile.places)
+#endif
         self.relayController = (UIApplication.shared.delegate as? AppDelegate)?.relayController ?? RelayController()
         self.swipeGestureFeatureFlagProvider = SwipeGestureFeatureFlagProvider()
 
@@ -2314,7 +2319,12 @@ class BrowserViewController: UIViewController,
 
         let trendingClient = TrendingSearchClient()
 
+#if TOTUS
+        // TOTUS: recent searches of the profile in front.
+        let recentSearchProvider = DefaultRecentSearchProvider(historyStorage: TotusActiveProfileHistory(profile: profile))
+#else
         let recentSearchProvider = DefaultRecentSearchProvider(historyStorage: profile.places)
+#endif
 
         searchTelemetry.resetSearchSessionState()
         let searchViewModel = SearchViewModel(
@@ -3693,6 +3703,13 @@ class BrowserViewController: UIViewController,
         let visitType = getVisitTypeForTab(tab, navigation: navigation) ?? .link
         let url = tab.url?.displayURL?.description ?? ""
         let visitObservation = VisitObservation(url: url, title: tab.title, visitType: visitType)
+#if TOTUS
+        // TOTUS: in the history of the tab's profile.
+        if let recorder = recordVisitManager as? TotusProfileVisitRecorder {
+            recorder.recordVisit(visitObservation: visitObservation, isPrivateTab: tab.isPrivate, profileID: tab.profileID)
+            return
+        }
+#endif
         recordVisitManager.recordVisit(visitObservation: visitObservation, isPrivateTab: tab.isPrivate)
     }
 

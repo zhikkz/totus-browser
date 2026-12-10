@@ -19,6 +19,21 @@ class TopSiteHistoryManager: TopSiteHistoryManagerProvider, @unchecked Sendable 
 
     private let topSiteCacheSize: Int32 = 32
     private let topSitesProvider: TopSitesProvider
+#if TOTUS
+    // TOTUS: top sites come from the history of the profile in front.
+    private let totusTopSitesProviders = TotusPerProfile<TopSitesProvider>()
+
+    private var totusTopSitesProvider: TopSitesProvider {
+        let profile = self.profile
+        let defaultProvider = topSitesProvider
+        return totusTopSitesProviders.valueForActiveProfile { profileID in
+            guard let profileID else { return defaultProvider }
+            return TopSitesProviderImplementation(placesFetcher: profile.totusHistory(forProfile: profileID),
+                                                  pinnedSiteFetcher: profile.pinnedSites,
+                                                  prefs: profile.prefs)
+        }
+    }
+#endif
 
     @MainActor
     init(profile: Profile) {
@@ -31,6 +46,9 @@ class TopSiteHistoryManager: TopSiteHistoryManagerProvider, @unchecked Sendable 
     }
 
     func getTopSites(completion: @escaping @Sendable ([Site]?) -> Void) {
+#if TOTUS
+        let topSitesProvider = totusTopSitesProvider
+#endif
         topSitesProvider.getTopSites { [weak self] result in
             guard self != nil else { return }
             completion(result)

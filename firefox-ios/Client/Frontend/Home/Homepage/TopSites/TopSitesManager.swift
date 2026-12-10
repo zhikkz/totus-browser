@@ -310,7 +310,13 @@ final class TopSitesManager: TopSitesManagerInterface, UserFeaturePreferenceProv
         topSiteHistoryManager.removeDefaultTopSitesTile(site: site)
         // We make sure to remove all history for URL so it doesn't show anymore in the
         // top sites, this is the approach that Android takes too.
-        profile.places.deleteVisitsFor(url: site.url).uponQueue(.main) { [weak self] _ in
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
+        places.deleteVisitsFor(url: site.url).uponQueue(.main) { [weak self] _ in
             self?.notification.post(name: .TopSitesUpdated, withObject: nil)
         }
     }

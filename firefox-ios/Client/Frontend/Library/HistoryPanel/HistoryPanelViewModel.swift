@@ -130,8 +130,14 @@ final class HistoryPanelViewModel: @unchecked Sendable {
     func performSearch(term: String, completion: @MainActor @escaping (Bool) -> Void) {
         isFetchInProgress = true
 
-        profile.places.interruptReader()
-        profile.places.queryAutocomplete(
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
+        places.interruptReader()
+        places.queryAutocomplete(
             matchingSearchQuery: term,
             limit: searchQueryFetchLimit
         ).uponQueue(.main) { result in
@@ -219,7 +225,13 @@ final class HistoryPanelViewModel: @unchecked Sendable {
 
         isFetchInProgress = true
 
-        profile.places.getSitesWithBound(
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
+        places.getSitesWithBound(
             limit: queryFetchLimit,
             offset: currentFetchOffset,
             excludedTypes: VisitTransitionSet(0)
@@ -266,7 +278,13 @@ final class HistoryPanelViewModel: @unchecked Sendable {
         dateGroupedSites.allItems()
             .filter { $0.url == site.url }
             .forEach { dateGroupedSites.remove($0) }
-        self.profile.places.deleteVisitsFor(url: site.url).uponQueue(.main) { _ in
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
+        places.deleteVisitsFor(url: site.url).uponQueue(.main) { _ in
             NotificationCenter.default.post(name: .TopSitesUpdated, object: nil)
         }
 
