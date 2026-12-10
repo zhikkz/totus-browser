@@ -88,6 +88,10 @@ class Tab: NSObject,
            TabWebViewDelegate,
            UIGestureRecognizerDelegate {
     var groupID: TabGroupID?
+#if TOTUS
+    // TOTUS: the profile the tab belongs to, which picks its website data and proxy; nil is the default profile.
+    var profileID: UUID?
+#endif
 
     private var _isPrivate = false
     private(set) var isPrivate: Bool {
@@ -995,9 +999,16 @@ class Tab: NSObject,
     private func addTemporaryDocumentIfNeeded(_ request: URLRequest) {
         guard temporaryDocument == nil else { return }
         let mimeType = MIMEType.mimeTypeFromFileExtension(request.url?.pathExtension ?? "")
+#if TOTUS
+        temporaryDocument = DefaultTemporaryDocument(filename: request.url?.lastPathComponent,
+                                                     request: request,
+                                                     profileID: profileID,
+                                                     mimeType: mimeType)
+#else
         temporaryDocument = DefaultTemporaryDocument(filename: request.url?.lastPathComponent,
                                                      request: request,
                                                      mimeType: mimeType)
+#endif
     }
 
     func enqueueDocument(_ document: TemporaryDocument) {

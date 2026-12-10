@@ -5158,9 +5158,19 @@ extension BrowserViewController {
     func getImageData(_ url: URL,
                       success: @escaping @MainActor @Sendable (Data) -> Void,
                       failure: @escaping @MainActor @Sendable () -> Void) {
+#if TOTUS
+        // TOTUS: the image of a page in the selected tab, through the proxy of its profile.
+        let configuration = URLSessionConfiguration.defaultMPTCP
+        let route = TotusProxyRoutes.shared.configure(
+            configuration,
+            forProfile: tabManager.selectedTab?.totusProfileKey ?? TotusProfile.unknownID
+        )
+        let session = makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration)
+#else
         let session = makeURLSession(
             userAgent: UserAgent.fxaUserAgent,
             configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy())
+#endif
         let completion: @Sendable (Data?, URLResponse?, Error?) -> Void = { (data, response, error) in
             if validatedHTTPResponse(response, statusCode: 200..<300) != nil,
                let data = data {
@@ -5175,7 +5185,7 @@ extension BrowserViewController {
         }
 #if TOTUS
         // TOTUS: sent with the web views' User-Agent, and not at all without it.
-        session.totusDataTask(with: URLRequest(url: url), completionHandler: completion)
+        session.totusDataTask(with: URLRequest(url: url), route: route, completionHandler: completion)
 #else
         session.dataTask(with: url, completionHandler: completion).resume()
 #endif

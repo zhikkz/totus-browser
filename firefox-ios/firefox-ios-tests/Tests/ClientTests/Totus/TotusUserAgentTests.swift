@@ -263,7 +263,7 @@ final class TotusUserAgentTests: XCTestCase {
 
     func testNetwork_withoutAnIdentity_throws() async {
         do {
-            _ = try await TotusNetwork().prepare(URLRequest(url: pageURL))
+            _ = try await TotusNetwork().prepare(URLRequest(url: pageURL), route: directRoute())
             XCTFail("prepared a request without a User-Agent")
         } catch {
             XCTAssertEqual(error as? TotusNetworkError, .userAgentUnavailable)
@@ -273,18 +273,34 @@ final class TotusUserAgentTests: XCTestCase {
     func testNetwork_prepareSetsTheUserAgent() async throws {
         var request = URLRequest(url: pageURL)
         request.setValue("Totus/1 CFNetwork/3826 Darwin/25.0", forHTTPHeaderField: "User-Agent")
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
 
-        let prepared = try await TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent())).prepare(request)
+        let prepared = try await network.prepare(request, route: directRoute())
 
         XCTAssertEqual(prepared.value(forHTTPHeaderField: "User-Agent"), webKitUserAgent())
     }
 
+    func testNetwork_afterTheProxyChanged_throws() async {
+        let routes = TotusProxyRoutes()
+        routes.setConfigurations([], forProfile: nil)
+        let route = routes.configure(.ephemeral, forProfile: nil)
+        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: nil)
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
+
+        do {
+            _ = try await network.prepare(URLRequest(url: pageURL), route: route)
+            XCTFail("prepared a request for a session whose proxy is out of date")
+        } catch {
+            XCTAssertEqual(error as? TotusNetworkError, .proxyChanged)
+        }
+    }
+
     func testDataTask_sendsTheUserAgent() async throws {
-        let session = recordingSession()
+        let (session, route) = recordingSession()
         let finished = expectation(description: "request finished")
         let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
 
-        session.totusDataTask(with: URLRequest(url: pageURL), network: network) { _, _, error in
+        session.totusDataTask(with: URLRequest(url: pageURL), route: route, network: network) { _, _, error in
             XCTAssertNil(error)
             finished.fulfill()
         }
@@ -296,13 +312,32 @@ final class TotusUserAgentTests: XCTestCase {
     }
 
     func testDataTask_withoutAUserAgent_sendsNothing() async {
-        let session = recordingSession()
+        let (session, route) = recordingSession()
         let finished = expectation(description: "completion called")
 
-        session.totusDataTask(with: URLRequest(url: pageURL), network: TotusNetwork()) { data, response, error in
+        session.totusDataTask(with: URLRequest(url: pageURL),
+                              route: route,
+                              network: TotusNetwork()) { data, response, error in
             XCTAssertNil(data)
             XCTAssertNil(response)
             XCTAssertEqual(error as? TotusNetworkError, .userAgentUnavailable)
+            finished.fulfill()
+        }
+
+        await fulfillment(of: [finished], timeout: 10)
+        XCTAssertTrue(TotusRecordingURLProtocol.recorder.requests.isEmpty)
+    }
+
+    func testDataTask_afterTheProxyChanged_sendsNothing() async {
+        let routes = TotusProxyRoutes()
+        routes.setConfigurations([], forProfile: nil)
+        let (session, route) = recordingSession(routes: routes)
+        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: nil)
+        let finished = expectation(description: "completion called")
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
+
+        session.totusDataTask(with: URLRequest(url: pageURL), route: route, network: network) { _, _, error in
+            XCTAssertEqual(error as? TotusNetworkError, .proxyChanged)
             finished.fulfill()
         }
 
@@ -320,11 +355,24 @@ final class TotusUserAgentTests: XCTestCase {
         return TotusUserAgentIdentity(cache: cache, device: device, read: { await reader.next() })
     }
 
-    private func recordingSession() -> URLSession {
+    /// A route for the default profile, which connects directly.
+    private func directRoute() -> TotusRoute {
+        let routes = TotusProxyRoutes()
+        routes.setConfigurations([], forProfile: nil)
+        return routes.configure(.ephemeral, forProfile: nil)
+    }
+
+    private func recordingSession(routes: TotusProxyRoutes? = nil) -> (URLSession, TotusRoute) {
         TotusRecordingURLProtocol.recorder.reset()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [TotusRecordingURLProtocol.self]
-        return URLSession(configuration: configuration)
+        let routes = routes ?? {
+            let routes = TotusProxyRoutes()
+            routes.setConfigurations([], forProfile: nil)
+            return routes
+        }()
+        let route = routes.configure(configuration, forProfile: nil)
+        return (URLSession(configuration: configuration), route)
     }
 
     private func createCache(systemBuild: String? = nil, applicationName: String? = nil) -> TotusUserAgentCache {

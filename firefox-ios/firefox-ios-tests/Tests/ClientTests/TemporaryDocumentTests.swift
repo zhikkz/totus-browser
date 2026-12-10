@@ -278,6 +278,17 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         mimeType: String? = nil,
         cookies: [HTTPCookie] = []
     ) async -> DefaultTemporaryDocument {
+#if TOTUS
+        let route = TotusProxyRoutes.shared.configure(URLSessionConfiguration.ephemeral, forProfile: nil)
+        let subject = DefaultTemporaryDocument(
+            filename: filename,
+            request: request,
+            profileID: nil,
+            mimeType: mimeType,
+            cookies: cookies,
+            sessionProvider: { _ in (session, route) }
+        )
+#else
         let subject = DefaultTemporaryDocument(
             filename: filename,
             request: request,
@@ -285,6 +296,7 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
             cookies: cookies,
             sessionProvider: { session }
         )
+#endif
         await trackForMemoryLeaks(subject)
         return subject
     }
@@ -295,12 +307,23 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         mimeType: String? = nil,
         session: URLSession
     ) async -> DefaultTemporaryDocument {
+#if TOTUS
+        let route = TotusProxyRoutes.shared.configure(URLSessionConfiguration.ephemeral, forProfile: nil)
+        let subject = DefaultTemporaryDocument(
+            preflightResponse: response,
+            profileID: nil,
+            request: request,
+            mimeType: mimeType,
+            sessionProvider: { _ in (session, route) }
+        )
+#else
         let subject = DefaultTemporaryDocument(
             preflightResponse: response,
             request: request,
             mimeType: mimeType,
             sessionProvider: { session }
         )
+#endif
         await trackForMemoryLeaks(subject)
         return subject
     }

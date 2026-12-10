@@ -221,14 +221,17 @@ final class TotusProfileTests: XCTestCase {
         routes.activeProfileID = id
         XCTAssertEqual(routes.activeProfileID, id)
         XCTAssertEqual(routes.activeConfigurations.count, 1)
-        let session = URLSessionConfiguration.ephemeral.totusActiveProxy(routes: routes)
-        XCTAssertEqual(session.proxyConfigurations.count, 1)
+        let configuration = URLSessionConfiguration.ephemeral
+        XCTAssertEqual(routes.configureForActiveProfile(configuration).profileID, id)
+        XCTAssertEqual(configuration.proxyConfigurations.count, 1)
 
         routes.removeProfile(id)
         XCTAssertEqual(routes.configurations(forProfile: id).map(\.allowFailover), [false])
         routes.activeProfileID = nil
         XCTAssertNil(routes.activeProfileID)
-        XCTAssertTrue(URLSessionConfiguration.ephemeral.totusProxy(profile: nil, routes: routes).proxyConfigurations.isEmpty)
+        let defaultConfiguration = URLSessionConfiguration.ephemeral
+        XCTAssertNil(routes.configureForActiveProfile(defaultConfiguration).profileID)
+        XCTAssertTrue(defaultConfiguration.proxyConfigurations.isEmpty)
     }
 }
 

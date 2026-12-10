@@ -7,10 +7,18 @@ import Shared
 import Common
 
 struct GeneralizedImageFetcher: URLCaching {
+#if TOTUS
+    // TOTUS: a session through the proxy of the profile in front.
+    var sessionSlot = TotusSessionSlot(
+        makeConfiguration: { URLSessionConfiguration.default },
+        makeSession: { makeURLSession(userAgent: UserAgent.mobileUserAgent(), configuration: $0) }
+    )
+#else
     var urlSession = makeURLSession(
         userAgent: UserAgent.mobileUserAgent(),
         configuration: URLSessionConfiguration.default
     )
+#endif
 
     var urlCache: URLCache = {
         return URLCache.shared
@@ -79,7 +87,8 @@ struct GeneralizedImageFetcher: URLCaching {
         }
 #if TOTUS
         // TOTUS: sent with the web views' User-Agent, and not at all without it.
-        urlSession.totusDataTask(with: request, completionHandler: handler)
+        let (urlSession, route) = sessionSlot.session()
+        urlSession.totusDataTask(with: request, route: route, completionHandler: handler)
 #else
         urlSession.dataTask(with: request, completionHandler: handler).resume()
 #endif

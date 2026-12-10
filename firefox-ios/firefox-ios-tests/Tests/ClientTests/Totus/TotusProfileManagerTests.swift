@@ -1,0 +1,584 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import Network
+import Security
+import TabDataStore
+import TestKit
+import UIKit
+import WebKit
+import XCTest
+
+@testable import Client
+
+@MainActor
+final class TotusProfileManagerTests: XCTestCase {
+    private static let socks = TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080)
+    private static let credential = TotusProxyCredential(username: "user", password: "secret")
+
+    private var routes: TotusProxyRoutes!
+    private var credentials: MemoryProxyCredentialStore!
+    private var store: TotusMemoryProfileStore!
+    private var host: RecordingTabHost!
+    private var notificationCenter: NotificationCenter!
+    private var defaultStore: WKWebsiteDataStore!
+    private var dataStores: TotusWebsiteDataStores!
+    private var removedStores: [UUID] = []
+
+    override func setUp() async throws {
+        try await super.setUp()
+        routes = TotusProxyRoutes()
+        credentials = MemoryProxyCredentialStore()
+        store = TotusMemoryProfileStore()
+        host = RecordingTabHost(routes: routes)
+        notificationCenter = NotificationCenter()
+        defaultStore = .nonPersistent()
+        removedStores = []
+        dataStores = makeDataStores()
+    }
+
+    override func tearDown() async throws {
+        routes = nil
+        credentials = nil
+        store = nil
+        host = nil
+        notificationCenter = nil
+        defaultStore = nil
+        dataStores = nil
+        try await super.tearDown()
+    }
+
+    // MARK: - Routes
+
+    func testConfigure_givesEachSessionCookiesNoOtherSessionSees() throws {
+        routes.setConfigurations([], forProfile: nil)
+        let first = URLSessionConfiguration.default
+        let second = URLSessionConfiguration.default
+        _ = routes.configure(first, forProfile: nil)
+        _ = routes.configure(second, forProfile: nil)
+
+        XCTAssertNil(first.urlCache)
+        XCTAssertNil(first.urlCredentialStorage)
+        let firstCookies = try XCTUnwrap(first.httpCookieStorage)
+        let secondCookies = try XCTUnwrap(second.httpCookieStorage)
+        XCTAssertFalse(firstCookies === HTTPCookieStorage.shared)
+        let cookie = try XCTUnwrap(HTTPCookie(properties: [
+            .name: "totus-test", .value: "1", .domain: "example.com", .path: "/",
+        ]))
+        firstCookies.setCookie(cookie)
+        XCTAssertEqual(firstCookies.cookies?.map(\.name), ["totus-test"])
+        XCTAssertEqual(secondCookies.cookies ?? [], [])
+        XCTAssertFalse(HTTPCookieStorage.shared.cookies?.contains(cookie) ?? false)
+    }
+
+    func testRoute_isOutOfDateOnceItsProfilesProxyChanges() {
+        let work = UUID()
+        let beforeStart = routes.configure(.ephemeral, forProfile: work)
+        XCTAssertTrue(beforeStart.isCurrent)
+        routes.setConfigurations([], forProfile: work)
+        XCTAssertFalse(beforeStart.isCurrent)
+
+        let defaultRoute = routes.configure(.ephemeral, forProfile: nil)
+        let workRoute = routes.configure(.ephemeral, forProfile: work)
+        XCTAssertEqual(workRoute.profileID, work)
+        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: work)
+        XCTAssertTrue(defaultRoute.isCurrent)
+        XCTAssertFalse(workRoute.isCurrent)
+
+        let beforeRemoval = routes.configure(.ephemeral, forProfile: work)
+        XCTAssertTrue(beforeRemoval.isCurrent)
+        routes.removeProfile(work)
+        XCTAssertFalse(beforeRemoval.isCurrent)
+    }
+
+    func testRoute_ofTheDefaultProfile_isTheSameByItsIDOrNil() {
+        let byID = routes.configure(.ephemeral, forProfile: TotusProxyRoutes.defaultProfileID)
+        let byNil = routes.configure(.ephemeral, forProfile: nil)
+        XCTAssertNil(byID.profileID)
+        XCTAssertNil(byNil.profileID)
+        routes.setConfigurations([], forProfile: nil)
+        XCTAssertFalse(byID.isCurrent)
+        XCTAssertFalse(byNil.isCurrent)
+    }
+
+    func testSlot_keepsASessionPerProfileUntilItsProxyChanges() {
+        let work = UUID()
+        routes.setConfigurations([], forProfile: nil)
+        let slot = TotusSessionSlot(routes: routes, makeConfiguration: { .ephemeral })
+        defer { slot.invalidate() }
+
+        let defaultSession = slot.session(forProfile: nil)
+        XCTAssertTrue(slot.session(forProfile: nil).session === defaultSession.session)
+        XCTAssertTrue(slot.session().session === defaultSession.session)
+        XCTAssertNil(defaultSession.session.configuration.urlCache)
+
+        let unset = slot.session(forProfile: work)
+        XCTAssertFalse(unset.session === defaultSession.session)
+        XCTAssertEqual(unset.route.profileID, work)
+        XCTAssertEqual(unset.session.configuration.proxyConfigurations.map(\.allowFailover), [false])
+
+        routes.setConfigurations([], forProfile: work)
+        let replaced = slot.session(forProfile: work)
+        XCTAssertFalse(replaced.session === unset.session)
+        XCTAssertTrue(replaced.route.isCurrent)
+        XCTAssertTrue(replaced.session.configuration.proxyConfigurations.isEmpty)
+        XCTAssertTrue(slot.session(forProfile: nil).session === defaultSession.session)
+
+        routes.activeProfileID = work
+        XCTAssertTrue(slot.session().session === replaced.session)
+    }
+
+    // MARK: - Website data stores
+
+    func testStores_keepEachProfilesDataApart() {
+        let work = UUID()
+        let defaultNormal = dataStores.store(forProfile: nil, isPrivate: false)
+        let defaultPrivate = dataStores.store(forProfile: nil, isPrivate: true)
+        let workNormal = dataStores.store(forProfile: work, isPrivate: false)
+        let workPrivate = dataStores.store(forProfile: work, isPrivate: true)
+
+        XCTAssertTrue(defaultNormal === defaultStore)
+        XCTAssertTrue(dataStores.store(forProfile: TotusProfile.defaultID, isPrivate: false) === defaultStore)
+        XCTAssertEqual(Set([defaultNormal, defaultPrivate, workNormal, workPrivate].map { ObjectIdentifier($0) }).count, 4)
+        XCTAssertTrue(dataStores.store(forProfile: work, isPrivate: false) === workNormal)
+        XCTAssertTrue(dataStores.store(forProfile: work, isPrivate: true) === workPrivate)
+        XCTAssertFalse(workPrivate.isPersistent)
+        XCTAssertFalse(defaultPrivate.isPersistent)
+
+        XCTAssertEqual(dataStores.profileID(of: workNormal), work)
+        XCTAssertEqual(dataStores.profileID(of: workPrivate), work)
+        XCTAssertEqual(dataStores.profileID(of: defaultNormal), TotusProfile.defaultID)
+        XCTAssertEqual(dataStores.profileID(of: defaultPrivate), TotusProfile.defaultID)
+        XCTAssertEqual(dataStores.profileID(of: .nonPersistent()), TotusProfile.unknownID)
+    }
+
+    func testStores_ofAProfileWithoutAProxy_cannotConnect() {
+        let work = UUID()
+        XCTAssertNil(dataStores.proxyConfigurations(forProfile: work))
+        XCTAssertEqual(dataStores.store(forProfile: work, isPrivate: false).proxyConfigurations.map(\.allowFailover),
+                       [false])
+        XCTAssertEqual(dataStores.store(forProfile: work, isPrivate: true).proxyConfigurations.map(\.allowFailover),
+                       [false])
+        XCTAssertEqual(dataStores.store(forProfile: nil, isPrivate: false).proxyConfigurations.map(\.allowFailover),
+                       [false])
+    }
+
+    func testSetProxy_reachesBothStoresOfTheProfile() {
+        let work = UUID()
+        dataStores.setProxyConfigurations([], forProfile: work, forcingSessionReset: false)
+        let normal = dataStores.store(forProfile: work, isPrivate: false)
+        let privateStore = dataStores.store(forProfile: work, isPrivate: true)
+        let otherProfile = dataStores.store(forProfile: UUID(), isPrivate: false)
+        XCTAssertTrue(normal.proxyConfigurations.isEmpty)
+        XCTAssertTrue(privateStore.proxyConfigurations.isEmpty)
+
+        dataStores.setProxyConfigurations([TotusProxyRoutes.unreachable], forProfile: work, forcingSessionReset: false)
+        XCTAssertEqual(normal.proxyConfigurations.count, 1)
+        XCTAssertEqual(privateStore.proxyConfigurations.count, 1)
+
+        dataStores.setProxyConfigurations([TotusProxyRoutes.unreachable], forProfile: work, forcingSessionReset: true)
+        XCTAssertEqual(normal.proxyConfigurations.count, 2, "The reset adds the configuration that drops old sessions")
+        XCTAssertEqual(privateStore.proxyConfigurations.count, 2)
+        XCTAssertEqual(dataStores.proxyConfigurations(forProfile: work)?.count, 1)
+        XCTAssertEqual(otherProfile.proxyConfigurations.map(\.allowFailover), [false])
+    }
+
+    func testSetProxy_ofTheDefaultProfile_reachesItsStoreAtOnce() {
+        dataStores.setProxyConfigurations([], forProfile: nil, forcingSessionReset: false)
+        XCTAssertTrue(defaultStore.proxyConfigurations.isEmpty)
+        dataStores.setProxyConfigurations([TotusProxyRoutes.unreachable], forProfile: nil, forcingSessionReset: false)
+        XCTAssertEqual(defaultStore.proxyConfigurations.count, 1)
+    }
+
+    func testEndPrivateBrowsing_givesTheNextPrivateTabANewStoreWithTheProxy() {
+        let work = UUID()
+        dataStores.setProxyConfigurations([], forProfile: work, forcingSessionReset: false)
+        let first = dataStores.store(forProfile: work, isPrivate: true)
+        let normal = dataStores.store(forProfile: work, isPrivate: false)
+        dataStores.endPrivateBrowsing()
+
+        let second = dataStores.store(forProfile: work, isPrivate: true)
+        XCTAssertFalse(first === second)
+        XCTAssertTrue(second.proxyConfigurations.isEmpty)
+        XCTAssertTrue(dataStores.store(forProfile: work, isPrivate: false) === normal)
+        XCTAssertEqual(dataStores.profileID(of: first), TotusProfile.unknownID)
+    }
+
+    func testRemoveData_deletesTheProfilesStoreButNeverTheDefaultOne() async throws {
+        let work = UUID()
+        dataStores.setProxyConfigurations([], forProfile: work, forcingSessionReset: false)
+        let normal = dataStores.store(forProfile: work, isPrivate: false)
+
+        try await dataStores.removeData(forProfile: TotusProfile.defaultID)
+        XCTAssertEqual(removedStores, [])
+        try await dataStores.removeData(forProfile: work)
+        XCTAssertEqual(removedStores, [work])
+        XCTAssertNil(dataStores.proxyConfigurations(forProfile: work))
+        XCTAssertEqual(dataStores.profileID(of: normal), TotusProfile.unknownID)
+        XCTAssertTrue(dataStores.store(forProfile: nil, isPrivate: false) === defaultStore)
+    }
+
+    // MARK: - Manager
+
+    func testStart_setsEveryProfilesProxy() {
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
+        let home = TotusProfile(name: "Home", color: .green)
+        store.list = TotusProfileList(profiles: [work, home])
+        let manager = makeManager()
+
+        manager.start(store: store)
+
+        XCTAssertEqual(manager.profiles.map(\.id), [TotusProfile.defaultID, work.id, home.id])
+        XCTAssertTrue(routes.configurations(forProfile: nil).isEmpty)
+        XCTAssertEqual(routes.configurations(forProfile: work.id).map(\.allowFailover), [false])
+        XCTAssertTrue(routes.configurations(forProfile: home.id).isEmpty)
+        XCTAssertEqual(dataStores.proxyConfigurations(forProfile: work.id)?.count, 1)
+        XCTAssertTrue(defaultStore.proxyConfigurations.isEmpty)
+        XCTAssertEqual(host.events, [])
+    }
+
+    func testDidSelectTab_setsTheWindowsCurrentProfile() {
+        let work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let window = WindowUUID()
+        let otherWindow = WindowUUID()
+        XCTAssertNil(manager.currentProfileID(in: window))
+
+        manager.didSelectTab(ofProfile: work.id, in: window)
+        XCTAssertEqual(manager.currentProfileID(in: window), work.id)
+        XCTAssertNil(manager.currentProfileID(in: otherWindow))
+        XCTAssertEqual(routes.activeProfileID, work.id)
+
+        manager.didSelectTab(ofProfile: nil, in: otherWindow)
+        XCTAssertNil(routes.activeProfileID)
+        XCTAssertEqual(manager.currentProfileID(in: window), work.id)
+
+        manager.didSelectTab(ofProfile: TotusProfile.defaultID, in: window)
+        XCTAssertNil(manager.currentProfileID(in: window))
+        manager.didSelectTab(ofProfile: UUID(), in: window)
+        XCTAssertNil(manager.currentProfileID(in: window), "A tab of a deleted profile opens tabs in the default one")
+
+        manager.didSelectTab(ofProfile: work.id, in: window)
+        manager.windowDidClose(window)
+        XCTAssertNil(manager.currentProfileID(in: window))
+    }
+
+    func testSave_aNewProfile_setsItsProxyWithoutClosingWebViews() async throws {
+        let manager = makeManager()
+        manager.start(store: store)
+        let changed = expectation(forNotification: TotusProfileManager.didChangeNotification,
+                                  object: manager,
+                                  notificationCenter: notificationCenter)
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
+
+        try await manager.save(work)
+
+        await fulfillment(of: [changed], timeout: 1)
+        XCTAssertEqual(manager.profiles.map(\.id), [TotusProfile.defaultID, work.id])
+        XCTAssertEqual(store.list.profiles.map(\.id), [TotusProfile.defaultID, work.id])
+        XCTAssertEqual(routes.configurations(forProfile: work.id).count, 1)
+        XCTAssertEqual(dataStores.proxyConfigurations(forProfile: work.id)?.count, 1)
+        XCTAssertEqual(host.events, [])
+    }
+
+    func testSave_aNewProxy_closesTheProfilesWebViewsBeforeItIsSet() async throws {
+        let work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let workStore = dataStores.store(forProfile: work.id, isPrivate: false)
+        var proxied = work
+        proxied.proxy = Self.socks
+
+        try await manager.save(proxied)
+
+        XCTAssertEqual(host.events, [.tearDown(work.id, proxies: 0), .restore(work.id, proxies: 1)])
+        XCTAssertEqual(workStore.proxyConfigurations.count, 2, "The old connections are dropped")
+        XCTAssertEqual(store.list.profile(withID: work.id)?.proxy, Self.socks)
+    }
+
+    func testSave_withoutAProxyChange_keepsTheWebViews() async throws {
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let route = routes.configure(.ephemeral, forProfile: work.id)
+        var renamed = work
+        renamed.name = "Office"
+        renamed.color = .red
+
+        try await manager.save(renamed)
+
+        XCTAssertEqual(host.events, [])
+        XCTAssertTrue(route.isCurrent)
+        XCTAssertEqual(manager.profiles.last?.name, "Office")
+        XCTAssertEqual(store.list.profiles.last?.color, .red)
+    }
+
+    func testSave_aPassword_keepsItInTheKeychainOnly() async throws {
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+
+        try await manager.save(work, credential: .set(Self.credential))
+
+        XCTAssertEqual(credentials.credentials[work.id], Self.credential)
+        XCTAssertEqual(manager.profiles.last?.proxy?.hasCredential, true)
+        XCTAssertEqual(store.list.profile(withID: work.id)?.proxy?.hasCredential, true)
+        XCTAssertEqual(host.events, [.tearDown(work.id, proxies: 1), .restore(work.id, proxies: 1)])
+        let json = String(decoding: try JSONEncoder.totusProfiles.encode(store.list), as: UTF8.self)
+        XCTAssertFalse(json.contains(Self.credential.password))
+        XCTAssertFalse(json.contains(Self.credential.username))
+
+        try await manager.save(work, credential: .remove)
+        XCTAssertNil(credentials.credentials[work.id])
+        XCTAssertEqual(store.list.profile(withID: work.id)?.proxy?.hasCredential, false)
+    }
+
+    func testSave_removingTheProxy_deletesItsPassword() async throws {
+        var proxy = Self.socks
+        proxy.hasCredential = true
+        let work = TotusProfile(name: "Work", color: .blue, proxy: proxy)
+        credentials.credentials[work.id] = Self.credential
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        var direct = work
+        direct.proxy = nil
+
+        try await manager.save(direct)
+
+        XCTAssertNil(credentials.credentials[work.id])
+        XCTAssertTrue(routes.configurations(forProfile: work.id).isEmpty)
+        XCTAssertEqual(host.events, [.tearDown(work.id, proxies: 1), .restore(work.id, proxies: 0)])
+    }
+
+    func testSave_whenTheListCannotBeSaved_changesNothing() async {
+        let manager = makeManager()
+        manager.start(store: store)
+        store.failsToSave = true
+        let work = TotusProfile(name: "Work", color: .blue)
+
+        do {
+            try await manager.save(work)
+            XCTFail("Saving should fail")
+        } catch {}
+
+        XCTAssertEqual(manager.profiles.map(\.id), [TotusProfile.defaultID])
+        XCTAssertEqual(routes.configurations(forProfile: work.id).map(\.allowFailover), [false])
+    }
+
+    func testRemove_closesTheTabsBeforeDeletingTheProfilesData() async throws {
+        var proxy = Self.socks
+        proxy.hasCredential = true
+        let work = TotusProfile(name: "Work", color: .blue, proxy: proxy)
+        credentials.credentials[work.id] = Self.credential
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let window = WindowUUID()
+        manager.didSelectTab(ofProfile: work.id, in: window)
+        _ = dataStores.store(forProfile: work.id, isPrivate: false)
+        var stateWhenTabsClosed: (current: UUID?, removedStores: [UUID])?
+        host.onEvent = { [unowned self] _ in
+            stateWhenTabsClosed = (manager.currentProfileID(in: window), self.removedStores)
+        }
+
+        try await manager.remove(work.id)
+
+        XCTAssertEqual(host.events, [.remove(work.id)])
+        XCTAssertNil(stateWhenTabsClosed?.current, "Tabs opened meanwhile go to the default profile")
+        XCTAssertEqual(stateWhenTabsClosed?.removedStores, [])
+        XCTAssertEqual(manager.profiles.map(\.id), [TotusProfile.defaultID])
+        XCTAssertEqual(store.list.profiles.map(\.id), [TotusProfile.defaultID])
+        XCTAssertNil(routes.activeProfileID)
+        XCTAssertEqual(routes.configurations(forProfile: work.id).map(\.allowFailover), [false])
+        XCTAssertNil(credentials.credentials[work.id])
+        XCTAssertEqual(removedStores, [work.id])
+        XCTAssertEqual(store.removedData, [work.id])
+    }
+
+    func testRemove_theDefaultProfile_fails() async {
+        let manager = makeManager()
+        manager.start(store: store)
+
+        do {
+            try await manager.remove(TotusProfile.defaultID)
+            XCTFail("The default profile cannot be removed")
+        } catch {
+            XCTAssertEqual(error as? TotusProfileError, .cannotRemoveDefault)
+        }
+        try? await manager.remove(UUID())
+        XCTAssertEqual(host.events, [])
+        XCTAssertEqual(store.removedData, [])
+    }
+
+    func testProtectedData_setsTheProxiesWhosePasswordWasUnreadable() async {
+        var proxy = Self.socks
+        proxy.hasCredential = true
+        let locked = TotusProfile(name: "Work", color: .blue, proxy: proxy)
+        let direct = TotusProfile(name: "Home", color: .green)
+        credentials.credentials[locked.id] = Self.credential
+        credentials.failsToRead = true
+        store.list = TotusProfileList(profiles: [locked, direct])
+        let manager = makeManager()
+        manager.start(store: store)
+        XCTAssertEqual(routes.configurations(forProfile: locked.id).map(\.allowFailover), [false])
+        let restored = expectation(description: "The selected tab comes back with the proxy")
+        host.onEvent = { event in
+            if case .restore = event { restored.fulfill() }
+        }
+
+        credentials.failsToRead = false
+        notificationCenter.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        await fulfillment(of: [restored], timeout: 2)
+
+        XCTAssertEqual(host.events, [.tearDown(locked.id, proxies: 1), .restore(locked.id, proxies: 1)])
+        await manager.reloadCredentials()
+        XCTAssertEqual(host.events.count, 2, "Readable passwords are not set again")
+    }
+
+    // MARK: - Tabs
+
+    func testTabData_savedWithoutAProfile_belongsToTheDefaultProfile() throws {
+        let data = try JSONEncoder().encode(makeTabData(profileID: nil))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(json["profileID"], "Tabs of the default profile are saved as before profiles existed")
+        XCTAssertNil(try JSONDecoder().decode(TabData.self, from: data).profileID)
+    }
+
+    func testTabData_keepsItsProfile() throws {
+        let work = UUID()
+        let data = try JSONEncoder().encode(makeTabData(profileID: work))
+        XCTAssertEqual(try JSONDecoder().decode(TabData.self, from: data).profileID, work)
+    }
+
+    func testTabConfiguration_usesTheStoreOfTheTabsProfile() {
+        let profile = makeProfile()
+        let provider = TabConfigurationProvider(profile: profile, tabManager: MockTabManager())
+        defer { TotusWebsiteDataStores.shared.endPrivateBrowsing() }
+        let work = UUID()
+        let privateTab = Tab(profile: profile, isPrivate: true, windowUUID: .XCTestDefaultUUID)
+        privateTab.profileID = work
+
+        let privateStore = provider.configuration(for: privateTab).webViewConfiguration.websiteDataStore
+        XCTAssertTrue(privateStore === TotusWebsiteDataStores.shared.store(forProfile: work, isPrivate: true))
+        XCTAssertFalse(privateStore === TotusWebsiteDataStores.shared.store(forProfile: nil, isPrivate: true))
+        XCTAssertFalse(privateStore.isPersistent)
+
+        let defaultTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
+        let defaultTabStore = provider.configuration(for: defaultTab).webViewConfiguration.websiteDataStore
+        XCTAssertTrue(defaultTabStore === WKWebsiteDataStore.default())
+    }
+
+    // MARK: - Helpers
+
+    private func makeDataStores() -> TotusWebsiteDataStores {
+        let defaultStore = self.defaultStore!
+        return TotusWebsiteDataStores(
+            makePersistentStore: { _ in .nonPersistent() },
+            makeDefaultStore: { defaultStore },
+            removePersistentStore: { [weak self] id in self?.removedStores.append(id) }
+        )
+    }
+
+    private func makeManager() -> TotusProfileManager {
+        let host = self.host!
+        return TotusProfileManager(credentials: credentials,
+                                   routes: routes,
+                                   dataStores: dataStores,
+                                   notificationCenter: notificationCenter,
+                                   logger: MockLogger(),
+                                   tabHosts: { [host] in [host] })
+    }
+
+    private func makeTabData(profileID: UUID?) -> TabData {
+        TabData(id: UUID(),
+                title: "Example",
+                siteUrl: "https://example.com/",
+                faviconURL: nil,
+                isPrivate: false,
+                lastUsedTime: Date(timeIntervalSince1970: 1_800_000_000),
+                createdAtTime: Date(timeIntervalSince1970: 1_800_000_000),
+                temporaryDocumentSession: [:],
+                profileID: profileID)
+    }
+}
+
+/// A profile list kept in memory.
+final class TotusMemoryProfileStore: TotusProfileStoring, @unchecked Sendable {
+    var list: TotusProfileList
+    var failsToSave = false
+    private(set) var removedData: [UUID] = []
+
+    init(list: TotusProfileList = .initial) {
+        self.list = list
+    }
+
+    func load() -> TotusProfileList {
+        list
+    }
+
+    func save(_ list: TotusProfileList) throws {
+        if failsToSave { throw CocoaError(.fileWriteUnknown) }
+        self.list = list
+    }
+
+    func removeData(for profileID: UUID) throws {
+        removedData.append(profileID)
+    }
+}
+
+private final class MemoryProxyCredentialStore: TotusProxyCredentialStoring, @unchecked Sendable {
+    var credentials: [UUID: TotusProxyCredential] = [:]
+    var failsToRead = false
+
+    func credential(for profileID: UUID) throws -> TotusProxyCredential? {
+        if failsToRead { throw TotusProxyCredentialError.keychain(errSecInteractionNotAllowed) }
+        return credentials[profileID]
+    }
+
+    func setCredential(_ credential: TotusProxyCredential?, for profileID: UUID) throws {
+        credentials[profileID] = credential
+    }
+}
+
+/// Records what the manager asks of a window's tabs, with the number of proxy configurations the profile had then.
+@MainActor
+private final class RecordingTabHost: TotusProfileTabHosting {
+    enum Event: Equatable {
+        case tearDown(UUID?, proxies: Int)
+        case restore(UUID?, proxies: Int)
+        case remove(UUID)
+    }
+
+    private let routes: TotusProxyRoutes
+    private(set) var events: [Event] = []
+    var onEvent: (@MainActor (Event) -> Void)?
+
+    init(routes: TotusProxyRoutes) {
+        self.routes = routes
+    }
+
+    func totusTearDownWebViews(ofProfile profileID: UUID?) async {
+        record(.tearDown(profileID, proxies: routes.configurations(forProfile: profileID).count))
+    }
+
+    func totusRestoreSelectedTab(ofProfile profileID: UUID?) {
+        record(.restore(profileID, proxies: routes.configurations(forProfile: profileID).count))
+    }
+
+    func totusRemoveTabs(ofProfile profileID: UUID) async {
+        record(.remove(profileID))
+    }
+
+    private func record(_ event: Event) {
+        events.append(event)
+        onEvent?(event)
+    }
+}

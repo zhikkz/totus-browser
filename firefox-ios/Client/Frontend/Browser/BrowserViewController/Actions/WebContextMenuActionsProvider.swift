@@ -217,8 +217,14 @@ class WebContextMenuActionsProvider {
         })
     }
 
+#if TOTUS
+    // TOTUS: the image is fetched through the proxy of the profile of the tab it is shown in.
+    @MainActor
+    func addCopyImage(url: URL, profileID: UUID) {
+#else
     @MainActor
     func addCopyImage(url: URL) {
+#endif
         let origin = telemetryOrigin
         // The handler captures values only, never `self`. The provider is deallocated as soon as the menu is built,
         // so capturing `self` would drop the telemetry and abort the copy once the handler runs
@@ -240,10 +246,16 @@ class WebContextMenuActionsProvider {
                 application.endBackgroundTask(backgroundTask.id)
             })
 
+#if TOTUS
+            let configuration = URLSessionConfiguration.defaultMPTCP
+            let route = TotusProxyRoutes.shared.configure(configuration, forProfile: profileID)
+            let session = makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration)
+#else
             let session = makeURLSession(
                 userAgent: UserAgent.fxaUserAgent,
                 configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy()
             )
+#endif
             let taskId = backgroundTask.id
             let completion: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
                 ensureMainThread {
@@ -266,7 +278,7 @@ class WebContextMenuActionsProvider {
             }
 #if TOTUS
             // TOTUS: sent with the web views' User-Agent, and not at all without it.
-            session.totusDataTask(with: URLRequest(url: url), completionHandler: completion)
+            session.totusDataTask(with: URLRequest(url: url), route: route, completionHandler: completion)
 #else
             session.dataTask(with: url, completionHandler: completion).resume()
 #endif

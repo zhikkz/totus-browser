@@ -45,6 +45,10 @@ final class CertificatesFetcher {
     func getCertificates(for url: URL,
                          completion: @escaping @Sendable ([Certificate]?) -> Void) {
         let logger = self.logger
+#if TOTUS
+        // TOTUS: through the proxy of the profile in front, whose page the connection details are for.
+        let route = TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+#endif
         let session = URLSession(configuration: configuration,
                                  delegate: CertificateDelegate(completion: completion),
                                  delegateQueue: nil)
@@ -63,7 +67,7 @@ final class CertificatesFetcher {
         // without it.
         Task {
             do {
-                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url))
+                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url), route: route)
                 session.dataTask(with: request, completionHandler: handler).resume()
             } catch {
                 handler(nil, nil, error)

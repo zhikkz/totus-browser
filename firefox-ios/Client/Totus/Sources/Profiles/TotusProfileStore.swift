@@ -8,6 +8,8 @@ import Foundation
 protocol TotusProfileStoring: Sendable {
     func load() -> TotusProfileList
     func save(_ list: TotusProfileList) throws
+    /// Deletes the databases of a profile that is gone.
+    func removeData(for profileID: UUID) throws
 }
 
 /// Keeps the profile list in `profiles.json` inside the app's profile directory. Per-profile data lives next to

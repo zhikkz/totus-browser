@@ -7,13 +7,15 @@
 # fails the job until it is reviewed and listed here, so the list stays complete after upstream merges.
 #
 # Kinds:
-#   gated              sends through TotusNetwork (the learned User-Agent; nothing is sent until it is known)
+#   gated              sends through TotusNetwork (the learned User-Agent; nothing is sent until it is known), from a
+#                      session TotusProxyRoutes configured with the proxy of the profile it is for
 #   via PATH[, PATH]   hands its requests to the listed gated files
 #   off                the feature is off in Totus; the note says where it is stopped
 #   helper             builds sessions or declares types, and sends nothing itself
 #   local              reads only files in the app bundle or its container
 #
-# M3 adds the profile's proxy and cookies to TotusNetwork, so every gated file gets them too.
+# A gated request goes through the proxy of its profile: the tab's for a request made for a tab, the profile in front
+# for the rest. Its session has a cookie store of its own and no cache; a tab's cookies are added only where noted.
 #
 # Format: path | kind | note
 
@@ -23,14 +25,14 @@ BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteIma
 BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift | via BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift, BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift | Totus never uses LPMetadataProvider, which sends its own User-Agent outside the app's sessions
 firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift | gated | search suggestions from the chosen search engine
 firefox-ios/Client/Frontend/Browser/SearchEngines/TrendingSearchClient.swift | gated | trending searches from the chosen search engine
-firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift | gated | downloads the web view hands to the app
-firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift | gated | documents (PDF and others) opened from a link
-firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift | gated | Wallet passes
-firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift | gated | an image from the long-press menu (save, share)
-firefox-ios/Client/Frontend/Browser/BrowserViewController/Actions/WebContextMenuActionsProvider.swift | gated | an image from the long-press menu (copy)
-firefox-ios/Client/GeneralizedImageFetcher.swift | gated | site icons for the tab tray
+firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift | gated | downloads the web view hands to the app; its profile, with the tab's cookies
+firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift | gated | documents (PDF and others) opened from a link; the tab's profile, with its cookies
+firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift | gated | Wallet passes; the web view's profile, with its cookies on the second try
+firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift | gated | an image from the long-press menu (save, share); the selected tab's profile
+firefox-ios/Client/Frontend/Browser/BrowserViewController/Actions/WebContextMenuActionsProvider.swift | gated | an image from the long-press menu (copy); the tab's profile
+firefox-ios/Client/GeneralizedImageFetcher.swift | gated | icons for menus and the account avatar
 firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page
-firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | gated | the page's original HTML for the developer tools
+firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | gated | the page's original HTML for the developer tools; the web view's profile, with its cookies
 
 # Off in Totus
 BrowserKit/Sources/LLMKit/LiteLLMClient.swift | off | hosted summarizer and Quick Answers on Mozilla's LLM service: flags off in TotusPolicy, no endpoint or key in Info.plist
@@ -52,9 +54,10 @@ firefox-ios/Extensions/ShareTo/ShareViewController.swift | off | Viaduct for the
 firefox-ios/Storage/Rust/RustFirefoxSuggest.swift | off | firefoxSuggestFeature off in TotusPolicy
 
 # Helpers
-BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift | helper | the Mozilla VPN proxy session; M3 replaces it with the profile's proxy
+BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift | helper | the Mozilla VPN proxy session; in Totus it and withVPNProxy() get a proxy that cannot connect, so a request left on them fails
+BrowserKit/Sources/Common/Utilities/TotusProxyRoutes.swift | helper | each profile's proxy, the sessions configured with it, and the session slots
 BrowserKit/Sources/Shared/NetworkUtils.swift | helper | session factories; the Glean ping session serves only the upload that is off
-firefox-ios/Client/Extensions/URLSession+Extension.swift | helper | shared sessions
+firefox-ios/Client/Extensions/URLSession+Extension.swift | helper | shared sessions; sharedWithVPNProxy cannot connect in Totus
 
 # Local files
 BrowserKit/Sources/ContentBlockingGenerator/JsonHelper.swift | local | block list JSON while generating content blockers (build tool)

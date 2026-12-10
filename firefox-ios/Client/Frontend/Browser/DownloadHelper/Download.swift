@@ -113,6 +113,8 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
     private var resumeData: Data?
 #if TOTUS
     private var userAgent: String?
+    // TOTUS: the profile of the web view the download comes from; until it is set the download cannot connect.
+    var profileID = TotusProfile.unknownID
 #endif
 
     init?(originWindow: WindowUUID,
@@ -193,7 +195,14 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
             // invalidated, so creating it in init would leak the download when it is never
             // started (e.g. the user cancels the download prompt).
             if session == nil {
+#if TOTUS
+                // TOTUS: through the proxy of the profile, with its own cookie store.
+                let configuration = URLSessionConfiguration.ephemeralMPTCP
+                _ = TotusProxyRoutes.shared.configure(configuration, forProfile: self.profileID)
+                session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
+#else
                 session = URLSession(configuration: .ephemeralMPTCP.withVPNProxy(), delegate: self, delegateQueue: .main)
+#endif
             }
             cookies.forEach { cookie in
                 session?.configuration.httpCookieStorage?.setCookie(cookie)

@@ -1,0 +1,214 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import Foundation
+import Network
+import UIKit
+
+/// The tabs of one window, as profile changes need them.
+@MainActor
+protocol TotusProfileTabHosting: AnyObject {
+    /// Saves the sessions of the profile's tabs and closes their web views, before its proxy changes.
+    func totusTearDownWebViews(ofProfile profileID: UUID?) async
+    /// Brings back the selected tab's web view if it belongs to the profile.
+    func totusRestoreSelectedTab(ofProfile profileID: UUID?)
+    /// Closes every tab of the profile.
+    func totusRemoveTabs(ofProfile profileID: UUID) async
+}
+
+enum TotusProxyCredentialChange: Equatable, Sendable {
+    case keep
+    case set(TotusProxyCredential)
+    case remove
+}
+
+enum TotusProfileError: Error, Equatable {
+    case cannotRemoveDefault
+}
+
+/// The profile list, each window's current profile, and each profile's proxy on its web views and URL sessions.
+@MainActor
+final class TotusProfileManager {
+    static let shared = TotusProfileManager()
+
+    static let didChangeNotification = Notification.Name("TotusProfileManagerDidChange")
+
+    private(set) var list = TotusProfileList.initial
+    private var store: TotusProfileStoring?
+    private let credentials: TotusProxyCredentialStoring
+    private let routes: TotusProxyRoutes
+    private let dataStores: TotusWebsiteDataStores
+    private let notificationCenter: NotificationCenter
+    private let logger: Logger
+    private let tabHosts: @MainActor () -> [TotusProfileTabHosting]
+    private var currentProfileIDs: [WindowUUID: UUID] = [:]
+    private var unreadableCredentials: Set<UUID> = []
+    private var protectedDataObserver: NSObjectProtocol?
+
+    init(credentials: TotusProxyCredentialStoring = TotusKeychainProxyCredentialStore(),
+         routes: TotusProxyRoutes = .shared,
+         dataStores: TotusWebsiteDataStores = .shared,
+         notificationCenter: NotificationCenter = .default,
+         logger: Logger = DefaultLogger.shared,
+         tabHosts: @escaping @MainActor () -> [TotusProfileTabHosting] = TotusProfileManager.windowTabHosts) {
+        self.credentials = credentials
+        self.routes = routes
+        self.dataStores = dataStores
+        self.notificationCenter = notificationCenter
+        self.logger = logger
+        self.tabHosts = tabHosts
+    }
+
+    var profiles: [TotusProfile] { list.profiles }
+
+    /// Reads the profile list and sets every profile's proxy. The app calls this at launch, before it restores
+    /// tabs or sends any request.
+    func start(store: TotusProfileStoring) {
+        self.store = store
+        list = store.load()
+        for profile in list.profiles {
+            applyProxy(of: profile, forcingSessionReset: false)
+        }
+        guard protectedDataObserver == nil else { return }
+        protectedDataObserver = notificationCenter.addObserver(
+            forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.reloadCredentials() }
+        }
+    }
+
+    /// Sets the proxies again whose passwords the keychain could not give, as before the device's first unlock.
+    func reloadCredentials() async {
+        for profile in list.profiles where unreadableCredentials.contains(profile.id) {
+            await changeProxy(of: profile)
+        }
+    }
+
+    // MARK: - Current profile
+
+    /// The profile new tabs in the window belong to: that of the tab last selected there. nil is the default.
+    func currentProfileID(in window: WindowUUID) -> UUID? {
+        currentProfileIDs[window]
+    }
+
+    /// Called when a window selects a tab: its profile becomes the window's current profile and, as the window
+    /// in use, the profile of requests not made for a particular tab.
+    func didSelectTab(ofProfile profileID: UUID?, in window: WindowUUID) {
+        let profileID = list.profile(withID: profileID ?? TotusProfile.defaultID)?.tabProfileID
+        currentProfileIDs[window] = profileID
+        routes.activeProfileID = profileID
+    }
+
+    func windowDidClose(_ window: WindowUUID) {
+        currentProfileIDs[window] = nil
+    }
+
+    // MARK: - Editing
+
+    /// Adds or replaces a profile. When its proxy or password changes, its web views are closed, the proxy is
+    /// set with its old connections dropped, and the selected tabs come back.
+    func save(_ profile: TotusProfile, credential: TotusProxyCredentialChange = .keep) async throws {
+        var profile = profile
+        switch credential {
+        case .keep:
+            break
+        case .set(let value):
+            try credentials.setCredential(value, for: profile.id)
+            profile.proxy?.hasCredential = true
+        case .remove:
+            try credentials.setCredential(nil, for: profile.id)
+            profile.proxy?.hasCredential = false
+        }
+        if profile.proxy == nil, credential == .keep, list.profile(withID: profile.id)?.proxy?.hasCredential == true {
+            try credentials.setCredential(nil, for: profile.id)
+        }
+
+        let previous = list.profile(withID: profile.id)
+        var updated = list
+        updated.save(profile)
+        try store?.save(updated)
+        list = updated
+
+        if previous == nil {
+            applyProxy(of: profile, forcingSessionReset: false)
+        } else if previous?.proxy != profile.proxy || credential != .keep {
+            await changeProxy(of: profile)
+        }
+        notificationCenter.post(name: Self.didChangeNotification, object: self)
+    }
+
+    /// Closes the profile's tabs and deletes it with its website data, password and databases.
+    func remove(_ profileID: UUID) async throws {
+        guard profileID != TotusProfile.defaultID else { throw TotusProfileError.cannotRemoveDefault }
+        guard list.profile(withID: profileID) != nil else { return }
+
+        var updated = list
+        updated.remove(profileID)
+        try store?.save(updated)
+        list = updated
+        // A tab opened while its tabs close belongs to the default profile.
+        for (window, id) in currentProfileIDs where id == profileID {
+            currentProfileIDs[window] = nil
+        }
+        if routes.activeProfileID == profileID {
+            routes.activeProfileID = nil
+        }
+        for host in tabHosts() {
+            await host.totusRemoveTabs(ofProfile: profileID)
+        }
+        routes.removeProfile(profileID)
+        unreadableCredentials.remove(profileID)
+
+        do {
+            try credentials.setCredential(nil, for: profileID)
+        } catch {
+            logger.log("Could not delete a profile's proxy password: \(error)", level: .warning, category: .storage)
+        }
+        do {
+            try await dataStores.removeData(forProfile: profileID)
+        } catch {
+            logger.log("Could not delete a profile's website data: \(error)", level: .warning, category: .storage)
+        }
+        do {
+            try store?.removeData(for: profileID)
+        } catch {
+            logger.log("Could not delete a profile's databases: \(error)", level: .warning, category: .storage)
+        }
+        notificationCenter.post(name: Self.didChangeNotification, object: self)
+    }
+
+    // MARK: - Proxies
+
+    private func changeProxy(of profile: TotusProfile) async {
+        let hosts = tabHosts()
+        for host in hosts {
+            await host.totusTearDownWebViews(ofProfile: profile.tabProfileID)
+        }
+        applyProxy(of: profile, forcingSessionReset: true)
+        for host in hosts {
+            host.totusRestoreSelectedTab(ofProfile: profile.tabProfileID)
+        }
+    }
+
+    private func applyProxy(of profile: TotusProfile, forcingSessionReset: Bool) {
+        let configurations = TotusProxyConfigurations.configurations(for: profile, credentials: credentials)
+        if profile.proxy?.hasCredential == true, (try? credentials.credential(for: profile.id)) == nil {
+            unreadableCredentials.insert(profile.id)
+        } else {
+            unreadableCredentials.remove(profile.id)
+        }
+        routes.setConfigurations(configurations, forProfile: profile.tabProfileID)
+        dataStores.setProxyConfigurations(configurations,
+                                          forProfile: profile.tabProfileID,
+                                          forcingSessionReset: forcingSessionReset)
+    }
+
+    static func windowTabHosts() -> [TotusProfileTabHosting] {
+        let windowManager: WindowManager = AppContainer.shared.resolve()
+        return windowManager.allWindowTabManagers().compactMap { $0 as? TotusProfileTabHosting }
+    }
+}

@@ -112,13 +112,21 @@ extension GeneralizedImageFetcherTests {
     }
 
     func getGeneralizedImageFetcher(file: StaticString = #filePath, line: UInt = #line) -> GeneralizedImageFetcher {
-        let configuration = URLSessionConfiguration.ephemeralMPTCP
-        configuration.protocolClasses = [URLProtocolStub.self]
-        let session = URLSession(configuration: configuration)
         let cache = URLCache(memoryCapacity: 100000, diskCapacity: 1000, directory: URL(string: "/dev/null"))
 
         var fetcher = GeneralizedImageFetcher()
+#if TOTUS
+        fetcher.sessionSlot = TotusSessionSlot(makeConfiguration: {
+            let configuration = URLSessionConfiguration.ephemeralMPTCP
+            configuration.protocolClasses = [URLProtocolStub.self]
+            return configuration
+        })
+#else
+        let configuration = URLSessionConfiguration.ephemeralMPTCP
+        configuration.protocolClasses = [URLProtocolStub.self]
+        let session = URLSession(configuration: configuration)
         fetcher.urlSession = session
+#endif
         fetcher.urlCache = cache
 
         trackForMemoryLeaks(cache, file: file, line: line)

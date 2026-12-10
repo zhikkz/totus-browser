@@ -96,14 +96,15 @@ final class TotusWebViewInspector: TotusPageInspecting {
 
     private weak var webView: WKWebView?
     private let devTools: TotusDevTools
-    private let session: URLSession
+    private let sessions: TotusSessionSlot
 
+    /// - Parameter sessions: the sessions requests for the page go through, by the profile of its web view.
     init(webView: WKWebView,
          devTools: TotusDevTools,
-         session: URLSession = URLSession(configuration: .ephemeralMPTCP.withVPNProxy())) {
+         sessions: TotusSessionSlot = .tabRequests) {
         self.webView = webView
         self.devTools = devTools
-        self.session = session
+        self.sessions = sessions
     }
 
     var url: URL? {
@@ -134,30 +135,33 @@ final class TotusWebViewInspector: TotusPageInspecting {
         try await call(Self.domSourceScript, in: Self.readerWorld) as? String ?? ""
     }
 
-    /// Requests the page's address again, with the tab's cookies and user agent, and returns the body as text.
+    /// Requests the page's address again, with the tab's cookies, user agent and proxy, and returns the body as text.
     func originalSource() async throws -> String {
         guard let webView, let url = webView.url else { throw TotusInspectorError.noPage }
+        let profileID = TotusWebsiteDataStores.shared.profileID(of: webView.configuration.websiteDataStore)
+        let (session, route) = sessions.session(forProfile: profileID)
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         let cookies = Self.requestCookies(await allCookies(), for: url)
         for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
             request.setValue(value, forHTTPHeaderField: name)
         }
-        request.setValue(try await userAgent(of: webView), forHTTPHeaderField: "User-Agent")
+        request.setValue(try await userAgent(of: webView, route: route), forHTTPHeaderField: "User-Agent")
         request.httpShouldHandleCookies = false
+        guard route.isCurrent else { throw TotusNetworkError.proxyChanged }
         let (data, response) = try await session.data(for: request)
         return Self.text(from: data, encodingName: response.textEncodingName)
     }
 
     /// What the page reports, which follows the tab's desktop or mobile mode; if it cannot be read, the tab's own
     /// User-Agent, and never one Totus composed.
-    private func userAgent(of webView: WKWebView) async throws -> String {
+    private func userAgent(of webView: WKWebView, route: TotusRoute) async throws -> String {
         if let userAgent = try? await call("return navigator.userAgent;", in: Self.readerWorld) as? String {
             return userAgent
         }
         if let userAgent = webView.customUserAgent, !userAgent.isEmpty {
             return userAgent
         }
-        return try await TotusNetwork.shared.mobileUserAgent()
+        return try await TotusNetwork.shared.userAgent(for: route)
     }
 
     static func text(from data: Data, encodingName: String?) -> String {

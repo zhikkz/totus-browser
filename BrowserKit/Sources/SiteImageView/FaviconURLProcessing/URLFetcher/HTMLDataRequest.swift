@@ -20,13 +20,17 @@ struct DefaultHTMLDataRequest: HTMLDataRequest {
     }
 
     func fetchDataForURL(_ url: URL) async throws -> Data {
-        let configuration = URLSessionConfiguration.ephemeral.withVPNProxy()
 #if TOTUS
-        // TOTUS: the web views' User-Agent, not an old desktop Safari's; nothing is sent without it.
-        guard let userAgent = try? await TotusNetwork.shared.mobileUserAgent() else {
+        // TOTUS: the proxy of the profile in front and the web views' User-Agent, not an old desktop Safari's;
+        // nothing is sent without them.
+        guard #available(iOS 17.0, *) else { throw SiteImageError.invalidHTML }
+        let configuration = URLSessionConfiguration.ephemeral
+        let route = TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+        guard let userAgent = try? await TotusNetwork.shared.userAgent(for: route) else {
             throw SiteImageError.invalidHTML
         }
 #else
+        let configuration = URLSessionConfiguration.ephemeral.withVPNProxy()
         let userAgent = RequestConstants.userAgent
 #endif
         // Some websites (e.g. crates.io as a search engine) respond with 404 if we are missing the Accept header

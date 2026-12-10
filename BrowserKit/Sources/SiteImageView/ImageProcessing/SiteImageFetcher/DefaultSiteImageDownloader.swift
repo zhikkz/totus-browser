@@ -23,8 +23,15 @@ final class DefaultSiteImageDownloader: ImageDownloader, @unchecked Sendable, Si
     /// Downloads an image at the given URL. Throws `SiteImageError` errors.
     func downloadImage(with url: URL) async throws -> SiteImageLoadingResult {
 #if TOTUS
-        // TOTUS: the web views' User-Agent instead of CFNetwork's default; nothing is sent without it.
-        guard let userAgent = try? await TotusNetwork.shared.mobileUserAgent() else {
+        // TOTUS: the proxy of the profile in front and the web views' User-Agent instead of CFNetwork's default;
+        // nothing is sent without them.
+        guard #available(iOS 17.0, *) else {
+            throw SiteImageError.unableToDownloadImage("Proxies need iOS 17")
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        let route = TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+        sessionConfiguration = configuration
+        guard let userAgent = try? await TotusNetwork.shared.userAgent(for: route) else {
             throw SiteImageError.unableToDownloadImage("The User-Agent is not known yet")
         }
 #endif
@@ -33,6 +40,7 @@ final class DefaultSiteImageDownloader: ImageDownloader, @unchecked Sendable, Si
             var modifiedRequest = request
             modifiedRequest.timeoutInterval = self?.timeoutDelay ?? 15
 #if TOTUS
+            guard route.isCurrent else { return nil }
             modifiedRequest.setValue(userAgent, forHTTPHeaderField: "User-Agent")
 #endif
             return modifiedRequest

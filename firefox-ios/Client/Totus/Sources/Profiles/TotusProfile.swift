@@ -9,6 +9,8 @@ import Foundation
 /// had before profiles existed: `WKWebsiteDataStore.default()` and the original places.db.
 struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
     static let defaultID = TotusProxyRoutes.defaultProfileID
+    /// The ID of no profile. It never has a proxy set, so nothing made for it connects.
+    static let unknownID = UUID(uuid: (255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255))
 
     let id: UUID
     /// Empty for the default profile until the user names it; it then shows a localized name.

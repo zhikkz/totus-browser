@@ -102,7 +102,13 @@ final class DefaultTemporaryDocument: NSObject,
                                       TemporaryDocument,
                                       URLSessionDownloadDelegate,
                                       @unchecked Sendable {
+#if TOTUS
+    // TOTUS: requests go through the proxy of the tab's profile.
+    private let profileID: UUID?
+    private let sessionProvider: (UUID?) -> (session: URLSession, route: TotusRoute)
+#else
     private let sessionProvider: () -> URLSession
+#endif
     private let request: URLRequest?
     private let cookies: [HTTPCookie]
     private let credential: URLCredential?
@@ -125,6 +131,53 @@ final class DefaultTemporaryDocument: NSObject,
         return request?.url
     }
 
+#if TOTUS
+    init(
+        filename: String?,
+        request: URLRequest,
+        profileID: UUID?,
+        mimeType: String? = nil,
+        cookies: [HTTPCookie] = [],
+        credential: URLCredential? = nil,
+        sessionProvider: @escaping (UUID?) -> (session: URLSession, route: TotusRoute) = {
+            TotusSessionSlot.tabRequests.session(forProfile: $0)
+        },
+        logger: Logger = DefaultLogger.shared
+    ) {
+        self.request = Self.applyCookiesToRequest(request, cookies: cookies)
+        self.cookies = cookies
+        self.credential = credential
+        self.filename = FilenameSanitizer.sanitize(filename)
+        self.mimeType = mimeType
+        self.profileID = profileID
+        self.sessionProvider = sessionProvider
+        self.logger = logger
+
+        super.init()
+    }
+
+    init(
+        preflightResponse: URLResponse,
+        profileID: UUID?,
+        request: URLRequest? = nil,
+        mimeType: String? = nil,
+        sessionProvider: @escaping (UUID?) -> (session: URLSession, route: TotusRoute) = {
+            TotusSessionSlot.tabRequests.session(forProfile: $0)
+        },
+        logger: Logger = DefaultLogger.shared
+    ) {
+        self.request = request
+        self.cookies = []
+        self.credential = nil
+        self.filename = FilenameSanitizer.sanitize(preflightResponse.suggestedFilename)
+        self.mimeType = mimeType
+        self.profileID = profileID
+        self.sessionProvider = sessionProvider
+        self.logger = logger
+
+        super.init()
+    }
+#else
     init(
         filename: String?,
         request: URLRequest,
@@ -162,6 +215,7 @@ final class DefaultTemporaryDocument: NSObject,
 
         super.init()
     }
+#endif
 
     /// Returns a modified request with Cookies header field
     private static func applyCookiesToRequest(_ request: URLRequest, cookies: [HTTPCookie]) -> URLRequest {
@@ -209,12 +263,14 @@ final class DefaultTemporaryDocument: NSObject,
         }
 #if TOTUS
         // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        let (session, route) = sessionProvider(profileID)
         guard let unprepared = request,
-              let request = try? await TotusNetwork.shared.prepare(unprepared) else { return nil }
+              let request = try? await TotusNetwork.shared.prepare(unprepared, route: route) else { return nil }
+        let response = try? await session.download(for: request)
 #else
         guard let request else { return nil }
-#endif
         let response = try? await sessionProvider().download(for: request)
+#endif
         guard let location = response?.0, let tempFileURL = storeTempDownloadFile(at: location) else { return nil }
 
         return tempFileURL
@@ -236,10 +292,11 @@ final class DefaultTemporaryDocument: NSObject,
         onDownload = completion
 #if TOTUS
         // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        let (session, route) = sessionProvider(profileID)
         Task { @MainActor [weak self] in
             do {
-                let request = try await TotusNetwork.shared.prepare(request)
-                self?.startDownloadTask(with: request)
+                let request = try await TotusNetwork.shared.prepare(request, route: route)
+                self?.startDownloadTask(with: request, in: session)
             } catch {
                 self?.onDownloadError?(error)
             }
@@ -249,11 +306,19 @@ final class DefaultTemporaryDocument: NSObject,
 #endif
     }
 
+#if TOTUS
+    private func startDownloadTask(with request: URLRequest, in session: URLSession) {
+        currentDownloadTask = session.downloadTask(with: request)
+        currentDownloadTask?.delegate = WeakURLSessionDelegate(delegate: self)
+        currentDownloadTask?.resume()
+    }
+#else
     private func startDownloadTask(with request: URLRequest) {
         currentDownloadTask = sessionProvider().downloadTask(with: request)
         currentDownloadTask?.delegate = WeakURLSessionDelegate(delegate: self)
         currentDownloadTask?.resume()
     }
+#endif
 
     private func queryTempFile() -> URL? {
         if let localFileURL {

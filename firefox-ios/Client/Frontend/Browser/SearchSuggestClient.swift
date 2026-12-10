@@ -25,10 +25,21 @@ final class SearchSuggestClient: @unchecked Sendable {
     private var pendingQuery: Task<Void, Never>?
 #endif
 
+#if TOTUS
+    // TOTUS: a session for the profile in front, through its proxy; replaced when either changes.
+    private lazy var sessionSlot = TotusSessionSlot(
+        makeConfiguration: { URLSessionConfiguration.ephemeralMPTCP },
+        makeSession: { [userAgent = self.userAgent] in makeURLSession(userAgent: userAgent, configuration: $0) }
+    )
+    /// The session the query being started was prepared for.
+    private var querySession: URLSession?
+    private var urlSession: URLSession { querySession ?? sessionSlot.session().session }
+#else
     fileprivate lazy var urlSession: URLSession = makeURLSession(
         userAgent: self.userAgent,
         configuration: URLSessionConfiguration.ephemeralMPTCP.withVPNProxy()
     )
+#endif
 
     init(searchEngine: OpenSearchEngine, userAgent: String) {
         self.searchEngine = searchEngine
@@ -53,11 +64,14 @@ final class SearchSuggestClient: @unchecked Sendable {
 #if TOTUS
         // TOTUS: sent once the User-Agent WebKit generated is known, and never without it.
         pendingQuery?.cancel()
+        let (session, route) = sessionSlot.session()
         pendingQuery = Task { @MainActor [weak self] in
             do {
-                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url!))
+                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url!), route: route)
                 guard !Task.isCancelled else { return }
+                self?.querySession = session
                 self?.startTask(with: request, callback: callback)
+                self?.querySession = nil
             } catch {
                 callback(nil, error as NSError)
             }

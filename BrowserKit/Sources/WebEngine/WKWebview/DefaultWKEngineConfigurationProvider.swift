@@ -109,6 +109,17 @@ public struct DefaultWKEngineConfigurationProvider: WKEngineConfigurationProvide
         isProxyEnabled = !configs.isEmpty
     }
 
+#if TOTUS
+    // TOTUS: each profile's data stores get its own proxy, with the same way to drop pooled connections.
+    @available(iOS 17.0, *)
+    public static func totusProxyStack(
+        _ configs: [ProxyConfiguration],
+        forcingSessionReset: Bool
+    ) -> [ProxyConfiguration] {
+        forcingSessionReset ? configs + [sessionRecreateTrigger] : configs
+    }
+#endif
+
     /// Before iOS 27.2 WebTransport bypasses the built-in relay proxy. The guard in user scripts hides it from pages,
     /// but (raw, shared and service) workers can still use it, and user scripts never run there.
     /// WebKit has no public API to turn it off, so this uses the private feature flag. This is the only switch that

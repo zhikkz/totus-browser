@@ -29,13 +29,32 @@ enum TrendingSearchClientError: Error {
 /// a list of searches.
 final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     private let logger: Logger
+#if TOTUS
+    private let sessionSlot: TotusSessionSlot
+#else
     private let urlSession: URLSession
+#endif
     private let nimbus: FxNimbus
 
     private var maxCount: Int {
         return nimbus.features.trendingSearchesFeature.value().maxSuggestions
     }
 
+#if TOTUS
+    // TOTUS: a session for the profile in front, through its proxy; replaced when either changes.
+    init(
+        logger: Logger = DefaultLogger.shared,
+        sessionSlot: TotusSessionSlot = TotusSessionSlot(
+            makeConfiguration: { URLSessionConfiguration.ephemeralMPTCP },
+            makeSession: { makeURLSession(userAgent: UserAgent.mobileUserAgent(), configuration: $0) }
+        ),
+        nimbus: FxNimbus = FxNimbus.shared
+    ) {
+        self.logger = logger
+        self.sessionSlot = sessionSlot
+        self.nimbus = nimbus
+    }
+#else
     init(
         logger: Logger = DefaultLogger.shared,
         session: URLSession = makeURLSession(
@@ -49,6 +68,7 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
         self.urlSession = session
         self.nimbus = nimbus
     }
+#endif
 
     func getTrendingSearches(for searchEngine: TrendingSearchEngine? = nil) async throws -> [String] {
         do {
@@ -77,7 +97,9 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     private func fetch(from url: URL) async throws -> Data {
 #if TOTUS
         // TOTUS: sent with the User-Agent WebKit generated, and never without it.
-        let (data, response) = try await urlSession.data(for: TotusNetwork.shared.prepare(URLRequest(url: url)))
+        let (urlSession, route) = sessionSlot.session()
+        let request = try await TotusNetwork.shared.prepare(URLRequest(url: url), route: route)
+        let (data, response) = try await urlSession.data(for: request)
 #else
         let (data, response) = try await urlSession.data(from: url)
 #endif

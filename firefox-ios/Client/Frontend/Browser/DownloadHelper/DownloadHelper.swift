@@ -12,6 +12,10 @@ class DownloadHelper: NSObject {
     private let request: URLRequest
     private let preflightResponse: URLResponse
     private let cookieStore: WKHTTPCookieStore
+#if TOTUS
+    // TOTUS: the profile of the web view the download comes from; its proxy carries the download.
+    var totusProfileID = TotusProfile.unknownID
+#endif
 
     @MainActor
     static func requestDownload(url: URL, tab: Tab) {
@@ -73,6 +77,9 @@ class DownloadHelper: NSObject {
                                           preflightResponse: preflightResponse,
                                           request: request)
         else { return nil }
+#if TOTUS
+        download.profileID = totusProfileID
+#endif
 
         let expectedSize = download.totalBytesExpected != nil ? ByteCountFormatter.string(
             fromByteCount: download.totalBytesExpected!,

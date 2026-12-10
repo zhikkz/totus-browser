@@ -26,17 +26,38 @@ final class OpenPassBookHelper: @unchecked Sendable {
     }
 
     private let presenter: Presenter
+#if TOTUS
+    // TOTUS: the pass is fetched through the proxy of the web view's profile.
+    private let profileID: UUID?
+    private lazy var totusSession: (session: URLSession, route: TotusRoute) = {
+        let configuration = URLSessionConfiguration.ephemeralMPTCP
+        let route = TotusProxyRoutes.shared.configure(configuration, forProfile: self.profileID)
+        return (makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration), route)
+    }()
+    private var session: URLSession { totusSession.session }
+#else
     private lazy var session = makeURLSession(
         userAgent: UserAgent.fxaUserAgent,
         configuration: .ephemeralMPTCP.withVPNProxy()
     )
+#endif
     private let logger: Logger
 
+#if TOTUS
+    init(presenter: Presenter,
+         profileID: UUID?,
+         logger: Logger = DefaultLogger.shared) {
+        self.presenter = presenter
+        self.profileID = profileID
+        self.logger = logger
+    }
+#else
     init(presenter: Presenter,
          logger: Logger = DefaultLogger.shared) {
         self.presenter = presenter
         self.logger = logger
     }
+#endif
 
     @MainActor
     static func shouldOpenWithPassBook(mimeType: String, forceDownload: Bool = false) -> Bool {
@@ -98,7 +119,10 @@ final class OpenPassBookHelper: @unchecked Sendable {
         do {
 #if TOTUS
             // TOTUS: sent with the web views' User-Agent, and not at all without it.
-            let (data, response) = try await session.data(for: TotusNetwork.shared.prepare(URLRequest(url: url)))
+            let (session, route) = totusSession
+            let (data, response) = try await session.data(
+                for: TotusNetwork.shared.prepare(URLRequest(url: url), route: route)
+            )
 #else
             let (data, response) = try await session.data(from: url)
 #endif
@@ -128,8 +152,9 @@ final class OpenPassBookHelper: @unchecked Sendable {
 
         do {
 #if TOTUS
-            let (passData, _) = try await URLSession.sharedWithVPNProxy.data(
-                for: TotusNetwork.shared.prepare(URLRequest(url: url))
+            let (session, route) = TotusSessionSlot.tabRequests.session(forProfile: profileID)
+            let (passData, _) = try await session.data(
+                for: TotusNetwork.shared.prepare(URLRequest(url: url), route: route)
             )
 #else
             let (passData, _) = try await URLSession.sharedWithVPNProxy.data(from: url)
