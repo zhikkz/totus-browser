@@ -1,0 +1,62 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import UIKit
+
+/// The Settings row that opens the profiles page.
+final class TotusProfilesSetting: Setting {
+    private let manager: TotusProfileManager
+    private let openTab: @MainActor (TotusProfile) -> Void
+
+    override var accessoryView: UIImageView? {
+        guard let theme else { return nil }
+        return SettingDisclosureUtility.buildDisclosureIndicator(theme: theme)
+    }
+
+    override var style: UITableViewCell.CellStyle { .value1 }
+
+    override var status: NSAttributedString? {
+        NSAttributedString(string: String(manager.profiles.count))
+    }
+
+    override var accessibilityIdentifier: String? { TotusProfilesIdentifiers.setting }
+
+    init(theme: Theme,
+         manager: TotusProfileManager = .shared,
+         openTab: @escaping @MainActor (TotusProfile) -> Void) {
+        self.manager = manager
+        self.openTab = openTab
+        super.init(title: NSAttributedString(string: TotusStrings.Profiles.title,
+                                             attributes: [.foregroundColor: theme.colors.textPrimary]))
+    }
+
+    override func onClick(_ navigationController: UINavigationController?) {
+        let model = TotusProfilesModel(manager: manager, openTab: openTab)
+        navigationController?.pushViewController(TotusProfilesViewController(model: model), animated: true)
+    }
+}
+
+extension AppSettingsTableViewController {
+    /// Settings > Profiles. Opening a tab there closes Settings to show it.
+    func totusProfileSettings() -> [SettingSection] {
+        guard let profile, TotusFeatureFlags(prefs: profile.prefs).isEnabled(.profiles) else { return [] }
+        let setting = TotusProfilesSetting(theme: currentTheme()) { [weak self] selected in
+            self?.tabManager?.totusOpenNewTab(inProfile: selected.tabProfileID)
+            self?.settingsDelegate?.didFinish()
+        }
+        return [SettingSection(children: [setting])]
+    }
+}
+
+extension TabManager {
+    /// Opens and selects a new tab in the profile, which becomes the window's current profile.
+    @discardableResult
+    func totusOpenNewTab(inProfile profileID: UUID?, profiles: TotusProfileManager = .shared) -> Tab {
+        profiles.didSelectTab(ofProfile: profileID, in: windowUUID)
+        let tab = addTab(nil, afterTab: nil, isPrivate: false)
+        selectTab(tab)
+        return tab
+    }
+}

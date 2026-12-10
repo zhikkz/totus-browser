@@ -163,3 +163,129 @@
 
 /* Settings > Developer Tools: description of the Web Inspector switch. */
 "DevTools.Settings.WebInspector.Status" = "允许连接的 Mac 上的 Safari 从“开发”菜单检查本 App 的网页。";
+
+/* Settings > Profiles: the Settings row and the title of the page that lists the profiles. */
+"Profiles.Title" = "配置文件";
+
+/* Settings > Profiles: name of the default profile while the user has not named it. */
+"Profiles.DefaultName" = "默认";
+
+/* Settings > Profiles: note under the list of profiles. */
+"Profiles.Footer" = "每个配置文件有自己的 Cookie、网站数据和代理。新标签页属于最后选中的标签页所在的配置文件。书签由所有配置文件共用。";
+
+/* Settings > Profiles: shown under a profile that uses no proxy. */
+"Profiles.Direct" = "直接连接";
+
+/* Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile. */
+"Profiles.Add" = "新建配置文件";
+
+/* Settings > Profiles > profile editor: title of the editor of an existing profile. */
+"Profiles.Edit" = "编辑配置文件";
+
+/* Settings > Profiles: button that opens a new tab in a profile and closes Settings. */
+"Profiles.OpenNewTab" = "打开新标签页";
+
+/* Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data. */
+"Profiles.Duplicate" = "复制";
+
+/* Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies. */
+"Profiles.CopyName" = "%@ 副本";
+
+/* Settings > Profiles: action that deletes a profile. */
+"Profiles.Delete" = "删除";
+
+/* Settings > Profiles: title of the alert before a profile is deleted. Takes the profile's name. */
+"Profiles.Delete.Title" = "删除“%@”？";
+
+/* Settings > Profiles: message of the alert before a profile is deleted. */
+"Profiles.Delete.Message" = "它的标签页、Cookie 和其他网站数据，以及代理密码都会从这台设备上删除，无法恢复。";
+
+/* Settings > Profiles: button in the alert that deletes the profile. */
+"Profiles.Delete.Confirm" = "删除配置文件";
+
+/* Settings > Profiles: button that closes the editor or an alert without changing anything. */
+"Profiles.Cancel" = "取消";
+
+/* Settings > Profiles > profile editor: button that saves the profile. */
+"Profiles.Save" = "保存";
+
+/* Settings > Profiles: button that closes an error alert. */
+"Profiles.OK" = "好";
+
+/* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
+"Profiles.SaveFailed" = "无法保存配置文件。";
+
+/* Settings > Profiles: error when a profile cannot be deleted. */
+"Profiles.RemoveFailed" = "无法删除配置文件。";
+
+/* Settings > Profiles > profile editor: placeholder of the name field. */
+"Profiles.Name" = "名称";
+
+/* Settings > Profiles > profile editor: label of the color choice. */
+"Profiles.Color" = "颜色";
+
+/* Settings > Profiles > profile editor: placeholder of the note field. */
+"Profiles.Note" = "备注";
+
+/* Settings > Profiles > profile editor: header of the proxy section. */
+"Profiles.Proxy" = "代理";
+
+/* Settings > Profiles > profile editor: switch that turns the proxy on. */
+"Profiles.Proxy.Use" = "使用代理";
+
+/* Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5. */
+"Profiles.Proxy.Type" = "类型";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's host name or address. */
+"Profiles.Proxy.Server" = "服务器";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's port. */
+"Profiles.Proxy.Port" = "端口";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's username. */
+"Profiles.Proxy.Username" = "用户名（可选）";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's password. */
+"Profiles.Proxy.Password" = "密码（可选）";
+
+/* Settings > Profiles > profile editor: note under the proxy fields. */
+"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。目前 WebRTC 仍可能向网页暴露你的真实 IP 地址。";
+
+/* Settings > Profiles > profile editor: shown when a profile has no name. */
+"Profiles.Problem.Name" = "请输入名称。";
+
+/* Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong. */
+"Profiles.Problem.Server" = "请输入代理服务器和 1 到 65535 之间的端口。";
+
+/* Settings > Profiles > profile editor: shown when a proxy password is entered without a username. */
+"Profiles.Problem.PasswordWithoutUsername" = "填写密码时也要填写用户名。";
+
+/* Settings > Profiles > profile editor: shown when the proxy's username or password is too long. */
+"Profiles.Problem.CredentialTooLong" = "用户名和密码各自最多 255 字节。";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Blue" = "蓝色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Green" = "绿色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Orange" = "橙色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Red" = "红色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Purple" = "紫色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Pink" = "粉色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Teal" = "青色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Yellow" = "黄色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Gray" = "灰色";

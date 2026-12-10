@@ -373,6 +373,49 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(routes.configurations(forProfile: work.id).map(\.allowFailover), [false])
     }
 
+    func testCredential_isReadOnlyForAProfileWhoseProxyHasOne() {
+        var proxy = Self.socks
+        proxy.hasCredential = true
+        let work = TotusProfile(name: "Work", color: .blue, proxy: proxy)
+        let direct = TotusProfile(name: "Home", color: .green)
+        credentials.credentials[work.id] = Self.credential
+        credentials.credentials[direct.id] = Self.credential
+        store.list = TotusProfileList(profiles: [work, direct])
+        let manager = makeManager()
+        manager.start(store: store)
+
+        XCTAssertEqual(manager.credential(forProfile: work.id), Self.credential)
+        XCTAssertNil(manager.credential(forProfile: direct.id))
+        XCTAssertNil(manager.credential(forProfile: UUID()))
+        credentials.failsToRead = true
+        XCTAssertNil(manager.credential(forProfile: work.id))
+    }
+
+    func testDuplicate_addsAProfileWithTheProxyAndPasswordButNoneOfTheData() async throws {
+        var proxy = Self.socks
+        proxy.hasCredential = true
+        let work = TotusProfile(name: "Work", color: .red, note: "n", proxy: proxy)
+        credentials.credentials[work.id] = Self.credential
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+
+        let duplicated = try await manager.duplicate(work.id, named: "Work 2")
+        let copy = try XCTUnwrap(duplicated)
+
+        XCTAssertNotEqual(copy.id, work.id)
+        XCTAssertEqual(copy.name, "Work 2")
+        XCTAssertEqual(copy.proxy, proxy)
+        XCTAssertEqual(credentials.credentials[copy.id], Self.credential)
+        XCTAssertEqual(store.list.profiles.map(\.id), [TotusProfile.defaultID, work.id, copy.id])
+        XCTAssertEqual(routes.configurations(forProfile: copy.id).count, 1)
+        XCTAssertFalse(dataStores.store(forProfile: copy.id, isPrivate: false)
+            === dataStores.store(forProfile: work.id, isPrivate: false))
+        XCTAssertEqual(host.events, [], "The original profile's web views stay")
+        let missing = try await manager.duplicate(UUID(), named: "None")
+        XCTAssertNil(missing)
+    }
+
     func testRemove_closesTheTabsBeforeDeletingTheProfilesData() async throws {
         var proxy = Self.socks
         proxy.hasCredential = true

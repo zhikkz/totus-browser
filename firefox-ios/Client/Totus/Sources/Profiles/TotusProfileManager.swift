@@ -141,6 +141,22 @@ final class TotusProfileManager {
         notificationCenter.post(name: Self.didChangeNotification, object: self)
     }
 
+    /// The profile's proxy username and password, for its editor. Nil when it has none or the keychain cannot
+    /// give it.
+    func credential(forProfile profileID: UUID) -> TotusProxyCredential? {
+        guard list.profile(withID: profileID)?.proxy?.hasCredential == true else { return nil }
+        return try? credentials.credential(for: profileID)
+    }
+
+    /// Adds a profile with the settings, proxy and proxy password of `profileID`, but none of its data.
+    @discardableResult
+    func duplicate(_ profileID: UUID, named name: String) async throws -> TotusProfile? {
+        guard let original = list.profile(withID: profileID) else { return nil }
+        let copy = original.duplicate(named: name)
+        try await save(copy, credential: credential(forProfile: profileID).map { .set($0) } ?? .remove)
+        return list.profile(withID: copy.id)
+    }
+
     /// Closes the profile's tabs and deletes it with its website data, password and databases.
     func remove(_ profileID: UUID) async throws {
         guard profileID != TotusProfile.defaultID else { throw TotusProfileError.cannotRemoveDefault }

@@ -94,6 +94,30 @@ final class TotusTabProfileTests: TabManagerTestsBase {
         XCTAssertNil(subject.addTab(zombie: true, isPrivate: true).profileID)
     }
 
+    @MainActor
+    func testOpenNewTab_inAProfile_selectsANewTabOfIt() async {
+        let work = TotusProfile(name: "Work", color: .blue)
+        TotusProfileManager.shared.start(store: TotusMemoryProfileStore(list: TotusProfileList(profiles: [work])))
+        let subject = createSubject(tabs: generateTabs(count: 1))
+
+        let tab = subject.totusOpenNewTab(inProfile: work.id)
+
+        XCTAssertEqual(tab.profileID, work.id)
+        XCTAssertFalse(tab.isPrivate)
+        XCTAssertTrue(subject.selectedTab === tab)
+        XCTAssertEqual(subject.tabs.count, 2)
+        XCTAssertEqual(TotusProfileManager.shared.currentProfileID(in: tabWindowUUID), work.id)
+
+        let defaultTab = subject.totusOpenNewTab(inProfile: nil)
+        XCTAssertNil(defaultTab.profileID)
+        XCTAssertTrue(subject.selectedTab === defaultTab)
+        XCTAssertNil(TotusProfileManager.shared.currentProfileID(in: tabWindowUUID))
+
+        // The tab's web view made a store on disk for the profile.
+        await tab.close()
+        try? await TotusWebsiteDataStores.shared.removeData(forProfile: work.id)
+    }
+
     private func makeTabData(profileID: UUID?) -> TabData {
         TabData(id: UUID(),
                 title: "Example",

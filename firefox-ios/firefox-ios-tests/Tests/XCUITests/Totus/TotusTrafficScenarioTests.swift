@@ -31,6 +31,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         AccessibilityIdentifiers.Settings.AppIconSelection.settingsRowTitle,
         AccessibilityIdentifiers.Settings.Licenses.title,
         "SiriSettings",
+        // Its rows open an editor sheet or a new tab; test8Profiles uses them.
+        "TotusProfiles.Setting",
     ]
     /// Rows whose page opens only after the device passcode.
     private static let authenticatedRows: Set<String> = [
@@ -243,10 +245,32 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(10, "on the tracker page")
     }
 
+    /// Adds a profile in Settings and opens a new tab in it, which closes Settings.
+    func test8Profiles() {
+        let app = Self.makeApp()
+        app.launch()
+        Self.mark("profiles")
+        guard openSettings(app), open("TotusProfiles.Setting", in: app) else { return }
+        let add = app.buttons["TotusProfiles.Add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "The profiles page did not open")
+        add.tap()
+        let name = app.textFields["TotusProfiles.Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "The profile editor did not open")
+        name.tap()
+        name.typeText("Work")
+        app.buttons["TotusProfiles.Save"].tap()
+        let openTab = element("TotusProfiles.OpenNewTab.Work", in: app)
+        XCTAssertTrue(openTab.waitForExistence(timeout: 10), "The new profile is not listed")
+        openTab.tap()
+        XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
+        Self.idle(5, "in a new tab of the new profile")
+        app.terminate()
+    }
+
     /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, lists the WebRTC
     /// candidates a page gets with the proxy on, and stops the proxy: the next page must not load. The proxy runs on
     /// loopback, so CI checks the app sent nothing the capture sees and never looked the target up.
-    func test8Proxy() throws {
+    func test9Proxy() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let http = environment["TOTUS_HTTP_PROXY"], !http.isEmpty,
               let socks = environment["TOTUS_SOCKS_PROXY"], !socks.isEmpty,

@@ -163,3 +163,129 @@
 
 /* Settings > Developer Tools: description of the Web Inspector switch. */
 "DevTools.Settings.WebInspector.Status" = "Lets Safari on a connected Mac inspect this app’s pages from its Develop menu.";
+
+/* Settings > Profiles: the Settings row and the title of the page that lists the profiles. */
+"Profiles.Title" = "Profiles";
+
+/* Settings > Profiles: name of the default profile while the user has not named it. */
+"Profiles.DefaultName" = "Default";
+
+/* Settings > Profiles: note under the list of profiles. */
+"Profiles.Footer" = "Each profile has its own cookies, website data and proxy. New tabs open in the profile of the tab you selected last. Bookmarks are shared by all profiles.";
+
+/* Settings > Profiles: shown under a profile that uses no proxy. */
+"Profiles.Direct" = "Direct connection";
+
+/* Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile. */
+"Profiles.Add" = "New Profile";
+
+/* Settings > Profiles > profile editor: title of the editor of an existing profile. */
+"Profiles.Edit" = "Edit Profile";
+
+/* Settings > Profiles: button that opens a new tab in a profile and closes Settings. */
+"Profiles.OpenNewTab" = "Open New Tab";
+
+/* Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data. */
+"Profiles.Duplicate" = "Duplicate";
+
+/* Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies. */
+"Profiles.CopyName" = "%@ Copy";
+
+/* Settings > Profiles: action that deletes a profile. */
+"Profiles.Delete" = "Delete";
+
+/* Settings > Profiles: title of the alert before a profile is deleted. Takes the profile's name. */
+"Profiles.Delete.Title" = "Delete “%@”?";
+
+/* Settings > Profiles: message of the alert before a profile is deleted. */
+"Profiles.Delete.Message" = "Its tabs, cookies and other website data, and its proxy password are deleted from this device. This can’t be undone.";
+
+/* Settings > Profiles: button in the alert that deletes the profile. */
+"Profiles.Delete.Confirm" = "Delete Profile";
+
+/* Settings > Profiles: button that closes the editor or an alert without changing anything. */
+"Profiles.Cancel" = "Cancel";
+
+/* Settings > Profiles > profile editor: button that saves the profile. */
+"Profiles.Save" = "Save";
+
+/* Settings > Profiles: button that closes an error alert. */
+"Profiles.OK" = "OK";
+
+/* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
+"Profiles.SaveFailed" = "The profile could not be saved.";
+
+/* Settings > Profiles: error when a profile cannot be deleted. */
+"Profiles.RemoveFailed" = "The profile could not be deleted.";
+
+/* Settings > Profiles > profile editor: placeholder of the name field. */
+"Profiles.Name" = "Name";
+
+/* Settings > Profiles > profile editor: label of the color choice. */
+"Profiles.Color" = "Color";
+
+/* Settings > Profiles > profile editor: placeholder of the note field. */
+"Profiles.Note" = "Note";
+
+/* Settings > Profiles > profile editor: header of the proxy section. */
+"Profiles.Proxy" = "Proxy";
+
+/* Settings > Profiles > profile editor: switch that turns the proxy on. */
+"Profiles.Proxy.Use" = "Use a Proxy";
+
+/* Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5. */
+"Profiles.Proxy.Type" = "Type";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's host name or address. */
+"Profiles.Proxy.Server" = "Server";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's port. */
+"Profiles.Proxy.Port" = "Port";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's username. */
+"Profiles.Proxy.Username" = "Username (Optional)";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's password. */
+"Profiles.Proxy.Password" = "Password (Optional)";
+
+/* Settings > Profiles > profile editor: note under the proxy fields. */
+"Profiles.Proxy.Footer" = "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.";
+
+/* Settings > Profiles > profile editor: shown when a profile has no name. */
+"Profiles.Problem.Name" = "Enter a name.";
+
+/* Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong. */
+"Profiles.Problem.Server" = "Enter the proxy’s server and a port from 1 to 65535.";
+
+/* Settings > Profiles > profile editor: shown when a proxy password is entered without a username. */
+"Profiles.Problem.PasswordWithoutUsername" = "A password needs a username.";
+
+/* Settings > Profiles > profile editor: shown when the proxy's username or password is too long. */
+"Profiles.Problem.CredentialTooLong" = "The username and the password can each have at most 255 bytes.";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Blue" = "Blue";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Green" = "Green";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Orange" = "Orange";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Red" = "Red";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Purple" = "Purple";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Pink" = "Pink";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Teal" = "Teal";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Yellow" = "Yellow";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Gray" = "Gray";
