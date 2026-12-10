@@ -430,7 +430,8 @@ jobs:
 
       # Every test that passed only when run again is listed in the run summary and warned about. A test
       # flagged in 3 of the last 10 runs fails this step until a control run on the upstream base sorts it
-      # into upstream-flaky-tests.txt or it is fixed (scripts/totus/ci/flaky_history.py).
+      # into upstream-flaky-tests.txt or it is fixed (scripts/totus/ci/flaky_history.py). Totus's own tests fail
+      # it the first time they need a retry.
       - name: Check flaky tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:

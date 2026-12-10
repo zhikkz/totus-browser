@@ -12,6 +12,10 @@ included, counting only runs that got as far as the ClientTests) needs a control
 until it moves to upstream-flaky-tests.txt, or its fix is listed in fixed-flaky-tests.txt, this script
 exits 1.
 
+Totus's own tests get no such allowance: one flagged in this run fails the script at once, and the cause must
+be found in the current milestone. They are the tests of classes named Totus..., and the tests Totus added to
+upstream classes inside `#if TOTUS`.
+
 Usage: flaky_history.py FLAGGED --repo OWNER/NAME --branch BRANCH --run-id ID [--markdown FILE]
        [--runs 10] [--threshold 3]
 Needs `gh` with a token that can read Actions runs and check runs.
@@ -26,6 +30,8 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parents[3]
+TESTS = ROOT / "firefox-ios" / "firefox-ios-tests" / "Tests"
 
 import test_lists  # noqa: E402
 
@@ -34,6 +40,10 @@ TEST_STEP = "Run ClientTests"
 FLAKY_TITLE = "Flaky test"
 UPSTREAM_FLAKY_TITLE = "Upstream flaky test"
 ANNOTATED_TEST = re.compile(r"^([A-Za-z0-9_]+/[A-Za-z0-9_]+)(\(\))?\b")
+TOTUS_TITLE = "Totus test needed a retry"
+CLASS = re.compile(r"^(?:@\w+\s+)*(?:(?:final|open|public|internal)\s+)*class\s+(\w+)")
+TEST_FUNCTION = re.compile(r"^\s+(?:@\w+\s+)*func\s+(test\w*)\s*\(")
+CONDITION = re.compile(r"^\s*#(if|elseif|else|endif)\b\s*(.*)$")
 
 
 def gh(path):
@@ -50,6 +60,42 @@ def read_flagged(path):
             if test.strip():
                 flagged[test.strip()] = what.strip()
     return flagged
+
+
+def totus_tests_in(text):
+    """`Class/test()` for the tests a Swift file declares inside `#if TOTUS` (or the `#else` of `#if !TOTUS`)."""
+    tests, branches, current_class = set(), [], None
+    for line in text.splitlines():
+        condition = CONDITION.match(line)
+        if condition:
+            keyword, expression = condition.group(1), condition.group(2).split("//")[0].strip()
+            if keyword == "if":
+                branches.append((expression, expression == "TOTUS"))
+            elif keyword in ("elseif", "else") and branches:
+                opening = branches[-1][0]
+                branches[-1] = (opening, keyword == "else" and opening == "!TOTUS")
+            elif keyword == "endif" and branches:
+                branches.pop()
+            continue
+        declared = CLASS.match(line)
+        if declared:
+            current_class = declared.group(1)
+            continue
+        test = TEST_FUNCTION.match(line)
+        if test and current_class and any(inside for _, inside in branches):
+            tests.add(f"{current_class}/{test.group(1)}()")
+    return tests
+
+
+def totus_tests(root=TESTS):
+    found = set()
+    for path in sorted(root.rglob("*.swift")) if root.exists() else []:
+        found |= totus_tests_in(path.read_text(encoding="utf-8", errors="replace"))
+    return found
+
+
+def is_totus_test(test, added):
+    return test.split("/")[0].startswith("Totus") or test in added
 
 
 def annotated_test(message):
@@ -96,7 +142,7 @@ def counts(current, earlier, listed, fixed_since):
     return counter
 
 
-def markdown(flagged, listed, counter, total_runs, threshold, needs_control):
+def markdown(flagged, listed, counter, total_runs, threshold, needs_control, totus_flagged=()):
     text = "### Tests that passed only when run again\n\n"
     if flagged:
         text += "| Test | This run | Lists |\n| --- | --- | --- |\n"
@@ -114,6 +160,9 @@ def markdown(flagged, listed, counter, total_runs, threshold, needs_control):
         text += (f"\n:x: `{test}` was flagged in {counter[test]} of {total_runs} runs (limit {threshold}): run the "
                  "Totus baseline tests workflow for it, then list it in upstream-flaky-tests.txt if it is flaky "
                  "upstream too, or fix it and list the fix in fixed-flaky-tests.txt.\n")
+    for test in totus_flagged:
+        text += (f"\n:x: `{test}` is a Totus test and passed only when run again: Totus's own tests must pass "
+                 "without a retry, so find the cause in this milestone.\n")
     return text
 
 
@@ -129,11 +178,18 @@ def main(argv=None, get=gh):
     parser.add_argument("--known", type=Path, default=test_lists.KNOWN)
     parser.add_argument("--upstream-flaky", type=Path, default=test_lists.FLAKY)
     parser.add_argument("--fixed", type=Path, default=test_lists.FIXED)
+    parser.add_argument("--tests", type=Path, default=TESTS, help="test sources, to find Totus's own tests")
     args = parser.parse_args(argv)
 
     flagged = read_flagged(args.flagged)
     listed = set(test_lists.load(args.known)[0]) | set(test_lists.load(args.upstream_flaky)[0])
+    added = totus_tests(args.tests)
+    totus_flagged = sorted(test for test in flagged if is_totus_test(test, added))
     for test, what in sorted(flagged.items()):
+        if test in totus_flagged:
+            print(f"::error title={TOTUS_TITLE}::{test}: {what}. Totus's own tests must pass without a retry: "
+                  "find the cause in this milestone")
+            continue
         title = UPSTREAM_FLAKY_TITLE if test in listed else FLAKY_TITLE
         print(f"::warning title={title}::{test}: {what}")
 
@@ -142,8 +198,9 @@ def main(argv=None, get=gh):
         fixed_since = fix_dates(get, args.repo, test_lists.load(args.fixed, fixed=True)[0])
     except (subprocess.CalledProcessError, OSError, KeyError, ValueError) as error:
         print(f"::warning title=Flaky test history::Could not read earlier runs: {error}")
-        return 0
-    counter = counts(flagged, earlier, listed, fixed_since)
+        return 1 if totus_flagged else 0
+    counter = counts({test: what for test, what in flagged.items() if test not in totus_flagged},
+                     earlier, listed, fixed_since)
     total_runs = len(earlier) + 1
     needs_control = sorted(test for test, n in counter.items() if n >= args.threshold)
 
@@ -155,8 +212,9 @@ def main(argv=None, get=gh):
               f"{total_runs} runs; run it on the upstream base (Totus baseline tests)")
     if args.markdown:
         with args.markdown.open("a", encoding="utf-8") as handle:
-            handle.write(markdown(flagged, listed, counter, total_runs, args.threshold, needs_control))
-    return 1 if needs_control else 0
+            handle.write(markdown(flagged, listed, counter, total_runs, args.threshold, needs_control,
+                                  totus_flagged))
+    return 1 if needs_control or totus_flagged else 0
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 **测试**
 
+- Totus 自己的测试（类名以 Totus 开头的，以及在上游测试类里用 `#if TOTUS` 加的）只要需要重跑才通过，“Check flaky tests” 就失败；上游测试仍按“10 次里 3 次”的规则。
 - UI 测试启动参数 `TOTUS_ADD_TEST_CREDIT_CARD` 先存一张测试银行卡，设置页遍历遇到系统密码时自动输入，能打开“付款方式”里的卡。
 
 ### M2：开发者工具

@@ -36,7 +36,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 
 前两份的每一条写明测试名、上游基线提交、对照运行的链接、核对日期和原因。只有对照运行在上游代码上同样失败的测试才能加进去。
 
-CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试一次后通过的，以及名单外的新失败（不超过 5 个）单独再跑一次通过的。两种都写进运行摘要，并给出 “Flaky test” 警告（名单里的测试是 “Upstream flaky test”）。“Check flaky tests” 一步从前面运行的警告里统计最近 10 次运行（只算跑到了单元测试的运行）：名单外的测试被警告 3 次及以上，这一步失败，直到做了上游对照运行——上游也不稳定，就移进 `upstream-flaky-tests.txt`；上游稳定通过，就当作 Totus 的 bug 修好，并把修复提交写进 `fixed-flaky-tests.txt`。里程碑汇报列出这期间所有重跑后通过的测试和次数。
+CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试一次后通过的，以及名单外的新失败（不超过 5 个）单独再跑一次通过的。两种都写进运行摘要，并给出 “Flaky test” 警告（名单里的测试是 “Upstream flaky test”）。“Check flaky tests” 一步从前面运行的警告里统计最近 10 次运行（只算跑到了单元测试的运行）：名单外的测试被警告 3 次及以上，这一步失败，直到做了上游对照运行——上游也不稳定，就移进 `upstream-flaky-tests.txt`；上游稳定通过，就当作 Totus 的 bug 修好，并把修复提交写进 `fixed-flaky-tests.txt`。Totus 自己的测试（类名以 Totus 开头的，以及 Totus 在上游测试类里用 `#if TOTUS` 加的测试）没有这个余地：这次运行里只要重跑后才通过，这一步就失败，要在当前里程碑查清原因。里程碑汇报列出这期间所有重跑后通过的测试和次数。
 
 单元测试本来就是串行的（`UnitTest.xctestplan` 没有打开并行，日志里也没有克隆的模拟器），CI 现在显式加了 `-parallel-testing-enabled NO`，防止上游改测试计划后变成并行。
 

@@ -64,7 +64,8 @@ class FlakyHistoryTests(unittest.TestCase):
         with redirect_stdout(output):
             status = subject.main([str(self.flagged), "--repo", REPO, "--branch", "main", "--run-id", "99",
                                    "--markdown", str(markdown), "--known", str(self.known),
-                                   "--upstream-flaky", str(self.upstream), "--fixed", str(self.fixed), *extra],
+                                   "--upstream-flaky", str(self.upstream), "--fixed", str(self.fixed),
+                                   "--tests", str(self.folder), *extra],
                                   get=github.get)
         return status, output.getvalue(), markdown.read_text()
 
@@ -135,6 +136,48 @@ class FlakyHistoryTests(unittest.TestCase):
                                    "--fixed", str(self.fixed)], get=failing)
         self.assertEqual(status, 0)
         self.assertIn("Could not read earlier runs", output.getvalue())
+
+    def test_a_totus_test_fails_on_its_first_retry(self):
+        (self.folder / "BaseCoordinatorTests.swift").write_text(
+            "final class BaseCoordinatorTests: XCTestCase {\n"
+            "    #if TOTUS\n    func testRefusesAccountRoutes() {}\n    #endif\n"
+            "    func testAddChild() {}\n}\n")
+        self.flagged.write_text("TotusUserAgentTests/testLearner()\tfailed, then passed on xcodebuild's retry\n"
+                                "BaseCoordinatorTests/testRefusesAccountRoutes()\tpassed when run on its own\n"
+                                "BaseCoordinatorTests/testAddChild()\tpassed when run on its own\n")
+
+        status, output, markdown = self.run_main(FakeGitHub([]))
+
+        self.assertEqual(status, 1)
+        self.assertIn(f"::error title={subject.TOTUS_TITLE}::TotusUserAgentTests/testLearner(): failed", output)
+        self.assertIn(f"::error title={subject.TOTUS_TITLE}::BaseCoordinatorTests/testRefusesAccountRoutes()", output)
+        self.assertIn("::warning title=Flaky test::BaseCoordinatorTests/testAddChild()", output)
+        self.assertNotIn("::warning title=Flaky test::TotusUserAgentTests", output)
+        self.assertIn(":x: `TotusUserAgentTests/testLearner()` is a Totus test", markdown)
+        self.assertNotIn("| `TotusUserAgentTests/testLearner()` | 1 |", markdown)
+
+    def test_a_totus_test_fails_even_without_history(self):
+        def failing(path):
+            raise KeyError(path)
+        self.flagged.write_text("TotusTrafficScenarioTests/test1Browse()\tfailed, then passed on retry\n")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = subject.main([str(self.flagged), "--repo", REPO, "--branch", "main", "--run-id", "1",
+                                   "--known", str(self.known), "--upstream-flaky", str(self.upstream),
+                                   "--fixed", str(self.fixed), "--tests", str(self.folder)], get=failing)
+        self.assertEqual(status, 1)
+
+    def test_totus_tests_in_reads_the_totus_branches(self):
+        text = (
+            "final class A: XCTestCase {\n"
+            "    func testUpstream() {}\n"
+            "    #if TOTUS\n    func testTotus() {}\n    #else\n    func testUpstreamOnly() {}\n    #endif\n"
+            "    #if !TOTUS\n    func testSkipped() {}\n    #else\n    func testTotusElse() {}\n    #endif\n"
+            "    #if MOZ_CHANNEL_beta\n    func testBeta() {}\n    #endif\n"
+            "}\n"
+            "#if TOTUS\nfinal class B: XCTestCase {\n    func testWhole() {}\n}\n#endif\n"
+        )
+        self.assertEqual(subject.totus_tests_in(text), {"A/testTotus()", "A/testTotusElse()", "B/testWhole()"})
 
     def test_annotated_test(self):
         self.assertEqual(subject.annotated_test("A/testB(): x"), "A/testB()")
