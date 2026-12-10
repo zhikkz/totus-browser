@@ -268,9 +268,9 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 | 文件 | 改动 |
 | --- | --- |
-| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard` |
-| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡 |
+| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestProxyPrefix`（默认配置文件的代理，给抓包的代理场景用） |
+| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestProxyPrefix` 启动时，在读配置文件列表之前给默认配置文件设上这个代理（密码存钥匙串） |
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 各加了一个 `#if TOTUS` 测试（账号路由不处理、调试菜单不出现）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 各加了一个 `#if TOTUS` 测试（账号路由不处理、调试菜单不出现）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截、经过测试代理打开网页）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

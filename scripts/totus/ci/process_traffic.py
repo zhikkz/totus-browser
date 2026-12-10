@@ -21,11 +21,15 @@ Usage: process_traffic.py PKTAP.txt CAPTURE.pcap [options]
   --strict-phase NAME  in the scenarios named NAME or NAME/…, a host outside --allow that the app or its web views
                        reach or look up is an error, not a warning; the report lists what they reached there
   --forbid DOMAIN      a domain no process may reach or look up, such as trackers a scenario expects blocked
+  --silent-phase NAME  in the scenarios named NAME or NAME/…, which run through a proxy on loopback, anything the
+                       app or its web views send, even to an allowed host or a DNS query, is an error
+  --forbid-lookup DOMAIN  a domain no process may look up, such as the target only the proxy may resolve
   --markdown FILE      append the report, e.g. to $GITHUB_STEP_SUMMARY
 
 Exits 1 when a process reached a blocked host (network_hosts.is_blocked) or a forbidden one, or the app reached
-an unexpected host in a strict scenario; 0 otherwise. Without process
-information in PKTAP.txt it warns and exits 0: network_hosts.py still checks every host name.
+an unexpected host in a strict scenario, sent anything in a silent one, or a forbidden name was looked up; 0
+otherwise. Without process information in PKTAP.txt it warns and exits 0: network_hosts.py still checks every
+host name.
 """
 
 import argparse
@@ -40,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import network_hosts  # noqa: E402
 
-SERVICE_PORTS = {53: "dns", 80: "http", 443: "https", 8443: "https"}
+SERVICE_PORTS = {53: "dns", 80: "http", 443: "https", 8443: "https", 3478: "stun", 19302: "stun"}
 LINE = re.compile(r"^(\d+(?:\.\d+)?)\s+\((?P<meta>[^()]*)\)\s+IP6?\s+(?P<src>\S+)\s+>\s+(?P<dst>\S+):(?:\s(?P<rest>.*))?$")
 PROC = re.compile(r"(?:^|[,\s])proc ([^:,()]*):(\d+)")
 EPROC = re.compile(r"(?:^|[,\s])eproc ([^:,()]*):(\d+)")
@@ -273,6 +277,11 @@ def main(argv=None):
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--strict-phase", action="append", default=[])
     parser.add_argument("--forbid", action="append", default=[])
+    # Scenarios run through a proxy on loopback, which the capture does not see: the app and its web views
+    # must send nothing, not even a DNS query.
+    parser.add_argument("--silent-phase", action="append", default=[])
+    # Names only the proxy may resolve: a lookup of one by any process is an error.
+    parser.add_argument("--forbid-lookup", action="append", default=[])
     parser.add_argument("--markdown", type=Path)
     args = parser.parse_args(argv)
 
@@ -304,6 +313,7 @@ def main(argv=None):
                           names, server_names, args.app_path, args.simulator)
     domains = [network_hosts.normalize(domain) for domain in args.allow]
     forbidden = [network_hosts.normalize(domain) for domain in args.forbid]
+    forbidden_lookups = [network_hosts.normalize(domain) for domain in args.forbid_lookup]
 
     blocked, unexpected, failures, errors = set(), set(), set(), []
     for label, entry in sorted(report.items()):
@@ -311,6 +321,7 @@ def main(argv=None):
         for (host, service), phases in sorted(entry.hosts.items()):
             flags = []
             strict = sorted(phase for phase in phases if in_phase(phase, args.strict_phase))
+            silent = sorted(phase for phase in phases if in_phase(phase, args.silent_phase))
             if any(network_hosts.is_blocked(part) for part in host.split(" / ")):
                 blocked.add(host)
                 flags.append("BLOCKED")
@@ -319,6 +330,16 @@ def main(argv=None):
                 flags.append("FORBIDDEN")
                 errors.append(f"::error title=Forbidden host::{label} reached {host} {service}, which the "
                               "scenario expects to be blocked")
+            elif service == "dns" and allowed(host, forbidden_lookups):
+                failures.add((label, host))
+                flags.append("FORBIDDEN-LOOKUP")
+                errors.append(f"::error title=Local lookup::{label} looked up {host}, which only the proxy may "
+                              "resolve")
+            elif entry.kind in APP_KINDS and silent:
+                failures.add((label, host))
+                flags.append("BYPASSED")
+                errors.append(f"::error title=Proxy bypassed::{label} reached {host} {service} in "
+                              f"{', '.join(silent)}, where everything must go through the proxy")
             elif entry.kind in APP_KINDS and strict and not allowed(host, domains):
                 failures.add((label, host))
                 flags.append("STRICT")
@@ -329,7 +350,7 @@ def main(argv=None):
                 flags.append("UNEXPECTED")
             print(f"  {' '.join(flags) + ' ' if flags else ''}{host} {service} ({', '.join(sorted(phases))})")
 
-    for name in args.strict_phase:
+    for name in args.strict_phase + args.silent_phase:
         traffic = phase_traffic(report, name)
         print(f"In {name}, the app and its web views reached "
               + ("nothing" if not traffic else "; ".join(f"{host} {service} ({label})"

@@ -120,6 +120,14 @@ class UITestAppDelegate: AppDelegate {
         if launchArguments.contains(LaunchArguments.TotusAddTestCreditCard) {
             addTestCreditCard(to: profile)
         }
+        // TOTUS: the default profile's proxy for the proxy scenarios, written before the profile list is read.
+        do {
+            try TotusTestProxyLaunch.apply(arguments: launchArguments,
+                                           store: TotusProfileFileStore(rootPath: profile.files.rootPath),
+                                           credentials: TotusKeychainProxyCredentialStore())
+        } catch {
+            fatalError("Could not set the test proxy: \(error)")
+        }
 #endif
 
         if launchArguments.contains(LaunchArguments.ResetMicrosurveyExpirationCount) {

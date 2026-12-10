@@ -243,6 +243,65 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(10, "on the tracker page")
     }
 
+    /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, lists the WebRTC
+    /// candidates a page gets with the proxy on, and stops the proxy: the next page must not load. The proxy runs on
+    /// loopback, so CI checks the app sent nothing the capture sees and never looked the target up.
+    func test8Proxy() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let http = environment["TOTUS_HTTP_PROXY"], !http.isEmpty,
+              let socks = environment["TOTUS_SOCKS_PROXY"], !socks.isEmpty,
+              let target = environment["TOTUS_PROXY_TARGET"], !target.isEmpty else {
+            throw XCTSkip("TOTUS_HTTP_PROXY, TOTUS_SOCKS_PROXY and TOTUS_PROXY_TARGET are not set")
+        }
+        let page = "https://\(target)/"
+        let targetText = "Example Domain"
+        // The app from the previous scenario must not send anything once the proxy phases start.
+        XCUIApplication().terminate()
+        Self.idle(3, "after the previous scenario")
+
+        var app = Self.makeApp(proxy: http)
+        Self.mark("proxy/http")
+        app.launch()
+        app.open(try Self.openURL(scheme: scheme, page: page + "?through=http"))
+        XCTAssertTrue(app.webViews.staticTexts[targetText].waitForExistence(timeout: 60),
+                      "The page did not load through the HTTP proxy")
+        Self.idle(10, "on the page through the HTTP proxy")
+        app.terminate()
+
+        app = Self.makeApp(proxy: socks)
+        Self.mark("proxy/socks")
+        app.launch()
+        app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))
+        XCTAssertTrue(app.webViews.staticTexts[targetText].waitForExistence(timeout: 60),
+                      "The page did not load through the SOCKS5 proxy")
+        Self.idle(10, "on the page through the SOCKS5 proxy")
+
+        Self.mark("proxy-webrtc")
+        app.open(try Self.openURL(scheme: scheme, page: "http://webrtc.totus.test/"))
+        let finished = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
+            .firstMatch
+        if finished.waitForExistence(timeout: 60) {
+            print("WebRTC: \(finished.label)")
+            let candidates = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Candidate:'"))
+            for candidate in candidates.allElementsBoundByIndex {
+                print("WebRTC: \(candidate.label)")
+            }
+        } else {
+            XCTFail("The WebRTC page did not finish")
+        }
+
+        Self.mark("proxy/stopped")
+        app.open(try Self.openURL(scheme: scheme, page: "http://control.totus.test/stop"))
+        XCTAssertTrue(app.webViews.staticTexts["Totus test proxy stopped"].waitForExistence(timeout: 30),
+                      "The proxy's control page did not load")
+        Self.idle(3, "while the proxy stops")
+        app.open(try Self.openURL(scheme: scheme, page: page + "?through=nothing"))
+        XCTAssertFalse(app.webViews.staticTexts[targetText].waitForExistence(timeout: 30),
+                       "The page loaded without the proxy")
+        Self.idle(10, "after the proxy stopped")
+        app.terminate()
+    }
+
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -378,7 +437,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     // MARK: Helpers
 
-    private static func makeApp() -> XCUIApplication {
+    /// - Parameter proxy: the default profile's proxy, as a URL such as `http://127.0.0.1:8080`.
+    private static func makeApp(proxy: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             LaunchArguments.Test,
@@ -390,6 +450,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
             LaunchArguments.SkipDefaultBrowserOnboarding,
             LaunchArguments.TotusAddTestCreditCard,
         ]
+        if let proxy {
+            app.launchArguments.append(LaunchArguments.TotusTestProxyPrefix + proxy)
+        }
         return app
     }
 

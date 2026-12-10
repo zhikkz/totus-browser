@@ -11,6 +11,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - `TotusProxyConfigurations` 按配置文件生成 `ProxyConfiguration`（HTTP、HTTPS、SOCKS5），每一个都设 `allowFailover = false`。代理设置无效、或要凭据却读不出时，改用一个连不上的代理，请求失败而不直连。`TotusProxyRoutes` 按配置文件记录这些配置，供网页视图之外的请求使用；没登记过的配置文件同样连不上。
 - 每个配置文件有自己的网站数据和代理：默认配置文件用原来的数据（`WKWebsiteDataStore.default()`），其他配置文件用 `WKWebsiteDataStore(forIdentifier:)`，无痕标签用各配置文件自己的非持久存储，但沿用它的代理。标签页记下所属的配置文件（`TabData.profileID`，旧数据没有这个字段，属于默认配置文件）。新标签页属于打开它的标签页的配置文件，否则属于窗口里最后选中的标签页的配置文件。
 - App 在网页视图之外替配置文件发的请求（搜索建议、热门搜索、网站图标、读 HTML、文档和 PDF、Wallet 卡券、下载、长按图片、证书详情、开发者工具里的“原始 HTML”）都用它的 `ProxyConfiguration`（`URLSessionConfiguration.proxyConfigurations`），Cookie、缓存和凭据存储不和别的会话共用。不属于某个标签页的请求用前台标签页的配置文件；配置文件不明时用连不上的代理。代理改了以后，旧会话发不出请求，换成新的会话；网页视图先关掉，改完再恢复选中的标签页，避免旧连接绕过新代理。删除配置文件时先关掉它的标签页，再删网站数据、钥匙串里的密码和数据库目录。
+- 代理的测试：单元测试在本机起 HTTP CONNECT 和 SOCKS5 测试代理（可要求密码），目标网站的域名只有代理认识。检查配置文件的 URL 会话和网页视图（普通和无痕）都经过代理、域名交给代理解析，密码错误或代理停掉后请求失败。CI 抓包新增代理场景：`test_proxy.py` 在运行器上起代理，目标 example.net 的地址在抓包开始前用独立的 DNS 查询拿到，代理自己从不查 DNS。场景里先后经过 HTTP 代理和带密码的 SOCKS5 代理打开目标网站，再停掉代理。这些阶段里 App 和网页视图进程在抓包里不能有任何连接或 DNS 查询，任何进程都不能查询目标的域名；代理停掉后网页必须打不开。同一场景记录开着代理时网页能拿到的 WebRTC ICE 候选地址，M4 再处理。
 
 ### M2 汇报后的调整
 

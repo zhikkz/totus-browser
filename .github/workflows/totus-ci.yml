@@ -29,6 +29,8 @@ env:
   CONFIGURATION: Debug
   APP_NAME: Client.app
   UI_TEST: XCUITests/TotusTrafficScenarioTests
+  # The proxy scenario's page. Nothing else in the run opens it, so a lookup of it can only come from that scenario.
+  PROXY_TARGET: example.net
   UA_TEST: XCUITests/TotusUserAgentComparisonTests
 
 jobs:
@@ -197,7 +199,11 @@ jobs:
           test -n "$ADDRESSES" || (echo "No addresses on $IFACE" && exit 1)
           SOURCES="$(printf 'src host %s or ' $ADDRESSES)"
           SOURCES="(${SOURCES% or })"
-          SERVICES="(udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)"
+          SERVICES="(udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443 or udp port 3478 or udp port 19302)"
+          # The proxy reaches the target at an address looked up here, outside the system resolver and before the
+          # capture starts, so it never sends a DNS query itself.
+          PROXY_TARGET_ADDRESS=$(dig +short +time=5 @1.1.1.1 "$PROXY_TARGET" A | grep -E '^[0-9.]+$' | head -1)
+          test -n "$PROXY_TARGET_ADDRESS" || (echo "Cannot look up $PROXY_TARGET" && exit 1)
           echo "Capturing packets sent from $IFACE:" $ADDRESSES
           sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
             "($SOURCES and $SERVICES) or udp src port 53" \
@@ -231,17 +237,27 @@ jobs:
           xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
           # 3. UI tests, which mark their own phases: browsing, background and back, every Settings page,
-          # a new private tab, the developer tools, Summarize, and a local page that loads trackers. They
+          # a new private tab, the developer tools, Summarize, a local page that loads trackers, and pages through the
+          # test proxies, which test_proxy.py serves on loopback. They
           # relaunch the app with the arguments that mark onboarding as seen (onboarding holds back links)
           # and open pages through the app's own links: `simctl openurl` stops at a confirmation that
           # nothing taps. Loopback traffic to the local page server is not captured.
           python3 -m http.server 8766 --bind 127.0.0.1 --directory scripts/totus/ci/pages \
             > "$RUNNER_TEMP/artifacts/page-server.log" 2>&1 &
           PAGE_SERVER=$!
+          # The proxy scenario's proxies: HTTP CONNECT, and SOCKS5 with a password made for this run.
+          PROXY_PASSWORD=$(uuidgen)
+          python3 scripts/totus/ci/test_proxy.py --http 8767 --socks 8768 --socks-user totus \
+            --socks-password "$PROXY_PASSWORD" --resolve "$PROXY_TARGET=$PROXY_TARGET_ADDRESS" \
+            > "$RUNNER_TEMP/artifacts/proxy.log" 2>&1 &
+          PROXY=$!
           phase "UI tests"
           set +e
           (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
-            TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" xcodebuild test-without-building \
+            TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" \
+            TEST_RUNNER_TOTUS_HTTP_PROXY="http://127.0.0.1:8767" \
+            TEST_RUNNER_TOTUS_SOCKS_PROXY="socks5://totus:$PROXY_PASSWORD@127.0.0.1:8768" \
+            TEST_RUNNER_TOTUS_PROXY_TARGET="$PROXY_TARGET" xcodebuild test-without-building \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
             -testPlan Smoketest \
@@ -253,8 +269,11 @@ jobs:
           ui_status=$?
           set -e
           kill "$PAGE_SERVER" || true
-          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:" "$RUNNER_TEMP/artifacts/ui-test.log" \
-            | tail -60 || true
+          kill "$PROXY" 2>/dev/null || true
+          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:|WebRTC:" "$RUNNER_TEMP/artifacts/ui-test.log" \
+            | tail -80 || true
+          echo "--- Test proxy ---"
+          cat "$RUNNER_TEMP/artifacts/proxy.log" || true
           grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
@@ -305,6 +324,7 @@ jobs:
             --app-path "/$APP_NAME/" --simulator /CoreSimulator/ \
             --allow example.com --allow wikipedia.org --allow wikimedia.org \
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
+            --silent-phase proxy --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           if [ "${dropped:-unknown}" != 0 ]; then
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"

@@ -19,7 +19,7 @@ final class TotusProfileManagerTests: XCTestCase {
     private static let credential = TotusProxyCredential(username: "user", password: "secret")
 
     private var routes: TotusProxyRoutes!
-    private var credentials: MemoryProxyCredentialStore!
+    private var credentials: TotusMemoryProxyCredentialStore!
     private var store: TotusMemoryProfileStore!
     private var host: RecordingTabHost!
     private var notificationCenter: NotificationCenter!
@@ -30,7 +30,7 @@ final class TotusProfileManagerTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         routes = TotusProxyRoutes()
-        credentials = MemoryProxyCredentialStore()
+        credentials = TotusMemoryProxyCredentialStore()
         store = TotusMemoryProfileStore()
         host = RecordingTabHost(routes: routes)
         notificationCenter = NotificationCenter()
@@ -534,7 +534,8 @@ final class TotusMemoryProfileStore: TotusProfileStoring, @unchecked Sendable {
     }
 }
 
-private final class MemoryProxyCredentialStore: TotusProxyCredentialStoring, @unchecked Sendable {
+/// Proxy passwords kept in memory.
+final class TotusMemoryProxyCredentialStore: TotusProxyCredentialStoring, @unchecked Sendable {
     var credentials: [UUID: TotusProxyCredential] = [:]
     var failsToRead = false
 

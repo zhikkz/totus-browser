@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""A proxy on loopback for the CI capture: HTTP CONNECT on one port, SOCKS5 on another.
+
+It never sends a DNS query. It connects to IP addresses and to the names given with --resolve, which CI looks
+up before the capture starts; it refuses any other name. Names under .test are pages it serves itself. So a DNS
+query for the target during the capture can only come from the app.
+
+http://control.totus.test/stop closes both ports and every tunnel and ends the proxy, so the app's next requests
+fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that lists the WebRTC ICE candidates.
+
+Every request is logged on one line:
+    HTTP CONNECT <host>:<port>       SOCKS CONNECT <host>:<port> (name|address)
+    PAGE <host><path>                REFUSED <host>       STOPPED
+"""
+
+import argparse
+import ipaddress
+import select
+import socket
+import socketserver
+import sys
+import threading
+import time
+import urllib.parse
+
+CONTROL_HOST = "control.totus.test"
+STOPPED_TEXT = "Totus test proxy stopped"
+WEBRTC_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WebRTC</title></head>
+<body><p id="status">Gathering</p><ul id="list"></ul>
+<script>
+const list = document.getElementById("list");
+const status = document.getElementById("status");
+const found = [];
+function finish(reason) {
+  if (status.dataset.done) { return; }
+  status.dataset.done = "1";
+  const types = found.map((candidate) => candidate.type);
+  status.textContent = "Finished: " + found.length + " candidates, " + types.filter((t) => t === "srflx").length +
+    " server reflexive, " + types.filter((t) => t === "relay").length + " relay (" + reason + ")";
+}
+try {
+  const connection = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+  connection.createDataChannel("totus");
+  connection.onicecandidate = (event) => {
+    if (!event.candidate) { finish("complete"); return; }
+    const candidate = event.candidate;
+    found.push(candidate);
+    const item = document.createElement("li");
+    item.textContent = "Candidate: " + candidate.type + " " + (candidate.address || "?") + " " + candidate.protocol;
+    list.appendChild(item);
+  };
+  connection.createOffer().then((offer) => connection.setLocalDescription(offer))
+    .catch((error) => finish("error " + error));
+  setTimeout(() => finish("timeout"), 20000);
+} catch (error) {
+  finish("unavailable " + error);
+}
+</script></body></html>
+"""
+PAGES = {"webrtc.totus.test": WEBRTC_PAGE}
+
+
+def read_head(connection, buffered=b"", limit=65536):
+    """`(head, rest)`: the bytes up to the blank line that ends an HTTP head, and what came after them."""
+    data = buffered
+    while b"\r\n\r\n" not in data:
+        if len(data) > limit:
+            raise ConnectionError("HTTP head too long")
+        chunk = connection.recv(65536)
+        if not chunk:
+            raise ConnectionError("closed before the end of the HTTP head")
+        data += chunk
+    end = data.index(b"\r\n\r\n") + 4
+    return data[:end], data[end:]
+
+
+def recv_exact(connection, count):
+    data = b""
+    while len(data) < count:
+        chunk = connection.recv(count - len(data))
+        if not chunk:
+            raise ConnectionError("closed in the middle of a message")
+        data += chunk
+    return data
+
+
+def split_authority(authority):
+    """`(host, port)` from `host:port` or `[v6]:port`."""
+    host, _, port = authority.rpartition(":")
+    return host.strip("[]"), int(port)
+
+
+def relay(first, second):
+    """Copies bytes both ways until either side closes."""
+    sockets = [first, second]
+    try:
+        while True:
+            readable, _, _ = select.select(sockets, [], [], 120)
+            if not readable:
+                return
+            for source in readable:
+                data = source.recv(65536)
+                if not data:
+                    return
+                (second if source is first else first).sendall(data)
+    except (OSError, ValueError):
+        return
+
+
+def response(status, body, content_type="text/html; charset=utf-8"):
+    data = body.encode("utf-8")
+    return (f"HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {len(data)}\r\n"
+            "Cache-Control: no-store\r\nConnection: close\r\n\r\n").encode("ascii") + data
+
+
+class Proxy:
+    def __init__(self, resolve=None, user=None, password=None, log=sys.stdout):
+        self.resolve = {name.lower().rstrip("."): address for name, address in (resolve or {}).items()}
+        self.user = user
+        self.password = password
+        self.log_file = log
+        self.servers = []
+        self.open_sockets = set()
+        self.lock = threading.Lock()
+        self.stopped = threading.Event()
+
+    def log(self, message):
+        with self.lock:
+            print(f"{time.time():.3f} {message}", file=self.log_file, flush=True)
+
+    def address(self, host):
+        """Where to connect for `host`, or None. Names not given with --resolve are never looked up."""
+        host = host.strip("[]").rstrip(".").lower()
+        try:
+            return str(ipaddress.ip_address(host))
+        except ValueError:
+            return self.resolve.get(host)
+
+    def track(self, connection):
+        with self.lock:
+            self.open_sockets.add(connection)
+
+    def untrack(self, connection):
+        with self.lock:
+            self.open_sockets.discard(connection)
+
+    def serve(self, http_port, socks_port, host="127.0.0.1"):
+        """Starts listening; returns the ports, which are chosen when 0 is given."""
+        ports = []
+        for port, handler in ((http_port, HTTPHandler), (socks_port, SOCKSHandler)):
+            server = Server((host, port), handler, self)
+            self.servers.append(server)
+            ports.append(server.server_address[1])
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        return ports
+
+    def stop(self):
+        if self.stopped.is_set():
+            return
+        self.stopped.set()
+        for server in self.servers:
+            server.shutdown()
+            server.server_close()
+        with self.lock:
+            sockets, self.open_sockets = list(self.open_sockets), set()
+        for connection in sockets:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            connection.close()
+        self.log("STOPPED")
+
+    def tunnel(self, client, host, port, ready, failed, rest=b""):
+        """Connects `client` to `host` (or serves the page for a .test name) once it is through the handshake."""
+        if host.lower().endswith(".test"):
+            client.sendall(ready)
+            self.serve_page(client, host.lower(), rest)
+            return
+        address = self.address(host)
+        if address is None:
+            self.log(f"REFUSED {host}")
+            client.sendall(failed)
+            return
+        try:
+            upstream = socket.create_connection((address, port), timeout=15)
+        except OSError as error:
+            self.log(f"FAILED {host}:{port} {error}")
+            client.sendall(failed)
+            return
+        upstream.settimeout(None)
+        self.track(upstream)
+        try:
+            client.sendall(ready)
+            if rest:
+                upstream.sendall(rest)
+            relay(client, upstream)
+        finally:
+            self.untrack(upstream)
+            upstream.close()
+
+    def serve_page(self, client, host, buffered=b""):
+        head, _ = read_head(client, buffered)
+        path = head.split(b" ", 2)[1].decode("latin-1")
+        self.log(f"PAGE {host}{path}")
+        if host == CONTROL_HOST:
+            client.sendall(response("200 OK", f"<!DOCTYPE html><title>Stopped</title><h1>{STOPPED_TEXT}</h1>"))
+            threading.Thread(target=self.stop, daemon=True).start()
+        elif host in PAGES:
+            client.sendall(response("200 OK", PAGES[host]))
+        else:
+            client.sendall(response("404 Not Found", "<!DOCTYPE html><title>Not found</title>"))
+
+
+class Server(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address, handler, proxy):
+        self.proxy = proxy
+        super().__init__(address, handler)
+
+
+class Handler(socketserver.BaseRequestHandler):
+    def handle(self):
+        proxy = self.server.proxy
+        proxy.track(self.request)
+        try:
+            self.handle_client(proxy, self.request)
+        except (OSError, ValueError, IndexError) as error:
+            proxy.log(f"ERROR {type(self).__name__} {error}")
+        finally:
+            proxy.untrack(self.request)
+
+    def handle_client(self, proxy, client):
+        raise NotImplementedError
+
+
+class HTTPHandler(Handler):
+    def handle_client(self, proxy, client):
+        head, rest = read_head(client)
+        method, target, _ = head.split(b"\r\n", 1)[0].decode("latin-1").split(" ", 2)
+        if method == "CONNECT":
+            host, port = split_authority(target)
+            proxy.log(f"HTTP CONNECT {host}:{port}")
+            proxy.tunnel(client, host, port, b"HTTP/1.1 200 Connection Established\r\n\r\n",
+                         b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n", rest)
+            return
+        url = urllib.parse.urlsplit(target)
+        host, port = url.hostname or "", url.port or 80
+        proxy.log(f"HTTP {method} {host}:{port}")
+        path = (url.path or "/") + (f"?{url.query}" if url.query else "")
+        origin = head.replace(target.encode("latin-1"), path.encode("latin-1"), 1)
+        proxy.tunnel(client, host, port, b"", b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n",
+                     origin + rest)
+
+
+class SOCKSHandler(Handler):
+    def handle_client(self, proxy, client):
+        version, count = recv_exact(client, 2)
+        if version != 5:
+            raise ValueError(f"SOCKS version {version}")
+        methods = recv_exact(client, count)
+        if proxy.user is not None:
+            if 2 not in methods:
+                proxy.log("SOCKS REFUSED no username and password offered")
+                client.sendall(b"\x05\xff")
+                return
+            client.sendall(b"\x05\x02")
+            _, user_length = recv_exact(client, 2)
+            user = recv_exact(client, user_length).decode("utf-8", "replace")
+            password = recv_exact(client, recv_exact(client, 1)[0]).decode("utf-8", "replace")
+            if (user, password) != (proxy.user, proxy.password):
+                proxy.log("SOCKS REFUSED wrong username or password")
+                client.sendall(b"\x01\x01")
+                return
+            client.sendall(b"\x01\x00")
+        elif 0 not in methods:
+            client.sendall(b"\x05\xff")
+            return
+        else:
+            client.sendall(b"\x05\x00")
+
+        _, command, _, address_type = recv_exact(client, 4)
+        if address_type == 1:
+            host = socket.inet_ntop(socket.AF_INET, recv_exact(client, 4))
+        elif address_type == 3:
+            host = recv_exact(client, recv_exact(client, 1)[0]).decode("idna")
+        elif address_type == 4:
+            host = socket.inet_ntop(socket.AF_INET6, recv_exact(client, 16))
+        else:
+            raise ValueError(f"SOCKS address type {address_type}")
+        port = int.from_bytes(recv_exact(client, 2), "big")
+        proxy.log(f"SOCKS CONNECT {host}:{port} ({'name' if address_type == 3 else 'address'})")
+        if command != 1:
+            client.sendall(b"\x05\x07\x00\x01" + bytes(6))
+            return
+        proxy.tunnel(client, host, port, b"\x05\x00\x00\x01" + bytes(6), b"\x05\x04\x00\x01" + bytes(6))
+
+
+def parse_resolve(values):
+    resolved = {}
+    for value in values:
+        name, separator, address = value.partition("=")
+        if not separator:
+            raise argparse.ArgumentTypeError(f"--resolve needs NAME=ADDRESS, not {value}")
+        resolved[name] = str(ipaddress.ip_address(address))
+    return resolved
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--http", type=int, default=0, help="HTTP CONNECT port")
+    parser.add_argument("--socks", type=int, default=0, help="SOCKS5 port")
+    parser.add_argument("--socks-user")
+    parser.add_argument("--socks-password")
+    parser.add_argument("--resolve", action="append", default=[], metavar="NAME=ADDRESS")
+    args = parser.parse_args(argv)
+    proxy = Proxy(parse_resolve(args.resolve), args.socks_user, args.socks_password)
+    http_port, socks_port = proxy.serve(args.http, args.socks)
+    proxy.log(f"LISTENING http={http_port} socks={socks_port}")
+    try:
+        proxy.stopped.wait()
+    except KeyboardInterrupt:
+        proxy.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

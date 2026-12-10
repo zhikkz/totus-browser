@@ -286,6 +286,38 @@ class MainTests(unittest.TestCase):
         self.assertIn("::error title=Forbidden host::nsurlsessiond (300) reached mesu.apple.com tcp/443", output)
         self.assertIn("`mesu.apple.com` :x:", summary)
 
+    def test_app_traffic_in_a_silent_phase_fails_even_to_allowed_hosts(self):
+        status, output, summary = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                                "--silent-phase", "idle")
+
+        self.assertEqual(status, 1)
+        self.assertIn("::error title=Proxy bypassed::Client (100) reached www.wikipedia.org tcp/443 in idle,", output)
+        self.assertIn("In idle, the app and its web views reached www.wikipedia.org tcp/443 (Client (100))", output)
+        self.assertIn("`www.wikipedia.org` :x:", summary)
+
+    def test_a_silent_phase_without_app_traffic_passes(self):
+        status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                          "--silent-phase", "second launch")
+
+        self.assertEqual(status, 0)
+        self.assertIn("In second launch, the app and its web views reached nothing", output)
+
+    def test_app_lookups_count_in_a_silent_phase(self):
+        status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                          "--silent-phase", "first launch")
+
+        self.assertEqual(status, 1)
+        self.assertIn("reached example.com dns in first launch, where everything must go through the proxy", output)
+
+    def test_forbidden_lookup_fails_for_any_process_but_not_connections(self):
+        status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
+                                          "--forbid-lookup", "wikipedia.org")
+
+        self.assertEqual(status, 1)
+        self.assertIn("::error title=Local lookup::mDNSResponder (400) looked up www.wikipedia.org", output)
+        self.assertNotIn("Client (100) looked up", output)
+        self.assertNotIn("reached www.wikipedia.org tcp/443", output)
+
     def test_flows_missing_from_pktap_warn_and_are_listed(self):
         status, output, summary = self.run_main(PKTAP, capture_with_unrecorded_flows(), "--allow", "example.com",
                                                 "--allow", "wikipedia.org")
