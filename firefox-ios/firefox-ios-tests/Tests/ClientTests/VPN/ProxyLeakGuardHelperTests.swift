@@ -366,7 +366,13 @@ final class ProxyLeakGuardHelperTests: XCTestCase {
         delegate.onFinish = { loaded.fulfill() }
         webView.navigationDelegate = delegate
         webView.loadHTMLString("<html><body></body></html>", baseURL: URL(string: "https://example.com"))
+#if TOTUS
+        // TOTUS: signed Totus builds have no web-browser entitlement. In the simulator their first page load waits
+        // about 15 seconds for AuthKit ("Failed to fetch authorized URLs"); unsigned builds and upstream do not.
+        await fulfillment(of: [loaded], timeout: 30)
+#else
         await fulfillment(of: [loaded], timeout: 5)
+#endif
         webView.navigationDelegate = nil
         return (webView, reported)
     }
