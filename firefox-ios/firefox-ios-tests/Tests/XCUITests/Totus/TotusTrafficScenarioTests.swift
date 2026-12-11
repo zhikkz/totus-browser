@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Shared
 import XCTest
 
 /// Drives the app through the scenarios CI records network traffic for. CI passes the app's URL scheme in
@@ -277,9 +278,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
         app.terminate()
     }
 
-    /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, lists the WebRTC
-    /// candidates a page gets with the proxy on, and stops the proxy: the next page must not load. The proxy runs on
-    /// loopback, so CI checks the app sent nothing the capture sees and never looked the target up.
+    /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, makes the requests the
+    /// app makes for a tab, lists the WebRTC candidates a page gets with the proxy on, and stops the proxy: the next
+    /// page must not load. The proxy runs on loopback, so CI checks the app sent nothing the capture sees and never
+    /// looked the target up.
     func test9Proxy() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let http = environment["TOTUS_HTTP_PROXY"], !http.isEmpty,
@@ -308,6 +310,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
         let socksLoaded = Self.waitForLoad(app, address: "through=socks", timeout: 180, "the page through the SOCKS5 proxy")
         XCTAssertTrue(socksLoaded, "The page did not load through the SOCKS5 proxy")
         Self.idle(10, "on the page through the SOCKS5 proxy")
+        if socksLoaded {
+            try makeTabRequests(app, target: target)
+        }
 
         Self.mark("proxy-webrtc")
         app.open(try Self.openURL(scheme: scheme, page: "http://webrtc.totus.test/"))
@@ -333,6 +338,89 @@ final class TotusTrafficScenarioTests: XCTestCase {
                        "The page loaded without the proxy")
         Self.idle(10, "after the proxy stopped")
         app.terminate()
+    }
+
+    /// The requests the app makes for a tab, through the SOCKS5 proxy: the certificate of the target's page, then, on
+    /// the page test_proxy.py serves at requests.totus.test, copying and saving its image, downloading its file,
+    /// opening its Wallet pass and loading its original HTML in the developer tools. CI checks in the proxy's log, with
+    /// tab_requests.py, that each one reached the proxy with the tab's cookies and that the cookies set in reply went
+    /// back to the tab.
+    private func makeTabRequests(_ app: XCUIApplication, target: String) throws {
+        Self.mark("proxy/certificate")
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        MainMenuScreen(app: app).tapSiteProtections()
+        let protections = TrackingProtectionScreen(app: app)
+        protections.tapConnectionSecurityStatus()
+        protections.tapViewCertificate()
+        let subjectName = TrackingProtectionSelectors()
+            .certificateSection(named: .Menu.EnhancedTrackingProtection.certificateSubjectName)
+            .element(in: app)
+        let certificateLoaded = subjectName.waitForExistence(timeout: 60)
+        print("Proxy: the certificate of \(target) \(certificateLoaded ? "loaded" : "did not load")")
+        XCTAssertTrue(certificateLoaded, "The certificate did not load through the proxy")
+        protections.closeConnectionDetails()
+
+        Self.mark("proxy/tab-requests")
+        app.open(try Self.openURL(scheme: scheme, page: "http://requests.totus.test/"))
+        let image = app.webViews.images["Totus test image"]
+        guard image.waitForExistence(timeout: 60) else {
+            XCTFail("The tab requests page did not load")
+            return
+        }
+        for item in [String.ContextMenuCopyImage, String.ContextMenuSaveImage] {
+            image.press(forDuration: 1.5)
+            let button = app.buttons[item]
+            guard button.waitForExistence(timeout: 10) else {
+                XCTFail("The image's menu has no \(item) item")
+                continue
+            }
+            button.tap()
+            Self.idle(5, item)
+            Self.dismissSystemOrAppAlert(in: app)
+        }
+
+        let downloadNow = app.tables["Context Menu"].buttons[StandardImageIdentifiers.Large.download]
+        app.webViews.links["Download the test file"].tap()
+        XCTAssertTrue(downloadNow.waitForExistence(timeout: 30), "The download was not offered")
+        downloadNow.tap()
+        Self.idle(10, "the download")
+
+        // With Wallet the pass, which is not signed, cannot be added and the app says so; without it, it downloads.
+        app.webViews.links["Add the test pass"].tap()
+        let start = Date()
+        while Date().timeIntervalSince(start) < 30 {
+            if downloadNow.exists {
+                downloadNow.tap()
+                break
+            }
+            if app.alerts.firstMatch.exists {
+                Self.dismissSystemOrAppAlert(in: app)
+                break
+            }
+            Self.idle(1, "the pass")
+        }
+        Self.idle(5, "after the pass")
+
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        app.cells["MainMenu.TotusDeveloperTools"].waitAndTap()
+        element("TotusDevTools.Source", in: app).waitAndTap()
+        if app.segmentedControls.buttons.count > 1 {
+            app.segmentedControls.buttons.element(boundBy: 1).tap()
+        }
+        element("TotusDevTools.LoadOriginal", in: app).waitAndTap()
+        Self.idle(10, "the original HTML")
+        goBack(app)
+        element("TotusDevTools.Done", in: app).waitAndTap()
+    }
+
+    /// Dismisses the alert the system (Photos asks before the first image is saved) or the app shows, if any.
+    private static func dismissSystemOrAppAlert(in app: XCUIApplication) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for alert in [springboard.alerts.firstMatch, app.alerts.firstMatch] where alert.waitForExistence(timeout: 3) {
+            print("Proxy: dismissed the alert \(alert.label)")
+            let title = ["Don’t Allow", "Don't Allow", "OK"].first { alert.buttons[$0].exists }
+            (title.map { alert.buttons[$0] } ?? alert.buttons.firstMatch).tap()
+        }
     }
 
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

@@ -138,6 +138,31 @@ class ProxyTests(unittest.TestCase):
             rest += connection.recv(65536)
         self.assertIn(b"RTCPeerConnection", rest)
 
+    def test_the_requests_page_numbers_its_cookies_and_logs_the_ones_sent(self):
+        def get(path, cookie=None):
+            connection, _ = self.socks_handshake()
+            connection.sendall(socks_connect_name("requests.totus.test", 80))
+            self.assertEqual(subject.recv_exact(connection, 10)[:2], b"\x05\x00")
+            extra = f"Accept: */*\r\nCookie: {cookie}\r\n" if cookie else ""
+            connection.sendall(f"GET {path} HTTP/1.1\r\nHost: requests.totus.test\r\n{extra}\r\n".encode())
+            head, _ = subject.read_head(connection)
+            return head.decode("latin-1")
+
+        first = get("/download.bin")
+        second = get("/download.bin?again", cookie="totus-page-1=1; b=2")
+
+        self.assertIn("Set-Cookie: totus-download-1=1; Path=/", first)
+        self.assertIn("Content-Disposition: attachment", first)
+        self.assertIn("Set-Cookie: totus-download-2=1; Path=/", second)
+        self.assertIn("image/png", get("/image.png"))
+        lines = [line.split(" ", 1)[1] for line in self.log.getvalue().splitlines() if " PAGE " in line]
+        self.assertEqual(lines, ["PAGE requests.totus.test/download.bin accept=- cookies=-",
+                                 "PAGE requests.totus.test/download.bin?again accept=*/* cookies=b,totus-page-1",
+                                 "PAGE requests.totus.test/image.png accept=- cookies=-"])
+        head = b"GET / HTTP/1.1\r\nAccept: text/html,application/xhtml+xml;q=0.9\r\nCookie: a=1; b=2\r\n\r\n"
+        self.assertEqual(subject.first_accepted(head), "text/html")
+        self.assertEqual(subject.cookie_names(head), ["a", "b"])
+
     def test_the_control_page_stops_the_proxy_and_its_tunnels(self):
         tunnel, _, _ = self.http_connect(f"target.example:{self.echo_port}")
         control = self.connect(self.http_port)

@@ -11,15 +11,20 @@ query for the target during the capture can only come from the app.
 
 http://control.totus.test/stop closes both ports and every tunnel and ends the proxy, so the app's next requests
 fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that lists the WebRTC ICE candidates.
+http://requests.totus.test/ is a page with an image, a file to download and a Wallet pass, for the requests the app
+makes for a tab; each of its responses sets a cookie named after the file and how many times it was asked for
+(totus-image-2 on the second request of the image), so tab_requests.py can tell which request set a cookie.
 
 Every request is logged on one line:
     ACCEPT <http|socks> <client port>
     HTTP CONNECT <host>:<port>       SOCKS CONNECT <host>:<port> (name|address)
-    PAGE <host><path>                REFUSED <host>       STOPPED
+    PAGE <host><path> accept=<first type of its Accept header, or -> cookies=<names of the cookies it carried, or ->
+    REFUSED <host>                   STOPPED
     CLOSED <host>:<port> client <port>: <seconds> s, <bytes> up, <bytes> down, first bytes up after <seconds> s
 """
 
 import argparse
+import base64
 import ipaddress
 import select
 import socket
@@ -65,6 +70,25 @@ try {
 </script></body></html>
 """
 PAGES = {"webrtc.totus.test": WEBRTC_PAGE}
+REQUESTS_HOST = "requests.totus.test"
+REQUESTS_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tab requests</title></head>
+<body><h1>Totus tab requests</h1>
+<p><img src="/image.png" alt="Totus test image" width="200" height="200"></p>
+<p><a href="/download.bin">Download the test file</a></p>
+<p><a href="/pass.pkpass">Add the test pass</a></p>
+</body></html>
+"""
+# A 1×1 PNG, shown large enough on the page to be long-pressed.
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+# path: (cookie name, content type, extra headers, body)
+REQUESTS_FILES = {
+    "/": ("page", "text/html; charset=utf-8", [], REQUESTS_PAGE.encode("utf-8")),
+    "/image.png": ("image", "image/png", [], PNG),
+    "/download.bin": ("download", "application/octet-stream",
+                      ['Content-Disposition: attachment; filename="totus-test.bin"'], b"Totus test file\n" * 64),
+    "/pass.pkpass": ("pass", "application/vnd.apple.pkpass", [], b"not a signed pass"),
+}
 
 
 def read_head(connection, buffered=b"", limit=65536):
@@ -121,10 +145,33 @@ def relay(first, second):
     return counts[id(first)], counts[id(second)], first_data
 
 
-def response(status, body, content_type="text/html; charset=utf-8"):
-    data = body.encode("utf-8")
+def response(status, body, content_type="text/html; charset=utf-8", headers=()):
+    data = body if isinstance(body, bytes) else body.encode("utf-8")
+    extra = "".join(f"{header}\r\n" for header in headers)
     return (f"HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {len(data)}\r\n"
-            "Cache-Control: no-store\r\nConnection: close\r\n\r\n").encode("ascii") + data
+            f"Cache-Control: no-store\r\n{extra}Connection: close\r\n\r\n").encode("ascii") + data
+
+
+def header_values(head, header):
+    """The values of a header in an HTTP head."""
+    values = []
+    for line in head.decode("latin-1").split("\r\n")[1:]:
+        name, _, value = line.partition(":")
+        if name.strip().lower() == header:
+            values.append(value.strip())
+    return values
+
+
+def cookie_names(head):
+    """The names of the cookies in the Cookie headers of an HTTP head, sorted."""
+    return sorted({part.split("=", 1)[0].strip()
+                   for value in header_values(head, "cookie") for part in value.split(";") if part.strip()})
+
+
+def first_accepted(head):
+    """The first media type of the Accept header: */* from URLSession, a specific type from WebKit."""
+    accept = header_values(head, "accept")
+    return accept[0].split(",", 1)[0].split(";", 1)[0].strip() if accept and accept[0] else "-"
 
 
 class Proxy:
@@ -137,6 +184,7 @@ class Proxy:
         self.open_sockets = set()
         self.lock = threading.Lock()
         self.stopped = threading.Event()
+        self.request_counts = {}
 
     def log(self, message):
         with self.lock:
@@ -225,10 +273,17 @@ class Proxy:
     def serve_page(self, client, host, buffered=b""):
         head, _ = read_head(client, buffered)
         path = head.split(b" ", 2)[1].decode("latin-1")
-        self.log(f"PAGE {host}{path}")
+        self.log(f"PAGE {host}{path} accept={first_accepted(head)} cookies={','.join(cookie_names(head)) or '-'}")
+        file = REQUESTS_FILES.get(urllib.parse.urlsplit(path).path) if host == REQUESTS_HOST else None
         if host == CONTROL_HOST:
             client.sendall(response("200 OK", f"<!DOCTYPE html><title>Stopped</title><h1>{STOPPED_TEXT}</h1>"))
             threading.Thread(target=self.stop, daemon=True).start()
+        elif file:
+            name, content_type, headers, body = file
+            with self.lock:
+                count = self.request_counts[name] = self.request_counts.get(name, 0) + 1
+            cookie = f"Set-Cookie: totus-{name}-{count}=1; Path=/"
+            client.sendall(response("200 OK", body, content_type, [*headers, cookie]))
         elif host in PAGES:
             client.sendall(response("200 OK", PAGES[host]))
         else:

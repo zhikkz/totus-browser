@@ -270,7 +270,7 @@ jobs:
 
           # 3. UI tests, which mark their own phases: browsing, background and back, every Settings page,
           # a new private tab, the developer tools, Summarize, a local page that loads trackers, and pages through the
-          # test proxies, which test_proxy.py serves on loopback. They
+          # test proxies, which test_proxy.py serves on loopback, with the requests the app makes for a tab. They
           # relaunch the app with the arguments that mark onboarding as seen (onboarding holds back links)
           # and open pages through the app's own links: `simctl openurl` stops at a confirmation that
           # nothing taps. Loopback traffic to the local page server is not captured.
@@ -363,6 +363,9 @@ jobs:
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
             --silent-phase proxy --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
+          # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,
+          # and the cookies set in reply went back to the tab.
+          python3 scripts/totus/ci/tab_requests.py "$A/proxy.log" || status=1
           if [ "${dropped:-unknown}" != 0 ]; then
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
             status=1
