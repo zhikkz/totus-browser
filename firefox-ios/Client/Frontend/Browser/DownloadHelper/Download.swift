@@ -115,6 +115,8 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
     private var userAgent: String?
     // TOTUS: the profile of the web view the download comes from; until it is set the download cannot connect.
     var profileID = TotusProfile.unknownID
+    // TOTUS: the User-Agent of that web view.
+    var requestUserAgent = TotusRequestUserAgent.standard
 #endif
 
     init?(originWindow: WindowUUID,
@@ -172,11 +174,11 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
     override func resume() {
 #if TOTUS
-        // TOTUS: the download is requested with the web views' User-Agent, and not at all without it.
+        // TOTUS: the download is requested with its web view's User-Agent, and not at all without it.
         guard let userAgent else {
             Task { @MainActor [self] in
                 do {
-                    userAgent = try await TotusNetwork.shared.mobileUserAgent()
+                    userAgent = try await TotusNetwork.shared.userAgent(requestUserAgent)
                     resume()
                 } catch {
                     delegate?.download(self, didCompleteWithError: error)

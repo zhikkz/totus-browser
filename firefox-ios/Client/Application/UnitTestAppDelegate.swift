@@ -54,6 +54,10 @@ private struct UnitTestRequestIdentity: TotusRequestIdentity {
     func mobileUserAgent() async throws -> String {
         return UserAgent.mobileUserAgent()
     }
+
+    func standardUserAgent() async throws -> String {
+        return UserAgent.mobileUserAgent()
+    }
 }
 
 private struct UnitTestProfileStore: TotusProfileStoring {

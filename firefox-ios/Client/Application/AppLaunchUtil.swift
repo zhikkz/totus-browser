@@ -195,7 +195,8 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
 #if TOTUS
         // TOTUS: requests outside the web views take WebKit's User-Agent from `TotusNetwork`, which waits until it
         // has been read. The first launch on a system starts reading it here, before any of them.
-        let identity = TotusUserAgentIdentity(device: UIDevice.current.model)
+        let identity = TotusUserAgentIdentity.forDevice(model: UIDevice.current.model,
+                                                        isPad: UIDeviceDetails.userInterfaceIdiom == .pad)
         TotusNetwork.shared.setIdentity(identity)
         Task {
             if let userAgent = try? await identity.mobileUserAgent() {

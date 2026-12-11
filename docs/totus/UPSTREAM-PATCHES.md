@@ -150,7 +150,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### App 在网页视图之外发的请求
 
-这些请求以前各自设 UA（有的是写死的 Mac Safari 16，有的是 CFNetwork 默认值），现在都经过 `TotusNetwork`：它从 `TotusUserAgentIdentity` 拿 WebKit 生成的 UA，还没读到时等着，读不到就报错，请求不发出去，所以不会有请求带着临时 UA 发出去。M3 起这些请求还走所属配置文件的代理，见下一小节。完整的清单（包括已关闭和只读本地文件的）在 `scripts/totus/ci/request-sites.txt`，CI 用 `request_sites.py` 核对。
+这些请求以前各自设 UA（有的是写死的 Mac Safari 16，有的是 CFNetwork 默认值），现在都经过 `TotusNetwork`：它从 `TotusUserAgentIdentity` 拿 WebKit 生成的 UA，还没读到时等着，读不到就报错，请求不发出去，所以不会有请求带着临时 UA 发出去。替某个标签页发的请求（下载、文档、Wallet 卡券、长按图片、证书、开发者工具的原始 HTML）用这个标签页网页视图的 UA：有 `customUserAgent`（桌面版）就用它，否则用 WebKit 的移动版；不属于任何标签页的请求（搜索建议、热门搜索、网站图标）用新标签页的默认模式，iPad 上是桌面版，iPhone 上是移动版（`TotusRequestUserAgent`）。M3 起这些请求还走所属配置文件的代理，见下一小节。完整的清单（包括已关闭和只读本地文件的）在 `scripts/totus/ci/request-sites.txt`，CI 用 `request_sites.py` 核对。
 
 | 文件 | 改动 |
 | --- | --- |
@@ -159,12 +159,12 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift` | 读网站 HTML（找图标和头图）用学到的 UA，不再用写死的 Mac Safari 16 |
 | `BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 下载图标和头图前先拿到 UA，交给 Kingfisher |
 | `BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift` | 总是自己读 meta 标签找头图，不用 `LPMetadataProvider`（它自己发请求，UA 和代理都不受 App 控制） |
-| `firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift` | 下载开始前先拿到 UA，拿不到就按下载失败处理 |
-| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 打开链接里的文档（PDF 等）时带上 UA |
-| `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 下载 Wallet 卡券时带上 UA |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制时用 `totusDataTask` |
+| `firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift`、`DownloadHelper.swift` | 下载开始前先拿到发起下载的网页视图的 UA，拿不到就按下载失败处理 |
+| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 打开链接里的文档（PDF 等）时带上所在标签页的 UA |
+| `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 下载 Wallet 卡券时带上网页视图的 UA |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制时用 `totusDataTask`，带上标签页的 UA |
 | `firefox-ios/Client/GeneralizedImageFetcher.swift` | 标签托盘的网站图标用 `totusDataTask` |
-| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift` | 连接详情页取证书的请求带上 UA（上游用 CFNetwork 的默认 UA） |
+| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 连接详情页取证书的请求带上选中标签页的 UA（上游用 CFNetwork 的默认 UA） |
 | `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift` | 设置里打开的网页不设 `customUserAgent`，让 WebKit 生成和网页视图一样的移动版 UA |
 
 ### M3：配置文件和代理
@@ -194,7 +194,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/DownloadHelper/DownloadHelper.swift`、`Download.swift` | 下载用所属配置文件的代理，配置文件不明时不联网 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制用当前标签页配置文件的代理 |
 | `firefox-ios/Client/GeneralizedImageFetcher.swift` | 会话从 `TotusSessionSlot` 拿 |
-| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift` | 用前台标签页配置文件的代理 |
+| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 用选中标签页配置文件的代理 |
 | `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | “开发者工具”前面加“配置文件”分区（功能开关 `profiles` 关掉时不显示） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 访问记录写进标签页所属配置文件的历史（`TotusProfileVisitRecorder`）；搜索框的最近搜索用前台配置文件的历史 |
 | `firefox-ios/Client/Frontend/Browser/Toolbars/Redux/ToolbarMiddleware.swift` | 最近搜索用前台配置文件的历史 |
@@ -209,7 +209,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/TrackingProtection/TrackigProtectionRedux/TrackingProtectionModel.swift` | “清除 Cookie 和网站数据”清当前标签页所属配置文件的存储（无痕标签清它的无痕存储） |
 | `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/TopSiteHistoryManager.swift`、`TopSitesManager.swift` | 常用网站来自前台配置文件的历史，从常用网站里移除时删它的访问记录 |
 
-上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法。
+上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试。
 
 ## 3. 删除的上游文件
 

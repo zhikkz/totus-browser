@@ -103,8 +103,9 @@ final class DefaultTemporaryDocument: NSObject,
                                       URLSessionDownloadDelegate,
                                       @unchecked Sendable {
 #if TOTUS
-    // TOTUS: requests go through the proxy of the tab's profile.
+    // TOTUS: requests go through the proxy of the tab's profile, with the tab's User-Agent.
     private let profileID: UUID?
+    private let userAgent: TotusRequestUserAgent
     private let sessionProvider: (UUID?) -> (session: URLSession, route: TotusRoute)
 #else
     private let sessionProvider: () -> URLSession
@@ -136,6 +137,7 @@ final class DefaultTemporaryDocument: NSObject,
         filename: String?,
         request: URLRequest,
         profileID: UUID?,
+        userAgent: TotusRequestUserAgent,
         mimeType: String? = nil,
         cookies: [HTTPCookie] = [],
         credential: URLCredential? = nil,
@@ -150,6 +152,7 @@ final class DefaultTemporaryDocument: NSObject,
         self.filename = FilenameSanitizer.sanitize(filename)
         self.mimeType = mimeType
         self.profileID = profileID
+        self.userAgent = userAgent
         self.sessionProvider = sessionProvider
         self.logger = logger
 
@@ -159,6 +162,7 @@ final class DefaultTemporaryDocument: NSObject,
     init(
         preflightResponse: URLResponse,
         profileID: UUID?,
+        userAgent: TotusRequestUserAgent,
         request: URLRequest? = nil,
         mimeType: String? = nil,
         sessionProvider: @escaping (UUID?) -> (session: URLSession, route: TotusRoute) = {
@@ -172,6 +176,7 @@ final class DefaultTemporaryDocument: NSObject,
         self.filename = FilenameSanitizer.sanitize(preflightResponse.suggestedFilename)
         self.mimeType = mimeType
         self.profileID = profileID
+        self.userAgent = userAgent
         self.sessionProvider = sessionProvider
         self.logger = logger
 
@@ -262,10 +267,11 @@ final class DefaultTemporaryDocument: NSObject,
             return tempFile
         }
 #if TOTUS
-        // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        // TOTUS: sent with the tab's User-Agent, and not at all without it.
         let (session, route) = sessionProvider(profileID)
         guard let unprepared = request,
-              let request = try? await TotusNetwork.shared.prepare(unprepared, route: route) else { return nil }
+              let request = try? await TotusNetwork.shared.prepare(unprepared, route: route, userAgent: userAgent)
+        else { return nil }
         let response = try? await session.download(for: request)
 #else
         guard let request else { return nil }
@@ -291,11 +297,12 @@ final class DefaultTemporaryDocument: NSObject,
         }
         onDownload = completion
 #if TOTUS
-        // TOTUS: sent with the web views' User-Agent, and not at all without it.
+        // TOTUS: sent with the tab's User-Agent, and not at all without it.
         let (session, route) = sessionProvider(profileID)
+        let userAgent = self.userAgent
         Task { @MainActor [weak self] in
             do {
-                let request = try await TotusNetwork.shared.prepare(request, route: route)
+                let request = try await TotusNetwork.shared.prepare(request, route: route, userAgent: userAgent)
                 self?.startDownloadTask(with: request, in: session)
             } catch {
                 self?.onDownloadError?(error)

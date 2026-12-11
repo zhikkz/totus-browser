@@ -158,10 +158,7 @@ final class TotusWebViewInspector: TotusPageInspecting {
         if let userAgent = try? await call("return navigator.userAgent;", in: Self.readerWorld) as? String {
             return userAgent
         }
-        if let userAgent = webView.customUserAgent, !userAgent.isEmpty {
-            return userAgent
-        }
-        return try await TotusNetwork.shared.userAgent(for: route)
+        return try await TotusNetwork.shared.userAgent(for: route, .tab(customUserAgent: webView.customUserAgent))
     }
 
     static func text(from data: Data, encodingName: String?) -> String {

@@ -15,6 +15,8 @@ class DownloadHelper: NSObject {
 #if TOTUS
     // TOTUS: the profile of the web view the download comes from; its proxy carries the download.
     var totusProfileID = TotusProfile.unknownID
+    // TOTUS: the User-Agent of that web view, which the download sends.
+    var totusUserAgent = TotusRequestUserAgent.standard
 #endif
 
     @MainActor
@@ -79,6 +81,7 @@ class DownloadHelper: NSObject {
         else { return nil }
 #if TOTUS
         download.profileID = totusProfileID
+        download.requestUserAgent = totusUserAgent
 #endif
 
         let expectedSize = download.totalBytesExpected != nil ? ByteCountFormatter.string(

@@ -71,6 +71,26 @@ final class TotusUserAgentTests: XCTestCase {
         XCTAssertNil(Tab.totusCustomUserAgent(for: url, isPrivate: true, isPad: true))
     }
 
+    @MainActor
+    func testTabRequests_sendWhatTheTabsWebViewSends() async throws {
+        let profile = makeProfile()
+        let tab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
+        let webView = TabWebView(frame: .zero,
+                                 configuration: .init(),
+                                 windowUUID: .XCTestDefaultUUID,
+                                 certStore: profile.certStore)
+        tab.webView = webView
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent(),
+                                                          standard: UserAgent.desktopUserAgent()))
+
+        let mobile = try await network.userAgent(tab.totusRequestUserAgent)
+        webView.customUserAgent = UserAgent.desktopUserAgent()
+        let desktop = try await network.userAgent(tab.totusRequestUserAgent)
+
+        XCTAssertEqual(mobile, webKitUserAgent())
+        XCTAssertEqual(desktop, UserAgent.desktopUserAgent())
+    }
+
     func testEveryUserAgent_isSafarisWithoutFirefox() {
         let userAgents = [
             UserAgent.syncUserAgent,
@@ -244,6 +264,35 @@ final class TotusUserAgentTests: XCTestCase {
         XCTAssertEqual(userAgent, iPad)
     }
 
+    func testIdentity_withADesktopStandard_sendsItForRequestsOfNoTab() async throws {
+        let cache = createCache()
+        cache.store(webKitUserAgent(), device: "iPad")
+        let identity = TotusUserAgentIdentity(cache: cache,
+                                              device: "iPad",
+                                              standardDesktopUserAgent: UserAgent.desktopUserAgent(),
+                                              read: { nil })
+
+        let standard = try await identity.standardUserAgent()
+        let mobile = try await identity.mobileUserAgent()
+
+        XCTAssertEqual(standard, UserAgent.desktopUserAgent())
+        XCTAssertEqual(mobile, webKitUserAgent())
+    }
+
+    func testIdentity_withoutADesktopStandard_sendsTheMobileUserAgentForRequestsOfNoTab() async throws {
+        let reader = StubReader(answers: [webKitUserAgent()])
+
+        let standard = try await createIdentity(cache: createCache(), reader: reader).standardUserAgent()
+
+        XCTAssertEqual(standard, webKitUserAgent())
+    }
+
+    func testIdentity_forAnIPad_sendsTheDesktopUserAgentForRequestsOfNoTab() async throws {
+        let standard = try await TotusUserAgentIdentity.forDevice(model: "iPad", isPad: true).standardUserAgent()
+
+        XCTAssertEqual(standard, UserAgent.desktopUserAgent())
+    }
+
     @MainActor
     func testLearner_readsMobileSafarisUserAgentFromWebKit() async throws {
         let started = Date()
@@ -280,6 +329,36 @@ final class TotusUserAgentTests: XCTestCase {
         XCTAssertEqual(prepared.value(forHTTPHeaderField: "User-Agent"), webKitUserAgent())
     }
 
+    func testNetwork_forNoTab_sendsTheStandardUserAgent() async throws {
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent(),
+                                                          standard: UserAgent.desktopUserAgent()))
+
+        let prepared = try await network.prepare(URLRequest(url: pageURL), route: directRoute())
+
+        XCTAssertEqual(prepared.value(forHTTPHeaderField: "User-Agent"), UserAgent.desktopUserAgent())
+    }
+
+    func testNetwork_forATabWithACustomUserAgent_sendsIt() async throws {
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
+
+        let prepared = try await network.prepare(URLRequest(url: pageURL),
+                                                 route: directRoute(),
+                                                 userAgent: .tab(customUserAgent: UserAgent.desktopUserAgent()))
+
+        XCTAssertEqual(prepared.value(forHTTPHeaderField: "User-Agent"), UserAgent.desktopUserAgent())
+    }
+
+    func testNetwork_forATabWithoutACustomUserAgent_sendsWebKitsMobileOne() async throws {
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent(),
+                                                          standard: UserAgent.desktopUserAgent()))
+
+        let fromNil = try await network.userAgent(.tab(customUserAgent: nil))
+        let fromEmpty = try await network.userAgent(.tab(customUserAgent: ""))
+
+        XCTAssertEqual(fromNil, webKitUserAgent())
+        XCTAssertEqual(fromEmpty, webKitUserAgent())
+    }
+
     func testNetwork_afterTheProxyChanged_throws() async {
         let routes = TotusProxyRoutes()
         routes.setConfigurations([], forProfile: nil)
@@ -309,6 +388,24 @@ final class TotusUserAgentTests: XCTestCase {
         let requests = TotusRecordingURLProtocol.recorder.requests
         XCTAssertEqual(requests.count, 1)
         XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "User-Agent"), webKitUserAgent())
+    }
+
+    func testDataTask_forATab_sendsItsUserAgent() async throws {
+        let (session, route) = recordingSession()
+        let finished = expectation(description: "request finished")
+        let network = TotusNetwork(identity: StubIdentity(userAgent: webKitUserAgent()))
+
+        session.totusDataTask(with: URLRequest(url: pageURL),
+                              route: route,
+                              userAgent: .tab(customUserAgent: UserAgent.desktopUserAgent()),
+                              network: network) { _, _, error in
+            XCTAssertNil(error)
+            finished.fulfill()
+        }
+
+        await fulfillment(of: [finished], timeout: 10)
+        let requests = TotusRecordingURLProtocol.recorder.requests
+        XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "User-Agent"), UserAgent.desktopUserAgent())
     }
 
     func testDataTask_withoutAUserAgent_sendsNothing() async {
@@ -409,9 +506,14 @@ private actor StubReader {
 
 private struct StubIdentity: TotusRequestIdentity {
     let userAgent: String
+    var standard: String?
 
     func mobileUserAgent() async throws -> String {
         return userAgent
+    }
+
+    func standardUserAgent() async throws -> String {
+        return standard ?? userAgent
     }
 }
 

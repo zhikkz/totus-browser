@@ -5184,12 +5184,13 @@ extension BrowserViewController {
                       success: @escaping @MainActor @Sendable (Data) -> Void,
                       failure: @escaping @MainActor @Sendable () -> Void) {
 #if TOTUS
-        // TOTUS: the image of a page in the selected tab, through the proxy of its profile.
+        // TOTUS: the image of a page in the selected tab, through the proxy of its profile, with its User-Agent.
         let configuration = URLSessionConfiguration.defaultMPTCP
         let route = TotusProxyRoutes.shared.configure(
             configuration,
             forProfile: tabManager.selectedTab?.totusProfileKey ?? TotusProfile.unknownID
         )
+        let userAgent = tabManager.selectedTab?.totusRequestUserAgent ?? .standard
         let session = makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration)
 #else
         let session = makeURLSession(
@@ -5209,8 +5210,8 @@ extension BrowserViewController {
             }
         }
 #if TOTUS
-        // TOTUS: sent with the web views' User-Agent, and not at all without it.
-        session.totusDataTask(with: URLRequest(url: url), route: route, completionHandler: completion)
+        // TOTUS: sent with the tab's User-Agent, and not at all without it.
+        session.totusDataTask(with: URLRequest(url: url), route: route, userAgent: userAgent, completionHandler: completion)
 #else
         session.dataTask(with: url, completionHandler: completion).resume()
 #endif

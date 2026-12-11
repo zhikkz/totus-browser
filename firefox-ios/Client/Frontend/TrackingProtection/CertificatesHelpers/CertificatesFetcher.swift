@@ -27,6 +27,11 @@ struct DefaultCertificateDecoder: CertificateDecoding {
 final class CertificatesFetcher {
     private let configuration: URLSessionConfiguration
     private let logger: Logger
+#if TOTUS
+    // TOTUS: the profile and User-Agent of the tab whose page the connection details are for; without them, the
+    // profile of the tab in front and the User-Agent of a request made for no tab.
+    var totusTab: (profileID: UUID, userAgent: TotusRequestUserAgent)?
+#endif
 
     /// - Parameters:
     ///   - configuration: `URLSessionConfiguration` used to build the session. Tests can supply a
@@ -46,8 +51,10 @@ final class CertificatesFetcher {
                          completion: @escaping @Sendable ([Certificate]?) -> Void) {
         let logger = self.logger
 #if TOTUS
-        // TOTUS: through the proxy of the profile in front, whose page the connection details are for.
-        let route = TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+        // TOTUS: through the proxy of the profile whose page the connection details are for.
+        let route = totusTab.map { TotusProxyRoutes.shared.configure(configuration, forProfile: $0.profileID) }
+            ?? TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+        let userAgent = totusTab?.userAgent ?? .standard
 #endif
         let session = URLSession(configuration: configuration,
                                  delegate: CertificateDelegate(completion: completion),
@@ -63,11 +70,12 @@ final class CertificatesFetcher {
         }
 
 #if TOTUS
-        // TOTUS: the request that follows the handshake carries the web views' User-Agent, and none is sent
-        // without it.
+        // TOTUS: the request that follows the handshake carries the tab's User-Agent, and none is sent without it.
         Task {
             do {
-                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url), route: route)
+                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url),
+                                                                    route: route,
+                                                                    userAgent: userAgent)
                 session.dataTask(with: request, completionHandler: handler).resume()
             } catch {
                 handler(nil, nil, error)

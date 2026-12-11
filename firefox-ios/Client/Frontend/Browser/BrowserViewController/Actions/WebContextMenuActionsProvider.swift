@@ -20,6 +20,8 @@ class WebContextMenuActionsProvider {
 #if TOTUS
     // TOTUS: the profile of the tab the menu is for, whose proxy fetches the image to copy.
     var totusProfileID = TotusProfile.defaultID
+    // TOTUS: the User-Agent of that tab, which the request for the image sends.
+    var totusUserAgent = TotusRequestUserAgent.standard
 #endif
 
     private var telemetryOrigin: ContextMenuTelemetry.OriginExtra {
@@ -226,6 +228,7 @@ class WebContextMenuActionsProvider {
         let origin = telemetryOrigin
 #if TOTUS
         let profileID = totusProfileID
+        let userAgent = totusUserAgent
 #endif
         // The handler captures values only, never `self`. The provider is deallocated as soon as the menu is built,
         // so capturing `self` would drop the telemetry and abort the copy once the handler runs
@@ -278,8 +281,11 @@ class WebContextMenuActionsProvider {
                 }
             }
 #if TOTUS
-            // TOTUS: sent with the web views' User-Agent, and not at all without it.
-            session.totusDataTask(with: URLRequest(url: url), route: route, completionHandler: completion)
+            // TOTUS: sent with the tab's User-Agent, and not at all without it.
+            session.totusDataTask(with: URLRequest(url: url),
+                                  route: route,
+                                  userAgent: userAgent,
+                                  completionHandler: completion)
 #else
             session.dataTask(with: url, completionHandler: completion).resume()
 #endif

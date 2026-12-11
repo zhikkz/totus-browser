@@ -10,6 +10,19 @@ public protocol TotusRequestIdentity: Sendable {
     /// The mobile User-Agent WebKit generated on this system. Waits while the app reads it; throws when it
     /// cannot be read, and then the request must not be sent.
     func mobileUserAgent() async throws -> String
+
+    /// What a request made for no tab sends: Safari's User-Agent in the mode a new tab starts in (desktop on
+    /// iPad, mobile on iPhone). Throws like `mobileUserAgent()`.
+    func standardUserAgent() async throws -> String
+}
+
+/// Whose User-Agent a request sends.
+public enum TotusRequestUserAgent: Sendable, Equatable {
+    /// A request made for no tab (search suggestions, icons): `TotusRequestIdentity.standardUserAgent()`.
+    case standard
+    /// A request made for a tab sends exactly what the tab's web view sends: its `customUserAgent`, or WebKit's
+    /// mobile User-Agent when it has none.
+    case tab(customUserAgent: String?)
 }
 
 public enum TotusNetworkError: Error, Equatable {
@@ -19,8 +32,8 @@ public enum TotusNetworkError: Error, Equatable {
     case proxyChanged
 }
 
-/// Every request Totus makes outside its web views takes its User-Agent from here, at the time it is sent.
-/// None leaves with a User-Agent Totus composed itself or with CFNetwork's default.
+/// Every request Totus makes outside its web views takes its User-Agent from here, at the time it is sent: one the
+/// web views send too. None leaves with CFNetwork's default or with a mobile User-Agent WebKit did not generate.
 public final class TotusNetwork: @unchecked Sendable {
     public static let shared = TotusNetwork()
 
@@ -36,44 +49,55 @@ public final class TotusNetwork: @unchecked Sendable {
         lock.withLock { self.identity = identity }
     }
 
-    public func mobileUserAgent() async throws -> String {
+    public func userAgent(_ userAgent: TotusRequestUserAgent = .standard) async throws -> String {
+        if case .tab(let customUserAgent?) = userAgent, !customUserAgent.isEmpty {
+            return customUserAgent
+        }
         guard let identity = lock.withLock({ self.identity }) else {
             throw TotusNetworkError.userAgentUnavailable
         }
-        return try await identity.mobileUserAgent()
+        switch userAgent {
+        case .standard: return try await identity.standardUserAgent()
+        case .tab: return try await identity.mobileUserAgent()
+        }
     }
 
     /// The User-Agent for a request of a session configured for `route`. Throws when the session's proxy is out
     /// of date or there is no User-Agent; then the request must not be sent.
     @available(iOS 17.0, *)
-    public func userAgent(for route: TotusRoute) async throws -> String {
-        let userAgent = try await mobileUserAgent()
+    public func userAgent(for route: TotusRoute, _ userAgent: TotusRequestUserAgent = .standard) async throws -> String {
+        let value = try await self.userAgent(userAgent)
         guard route.isCurrent else { throw TotusNetworkError.proxyChanged }
-        return userAgent
+        return value
     }
 
-    /// `request` with the web views' User-Agent, for a session configured for `route`.
+    /// `request` with the User-Agent of `userAgent`, for a session configured for `route`.
     @available(iOS 17.0, *)
-    public func prepare(_ request: URLRequest, route: TotusRoute) async throws -> URLRequest {
+    public func prepare(
+        _ request: URLRequest,
+        route: TotusRoute,
+        userAgent: TotusRequestUserAgent = .standard
+    ) async throws -> URLRequest {
         var request = request
-        request.setValue(try await userAgent(for: route), forHTTPHeaderField: "User-Agent")
+        request.setValue(try await self.userAgent(for: route, userAgent), forHTTPHeaderField: "User-Agent")
         return request
     }
 }
 
 public extension URLSession {
-    /// Starts a data task for `request` once `network` has the web views' User-Agent, which it sends. If there
+    /// Starts a data task for `request` once `network` has the User-Agent of `userAgent`, which it sends. If there
     /// is none, or this session's proxy is out of date, nothing is sent and `completionHandler` gets the error.
     @available(iOS 17.0, *)
     func totusDataTask(
         with request: URLRequest,
         route: TotusRoute,
+        userAgent: TotusRequestUserAgent = .standard,
         network: TotusNetwork = .shared,
         completionHandler: @escaping @Sendable (Data?, URLResponse?, Error?) -> Void
     ) {
         Task {
             do {
-                let request = try await network.prepare(request, route: route)
+                let request = try await network.prepare(request, route: route, userAgent: userAgent)
                 dataTask(with: request, completionHandler: completionHandler).resume()
             } catch {
                 completionHandler(nil, nil, error)

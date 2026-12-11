@@ -1003,6 +1003,7 @@ class Tab: NSObject,
         temporaryDocument = DefaultTemporaryDocument(filename: request.url?.lastPathComponent,
                                                      request: request,
                                                      profileID: profileID,
+                                                     userAgent: totusRequestUserAgent,
                                                      mimeType: mimeType)
 #else
         temporaryDocument = DefaultTemporaryDocument(filename: request.url?.lastPathComponent,

@@ -18,19 +18,37 @@ actor TotusUserAgentIdentity: TotusRequestIdentity {
     private let device: String
     private let attempts: Int
     private let read: Reader
+    private let standardDesktopUserAgent: String?
     private var reading: Task<String?, Never>?
 
     /// - Parameters:
     ///   - device: `UIDevice.current.model`; a cached User-Agent read on another kind of device is read again.
+    ///   - standardDesktopUserAgent: what requests made for no tab send where new tabs start with the desktop
+    ///     site (iPad); nil where they start with the mobile site, and then those requests send the mobile one.
     ///   - attempts: how many times WebKit is asked before requests fail.
     init(cache: TotusUserAgentCache = TotusUserAgentCache(),
          device: String,
+         standardDesktopUserAgent: String? = nil,
          attempts: Int = 3,
          read: @escaping Reader = { await TotusUserAgentLearner.read(timeout: 60) }) {
         self.cache = cache
         self.device = device
+        self.standardDesktopUserAgent = standardDesktopUserAgent
         self.attempts = attempts
         self.read = read
+    }
+
+    /// The identity of this device: on iPad, requests made for no tab send Safari's desktop User-Agent, as a new
+    /// tab does.
+    static func forDevice(model: String, isPad: Bool) -> TotusUserAgentIdentity {
+        let desktop = TotusUserAgent.wantsDesktop(changedUserAgent: false, isPad: isPad)
+        return TotusUserAgentIdentity(device: model,
+                                      standardDesktopUserAgent: desktop ? UserAgent.desktopUserAgent() : nil)
+    }
+
+    func standardUserAgent() async throws -> String {
+        if let standardDesktopUserAgent { return standardDesktopUserAgent }
+        return try await mobileUserAgent()
     }
 
     /// The cached User-Agent, or the one WebKit reports now. Callers that arrive while WebKit is being asked

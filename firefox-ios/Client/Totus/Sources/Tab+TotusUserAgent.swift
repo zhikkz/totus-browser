@@ -27,6 +27,16 @@ extension Tab {
                                                             isPad: UIDeviceDetails.userInterfaceIdiom == .pad)
     }
 
+    /// What the app's requests for this tab send: its web view's User-Agent, or, before it has a web view, the one
+    /// it will have for its page.
+    var totusRequestUserAgent: TotusRequestUserAgent {
+        guard let webView else {
+            let isPad = UIDeviceDetails.userInterfaceIdiom == .pad
+            return .tab(customUserAgent: Self.totusCustomUserAgent(for: url, isPrivate: isPrivate, isPad: isPad))
+        }
+        return .tab(customUserAgent: webView.customUserAgent)
+    }
+
     private static func isWebPage(_ url: URL) -> Bool {
         ["http", "https"].contains(url.scheme?.lowercased() ?? "") && !InternalURL.isValid(url: url)
     }

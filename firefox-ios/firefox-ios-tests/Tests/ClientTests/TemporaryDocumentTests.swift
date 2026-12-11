@@ -271,6 +271,27 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
+#if TOTUS
+    func testDownload_sendsTheTabsUserAgent() async {
+        TotusRecordingURLProtocol.recorder.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [TotusRecordingURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let route = TotusProxyRoutes.shared.configure(URLSessionConfiguration.ephemeral, forProfile: nil)
+        subject = DefaultTemporaryDocument(filename: filename,
+                                           request: request,
+                                           profileID: nil,
+                                           userAgent: .tab(customUserAgent: "TotusTab/1"),
+                                           sessionProvider: { _ in (session, route) })
+
+        _ = await subject.download()
+
+        let sent = TotusRecordingURLProtocol.recorder.requests.first
+        XCTAssertEqual(sent?.value(forHTTPHeaderField: "User-Agent"), "TotusTab/1")
+        subject = nil
+    }
+
+#endif
     private func createSubject(
         filename: String?,
         request: URLRequest,
@@ -284,6 +305,7 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
             filename: filename,
             request: request,
             profileID: nil,
+            userAgent: .standard,
             mimeType: mimeType,
             cookies: cookies,
             sessionProvider: { _ in (session, route) }
@@ -312,6 +334,7 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         let subject = DefaultTemporaryDocument(
             preflightResponse: response,
             profileID: nil,
+            userAgent: .standard,
             request: request,
             mimeType: mimeType,
             sessionProvider: { _ in (session, route) }
