@@ -24,10 +24,6 @@ permissions:
   actions: read
   checks: read
 
-concurrency:
-  group: totus-ci-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   XCODE_PATH: /Applications/Xcode_27.1.app
   SCHEME: Fennec
@@ -95,6 +91,10 @@ jobs:
     name: Build, scan, capture traffic and test (simulator)
     runs-on: xcode-27
     timeout-minutes: 240
+    # Only this job queues behind the branch's running one, so script tests and the lint report at once.
+    concurrency:
+      group: totus-ci-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: Check out
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
