@@ -22,6 +22,8 @@ TotusTimeline: 1001.600 start -[ClientTests.TranslationsSchemeHandlerTests test_
 TotusTimeline: 1001.700 stall 1400ms
 Test Case '-[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]' failed (1.1 seconds).
 TotusTimeline: 1002.700 end -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
+Test Suite 'TranslationsSchemeHandlerTests' failed at 2026-12-10 12:00:02.800.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 1.204 (1.210) seconds
 TotusTimeline: 1002.750 stall 600ms
 TotusTimeline: 1010.000 start -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
 TotusTimeline: 1010.100 end -[ClientTests.TranslationsSchemeHandlerTests test_start_validModelsRequest]
@@ -103,7 +105,10 @@ class TimelineTests(unittest.TestCase):
 
     def test_report_summarizesTheNamedClasses(self):
         lines = subject.report(LOG, [], classes=["TranslationsSchemeHandlerTests", "TabTests", "HistoryTests"])
-        self.assertEqual(lines[:3], [
+        self.assertEqual(lines[:6], [
+            "TranslationsSchemeHandlerTests: failed, 4 tests, 1 failures, 1.2 s (xcodebuild)",
+            "TabTests: no result from xcodebuild",
+            "HistoryTests: no result from xcodebuild",
             "TranslationsSchemeHandlerTests: 2 runs in 1.2 s, 1 stalls of 1.4 s, longest 1400 ms",
             "TabTests: 1 runs in 0.0 s, 0 stalls of 0.0 s, longest 0 ms",
             "HistoryTests: never started",
@@ -111,6 +116,14 @@ class TimelineTests(unittest.TestCase):
 
     def test_report_withoutATimeline_saysSo(self):
         self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
+
+    def test_report_withoutATimeline_stillGivesXcodebuildsClassResults(self):
+        log = ("Test Suite 'HistoryDeletionUtilityTests' passed at 2026-12-10 12:00:02.800.\n"
+               "\t Executed 12 tests, with 0 failures (0 unexpected) in 7.599 (7.810) seconds\n")
+        self.assertEqual(subject.report(log, [], classes=["HistoryDeletionUtilityTests"]), [
+            "HistoryDeletionUtilityTests: passed, 12 tests, 0 failures, 7.6 s (xcodebuild)",
+            "No timeline in the log.",
+        ])
 
     def test_main_readsTheTestsFromRerunAndFlaggedFiles(self):
         with tempfile.TemporaryDirectory() as directory:

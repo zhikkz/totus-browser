@@ -64,6 +64,24 @@ final class TotusNavigationProbeTests: XCTestCase {
         Self.report("service worker script requested: \(server.requests.contains("/service-worker.js"))")
     }
 
+    func testPasskeySupport_isReported() async throws {
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let recorder = TotusNavigationRecorder()
+        webView.navigationDelegate = recorder
+        webView.load(URLRequest(url: server.url("/page")))
+        let outcome = await recorder.waitForEnd(timeout: 60)
+        let result = try await webView.callAsyncJavaScript("""
+            if (typeof PublicKeyCredential === "undefined") { return "PublicKeyCredential is undefined"; }
+            try {
+                const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                return "platform authenticator available: " + available;
+            } catch (error) {
+                return "platform authenticator check failed: " + error.name;
+            }
+            """, contentWorld: .page)
+        Self.report("passkeys on a local page (\(outcome)): \(result.map { "\($0)" } ?? "nil")")
+    }
+
     private static let serviceWorkerPage = """
         <!DOCTYPE html>
         <title>sw:pending</title>

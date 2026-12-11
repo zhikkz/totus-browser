@@ -70,7 +70,8 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
 
 #if TOTUS
         // TOTUS: every profile's proxy is set before tabs are restored or anything is sent.
-        TotusProfileManager.shared.start(store: TotusProfileFileStore(rootPath: profile.files.rootPath))
+        TotusProfileManager.shared.start(store: TotusProfileFileStore(rootPath: profile.files.rootPath),
+                                         closedTabs: profile.recentlyClosedTabs)
 
         // TOTUS: lets startup compile the ad-block list that ships in the app (ContentBlocker+TotusAdBlocker.swift).
         let prefs = profile.prefs

@@ -5043,9 +5043,17 @@ extension BrowserViewController: TabManagerDelegate {
 
     func tabManager(_ tabManager: TabManager, didRemoveTab tab: Tab, isRestoring: Bool) {
         if let url = tab.lastKnownUrl, !(InternalURL(url)?.isAboutURL ?? false), !tab.isPrivate {
+#if TOTUS
+            // TOTUS: recorded with the tab's profile, whose list it joins.
+            profile.recentlyClosedTabs.addTab(url as URL,
+                                              title: tab.lastTitle,
+                                              lastExecutedTime: tab.lastExecutedTime,
+                                              profileID: tab.profileID)
+#else
             profile.recentlyClosedTabs.addTab(url as URL,
                                               title: tab.lastTitle,
                                               lastExecutedTime: tab.lastExecutedTime)
+#endif
         }
         addressToolbarContainer.updateProgressBar(progress: 0)
         updateTabCountUsingTabManager(tabManager)

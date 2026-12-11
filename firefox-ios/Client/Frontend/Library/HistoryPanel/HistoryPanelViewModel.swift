@@ -48,6 +48,10 @@ final class HistoryPanelViewModel: @unchecked Sendable {
 
     private let profile: Profile
     private let logger: Logger
+#if TOTUS
+    // TOTUS: the Totus profile of the panel's window, whose history it shows; nil is the default profile.
+    var totusProfileID: UUID?
+#endif
     // Request limit and offset
     private let queryFetchLimit = 100
     // Is not intended to be use in prod code, only on test
@@ -69,7 +73,12 @@ final class HistoryPanelViewModel: @unchecked Sendable {
     var hiddenSections: [Sections] = []
 
     var hasRecentlyClosed: Bool {
+#if TOTUS
+        // TOTUS: those of the window's profile.
+        return !profile.recentlyClosedTabs.tabs(forProfile: totusProfileID).isEmpty
+#else
         return !profile.recentlyClosedTabs.tabs.isEmpty
+#endif
     }
 
     var emptyStateText: String {
@@ -131,8 +140,8 @@ final class HistoryPanelViewModel: @unchecked Sendable {
         isFetchInProgress = true
 
 #if TOTUS
-        // TOTUS: the history of the profile in front.
-        let places = profile.totusHistory
+        // TOTUS: the history of the window's profile.
+        let places = profile.totusHistory(forProfile: totusProfileID)
 #else
         let places = profile.places
 #endif
@@ -226,8 +235,8 @@ final class HistoryPanelViewModel: @unchecked Sendable {
         isFetchInProgress = true
 
 #if TOTUS
-        // TOTUS: the history of the profile in front.
-        let places = profile.totusHistory
+        // TOTUS: the history of the window's profile.
+        let places = profile.totusHistory(forProfile: totusProfileID)
 #else
         let places = profile.places
 #endif
@@ -279,8 +288,8 @@ final class HistoryPanelViewModel: @unchecked Sendable {
             .filter { $0.url == site.url }
             .forEach { dateGroupedSites.remove($0) }
 #if TOTUS
-        // TOTUS: the history of the profile in front.
-        let places = profile.totusHistory
+        // TOTUS: the history of the window's profile.
+        let places = profile.totusHistory(forProfile: totusProfileID)
 #else
         let places = profile.places
 #endif

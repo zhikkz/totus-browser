@@ -5,6 +5,7 @@
 import Common
 import Foundation
 import Network
+import Storage
 import UIKit
 
 /// The tabs of one window, as profile changes need them.
@@ -16,6 +17,8 @@ protocol TotusProfileTabHosting: AnyObject {
     func totusRestoreSelectedTab(ofProfile profileID: UUID?)
     /// Closes every tab of the profile.
     func totusRemoveTabs(ofProfile profileID: UUID) async
+    /// Clears the back and forward lists of the profile's tabs, as clearing its history does.
+    func totusClearTabsHistory(ofProfile profileID: UUID?)
 }
 
 enum TotusProxyCredentialChange: Equatable, Sendable {
@@ -37,6 +40,7 @@ final class TotusProfileManager {
 
     private(set) var list = TotusProfileList.initial
     private var store: TotusProfileStoring?
+    private var closedTabs: ClosedTabsStore?
     private let credentials: TotusProxyCredentialStoring
     private let routes: TotusProxyRoutes
     private let dataStores: TotusWebsiteDataStores
@@ -67,9 +71,10 @@ final class TotusProfileManager {
     var profiles: [TotusProfile] { list.profiles }
 
     /// Reads the profile list and sets every profile's proxy. The app calls this at launch, before it restores
-    /// tabs or sends any request.
-    func start(store: TotusProfileStoring) {
+    /// tabs or sends any request. A removed profile's records go from `closedTabs` too.
+    func start(store: TotusProfileStoring, closedTabs: ClosedTabsStore? = nil) {
         self.store = store
+        self.closedTabs = closedTabs
         list = store.load()
         for profile in list.profiles {
             applyProxy(of: profile, forcingSessionReset: false)
@@ -181,6 +186,7 @@ final class TotusProfileManager {
         }
         routes.removeProfile(profileID)
         unreadableCredentials.remove(profileID)
+        closedTabs?.clearTabs(forProfile: profileID)
 
         do {
             try credentials.setCredential(nil, for: profileID)

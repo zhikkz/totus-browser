@@ -1630,5 +1630,32 @@ extension TabManagerImplementation: TotusProfileTabHosting {
             removeTab(selected.tabUUID)
         }
     }
+
+    /// Like `clearAllTabsHistory()`, for the profile's tabs only: the selected tab, if it is one of them, is
+    /// replaced by a new tab at its address, and only their saved sessions are deleted.
+    func totusClearTabsHistory(ofProfile profileID: UUID?) {
+        let key = profileID ?? TotusProfile.defaultID
+        let profileTabs = tabs.filter { $0.totusProfileKey == key }
+        guard !profileTabs.isEmpty else { return }
+
+        for tab in profileTabs where tab !== selectedTab {
+            tab.clearAndResetTabHistory()
+        }
+        if let selectedTab, selectedTab.totusProfileKey == key, let url = selectedTab.url {
+            let request = url.isFxHomeUrl ? PrivilegedRequest(url: url) as URLRequest : URLRequest(url: url)
+            selectTab(addTab(request, afterTab: selectedTab, isPrivate: selectedTab.isPrivate))
+            removeTab(selectedTab.tabUUID)
+        }
+
+        let cleared = Set(profileTabs.map { $0.tabUUID })
+        let openWindowsTabUUIDs = openWindowsTabUUIDs().subtracting(cleared)
+        let tabSessionStore = tabSessionStore
+        let tabDataStore = tabDataStore
+        Task {
+            let liveTabUUIDs = await Self.liveTabUUIDs(including: openWindowsTabUUIDs, tabDataStore: tabDataStore)
+            let keeping = liveTabUUIDs.subtracting(cleared).compactMap { UUID(uuidString: $0) }
+            await tabSessionStore.deleteUnusedTabSessionData(keeping: keeping)
+        }
+    }
 }
 #endif

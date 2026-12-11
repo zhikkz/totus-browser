@@ -432,19 +432,39 @@ final class TotusTrafficScenarioTests: XCTestCase {
     /// Waits up to a minute for the page of a row that asks for the passcode first, answering the prompt when it
     /// comes. On CI the prompt can take many seconds to appear, and a tap can go unanswered: the row is tapped once
     /// more if neither the prompt nor the page has come after 20 seconds.
+    /// Prints when the prompt came and was answered, with the time of day, to compare with the simulator's log.
     private func waitForAuthenticatedPage(_ child: String, leaving page: String, in app: XCUIApplication) {
         let start = Date()
         var tappedAgain = false
+        print("Settings walk: \(child) tapped at \(Self.timeOfDay(start))")
         while Date().timeIntervalSince(start) < 60 && app.navigationBars.firstMatch.identifier == page {
-            if unlockIfAsked() { continue }
+            let asked = Date()
+            if unlockIfAsked() {
+                print("Settings walk: passcode prompt for \(child) came \(Self.elapsed(since: start)) after the tap, "
+                      + "answered at \(Self.timeOfDay(Date())) (\(Self.elapsed(since: asked)) after it was looked for)")
+                continue
+            }
             if !tappedAgain && Date().timeIntervalSince(start) > 20 {
                 tappedAgain = true
-                print("Settings walk: neither \(child) nor a passcode prompt after 20 s; tapping it again")
+                print("Settings walk: neither \(child) nor a passcode prompt after 20 s; tapping it again at "
+                      + Self.timeOfDay(Date()))
                 _ = open(child, in: app)
             }
         }
         let outcome = app.navigationBars.firstMatch.identifier != page ? "opened" : "did not open"
-        print("Settings walk: \(child) \(outcome) after \(Int(Date().timeIntervalSince(start))) s")
+        print("Settings walk: \(child) \(outcome) after \(Int(Date().timeIntervalSince(start))) s, at "
+              + Self.timeOfDay(Date()))
+    }
+
+    private static func timeOfDay(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss.SSS"
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter.string(from: date)
+    }
+
+    private static func elapsed(since date: Date) -> String {
+        String(format: "%.1f s", Date().timeIntervalSince(date))
     }
 
     /// Answers the system's passcode prompt, which pages with passwords or payment methods show first. The simulator

@@ -147,8 +147,17 @@ class HistoryPanel: UIViewController,
          themeManager: ThemeManager = AppContainer.shared.resolve(),
          notificationCenter: NotificationProtocol = NotificationCenter.default,
          logger: Logger = DefaultLogger.shared) {
+#if TOTUS
+        // TOTUS: the panel shows and clears the history of its window's profile.
+        self.clearHistoryHelper = ClearHistorySheetProvider(profile: profile) {
+            TotusProfileManager.shared.currentProfileID(in: windowUUID)
+        }
+        self.viewModel = HistoryPanelViewModel(profile: profile)
+        self.viewModel.totusProfileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+#else
         self.clearHistoryHelper = ClearHistorySheetProvider(profile: profile)
         self.viewModel = HistoryPanelViewModel(profile: profile)
+#endif
         self.profile = profile
         self.state = .history(state: .mainView)
         self.themeManager = themeManager
@@ -186,6 +195,10 @@ class HistoryPanel: UIViewController,
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+#if TOTUS
+        // TOTUS: the window's profile may have changed since the panel was last shown.
+        viewModel.totusProfileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+#endif
         viewModel.shouldResetHistory = true
         bottomStackView.isHidden = !viewModel.isSearchInProgress
         if viewModel.shouldResetHistory {

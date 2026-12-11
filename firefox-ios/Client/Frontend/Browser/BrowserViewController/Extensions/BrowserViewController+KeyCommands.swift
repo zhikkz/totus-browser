@@ -176,9 +176,16 @@ extension BrowserViewController {
 
     @objc
     func undoLastTabClosedKeyCommand() {
+#if TOTUS
+        // TOTUS: the last tab closed in the selected tab's profile, reopened next to it and so in that profile.
+        guard let selectedTab = tabManager.selectedTab,
+              let lastClosedURL = profile.recentlyClosedTabs.popFirstTab(forProfile: selectedTab.profileID)?.url
+        else { return }
+#else
         guard let lastClosedURL = profile.recentlyClosedTabs.popFirstTab()?.url,
               let selectedTab = tabManager.selectedTab
         else { return }
+#endif
 
         let request = URLRequest(url: lastClosedURL)
         let closedTab = tabManager.addTab(request, afterTab: selectedTab, isPrivate: false)

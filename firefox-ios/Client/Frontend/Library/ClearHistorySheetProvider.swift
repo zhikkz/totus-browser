@@ -11,15 +11,29 @@ import Shared
 class ClearHistorySheetProvider: FeatureFlaggable {
     private let profile: Profile
     private let windowManager: WindowManager
+#if TOTUS
+    // TOTUS: the Totus profile whose history the sheet clears; nil is the default profile.
+    private let totusProfileID: @MainActor () -> UUID?
+#endif
 
     private var usesUpdatedSyncStrings: Bool {
         featureFlagsProvider.isEnabled(.syncStringUpdates)
     }
 
+#if TOTUS
+    init(profile: Profile,
+         windowManager: WindowManager = AppContainer.shared.resolve(),
+         totusProfileID: @escaping @MainActor () -> UUID? = { nil }) {
+        self.profile = profile
+        self.windowManager = windowManager
+        self.totusProfileID = totusProfileID
+    }
+#else
     init(profile: Profile, windowManager: WindowManager = AppContainer.shared.resolve()) {
         self.profile = profile
         self.windowManager = windowManager
     }
+#endif
 
     /// Present a prompt that will enable the user to choose how he wants to clear his recent history
     /// - Parameters:
@@ -83,7 +97,12 @@ class ClearHistorySheetProvider: FeatureFlaggable {
             (String.LibraryPanel.History.ClearHistorySheet.LastFourWeeksOption, DateOptions.lastFourWeeks)
         ].forEach { (name, timeRange) in
             let action = UIAlertAction(title: name, style: .destructive) { _ in
+#if TOTUS
+                // TOTUS: the history of the window's profile.
+                let deletionUtility = HistoryDeletionUtility(with: self.profile, totusProfileID: self.totusProfileID())
+#else
                 let deletionUtility = HistoryDeletionUtility(with: self.profile)
+#endif
                 deletionUtility.deleteHistoryFrom(timeRange) { dateOption in
                     NotificationCenter.default.post(name: .TopSitesUpdated, object: self)
                     didComplete(dateOption)
@@ -101,10 +120,23 @@ class ClearHistorySheetProvider: FeatureFlaggable {
     ) {
         alert.addAction(UIAlertAction(title: .LibraryPanel.History.ClearHistorySheet.AllTimeOption,
                                       style: .destructive) { _ in
+#if TOTUS
+            // TOTUS: the history of the window's profile.
+            let deletionUtility = HistoryDeletionUtility(with: self.profile, totusProfileID: self.totusProfileID())
+#else
             let deletionUtility = HistoryDeletionUtility(with: self.profile)
+#endif
             deletionUtility.deleteHistoryFrom(.allTime) { dateOption in
+#if TOTUS
+                // TOTUS: only the tabs of the profile whose history was cleared.
+                let profileID = self.totusProfileID()
+                self.windowManager.allWindowTabManagers().forEach {
+                    ($0 as? TotusProfileTabHosting)?.totusClearTabsHistory(ofProfile: profileID)
+                }
+#else
                 // Clear and reset tab history for all windows / tab managers
                 self.windowManager.allWindowTabManagers().forEach { $0.clearAllTabsHistory() }
+#endif
 
                 NotificationCenter.default.post(name: .PrivateDataClearedHistory, object: nil)
                 didComplete(dateOption)

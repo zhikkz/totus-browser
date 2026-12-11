@@ -5,6 +5,7 @@
 import Common
 import Network
 import Security
+import Storage
 import TabDataStore
 import TestKit
 import UIKit
@@ -430,8 +431,11 @@ final class TotusProfileManagerTests: XCTestCase {
         let work = TotusProfile(name: "Work", color: .blue, proxy: proxy)
         credentials.credentials[work.id] = Self.credential
         store.list = TotusProfileList(profiles: [work])
+        let closedTabs = ClosedTabsStore(prefs: MockProfilePrefs())
+        closedTabs.addTab(URL(string: "https://work.example")!, title: "Work", lastExecutedTime: 1, profileID: work.id)
+        closedTabs.addTab(URL(string: "https://home.example")!, title: "Home", lastExecutedTime: 1, profileID: nil)
         let manager = makeManager()
-        manager.start(store: store)
+        manager.start(store: store, closedTabs: closedTabs)
         let window = WindowUUID()
         manager.didSelectTab(ofProfile: work.id, in: window)
         _ = dataStores.store(forProfile: work.id, isPrivate: false)
@@ -456,6 +460,7 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(store.removedData, [work.id])
         XCTAssertFalse(history.isOpen, "The history database is closed before its directory is deleted")
         XCTAssertFalse(historyDatabases.places(forProfile: work.id, rootPath: historyRoot.path).isOpen)
+        XCTAssertEqual(closedTabs.tabs.map(\.url.host), ["home.example"], "Its recently closed tabs go with it")
     }
 
     func testRemove_theDefaultProfile_fails() async {
@@ -637,6 +642,8 @@ private final class RecordingTabHost: TotusProfileTabHosting {
     func totusRemoveTabs(ofProfile profileID: UUID) async {
         record(.remove(profileID))
     }
+
+    func totusClearTabsHistory(ofProfile profileID: UUID?) {}
 
     private func record(_ event: Event) {
         events.append(event)

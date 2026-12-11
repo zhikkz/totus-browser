@@ -18,7 +18,7 @@ on:
         required: true
       classes:
         description: ClientTests classes whose time and main-thread stalls to sum, for commits with the test timeline
-        default: SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests
+        default: SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests HistoryDeletionUtilityTests
       signing:
         description: adhoc signs like Totus CI (entitlements included); none builds unsigned
         type: choice

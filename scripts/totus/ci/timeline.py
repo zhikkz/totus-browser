@@ -10,7 +10,8 @@ test starts and ends, and one for each time the main thread took half a second o
 in the given files, this prints every stall that began from WINDOW seconds before one of its runs to that run's
 end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run, and
 the test that was running at each crash of the test process. With --classes, it also prints how long the tests of
-each named class took and how much of that the main thread spent stalled, to compare runs of different commits.
+each named class took and how much of that the main thread spent stalled, to compare runs of different commits, and
+before that the class's results as xcodebuild printed them, which logs without a timeline (upstream's) have too.
 The tests run one at a time, so a run whose end is missing from the log (the line was cut off) is taken to have
 ended when the next one started.
 
@@ -30,6 +31,8 @@ LINE = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) (start|end|stall) ?(.*)
 TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)")
 STALL = re.compile(r"(\d+)ms")
 FATAL = re.compile(r"(Fatal error: .*)$")
+SUITE = re.compile(r"Test Suite '(\w+)' (passed|failed) at")
+EXECUTED = re.compile(r"Executed (\d+) tests?, with (\d+) failures? \(\d+ unexpected\) in (\d+(?:\.\d+)?) ")
 
 
 def test_id(name):
@@ -126,11 +129,28 @@ def class_summary(runs, stalls, name):
             f"longest {max(inside, default=0)} ms")
 
 
+def suite_results(log, name):
+    """One line for each time xcodebuild reported the end of class `name`'s tests: whether they passed, how many
+    ran and failed, and how long they took."""
+    lines, ended = [], None
+    for line in log.splitlines():
+        if ended:
+            executed = EXECUTED.search(line)
+            if executed:
+                tests, failures, seconds = executed.groups()
+                lines.append(f"{name}: {ended}, {tests} tests, {failures} failures, {float(seconds):.1f} s (xcodebuild)")
+            ended = None
+        suite = SUITE.search(line)
+        if suite and suite.group(1) == name:
+            ended = suite.group(2)
+    return lines or [f"{name}: no result from xcodebuild"]
+
+
 def report(log, tests, window=5.0, longest=15, classes=()):
+    lines = [line for name in classes for line in suite_results(log, name)]
     runs, stalls = read_events(log)
     if not runs:
-        return ["No timeline in the log."]
-    lines = []
+        return lines + ["No timeline in the log."]
     for test in tests:
         attempts = [(start, end) for name, start, end in runs if name == test]
         lines.append(test)

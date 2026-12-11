@@ -295,6 +295,11 @@ jobs:
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
           echo "--- App log lines about the test pages ---"
           grep -i -E "example\.com|wikipedia" "$RUNNER_TEMP/artifacts/app.log" | tail -20 || true
+          # What the payment methods page waits for: the walk prints when it tapped and when the prompt came.
+          echo "--- Device owner authentication log ---"
+          xcrun simctl spawn "$UDID" log show --last 15m --style compact \
+            --predicate 'process == "coreauthd" OR subsystem == "com.apple.LocalAuthentication" OR (process == "Client" AND (eventMessage CONTAINS[c] "LAContext" OR eventMessage CONTAINS "authorized URLs"))' \
+            2> /dev/null | cut -c 1-300 | tail -80 || true
           # The unit tests start from a clean device.
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl erase "$UDID"
@@ -415,7 +420,7 @@ jobs:
           # The classes also summed in Totus baseline runs, to compare with a run on a fresh runner.
           python3 ../scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/rerun.txt" \
             "$RUNNER_TEMP/flagged.txt" \
-            --classes SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests || true
+            --classes SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests HistoryDeletionUtilityTests || true
           # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
           if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
             echo "Only listed upstream failures: see scripts/totus/ci/known-test-failures.txt and upstream-flaky-tests.txt"

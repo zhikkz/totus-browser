@@ -24,11 +24,21 @@ protocol HistoryDeletionProtocol {
 final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
     private let profile: Profile
     private let gleanWrapper: GleanWrapper
+#if TOTUS
+    // TOTUS: the Totus profile whose history is deleted; nil is the default profile.
+    private let totusProfileID: UUID?
 
+    init(with profile: Profile, totusProfileID: UUID? = nil, gleanWrapper: GleanWrapper = DefaultGleanWrapper()) {
+        self.profile = profile
+        self.totusProfileID = totusProfileID
+        self.gleanWrapper = gleanWrapper
+    }
+#else
     init(with profile: Profile, gleanWrapper: GleanWrapper = DefaultGleanWrapper()) {
         self.profile = profile
         self.gleanWrapper = gleanWrapper
     }
+#endif
 
     // MARK: Interface
     @MainActor
@@ -60,8 +70,8 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
         guard let date = dateFor(dateOption, requiringAllTimeAsPresent: false) else { return }
 
 #if TOTUS
-        // TOTUS: the website data of the profile in front, whose history the history panel shows.
-        let dataStore = TotusWebsiteDataStores.shared.activeStore()
+        // TOTUS: the website data of the profile whose history is deleted.
+        let dataStore = TotusWebsiteDataStores.shared.store(forProfile: totusProfileID, isPrivate: false)
 #else
         let dataStore = WKWebsiteDataStore.default()
 #endif
@@ -77,8 +87,8 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
         completion: @Sendable @escaping (Bool?) -> Void
     ) {
 #if TOTUS
-        // TOTUS: the history of the profile in front, which the history panel shows.
-        let places = profile.totusHistory
+        // TOTUS: the history of the profile whose history is deleted.
+        let places = profile.totusHistory(forProfile: totusProfileID)
 #else
         let places = profile.places
 #endif
@@ -100,8 +110,8 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
         let dateInMilliseconds = date.toMillisecondsSince1970()
 
 #if TOTUS
-        // TOTUS: the history of the profile in front.
-        profile.totusHistory.deleteHistoryMetadata(since: dateInMilliseconds) { _ in }
+        // TOTUS: the history of the profile whose history is deleted.
+        profile.totusHistory(forProfile: totusProfileID).deleteHistoryMetadata(since: dateInMilliseconds) { _ in }
 #else
         profile.places.deleteHistoryMetadata(since: dateInMilliseconds) { _ in }
 #endif
@@ -110,10 +120,27 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
     func deleteHistoryMetadataOlderThan(_ dateOption: HistoryDeletionUtilityDateOptions) {
         guard let date = dateFor(dateOption) else { return }
         let dateInMilliseconds = date.toMillisecondsSince1970()
+#if TOTUS
+        // TOTUS: the history of the profile whose history is deleted.
+        let places = profile.totusHistory(forProfile: totusProfileID)
+        places.deleteHistoryMetadataOlderThan(olderThan: dateInMilliseconds).uponQueue(.global()) { _ in }
+#else
         self.profile.places.deleteHistoryMetadataOlderThan(olderThan: dateInMilliseconds).uponQueue(.global()) { _ in }
+#endif
     }
 
     private func clearRecentlyClosedTabs(using dateOption: HistoryDeletionUtilityDateOptions) {
+#if TOTUS
+        // TOTUS: only the closed tabs of the profile whose history is deleted.
+        switch dateOption {
+        case .allTime:
+            profile.recentlyClosedTabs.clearTabs(forProfile: totusProfileID)
+        default:
+            guard let date = dateFor(dateOption) else { return }
+
+            profile.recentlyClosedTabs.removeTabsFromDate(date, forProfile: totusProfileID)
+        }
+#else
         switch dateOption {
         case .allTime:
             profile.recentlyClosedTabs.clearTabs()
@@ -122,6 +149,7 @@ final class HistoryDeletionUtility: HistoryDeletionProtocol, Sendable {
 
             profile.recentlyClosedTabs.removeTabsFromDate(date)
         }
+#endif
     }
 
     // MARK: - Helper functions
