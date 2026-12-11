@@ -61,10 +61,11 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(file.version, TotusProfileExportFile.currentVersion)
         XCTAssertEqual(file.exportedAt, Self.exportedAt)
         XCTAssertEqual(file.profiles.map(\.name), [TotusStrings.Profiles.defaultName, "Work"])
-        XCTAssertEqual(file.profiles[1].proxy, TotusProfileExportFile.Proxy(kind: .socks5,
-                                                                             host: "proxy.example",
-                                                                             port: 1080,
-                                                                             needsCredential: true))
+        let expectedProxy = TotusProfileExportFile.Proxy(kind: .socks5,
+                                                         host: "proxy.example",
+                                                         port: 1080,
+                                                         needsCredential: true)
+        XCTAssertEqual(file.profiles[1].proxy, expectedProxy)
         XCTAssertNil(file.profiles[1].cookies)
         let json = try exportedJSON(file)
         XCTAssertFalse(json.contains(Self.credential.username))
@@ -214,11 +215,10 @@ final class TotusProfileTransferTests: XCTestCase {
     func testImportMessage_mentionsPasswordsOnlyWhenNeeded() {
         let profile = TotusProfile(name: "Work", color: .blue)
         let count = String(format: TotusStrings.Profiles.Import.count, 1)
-        XCTAssertEqual(TotusProfilesModel.importMessage(for: TotusProfileImportSummary(profiles: [profile],
-                                                                                         credentialsToEnter: 0)),
-                       count)
-        XCTAssertEqual(TotusProfilesModel.importMessage(for: TotusProfileImportSummary(profiles: [profile],
-                                                                                         credentialsToEnter: 1)),
+        let withoutCredentials = TotusProfileImportSummary(profiles: [profile], credentialsToEnter: 0)
+        let withCredentials = TotusProfileImportSummary(profiles: [profile], credentialsToEnter: 1)
+        XCTAssertEqual(TotusProfilesModel.importMessage(for: withoutCredentials), count)
+        XCTAssertEqual(TotusProfilesModel.importMessage(for: withCredentials),
                        count + " " + String(format: TotusStrings.Profiles.Import.credentials, 1))
     }
 
@@ -231,7 +231,9 @@ final class TotusProfileTransferTests: XCTestCase {
     private func makeWorkProfile() -> TotusProfile {
         let work = TotusProfile(name: "Work",
                                 color: .red,
-                                proxy: TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080,
+                                proxy: TotusProxySettings(kind: .socks5,
+                                                          host: "proxy.example",
+                                                          port: 1080,
                                                           hasCredential: true))
         credentials.credentials[work.id] = Self.credential
         return work

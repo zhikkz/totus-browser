@@ -19,6 +19,11 @@ final class TotusClosedTabsStoreTests: XCTestCase {
         prefs = MockProfilePrefs()
     }
 
+    override func tearDown() {
+        prefs = nil
+        super.tearDown()
+    }
+
     func testTabs_ofEachProfileAreKeptApart() {
         let store = ClosedTabsStore(prefs: prefs)
         add("a.example", to: store, profileID: work)
@@ -27,8 +32,11 @@ final class TotusClosedTabsStoreTests: XCTestCase {
 
         XCTAssertEqual(hosts(store.tabs(forProfile: work)), ["c.example", "a.example"])
         XCTAssertEqual(hosts(store.tabs(forProfile: nil)), ["b.example"])
-        XCTAssertEqual(hosts(store.tabs(forProfile: TotusProfile.defaultID)), ["b.example"],
-                       "The default profile's ID and nil are the same profile")
+        XCTAssertEqual(
+            hosts(store.tabs(forProfile: TotusProfile.defaultID)),
+            ["b.example"],
+            "The default profile's ID and nil are the same profile"
+        )
         XCTAssertEqual(hosts(store.tabs(forProfile: home)), [])
     }
 

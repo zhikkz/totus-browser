@@ -135,7 +135,10 @@ final class TotusUserAgentComparisonTests: XCTestCase {
     /// Opens `url` in Safari until the server has `count` visits to `label` that the page's script reported back.
     /// Safari's first launch on a freshly erased simulator can drop the URL it is opened with, so after each
     /// `interval` without the visit the URL is opened again.
-    private func openInSafari(_ url: URL, _ label: String, count: Int, opens: Int = 3,
+    private func openInSafari(_ url: URL,
+                              _ label: String,
+                              count: Int,
+                              opens: Int = 3,
                               interval: TimeInterval = 40) throws {
         for attempt in 1...opens {
             XCUIDevice.shared.system.open(url)

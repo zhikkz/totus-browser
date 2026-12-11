@@ -250,16 +250,6 @@ class WebContextMenuActionsProvider {
                 application.endBackgroundTask(backgroundTask.id)
             })
 
-#if TOTUS
-            let configuration = URLSessionConfiguration.defaultMPTCP
-            let route = TotusProxyRoutes.shared.configure(configuration, forProfile: profileID)
-            let session = makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration)
-#else
-            let session = makeURLSession(
-                userAgent: UserAgent.fxaUserAgent,
-                configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy()
-            )
-#endif
             let taskId = backgroundTask.id
             let completion: @Sendable (Data?, URLResponse?, Error?) -> Void = { data, response, error in
                 ensureMainThread {
@@ -281,13 +271,13 @@ class WebContextMenuActionsProvider {
                 }
             }
 #if TOTUS
-            // TOTUS: sent with the tab's User-Agent, and not at all without it.
-            session.totusDataTask(with: URLRequest(url: url),
-                                  route: route,
-                                  userAgent: userAgent,
-                                  completionHandler: completion)
+            // TOTUS: through the proxy of the tab's profile, with the tab's User-Agent.
+            Self.totusFetchImage(url, profileID: profileID, userAgent: userAgent, completion: completion)
 #else
-            session.dataTask(with: url, completionHandler: completion).resume()
+            makeURLSession(
+                userAgent: UserAgent.fxaUserAgent,
+                configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy()
+            ).dataTask(with: url, completionHandler: completion).resume()
 #endif
             Self.recordOptionSelectedTelemetry(option: .copyImage, originExtra: origin)
         })
@@ -309,6 +299,21 @@ class WebContextMenuActionsProvider {
                                                       originExtra: ContextMenuTelemetry.OriginExtra) {
         ContextMenuTelemetry().optionSelected(option: option, origin: originExtra)
     }
+
+#if TOTUS
+    // TOTUS: fetches the image to copy through the proxy of the tab's profile, sent with the tab's User-Agent and
+    // not at all without it.
+    @MainActor
+    private static func totusFetchImage(_ url: URL,
+                                        profileID: UUID,
+                                        userAgent: TotusRequestUserAgent,
+                                        completion: @escaping @Sendable (Data?, URLResponse?, Error?) -> Void) {
+        let configuration = URLSessionConfiguration.defaultMPTCP
+        let route = TotusProxyRoutes.shared.configure(configuration, forProfile: profileID)
+        makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration)
+            .totusDataTask(with: URLRequest(url: url), route: route, userAgent: userAgent, completionHandler: completion)
+    }
+#endif
 }
 
 @MainActor

@@ -34,73 +34,79 @@ struct TotusDevToolsView: View {
 }
 
 private struct TotusDevToolsHomeView: View {
+    private typealias Strings = TotusStrings.DevTools
+
     let inspector: TotusPageInspecting
     let close: () -> Void
     @State private var isConfirmingReports = false
 
     var body: some View {
-        typealias Strings = TotusStrings.DevTools
-        return List {
-            Section {
-                Button {
-                    if inspector.needsReportConsent {
-                        isConfirmingReports = true
-                    } else {
-                        showEruda()
-                    }
-                } label: {
-                    Label(Strings.showInPage, systemImage: "terminal")
+        List {
+            erudaSection
+            pagesSection
+        }
+    }
+
+    private var erudaSection: some View {
+        Section {
+            Button {
+                if inspector.needsReportConsent {
+                    isConfirmingReports = true
+                } else {
+                    showEruda()
                 }
-                .accessibilityIdentifier(TotusDevToolsIdentifiers.showEruda)
-                .alert(Strings.Reports.title, isPresented: $isConfirmingReports) {
-                    Button(Strings.Reports.cancel, role: .cancel) {}
-                    Button(Strings.Reports.open) {
-                        inspector.allowReports()
-                        showEruda()
-                    }
-                } message: {
-                    Text(Strings.Reports.message)
-                }
-            } header: {
-                Text(verbatim: inspector.url?.absoluteString ?? "")
-                    .textCase(nil)
-                    .lineLimit(2)
-            } footer: {
-                Text(Strings.showInPageFooter)
+            } label: {
+                Label(Strings.showInPage, systemImage: "terminal")
             }
-            Section {
-                NavigationLink {
-                    TotusResponseView(response: inspector.response)
-                } label: {
-                    Label(Strings.Response.title, systemImage: "doc.text")
+            .accessibilityIdentifier(TotusDevToolsIdentifiers.showEruda)
+            .alert(Strings.Reports.title, isPresented: $isConfirmingReports) {
+                Button(Strings.Reports.cancel, role: .cancel) {}
+                Button(Strings.Reports.open) {
+                    inspector.allowReports()
+                    showEruda()
                 }
-                .accessibilityIdentifier(TotusDevToolsIdentifiers.response)
-                NavigationLink {
-                    TotusSourceView(inspector: inspector)
-                } label: {
-                    Label(Strings.Source.title, systemImage: "chevron.left.forwardslash.chevron.right")
-                }
-                .accessibilityIdentifier(TotusDevToolsIdentifiers.source)
-                NavigationLink {
-                    TotusCookiesView(inspector: inspector)
-                } label: {
-                    Label(Strings.Cookies.title, systemImage: "list.bullet.rectangle")
-                }
-                .accessibilityIdentifier(TotusDevToolsIdentifiers.cookies)
-                NavigationLink {
-                    TotusStorageView(inspector: inspector)
-                } label: {
-                    Label(Strings.Storage.title, systemImage: "externaldrive")
-                }
-                .accessibilityIdentifier(TotusDevToolsIdentifiers.storage)
-                NavigationLink {
-                    TotusConsoleView(inspector: inspector)
-                } label: {
-                    Label(Strings.Console.title, systemImage: "play.rectangle")
-                }
-                .accessibilityIdentifier(TotusDevToolsIdentifiers.console)
+            } message: {
+                Text(Strings.Reports.message)
+            }
+        } header: {
+            Text(verbatim: inspector.url?.absoluteString ?? "")
+                .textCase(nil)
+                .lineLimit(2)
+        } footer: {
+            Text(Strings.showInPageFooter)
+        }
+    }
+
+    private var pagesSection: some View {
+        typealias IDs = TotusDevToolsIdentifiers
+        return Section {
+            page(Strings.Response.title, image: "doc.text", identifier: IDs.response) {
+                TotusResponseView(response: inspector.response)
+            }
+            page(Strings.Source.title, image: "chevron.left.forwardslash.chevron.right", identifier: IDs.source) {
+                TotusSourceView(inspector: inspector)
+            }
+            page(Strings.Cookies.title, image: "list.bullet.rectangle", identifier: IDs.cookies) {
+                TotusCookiesView(inspector: inspector)
+            }
+            page(Strings.Storage.title, image: "externaldrive", identifier: IDs.storage) {
+                TotusStorageView(inspector: inspector)
+            }
+            page(Strings.Console.title, image: "play.rectangle", identifier: IDs.console) {
+                TotusConsoleView(inspector: inspector)
             }
         }
+    }
+
+    /// A row that opens `destination`.
+    private func page<Destination: View>(_ title: String,
+                                         image: String,
+                                         identifier: String,
+                                         @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination()) {
+            Label(title, systemImage: image)
+        }
+        .accessibilityIdentifier(identifier)
     }
 
     private func showEruda() {
@@ -319,6 +325,25 @@ struct TotusSourceView: View {
 
 // MARK: - Cookies
 
+/// A cookie's name, value, domain, path and flags in the cookie list.
+private struct TotusCookieRow: View {
+    let cookie: HTTPCookie
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: cookie.name)
+                .font(.system(.body, design: .monospaced))
+            Text(verbatim: cookie.value)
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(verbatim: TotusCookiesView.summary(of: cookie))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct TotusCookiesView: View {
     let inspector: TotusPageInspecting
     @State private var cookies: [HTTPCookie] = []
@@ -338,28 +363,10 @@ struct TotusCookiesView: View {
                             await reload()
                         }
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: cookie.name)
-                                .font(.system(.body, design: .monospaced))
-                            Text(verbatim: cookie.value)
-                                .font(.system(.footnote, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                            Text(verbatim: Self.summary(of: cookie))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+                        TotusCookieRow(cookie: cookie)
                     }
                 }
-                .onDelete { offsets in
-                    let deleted = offsets.map { cookies[$0] }
-                    Task {
-                        for cookie in deleted {
-                            await inspector.delete(cookie)
-                        }
-                        await reload()
-                    }
-                }
+                .onDelete(perform: delete)
             } footer: {
                 Text(Strings.footer)
             }
@@ -380,6 +387,16 @@ struct TotusCookiesView: View {
             }
         }
         .task { await reload() }
+    }
+
+    private func delete(at offsets: IndexSet) {
+        let deleted = offsets.map { cookies[$0] }
+        Task {
+            for cookie in deleted {
+                await inspector.delete(cookie)
+            }
+            await reload()
+        }
     }
 
     /// Domain, path and flags on one line.

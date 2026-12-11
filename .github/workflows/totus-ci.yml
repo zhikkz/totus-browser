@@ -44,6 +44,12 @@ jobs:
     name: Script tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # The upstream commit Totus started from, which totus-baseline.yml also tests by default.
+      UPSTREAM_BASE: 0061391675e717625b02842d152cc528dccb0c75
+      # SwiftLint's Linux build of the version .swiftlint-version pins.
+      SWIFTLINT_VERSION: 0.65.0
+      SWIFTLINT_LINUX_SHA256: 79306a34e5c7cc55a220cd108cbb861dcad5f10138dcdf261e2624ae8b0a486b
     steps:
       - name: Check out
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -52,6 +58,25 @@ jobs:
 
       - name: Run tests
         run: python3 -m unittest discover -s scripts/totus/tests -p "test_*.py" -v
+
+      # The Xcode build phase lints only files that differ from HEAD, which on a fresh checkout is none.
+      # The Linux build has no SourceKit, so custom_rules, statement_position and the brace
+      # vertical_whitespace rules are skipped here.
+      - name: Lint Totus's Swift changes
+        run: |
+          pinned=$(sed -n 's/^version=//p' .swiftlint-version)
+          if [ "$pinned" != "$SWIFTLINT_VERSION" ]; then
+            echo "::error::.swiftlint-version pins $pinned: set SWIFTLINT_VERSION and SWIFTLINT_LINUX_SHA256 for its Linux build"
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "$UPSTREAM_BASE"
+          dir="$RUNNER_TEMP/swiftlint"
+          mkdir -p "$dir"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$dir/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/swiftlint_linux_amd64.zip"
+          echo "$SWIFTLINT_LINUX_SHA256  $dir/swiftlint.zip" | sha256sum -c -
+          unzip -q "$dir/swiftlint.zip" swiftlint-static -d "$dir"
+          python3 scripts/totus/ci/lint_totus.py --base "$UPSTREAM_BASE" --swiftlint "$dir/swiftlint-static"
 
       - name: Check brand names in localized sources
         run: python3 scripts/totus/rebrand_strings.py --check

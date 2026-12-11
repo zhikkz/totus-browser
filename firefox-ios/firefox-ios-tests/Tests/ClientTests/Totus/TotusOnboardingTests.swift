@@ -31,9 +31,9 @@ final class TotusOnboardingTests: XCTestCase {
 
     func testOnboarding_keepsAlwaysCardsAndDropsSyncSignIn() {
         setupCards([
-            ("Welcome", .forwardOneCard, 1),
-            ("Sync", .syncSignIn, 2),
-            ("Theme", .forwardOneCard, 3),
+            CardSpec(name: "Welcome", action: .forwardOneCard, order: 1),
+            CardSpec(name: "Sync", action: .syncSignIn, order: 2),
+            CardSpec(name: "Theme", action: .forwardOneCard, order: 3),
         ])
         let subject = NimbusOnboardingKitFeatureLayer(
             onboardingVariant: .modern,
@@ -47,7 +47,13 @@ final class TotusOnboardingTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func setupCards(_ specs: [(name: String, action: OnboardingActions, order: Int)]) {
+    private struct CardSpec {
+        let name: String
+        let action: OnboardingActions
+        let order: Int
+    }
+
+    private func setupCards(_ specs: [CardSpec]) {
         var cards: [String: NimbusOnboardingCardData] = [:]
         for spec in specs {
             cards[spec.name] = NimbusOnboardingCardData(

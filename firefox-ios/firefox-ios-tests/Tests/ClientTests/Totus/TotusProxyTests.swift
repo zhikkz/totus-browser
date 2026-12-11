@@ -72,8 +72,8 @@ final class TotusProxyTests: XCTestCase {
     func testSession_withTheWrongPassword_fails() async throws {
         let wrong = TotusProxyCredential(username: Self.credential.username, password: "wrong")
         let settings = try await startProxy(.socks5, credential: Self.credential)
-        let session = makeSession(configurations: TotusProxyConfigurations.configurations(for: .proxy(settings),
-                                                                                         credential: wrong))
+        let configurations = TotusProxyConfigurations.configurations(for: .proxy(settings), credential: wrong)
+        let session = makeSession(configurations: configurations)
         defer { session.invalidateAndCancel() }
 
         do {
@@ -126,8 +126,11 @@ final class TotusProxyTests: XCTestCase {
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, file: file, line: line)
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(TotusTestTarget.title), file: file, line: line)
         XCTAssertEqual(proxy?.requestedHosts.first, Self.targetHost, file: file, line: line)
-        XCTAssertEqual(target.connectionCount, proxy?.forwardedCount, "Every connection went through the proxy",
-                       file: file, line: line)
+        XCTAssertEqual(target.connectionCount,
+                       proxy?.forwardedCount,
+                       "Every connection went through the proxy",
+                       file: file,
+                       line: line)
     }
 
     private func assertWebViewUsesTheProxy(_ kind: TotusProxySettings.Kind,
@@ -141,8 +144,11 @@ final class TotusProxyTests: XCTestCase {
 
         XCTAssertEqual(title, TotusTestTarget.title, file: file, line: line)
         XCTAssertEqual(proxy?.requestedHosts.first, Self.targetHost, file: file, line: line)
-        XCTAssertEqual(target.connectionCount, proxy?.forwardedCount, "Every connection went through the proxy",
-                       file: file, line: line)
+        XCTAssertEqual(target.connectionCount,
+                       proxy?.forwardedCount,
+                       "Every connection went through the proxy",
+                       file: file,
+                       line: line)
     }
 
     private func startProxy(_ kind: TotusProxySettings.Kind,

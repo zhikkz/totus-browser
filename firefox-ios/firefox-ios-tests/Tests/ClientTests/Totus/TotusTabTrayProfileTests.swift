@@ -53,8 +53,11 @@ final class TotusTabTrayProfileTests: TabManagerTestsBase {
         profiles.setTrayShowsAllProfiles(true, in: tabWindowUUID)
 
         XCTAssertEqual(subject.totusTrayTabs(isPrivate: false), tabs)
-        XCTAssertEqual(subject.totusCurrentProfileTabs(isPrivate: false), [tabs[0], tabs[2]],
-                       "The toolbar and swipes keep to the current profile")
+        XCTAssertEqual(
+            subject.totusCurrentProfileTabs(isPrivate: false),
+            [tabs[0], tabs[2]],
+            "The toolbar and swipes keep to the current profile"
+        )
         XCTAssertEqual(profiles.trayMark(of: tabs[1], in: tabWindowUUID),
                        TotusTabProfileMark(name: "Work", color: .blue))
         XCTAssertEqual(profiles.trayMark(of: tabs[0], in: tabWindowUUID),

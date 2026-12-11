@@ -24,8 +24,13 @@ final class TotusProfileDraftTests: XCTestCase {
         draft.note = " Shared laptop\n"
         XCTAssertTrue(draft.isValid)
         let profile = draft.profile(createdAt: Self.createdAt)
-        XCTAssertEqual(profile, TotusProfile(id: draft.id, name: "Work", color: .green, note: "Shared laptop",
-                                             proxy: nil, createdAt: Self.createdAt))
+        let expected = TotusProfile(id: draft.id,
+                                    name: "Work",
+                                    color: .green,
+                                    note: "Shared laptop",
+                                    proxy: nil,
+                                    createdAt: Self.createdAt)
+        XCTAssertEqual(profile, expected)
         XCTAssertEqual(draft.credentialChange, .keep)
     }
 
@@ -39,7 +44,9 @@ final class TotusProfileDraftTests: XCTestCase {
     }
 
     func testEditing_keepsTheProfilesIDAndCreationDate() {
-        let work = TotusProfile(name: "Work", color: .red, note: "n",
+        let work = TotusProfile(name: "Work",
+                                color: .red,
+                                note: "n",
                                 proxy: TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080),
                                 createdAt: Self.createdAt)
         var draft = TotusProfileDraft(profile: work, credential: nil)

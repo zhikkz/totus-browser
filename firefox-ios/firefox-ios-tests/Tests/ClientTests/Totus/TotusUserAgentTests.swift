@@ -30,10 +30,10 @@ final class TotusUserAgentTests: XCTestCase {
     // MARK: - Safari's strings
 
     func testSafariVersion_isMajorAndMinor() {
-        XCTAssertEqual(TotusUserAgent.safariVersion(OperatingSystemVersion(majorVersion: 26, minorVersion: 0,
-                                                                           patchVersion: 1)), "26.0")
-        XCTAssertEqual(TotusUserAgent.safariVersion(OperatingSystemVersion(majorVersion: 18, minorVersion: 4,
-                                                                           patchVersion: 0)), "18.4")
+        let version26 = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 1)
+        let version18 = OperatingSystemVersion(majorVersion: 18, minorVersion: 4, patchVersion: 0)
+        XCTAssertEqual(TotusUserAgent.safariVersion(version26), "26.0")
+        XCTAssertEqual(TotusUserAgent.safariVersion(version18), "18.4")
     }
 
     func testApplicationNames_areSafaris() {

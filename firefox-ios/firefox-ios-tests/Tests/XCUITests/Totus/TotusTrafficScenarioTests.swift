@@ -60,6 +60,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
         }
     }
 
+    override func tearDown() async throws {
+        try await super.tearDown()
+    }
+
     func test1BrowsePublicPages() throws {
         let app = Self.makeApp()
         Self.mark("browsing")
@@ -301,9 +305,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/socks")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))
-        XCTAssertTrue(Self.waitForLoad(app, address: "through=socks", timeout: 180,
-                                       "the page through the SOCKS5 proxy"),
-                      "The page did not load through the SOCKS5 proxy")
+        let socksLoaded = Self.waitForLoad(app, address: "through=socks", timeout: 180, "the page through the SOCKS5 proxy")
+        XCTAssertTrue(socksLoaded, "The page did not load through the SOCKS5 proxy")
         Self.idle(10, "on the page through the SOCKS5 proxy")
 
         Self.mark("proxy-webrtc")
@@ -358,7 +361,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         while unchanged < 2 && keys.count < 100 {
             let count = keys.count
             for cell in app.cells.allElementsBoundByIndex
-            where cell.exists && cell.isHittable && cell.switches.count == 0 {
+            where cell.exists && cell.isHittable && !cell.switches.firstMatch.exists {
                 let key = cell.identifier.isEmpty ? cell.label : cell.identifier
                 if !key.isEmpty && !keys.contains(key) && !Self.skippedRows.contains(key) {
                     keys.append(key)
@@ -516,7 +519,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         let back = app.navigationBars.buttons["BackButton"]
         if back.exists {
             back.tap()
-        } else if app.navigationBars.buttons.count > 0 {
+        } else if app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
     }
@@ -526,7 +529,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         for _ in 0..<5 {
             dismissAlerts(app)
             if settingsRoot(app).exists && settingsRoot(app).isHittable { return true }
-            guard app.navigationBars.buttons.count > 0 else { break }
+            guard app.navigationBars.buttons.firstMatch.exists else { break }
             goBack(app)
         }
         if settingsRoot(app).waitForExistence(timeout: 3) { return true }

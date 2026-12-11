@@ -14,6 +14,10 @@ final class TotusTelemetryTests: XCTestCase {
         Glean.shared.resetGlean(clearStores: true)
     }
 
+    override func tearDown() {
+        super.tearDown()
+    }
+
     /// Glean starts with collection off, so the settings switch has nothing to do. A switch sent to Glean
     /// before it starts would run after the start, so the wrapper must not send one at all.
     func testGleanWrapper_setUploadNeverSwitchesCollection() {

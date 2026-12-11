@@ -22,17 +22,25 @@ final class TotusVersionTests: XCTestCase {
     }
 
     func testRecordedNimbusContext_targetsTheUpstreamVersion() {
-        let context = RecordedNimbusContext(isFirstRun: false, isDefaultBrowser: false, isBottomToolbarUser: false,
-                                            hasEnabledTipsNotifications: false, hasAcceptedTermsOfUse: false,
-                                            userDisabledAi: false, isAppleIntelligenceAvailable: false,
-                                            cannotUseAppleIntelligence: false)
+        let context = RecordedNimbusContext(
+            isFirstRun: false,
+            isDefaultBrowser: false,
+            isBottomToolbarUser: false,
+            hasEnabledTipsNotifications: false,
+            hasAcceptedTermsOfUse: false,
+            userDisabledAi: false,
+            isAppleIntelligenceAvailable: false,
+            cannotUseAppleIntelligence: false
+        )
         XCTAssertEqual(context.appVersion, AppInfo.upstreamVersion)
     }
 
     func testTotusStrings_haveEnglishAndSimplifiedChinese() throws {
         for (localization, expected) in [("en", "upstream %@"), ("zh-CN", "上游版本 %@")] {
-            let path = try XCTUnwrap(Bundle.main.path(forResource: TotusStrings.table, ofType: "strings",
-                                                      inDirectory: nil, forLocalization: localization),
+            let path = try XCTUnwrap(Bundle.main.path(forResource: TotusStrings.table,
+                                                      ofType: "strings",
+                                                      inDirectory: nil,
+                                                      forLocalization: localization),
                                      localization)
             let table = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
             XCTAssertEqual(table["Settings.Version.Upstream"], expected)

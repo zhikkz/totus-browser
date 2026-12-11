@@ -1015,6 +1015,8 @@ extension BrowserViewController: WKNavigationDelegate {
     }
 
     @MainActor
+    // TOTUS: upstream's function is at the 98-line limit, and SwiftLint counts both branches of each fence of Totus's.
+    // swiftlint:disable:next function_body_length
     func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
@@ -1262,18 +1264,11 @@ extension BrowserViewController: WKNavigationDelegate {
         }
 
 #if TOTUS
+        // TOTUS: the PDF is fetched through the proxy of the tab's profile, with the tab's User-Agent.
         let profileID = tab.profileID
         let userAgent = tab.totusRequestUserAgent
-#endif
-        tab.getSessionCookies { [weak tab, weak self] cookies in
-            let credential: URLCredential? = {
-                // Avoid passing a stale credential from a previously-authenticated host
-                guard let stored = tab?.httpAuthCredential, stored.host == request.url?.host else { return nil }
-                return stored.credential
-            }()
-#if TOTUS
-            // TOTUS: fetched through the proxy of the tab's profile.
-            let tempPDF = DefaultTemporaryDocument(
+        let makePDF: @MainActor ([HTTPCookie], URLCredential?) -> DefaultTemporaryDocument = { cookies, credential in
+            DefaultTemporaryDocument(
                 filename: filename,
                 request: request,
                 profileID: profileID,
@@ -1282,6 +1277,16 @@ extension BrowserViewController: WKNavigationDelegate {
                 cookies: cookies,
                 credential: credential
             )
+        }
+#endif
+        tab.getSessionCookies { [weak tab, weak self] cookies in
+            let credential: URLCredential? = {
+                // Avoid passing a stale credential from a previously-authenticated host
+                guard let stored = tab?.httpAuthCredential, stored.host == request.url?.host else { return nil }
+                return stored.credential
+            }()
+#if TOTUS
+            let tempPDF = makePDF(cookies, credential)
 #else
             let tempPDF = DefaultTemporaryDocument(
                 filename: filename,

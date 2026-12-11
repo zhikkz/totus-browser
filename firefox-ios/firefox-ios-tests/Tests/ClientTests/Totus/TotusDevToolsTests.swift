@@ -82,8 +82,12 @@ final class TotusDevToolsTests: XCTestCase {
 
     func testResponse_withoutHTTPHasNoStatus() throws {
         let url = try XCTUnwrap(URL(string: "file:///tmp/a.txt"))
-        let response = TotusDocumentResponse(response: URLResponse(url: url, mimeType: "text/plain",
-                                                                   expectedContentLength: 1, textEncodingName: nil))
+        let response = TotusDocumentResponse(response: URLResponse(
+            url: url,
+            mimeType: "text/plain",
+            expectedContentLength: 1,
+            textEncodingName: nil
+        ))
         XCTAssertNil(response.statusCode)
         XCTAssertTrue(response.headers.isEmpty)
         XCTAssertTrue(response.pageValue["status"] is NSNull)
@@ -191,8 +195,13 @@ final class TotusDevToolsTests: XCTestCase {
 
     func testUserScriptManager_addsEruda_onlyWhenItShouldStart() {
         let webView = WKWebView(frame: .zero)
-        UserScriptManager.shared.injectUserScriptsIntoWebView(webView, nightMode: false, noImageMode: false,
-                                                              backgroundAudio: false, isProxyEnabled: false)
+        UserScriptManager.shared.injectUserScriptsIntoWebView(
+            webView,
+            nightMode: false,
+            noImageMode: false,
+            backgroundAudio: false,
+            isProxyEnabled: false
+        )
         let sources = webView.configuration.userContentController.userScripts.map(\.source)
         XCTAssertFalse(sources.contains { $0.contains(TotusDevTools.shared.name) })
     }
@@ -419,16 +428,15 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     func testNewCookie_isSecureOnHTTPS() throws {
-        let secure = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b",
-                                                                   for: try XCTUnwrap(URL(string: "https://x.test/p"))))
+        let secureURL = try XCTUnwrap(URL(string: "https://x.test/p"))
+        let secure = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b", for: secureURL))
         XCTAssertEqual(secure.domain, "x.test")
         XCTAssertEqual(secure.path, "/")
         XCTAssertTrue(secure.isSecure)
         XCTAssertTrue(secure.isSessionOnly)
-        let plain = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b",
-                                                                  for: try XCTUnwrap(URL(string: "http://x.test/"))))
-        XCTAssertFalse(plain.isSecure)
         let plainURL = try XCTUnwrap(URL(string: "http://x.test/"))
+        let plain = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b", for: plainURL))
+        XCTAssertFalse(plain.isSecure)
         XCTAssertNil(TotusWebViewInspector.newCookie(name: "", value: "b", for: plainURL))
     }
 
@@ -440,8 +448,11 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     func testScriptErrors_areDescribed() {
-        let syntax = NSError(domain: WKError.errorDomain, code: WKError.javaScriptExceptionOccurred.rawValue,
-                             userInfo: ["WKJavaScriptExceptionMessage": "SyntaxError: Unexpected token"])
+        let syntax = NSError(
+            domain: WKError.errorDomain,
+            code: WKError.javaScriptExceptionOccurred.rawValue,
+            userInfo: ["WKJavaScriptExceptionMessage": "SyntaxError: Unexpected token"]
+        )
         XCTAssertTrue(TotusWebViewInspector.isSyntaxError(syntax))
         let result = TotusWebViewInspector.result(for: syntax)
         XCTAssertTrue(result.isError)
@@ -499,7 +510,7 @@ final class TotusDevToolsTests: XCTestCase {
 
     /// What the page and Eruda look like, read in the page's world.
     private func pageState(in webView: WKWebView) async throws -> [String: Any] {
-        let value = try await webView.callAsyncJavaScript("""
+        let script = """
             await new Promise((resolve) => setTimeout(resolve, 300));
             const host = Array.from(document.documentElement.children)
                 .find((element) => element.shadowRoot && element.shadowRoot.querySelector(".eruda-dev-tools"));
@@ -517,7 +528,8 @@ final class TotusDevToolsTests: XCTestCase {
                 violations: window.violations.length,
                 violationKinds: JSON.stringify(kinds)
             };
-            """, arguments: ["name": apiName], contentWorld: .page)
+            """
+        let value = try await webView.callAsyncJavaScript(script, arguments: ["name": apiName], contentWorld: .page)
         return try XCTUnwrap(value as? [String: Any])
     }
 }

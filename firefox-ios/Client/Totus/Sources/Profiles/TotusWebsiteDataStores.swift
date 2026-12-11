@@ -22,9 +22,7 @@ final class TotusWebsiteDataStores {
     private var privateStores: [UUID: WKWebsiteDataStore] = [:]
     private var proxies: [UUID: [ProxyConfiguration]] = [:]
 
-    init(makePersistentStore: @escaping @MainActor (UUID) -> WKWebsiteDataStore = {
-             WKWebsiteDataStore(forIdentifier: $0)
-         },
+    init(makePersistentStore: @escaping @MainActor (UUID) -> WKWebsiteDataStore = { WKWebsiteDataStore(forIdentifier: $0) },
          makeDefaultStore: @escaping @MainActor () -> WKWebsiteDataStore = { WKWebsiteDataStore.default() },
          removePersistentStore: @escaping @MainActor (UUID) async throws -> Void = {
              try await WKWebsiteDataStore.remove(forIdentifier: $0)
