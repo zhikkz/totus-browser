@@ -26,6 +26,14 @@ on:
           - adhoc
           - none
         default: adhoc
+      entitlements:
+        description: With adhoc signing, add one of upstream's entitlements that Totus leaves out, to test its effect
+        type: choice
+        options:
+          - as-is
+          - add-web-browser
+          - add-autofill-credential-provider
+        default: as-is
 
 permissions:
   contents: read
@@ -78,8 +86,23 @@ jobs:
           TESTS: ${{ inputs.tests }}
           CLASSES: ${{ inputs.classes }}
           SIGNING: ${{ inputs.signing }}
+          ENTITLEMENTS: ${{ inputs.entitlements }}
         run: |
           set +e
+          if [ "$ENTITLEMENTS" != as-is ]; then
+            case "$ENTITLEMENTS" in
+              add-web-browser) key=com.apple.developer.web-browser ;;
+              *) key=com.apple.developer.authentication-services.autofill-credential-provider ;;
+            esac
+            file=$(xcodebuild -project Client.xcodeproj -scheme "$SCHEME" -showBuildSettings 2> /dev/null \
+              | awk '/Build settings for action .* and target Client:/ { client = 1; next }
+                     /Build settings for/ { client = 0 }
+                     client && $1 == "CODE_SIGN_ENTITLEMENTS" { print $3; exit }')
+            [ -f "$file" ] || { echo "No entitlements file for the Client target: '$file'"; exit 2; }
+            /usr/libexec/PlistBuddy -c "Add :$key bool true" "$file" || /usr/libexec/PlistBuddy -c "Set :$key true" "$file"
+            echo "The app's entitlements ($file):"
+            cat "$file"
+          fi
           if [ "$SIGNING" = none ]; then
             SIGN=(CODE_SIGNING_ALLOWED=NO)
           else
@@ -114,6 +137,12 @@ jobs:
             > "$RUNNER_TEMP/test-summary.json" || true
           python3 ../totus-ci/scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
             --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" || true
+          echo "--- Probe output and AuthKit lines of the app ---"
+          grep -E "TotusProbe:|authorized URLs" "$RUNNER_TEMP/test.log" | cut -c 1-400 | head -300 || true
+          echo "--- The simulator's AuthKit and single sign-on log ---"
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact --info \
+            --predicate 'process == "akd" OR subsystem BEGINSWITH "com.apple.AppSSO" OR subsystem BEGINSWITH "com.apple.authkit" OR eventMessage CONTAINS "authorized URLs"' \
+            2> /dev/null | cut -c 1-400 | tail -200 || true
           echo "Passed only on xcodebuild's retry:"
           cat "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
           # Commits from Totus print a test timeline; the unmodified upstream base prints none.
