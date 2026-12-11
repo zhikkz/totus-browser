@@ -59,7 +59,23 @@ jobs:
         with:
           path: totus-ci
           fetch-depth: 1
-          sparse-checkout: scripts/totus/ci
+          sparse-checkout: |
+            scripts/totus/ci
+            firefox-ios/firefox-ios-tests/Tests/ClientTests/Totus
+
+      # The timeline (which test ran when, and when the main thread stalled) lets runs of upstream and Totus be
+      # compared test by test. The ClientTests target compiles every file in its BrowserDataTransfer folder.
+      - name: Add the test timeline to a commit without it
+        working-directory: firefox-ios/firefox-ios-tests/Tests/ClientTests
+        run: |
+          if [ -f Totus/TotusTestTimeline.swift ]; then
+            echo "The commit has the test timeline."
+            exit 0
+          fi
+          cp "$GITHUB_WORKSPACE/totus-ci/firefox-ios/firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimeline.swift" \
+            BrowserDataTransfer/
+          /usr/libexec/PlistBuddy -c "Add :NSPrincipalClass string TotusTestTimeline" Info.plist
+          echo "Added TotusTestTimeline to ClientTests as its principal class."
 
       - name: Select Xcode
         run: sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
@@ -67,6 +83,7 @@ jobs:
       - name: Bootstrap
         run: ./bootstrap.sh firefox
 
+      # The same iPhone as Totus CI: upstream's toolbar tests expect a phone that does not fold.
       - name: Pick a simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -74,10 +91,12 @@ jobs:
           data = json.load(sys.stdin)["devices"]
           for runtime in sorted((r for r in data if "iOS" in r), reverse=True):
               for device in data[runtime]:
-                  if device["name"].startswith("iPhone"):
+                  name = device["name"]
+                  if name.startswith("iPhone") and "Duo" not in name and "Fold" not in name:
                       print(device["udid"]); sys.exit(0)
           sys.exit(1)
           ')
+          xcrun simctl list devices | grep "$UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
 
       - name: Build and run the tests
@@ -145,7 +164,6 @@ jobs:
             2> /dev/null | cut -c 1-400 | tail -200 || true
           echo "Passed only on xcodebuild's retry:"
           cat "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
-          # Commits from Totus print a test timeline; the unmodified upstream base prints none.
           echo "--- Main-thread stalls ---"
           # shellcheck disable=SC2086
           python3 ../totus-ci/scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/flagged.txt" \

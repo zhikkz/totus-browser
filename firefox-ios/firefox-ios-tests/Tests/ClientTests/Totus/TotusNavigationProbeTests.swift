@@ -2,14 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import OSLog
 import WebKit
 import XCTest
 
 /// Measures, inside the app, what signed builds without the web-browser entitlement spend before a page loads, and
 /// whether pages can register a service worker. Each test prints `TotusProbe:` lines for CI: when each navigation
-/// step happened, what the app's own log said about AuthKit and single sign-on meanwhile, and the web view's
-/// single sign-on settings.
+/// step happened, and the web view's single sign-on settings. CI reads the simulator's AuthKit log with `log show`.
 @MainActor
 final class TotusNavigationProbeTests: XCTestCase {
     private var server: TotusLocalHTTPServer!
@@ -30,8 +28,7 @@ final class TotusNavigationProbeTests: XCTestCase {
         try await super.tearDown()
     }
 
-    func testNavigationSteps_areTimedAndTheLogAroundThemIsPrinted() async throws {
-        let start = Date()
+    func testNavigationSteps_areTimed() async throws {
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         let recorder = TotusNavigationRecorder()
         webView.navigationDelegate = recorder
@@ -44,7 +41,6 @@ final class TotusNavigationProbeTests: XCTestCase {
                 Self.report("  \(step) at +\(String(format: "%.3f", time.timeIntervalSince(begun))) s")
             }
         }
-        printLog(since: start)
         printSingleSignOnSelectors()
     }
 
@@ -96,33 +92,6 @@ final class TotusNavigationProbeTests: XCTestCase {
         }
         </script>
         """
-
-    /// Prints this process's log entries since `start` that concern AuthKit or single sign-on, and how many entries
-    /// each subsystem, category and sending library wrote.
-    private func printLog(since start: Date) {
-        guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
-              let entries = try? store.getEntries(at: store.position(date: start)) else {
-            Self.report("the log could not be read")
-            return
-        }
-        var counts: [String: Int] = [:]
-        var shown = 0
-        for case let entry as OSLogEntryLog in entries {
-            let source = "\(entry.subsystem)/\(entry.category) from \(entry.sender)"
-            counts[source, default: 0] += 1
-            let text = "\(source) \(entry.composedMessage)".lowercased()
-            let relevant = ["authkit", "authorized", "appsso", "soauthorization", "/nto ", "gsa.apple"]
-                .contains { text.contains($0) }
-            if relevant, shown < 60 {
-                shown += 1
-                let time = String(format: "%.3f", entry.date.timeIntervalSince(start))
-                Self.report("log +\(time) s \(source): \(entry.composedMessage.prefix(300))")
-            }
-        }
-        for (source, count) in counts.sorted(by: { $0.value > $1.value }).prefix(30) {
-            Self.report("log count \(count): \(source)")
-        }
-    }
 
     /// Prints the selectors of the web view's classes that mention single sign-on or authorization.
     private func printSingleSignOnSelectors() {
