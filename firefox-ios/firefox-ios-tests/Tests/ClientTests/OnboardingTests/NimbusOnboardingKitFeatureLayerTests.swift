@@ -299,9 +299,9 @@ class NimbusOnboardingKitFeatureLayerTests: XCTestCase {
     }
 
     func testGetOnboardingModel_multipleCards_hasSequentialA11yIndices() {
-        // Totus drops the sync sign-in card; see TotusOnboardingTests.
+        // Totus drops the sync sign-in and default browser cards; see TotusOnboardingTests.
         #if TOTUS
-        setupNimbusCardsFromActions([.forwardOneCard, .setDefaultBrowser, .requestNotifications], variant: .modern)
+        setupNimbusCardsFromActions([.forwardOneCard, .forwardTwoCard, .requestNotifications], variant: .modern)
         #else
         setupNimbusCardsFromActions([.forwardOneCard, .syncSignIn, .requestNotifications], variant: .modern)
         #endif

@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import MozillaAppServices
+import Shared
 import XCTest
 
 @testable import Client
@@ -43,6 +44,33 @@ final class TotusOnboardingTests: XCTestCase {
         let model = subject.getOnboardingModel(for: .freshInstall)
 
         XCTAssertEqual(model.cards.map(\.name), ["Welcome", "Theme"])
+    }
+
+    func testOnboarding_dropsDefaultBrowserCards() {
+        setupCards([
+            CardSpec(name: "Welcome", action: .openInstructionsPopup, order: 1),
+            CardSpec(name: "Default", action: .setDefaultBrowser, order: 2),
+            CardSpec(name: "Toolbar", action: .forwardOneCard, order: 3),
+            CardSpec(name: "Theme", action: .forwardOneCard, order: 4),
+        ])
+        let subject = NimbusOnboardingKitFeatureLayer(
+            onboardingVariant: .modern,
+            with: NimbusMessagingHelperUtility(createMessageHelper: { TotusMessagingHelper() }),
+            isIpad: false
+        )
+
+        let model = subject.getOnboardingModel(for: .freshInstall)
+
+        XCTAssertEqual(model.cards.map(\.name), ["Toolbar", "Theme"])
+    }
+
+    func testDisabledNimbus_looksUpFeatureTextInTheStringBundles() {
+        _ = Experiments.shared
+        let bundles = NilVariables.instance.resourceBundles
+
+        XCTAssertTrue(bundles.contains(Strings.bundle))
+        XCTAssertEqual(bundles.getString(named: "Onboarding/Onboarding.Modern.BrandRefresh.Customization.Theme.Title.v148"),
+                       "Pick your theme")
     }
 
     // MARK: - Helpers

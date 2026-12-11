@@ -70,7 +70,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Telemetry/GleanWrapper.swift` | 设置里的数据收集开关不再调用 Glean：Glean 启动时收集就是关的，开关打不开它，也不会有排队的开关调用在 Glean 重新启动后才生效 |
 | `firefox-ios/Client/Telemetry/GleanUsageReporting.swift` | 不发送使用情况 ping |
 | `firefox-ios/Client/Telemetry/TelemetryWrapper.swift` | Glean 从第一次启动起上传关闭，上报地址 `https://telemetry.invalid`，ping 交给丢弃数据的 `TotusDiscardingPingUploader`，UI 测试启动方式也一样；退出类 ping 和每日使用 ping 关闭；“发送使用数据”等设置读到的都是关闭；进入后台时不探测 Focus、Klar 是否安装 |
-| `firefox-ios/Client/Experiments/Experiments.swift` | 使用 `NimbusDisabled`（只用本地默认值）；引导页条件交给 `TotusMessagingHelper` |
+| `firefox-ios/Client/Experiments/Experiments.swift` | 使用 `NimbusDisabled`（只用本地默认值），功能里的文字在和 Nimbus 相同的字符串包里查找（否则引导页显示表名和键名）；引导页条件交给 `TotusMessagingHelper` |
 | `firefox-ios/Client/Nimbus/NimbusFeatureFlagLayer.swift` | `TotusPolicy.disabledFeatures` 里的功能总是关闭，调试开关也打不开 |
 | `firefox-ios/Client/FeatureFlags/UserFeaturePreferenceManager.swift` | 同上，用户设置也打不开 |
 | `firefox-ios/Client/Application/AppDelegate.swift` | 不初始化 Viaduct（Rust 组件的网络层）；不注册后台同步、Suggest 导入和 MetricKit 上报；不记录转化事件；回到前台时不拉取账号命令、推送订阅、首页故事、壁纸元数据和 Suggest 数据 |
@@ -108,7 +108,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
-| `firefox-ios/Client/Nimbus/OnboardingFeatureLayer/NimbusOnboardingKitFeatureLayer.swift` | 引导页去掉同步登录卡片 |
+| `firefox-ios/Client/Nimbus/OnboardingFeatureLayer/NimbusOnboardingKitFeatureLayer.swift` | 引导页去掉同步登录卡片和“设为默认浏览器”卡片（没有 `web-browser` 权限，D16） |
 | `firefox-ios/Client/Frontend/Browser/Tabs/State/TabTrayPanelType.swift`、`TabTrayState.swift` | 请求同步标签面板时打开普通标签面板 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabTrayViewController.swift` | 标签托盘不显示同步标签分段 |
 | `firefox-ios/Client/Coordinators/TabTray/TabTrayCoordinator.swift` | 不创建同步标签面板 |
@@ -287,7 +287,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | --- | --- |
 | `BrowserViewController/BrowserViewControllerTests.swift` | 摘要关闭后，切换到首页时少一个旧式 action、多一个新式 action |
 | `TabTray/TabTrayViewControllerTests.swift` | 标签托盘少了同步标签分段，期望 2 个 |
-| `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片 |
+| `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片和设为默认浏览器卡片 |
 | `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
 | `Microsurvey/MicrosurveyCoordinatorTests.swift` | 2 个隐私声明链接测试：期望帮助页 |
 | `VPN/ProxyLeakGuardHelperTests.swift` | “了解更多”链接：期望帮助页；页面加载最多等 30 秒，不是 5 秒。签名的 Totus 构建没有 `web-browser` 权限，模拟器里第一个页面要等 AuthKit 大约 15 秒（日志 “Failed to fetch authorized URLs”）；上游构建和不签名的 Totus 构建都不等（对照运行 48625555157、48621400045、48629856702、48635170312） |

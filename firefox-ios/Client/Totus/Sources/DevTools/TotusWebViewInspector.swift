@@ -65,6 +65,13 @@ protocol TotusPageInspecting: AnyObject {
     var needsReportConsent: Bool { get }
     func allowReports()
     func showEruda() async
+    /// Eruda runs in the page, or the tab starts it on its next pages.
+    func isErudaActive() async -> Bool
+    /// Eruda starts on every page, so closing it holds for this tab only.
+    var startsErudaOnEveryPage: Bool { get }
+    func hideEruda() async
+    func closeEruda() async -> TotusDevTools.CloseResult
+    func reload()
     func domSource() async throws -> String
     func originalSource() async throws -> String
     func cookies() async -> [HTTPCookie]
@@ -97,14 +104,19 @@ final class TotusWebViewInspector: TotusPageInspecting {
     private weak var webView: WKWebView?
     private let devTools: TotusDevTools
     private let requests: TotusTabRequests
+    private let reinjectUserScripts: () -> Void
 
-    /// - Parameter requests: sends the requests made for the page, with the proxy, cookies and cache of its profile.
+    /// - Parameters:
+    ///   - requests: sends the requests made for the page, with the proxy, cookies and cache of its profile.
+    ///   - reinjectUserScripts: replaces the web view's user scripts, which takes Eruda's out when it is closed.
     init(webView: WKWebView,
          devTools: TotusDevTools,
-         requests: TotusTabRequests = .shared) {
+         requests: TotusTabRequests = .shared,
+         reinjectUserScripts: @escaping () -> Void = {}) {
         self.webView = webView
         self.devTools = devTools
         self.requests = requests
+        self.reinjectUserScripts = reinjectUserScripts
     }
 
     var url: URL? {
@@ -127,6 +139,30 @@ final class TotusWebViewInspector: TotusPageInspecting {
     func showEruda() async {
         guard let webView else { return }
         await devTools.show(in: webView)
+    }
+
+    func isErudaActive() async -> Bool {
+        guard let webView else { return false }
+        if devTools.isAttached(webView) { return true }
+        return await devTools.isStarted(in: webView)
+    }
+
+    var startsErudaOnEveryPage: Bool {
+        devTools.settings.startsOnEveryPage
+    }
+
+    func hideEruda() async {
+        guard let webView else { return }
+        await devTools.hide(in: webView)
+    }
+
+    func closeEruda() async -> TotusDevTools.CloseResult {
+        guard let webView else { return .notRunning }
+        return await devTools.close(in: webView, reinject: reinjectUserScripts)
+    }
+
+    func reload() {
+        webView?.reload()
     }
 
     // MARK: - Source

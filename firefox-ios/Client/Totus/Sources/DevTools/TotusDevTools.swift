@@ -15,9 +15,23 @@ import WebKit
 ///
 /// On a page whose Content-Security-Policy asks for violation reports, Eruda waits for the user: it does not
 /// start with the page, and `show(in:)` refuses until `allowReports(in:)`.
+///
+/// `close(in:reinject:)` removes Eruda from the page, and the tab's next pages do not start it until it is opened
+/// again, even when it starts on every page.
 @MainActor
 final class TotusDevTools {
     static let shared = TotusDevTools()
+
+    /// What closing Eruda left in the page.
+    enum CloseResult: Equatable {
+        /// Eruda and everything it added are gone, and what it replaced in the page is back.
+        case removed
+        /// The page did not have Eruda.
+        case notRunning
+        /// Eruda is gone, but these page globals (or the error that stopped it) are not as they were: the page has to
+        /// be reloaded.
+        case leftovers([String])
+    }
 
     /// The window property that holds the in-page API.
     let name: String
@@ -26,6 +40,8 @@ final class TotusDevTools {
     private lazy var script: TotusDevToolsScript? = loadScript()
     private var sources: [TotusDevToolsScript.Options: String] = [:]
     private let attachedWebViews = NSHashTable<WKWebView>.weakObjects()
+    /// Web views the user closed Eruda in: their next pages do not start it until it is opened again.
+    private let closedWebViews = NSHashTable<WKWebView>.weakObjects()
     /// Web views whose user content controller holds Eruda's user script.
     private let scriptedWebViews = NSHashTable<WKWebView>.weakObjects()
     private let responses = NSMapTable<WKWebView, ResponseBox>.weakToStrongObjects()
@@ -75,11 +91,12 @@ final class TotusDevTools {
 
     // MARK: - Injection
 
-    /// Whether pages in `webView` start Eruda as they load: on every page, or in tabs the tools were opened in,
-    /// unless the page waits for the user's consent to violation reports.
+    /// Whether pages in `webView` start Eruda as they load: in tabs the tools were opened in, or on every page except
+    /// in tabs it was closed in, unless the page waits for the user's consent to violation reports.
     func shouldInject(into webView: WKWebView) -> Bool {
-        isEnabled && (settings.startsOnEveryPage || attachedWebViews.contains(webView))
-            && !needsReportConsent(in: webView)
+        let starts = attachedWebViews.contains(webView)
+            || settings.startsOnEveryPage && !closedWebViews.contains(webView)
+        return isEnabled && starts && !needsReportConsent(in: webView)
     }
 
     /// Whether Eruda waits for the user before it starts on the page in `webView`: the page's
@@ -149,6 +166,48 @@ final class TotusDevTools {
         }
     }
 
+    /// Hides Eruda's panel; its floating button stays if it is shown.
+    func hide(in webView: WKWebView) async {
+        _ = try? await webView.callAsyncJavaScript(
+            "const api = window[name]; if (api) { api.hide(); }",
+            arguments: ["name": name],
+            contentWorld: .page)
+    }
+
+    /// Removes Eruda from the page in `webView`, and stops starting it on the tab's next pages until it is opened
+    /// again. `reinject` replaces the web view's user scripts, which takes Eruda's out.
+    func close(in webView: WKWebView, reinject: () -> Void) async -> CloseResult {
+        attachedWebViews.remove(webView)
+        closedWebViews.add(webView)
+        if scriptedWebViews.contains(webView) {
+            reinject()
+        }
+        do {
+            let value = try await webView.callAsyncJavaScript(
+                "const api = window[name]; return api ? api.destroy() : null;",
+                arguments: ["name": name],
+                contentWorld: .page)
+            return Self.closeResult(from: value)
+        } catch {
+            logger.log("Could not remove Eruda: \(error)", level: .warning, category: .webview)
+            return .leftovers([error.localizedDescription])
+        }
+    }
+
+    /// Reads what the page's `destroy()` returned: nil when the page had no Eruda.
+    static func closeResult(from value: Any?) -> CloseResult {
+        guard let value, !(value is NSNull) else { return .notRunning }
+        guard let result = value as? [String: Any], let clean = result["clean"] as? Bool else {
+            return .leftovers(["\(value)"])
+        }
+        let leftovers = result["leftovers"] as? [String] ?? []
+        return clean && leftovers.isEmpty ? .removed : .leftovers(leftovers)
+    }
+
+    func isClosed(_ webView: WKWebView) -> Bool {
+        closedWebViews.contains(webView)
+    }
+
     func isStarted(in webView: WKWebView) async -> Bool {
         let started = try? await webView.callAsyncJavaScript(
             "const api = window[name]; return api ? api.isStarted() : false;",
@@ -158,6 +217,7 @@ final class TotusDevTools {
     }
 
     private func attach(_ webView: WKWebView) {
+        closedWebViews.remove(webView)
         attachedWebViews.add(webView)
         addUserScriptIfNeeded(to: webView)
     }

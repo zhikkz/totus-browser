@@ -29,6 +29,27 @@
 /* Keyboard shortcut title that shows or hides Eruda in the current page. */
 "DevTools.KeyCommand.Toggle" = "显示或隐藏 Eruda";
 
+/* Developer tools panel: button that hides Eruda's panel in the page; its floating button stays if it is shown. */
+"DevTools.HideInPage" = "隐藏 Eruda 面板";
+
+/* Developer tools panel: button that removes Eruda from the page and stops starting it in this tab. */
+"DevTools.CloseInPage" = "关闭 Eruda";
+
+/* Developer tools panel: note under the button that closes Eruda. */
+"DevTools.CloseInPage.Footer" = "关闭 Eruda 会把它从当前网页移除，这个标签页之后的网页也不再启动它，直到你再次打开。";
+
+/* Developer tools panel: note under the button that closes Eruda, when the Start on Every Page setting is on. */
+"DevTools.CloseInPage.Footer.EveryPage" = "“在每个网页启动”已打开：关闭只对当前标签页有效，直到你再次打开或 App 重新启动；其他标签页照常启动 Eruda。";
+
+/* Alert after Eruda was closed but some of the page's functions it replaced could not be restored. */
+"DevTools.CloseInPage.Leftovers.Title" = "Eruda 没有完全移除";
+
+/* Alert after Eruda was closed but some of the page's functions it replaced could not be restored. %@ is a list of names such as console.log, fetch. */
+"DevTools.CloseInPage.Leftovers.Message" = "以下内容没能恢复成网页原来的样子：%@。网页将重新加载。";
+
+/* Button in the alert after Eruda was not fully removed: reloads the page. */
+"DevTools.CloseInPage.Leftovers.Reload" = "重新加载";
+
 /* Developer tools panel: shown when the current tab has no web page. */
 "DevTools.NoPage" = "打开一个网页后才能使用开发者工具。";
 

@@ -4,7 +4,8 @@
 
 // Starts Eruda in the page's content world. The app fills in the placeholders: a random property name, the
 // options and Eruda's source. Eruda is loaded as a CommonJS module, so it never sets `window.eruda`; the only
-// global is the non-enumerable property named NAME, which holds the API the app calls.
+// global is the non-enumerable property named NAME, which holds the API the app calls. `destroy` removes Eruda
+// and that property, and reports what Eruda replaced in the page and could not be put back.
 (function () {
   var NAME = "__TOTUS_DEVTOOLS_NAME__";
   var OPTIONS = __TOTUS_DEVTOOLS_OPTIONS__;
@@ -16,6 +17,10 @@
   var MAX_RESOURCES = 500;
   var INERT_STYLE_TYPE = "text/x-totus-adopted";
   var FONT_DATA = /url\(["']?data:[^,"')]*;base64,([A-Za-z0-9+/=]+)["']?\)/;
+  var CONSOLE_METHODS = [
+    "log", "info", "warn", "error", "debug", "dir", "dirxml", "table", "group", "groupCollapsed", "groupEnd", "clear",
+    "count", "countReset", "assert", "time", "timeLog", "timeEnd", "trace"
+  ];
 
   if (window.top !== window) {
     return;
@@ -33,6 +38,11 @@
   var totusTool = null;
   var stylesBlocked = false;
   var loadedFonts = new Set();
+  var addedFonts = [];
+  var resourceObserver = null;
+  // What start() added to the page and the page globals as they were before and after it, for destroy().
+  var started = null;
+  var destroyed = false;
 
   function loadEruda() {
     var module = { exports: {} };
@@ -119,7 +129,7 @@
       return;
     }
     try {
-      new PerformanceObserver(function (entryList) {
+      resourceObserver = new PerformanceObserver(function (entryList) {
         entryList.getEntries().forEach(function (entry) {
           if (resources.length < MAX_RESOURCES) {
             resources.push(entry);
@@ -128,7 +138,8 @@
         if (totusTool && totusTool.visible) {
           render();
         }
-      }).observe({ type: "resource", buffered: true });
+      });
+      resourceObserver.observe({ type: "resource", buffered: true });
     } catch (error) {
       // Resource timing is unavailable; the panel stays empty.
     }
@@ -188,10 +199,12 @@
           for (var offset = 0; offset < binary.length; offset++) {
             bytes[offset] = binary.charCodeAt(offset);
           }
-          document.fonts.add(new FontFace(family, bytes.buffer, {
+          var face = new FontFace(family, bytes.buffer, {
             style: rule.style.getPropertyValue("font-style") || "normal",
             weight: rule.style.getPropertyValue("font-weight") || "normal"
-          }));
+          });
+          document.fonts.add(face);
+          addedFonts.push(face);
           loadedFonts.add(family);
         }
         sheet.deleteRule(index);
@@ -216,12 +229,14 @@
     var adopted = new WeakMap();
     var applied = new WeakMap();
     var watched = new WeakSet();
+    var ownSheets = new WeakSet();
 
     // Fonts are taken out of a sheet before it is adopted; once adopted, rules for fonts in use start loading.
     function sheetFor(text) {
       var sheet = new CSSStyleSheet();
       sheet.replaceSync(text);
       loadFonts(sheet);
+      ownSheets.add(sheet);
       return sheet;
     }
 
@@ -315,9 +330,9 @@
       Array.prototype.forEach.call(node.querySelectorAll("[style]"), applyAttribute);
     }
 
-    // Makes nodes inserted into `target` through `appendChild` and `insertBefore` repaired at once. Returns a
-    // function that removes the hooks.
-    function hook(target) {
+    // Makes nodes inserted into `target` through `appendChild` and `insertBefore` repaired at once, and adds them
+    // to `inserted` if given. Returns a function that removes the hooks.
+    function hook(target, inserted) {
       var methods = ["appendChild", "insertBefore"];
       methods.forEach(function (method) {
         var original = Node.prototype[method];
@@ -328,6 +343,9 @@
             node.type = INERT_STYLE_TYPE;
           }
           var result = original.apply(target, arguments);
+          if (inserted) {
+            inserted.push(node);
+          }
           repair(node);
           return result;
         };
@@ -366,7 +384,16 @@
       });
     }
 
-    return { hook: hook, observe: observe, repair: repair };
+    // Takes the sheets adopted for `root` out of it.
+    function release() {
+      if (canAdopt || "adoptedStyleSheets" in root) {
+        root.adoptedStyleSheets = root.adoptedStyleSheets.filter(function (sheet) {
+          return !ownSheets.has(sheet);
+        });
+      }
+    }
+
+    return { hook: hook, observe: observe, repair: repair, release: release };
   }
 
   // Eruda keeps its settings in localStorage. While it loads and starts, both storages are swapped for
@@ -423,10 +450,30 @@
     }
   }
 
+  // The page globals Eruda may replace while it runs, with their values now.
+  function pageGlobals() {
+    var entries = CONSOLE_METHODS.map(function (name) {
+      return ["console." + name, console, name];
+    });
+    entries.push(
+      ["fetch", window, "fetch"], ["XMLHttpRequest", window, "XMLHttpRequest"], ["WebSocket", window, "WebSocket"],
+      ["onerror", window, "onerror"], ["history.pushState", history, "pushState"],
+      ["history.replaceState", history, "replaceState"]
+    );
+    ["open", "send", "setRequestHeader"].forEach(function (name) {
+      entries.push(["XMLHttpRequest.prototype." + name, XMLHttpRequest.prototype, name]);
+    });
+    return entries.map(function (entry) {
+      return { name: entry[0], target: entry[1], key: entry[2], before: entry[1][entry[2]] };
+    });
+  }
+
   function start() {
-    if (eruda) {
+    if (eruda || destroyed) {
       return;
     }
+    var globals = pageGlobals();
+    var headNodes = [];
     // Eruda's own container has the id "eruda", which would make `window.eruda` name it.
     var container = document.createElement("div");
     container.style.all = "initial";
@@ -442,7 +489,8 @@
       repairer.observe();
       return root;
     };
-    var unhookHead = styleRepairer(document).hook(document.head);
+    var documentRepairer = styleRepairer(document);
+    var unhookHead = documentRepairer.hook(document.head, headNodes);
     try {
       withMemoryStorage(function () {
         eruda = loadEruda();
@@ -471,6 +519,61 @@
     if (!OPTIONS.entryButton) {
       eruda.get("entryBtn").hide();
     }
+    globals.forEach(function (entry) {
+      entry.after = entry.target[entry.key];
+    });
+    started = { container: container, headNodes: headNodes, repairer: documentRepairer, globals: globals };
+  }
+
+  // Removes Eruda, what it added to the page and the API. A page global Eruda replaced while it started is put
+  // back; one that is still not what it was before (Eruda replaced it later, or the page wrapped Eruda's) is
+  // reported, and the page should be reloaded.
+  function destroy() {
+    destroyed = true;
+    var leftovers = [];
+    if (eruda) {
+      try {
+        eruda.destroy();
+      } catch (error) {
+        leftovers.push("eruda.destroy: " + error);
+      }
+      eruda = null;
+      totusTool = null;
+    }
+    if (resourceObserver) {
+      resourceObserver.disconnect();
+      resourceObserver = null;
+    }
+    resources = [];
+    if (started) {
+      started.container.remove();
+      started.headNodes.forEach(function (node) {
+        if (node.parentNode) {
+          node.parentNode.removeChild(node);
+        }
+      });
+      started.repairer.release();
+      started.globals.forEach(function (entry) {
+        var current = entry.target[entry.key];
+        if (current !== entry.before && current === entry.after) {
+          try {
+            entry.target[entry.key] = entry.before;
+          } catch (error) {
+            // Reported below.
+          }
+        }
+        if (entry.target[entry.key] !== entry.before) {
+          leftovers.push(entry.name);
+        }
+      });
+      started = null;
+    }
+    addedFonts.forEach(function (face) {
+      document.fonts.delete(face);
+    });
+    addedFonts = [];
+    delete window[NAME];
+    return { clean: leftovers.length === 0, leftovers: leftovers };
   }
 
   // Runs `callback` once the document has a head, which Eruda needs; scripts injected at document start run
@@ -516,9 +619,11 @@
     },
     isStarted: function () {
       return eruda !== null;
-    }
+    },
+    destroy: destroy
   });
-  Object.defineProperty(window, NAME, { value: api, enumerable: false, configurable: false, writable: false });
+  // Configurable, so that destroy() can take it out.
+  Object.defineProperty(window, NAME, { value: api, enumerable: false, configurable: true, writable: false });
 
   if (OPTIONS.show) {
     api.show();

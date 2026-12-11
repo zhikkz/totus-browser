@@ -62,6 +62,43 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Show or Hide Eruda",
             comment: "Keyboard shortcut title that shows or hides Eruda in the current page.")
+        static let hideInPage = NSLocalizedString(
+            "DevTools.HideInPage",
+            tableName: TotusStrings.table,
+            value: "Hide Eruda Panel",
+            comment: "Developer tools panel: button that hides Eruda's panel in the page; its floating button stays if it is shown.")
+        static let closeInPage = NSLocalizedString(
+            "DevTools.CloseInPage",
+            tableName: TotusStrings.table,
+            value: "Close Eruda",
+            comment: "Developer tools panel: button that removes Eruda from the page and stops starting it in this tab.")
+        static let closeFooter = NSLocalizedString(
+            "DevTools.CloseInPage.Footer",
+            tableName: TotusStrings.table,
+            value: "Closing Eruda removes it from this page, and the next pages in this tab do not start it until you show it again.",
+            comment: "Developer tools panel: note under the button that closes Eruda.")
+        static let closeFooterEveryPage = NSLocalizedString(
+            "DevTools.CloseInPage.Footer.EveryPage",
+            tableName: TotusStrings.table,
+            value: "“Start on Every Page” is on: closing Eruda applies to this tab only, until you show it again or the app restarts. Other tabs keep starting it.",
+            comment: "Developer tools panel: note under the button that closes Eruda, when the Start on Every Page setting is on.")
+        enum CloseLeftovers {
+            static let title = NSLocalizedString(
+                "DevTools.CloseInPage.Leftovers.Title",
+                tableName: TotusStrings.table,
+                value: "Eruda Was Not Fully Removed",
+                comment: "Alert after Eruda was closed but some of the page's functions it replaced could not be restored.")
+            static let message = NSLocalizedString(
+                "DevTools.CloseInPage.Leftovers.Message",
+                tableName: TotusStrings.table,
+                value: "These are still not as the page had them: %@. The page will reload.",
+                comment: "Alert after Eruda was closed but some of the page's functions it replaced could not be restored. %@ is a list of names such as console.log, fetch.")
+            static let reload = NSLocalizedString(
+                "DevTools.CloseInPage.Leftovers.Reload",
+                tableName: TotusStrings.table,
+                value: "Reload",
+                comment: "Button in the alert after Eruda was not fully removed: reloads the page.")
+        }
         static let noPage = NSLocalizedString(
             "DevTools.NoPage",
             tableName: TotusStrings.table,

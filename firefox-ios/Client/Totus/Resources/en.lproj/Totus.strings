@@ -29,6 +29,27 @@
 /* Keyboard shortcut title that shows or hides Eruda in the current page. */
 "DevTools.KeyCommand.Toggle" = "Show or Hide Eruda";
 
+/* Developer tools panel: button that hides Eruda's panel in the page; its floating button stays if it is shown. */
+"DevTools.HideInPage" = "Hide Eruda Panel";
+
+/* Developer tools panel: button that removes Eruda from the page and stops starting it in this tab. */
+"DevTools.CloseInPage" = "Close Eruda";
+
+/* Developer tools panel: note under the button that closes Eruda. */
+"DevTools.CloseInPage.Footer" = "Closing Eruda removes it from this page, and the next pages in this tab do not start it until you show it again.";
+
+/* Developer tools panel: note under the button that closes Eruda, when the Start on Every Page setting is on. */
+"DevTools.CloseInPage.Footer.EveryPage" = "“Start on Every Page” is on: closing Eruda applies to this tab only, until you show it again or the app restarts. Other tabs keep starting it.";
+
+/* Alert after Eruda was closed but some of the page's functions it replaced could not be restored. */
+"DevTools.CloseInPage.Leftovers.Title" = "Eruda Was Not Fully Removed";
+
+/* Alert after Eruda was closed but some of the page's functions it replaced could not be restored. %@ is a list of names such as console.log, fetch. */
+"DevTools.CloseInPage.Leftovers.Message" = "These are still not as the page had them: %@. The page will reload.";
+
+/* Button in the alert after Eruda was not fully removed: reloads the page. */
+"DevTools.CloseInPage.Leftovers.Reload" = "Reload";
+
 /* Developer tools panel: shown when the current tab has no web page. */
 "DevTools.NoPage" = "Open a web page to use the developer tools.";
 

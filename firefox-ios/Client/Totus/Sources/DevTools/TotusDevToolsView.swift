@@ -39,11 +39,16 @@ private struct TotusDevToolsHomeView: View {
     let inspector: TotusPageInspecting
     let close: () -> Void
     @State private var isConfirmingReports = false
+    @State private var isErudaActive = false
+    @State private var leftovers: [String]?
 
     var body: some View {
         List {
             erudaSection
             pagesSection
+        }
+        .task {
+            isErudaActive = await inspector.isErudaActive()
         }
     }
 
@@ -68,12 +73,60 @@ private struct TotusDevToolsHomeView: View {
             } message: {
                 Text(Strings.Reports.message)
             }
+            if isErudaActive {
+                erudaActions
+            }
         } header: {
             Text(verbatim: inspector.url?.absoluteString ?? "")
                 .textCase(nil)
                 .lineLimit(2)
         } footer: {
-            Text(Strings.showInPageFooter)
+            if isErudaActive {
+                let closeNote = inspector.startsErudaOnEveryPage ? Strings.closeFooterEveryPage : Strings.closeFooter
+                Text(Strings.showInPageFooter + "\n\n" + closeNote)
+            } else {
+                Text(Strings.showInPageFooter)
+            }
+        }
+    }
+
+    /// Hiding and closing Eruda, while it runs in the page or the tab starts it.
+    @ViewBuilder private var erudaActions: some View {
+        Button {
+            close()
+            Task { await inspector.hideEruda() }
+        } label: {
+            Label(Strings.hideInPage, systemImage: "rectangle.bottomhalf.inset.filled")
+        }
+        .accessibilityIdentifier(TotusDevToolsIdentifiers.hideEruda)
+        Button(role: .destructive) {
+            Task { await closeEruda() }
+        } label: {
+            Label(Strings.closeInPage, systemImage: "xmark.circle")
+        }
+        .accessibilityIdentifier(TotusDevToolsIdentifiers.closeEruda)
+        .alert(Strings.CloseLeftovers.title, isPresented: isShowingLeftovers) {
+            Button(Strings.CloseLeftovers.reload) {
+                inspector.reload()
+                close()
+            }
+        } message: {
+            Text(String(format: Strings.CloseLeftovers.message, (leftovers ?? []).joined(separator: ", ")))
+        }
+    }
+
+    private var isShowingLeftovers: Binding<Bool> {
+        Binding(get: { leftovers != nil }, set: { if !$0 { leftovers = nil } })
+    }
+
+    /// Closes the panel once Eruda is gone; if what it replaced in the page could not all be put back, says so first
+    /// and reloads the page.
+    private func closeEruda() async {
+        switch await inspector.closeEruda() {
+        case .removed, .notRunning:
+            close()
+        case .leftovers(let names):
+            leftovers = names
         }
     }
 

@@ -300,6 +300,95 @@ final class TotusDevToolsTests: XCTestCase {
         XCTAssertFalse(startedAgain)
     }
 
+    func testEruda_closes_putsBackWhatItReplaced_andTheTabStopsStartingIt() async throws {
+        let prefs = MockProfilePrefs()
+        prefs.setBool(false, forKey: TotusDevToolsSettings.Keys.showsEntryButton)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
+        let webView = makeWebView()
+        try await load(Self.page(csp: nil), in: webView)
+        _ = try await webView.callAsyncJavaScript(
+            "window.saved = \(Self.replacedGlobals); return true;",
+            contentWorld: .page)
+        let shown = await devTools.show(in: webView)
+        XCTAssertTrue(shown)
+        await devTools.hide(in: webView)
+        let hidden = try await pageState(in: webView)
+        XCTAssertEqual(hidden["hasHost"] as? Bool, true)
+
+        var reinjected = 0
+        let result = await devTools.close(in: webView) {
+            reinjected += 1
+            webView.configuration.userContentController.removeAllUserScripts()
+            devTools.injectIfNeeded(into: webView)
+        }
+
+        XCTAssertEqual(result, .removed)
+        XCTAssertEqual(reinjected, 1)
+        XCTAssertTrue(webView.configuration.userContentController.userScripts.isEmpty)
+        XCTAssertFalse(devTools.isAttached(webView))
+        XCTAssertTrue(devTools.isClosed(webView))
+        let value = try await webView.callAsyncJavaScript(
+            """
+            const current = \(Self.replacedGlobals);
+            return {
+                restored: current.every((value, index) => value === window.saved[index]),
+                hasAPI: Object.getOwnPropertyNames(window).includes(name),
+                hosts: Array.from(document.documentElement.children).filter((element) => element.shadowRoot).length
+            };
+            """,
+            arguments: ["name": apiName],
+            contentWorld: .page)
+        let state = try XCTUnwrap(value as? [String: Any])
+        XCTAssertEqual(state["restored"] as? Bool, true)
+        XCTAssertEqual(state["hasAPI"] as? Bool, false)
+        XCTAssertEqual(state["hosts"] as? Int, 0)
+        let closedAgain = await devTools.close(in: webView) {}
+        XCTAssertEqual(closedAgain, .notRunning)
+
+        try await load(Self.page(csp: nil), in: webView)
+        let startedOnNextPage = await devTools.isStarted(in: webView)
+        XCTAssertFalse(startedOnNextPage)
+
+        let shownAgain = await devTools.show(in: webView)
+        XCTAssertTrue(shownAgain)
+        XCTAssertTrue(devTools.isAttached(webView))
+        XCTAssertFalse(devTools.isClosed(webView))
+    }
+
+    func testEruda_closedInATab_staysClosedThere_whenItStartsOnEveryPage() async throws {
+        let prefs = MockProfilePrefs()
+        prefs.setBool(true, forKey: TotusDevToolsSettings.Keys.startsOnEveryPage)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
+        let closedTab = makeWebView()
+        let otherTab = makeWebView()
+        devTools.injectIfNeeded(into: closedTab)
+        devTools.injectIfNeeded(into: otherTab)
+        try await load(Self.page(csp: nil), in: closedTab)
+
+        let result = await devTools.close(in: closedTab) {
+            closedTab.configuration.userContentController.removeAllUserScripts()
+            devTools.injectIfNeeded(into: closedTab)
+        }
+
+        XCTAssertEqual(result, .removed)
+        XCTAssertFalse(devTools.shouldInject(into: closedTab))
+        XCTAssertTrue(devTools.shouldInject(into: otherTab))
+        try await load(Self.page(csp: nil), in: closedTab)
+        let startedInClosedTab = await devTools.isStarted(in: closedTab)
+        XCTAssertFalse(startedInClosedTab)
+        try await load(Self.page(csp: nil), in: otherTab)
+        let startedInOtherTab = await devTools.isStarted(in: otherTab)
+        XCTAssertTrue(startedInOtherTab)
+    }
+
+    func testCloseResult_readsWhatThePageReturned() {
+        XCTAssertEqual(TotusDevTools.closeResult(from: nil), .notRunning)
+        XCTAssertEqual(TotusDevTools.closeResult(from: NSNull()), .notRunning)
+        XCTAssertEqual(TotusDevTools.closeResult(from: ["clean": true, "leftovers": [String]()]), .removed)
+        XCTAssertEqual(TotusDevTools.closeResult(from: ["clean": false, "leftovers": ["fetch"]]), .leftovers(["fetch"]))
+        XCTAssertEqual(TotusDevTools.closeResult(from: "unexpected"), .leftovers(["unexpected"]))
+    }
+
     // MARK: - Inspector
 
     func testInspector_readsAndChangesStorage() async throws {
@@ -468,6 +557,10 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// Page globals Eruda replaces while it runs.
+    private static let replacedGlobals =
+        "[console.log, console.error, window.fetch, XMLHttpRequest.prototype.open, XMLHttpRequest.prototype.send]"
 
     private static func page(csp: String?) -> String {
         let policy = csp.map { "<meta http-equiv=\"Content-Security-Policy\" content=\"\($0)\">" } ?? ""

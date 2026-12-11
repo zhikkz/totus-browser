@@ -19,6 +19,8 @@ enum TotusDevToolsIdentifiers {
     static let menuItem = "MainMenu.TotusDeveloperTools"
     static let menuIcon = "developerToolsLarge"
     static let showEruda = "TotusDevTools.ShowEruda"
+    static let hideEruda = "TotusDevTools.HideEruda"
+    static let closeEruda = "TotusDevTools.CloseEruda"
     static let response = "TotusDevTools.Response"
     static let source = "TotusDevTools.Source"
     static let cookies = "TotusDevTools.Cookies"
@@ -75,7 +77,10 @@ extension BrowserViewController {
             guard let scheme = webView.url?.scheme?.lowercased(), ["http", "https"].contains(scheme) else {
                 return nil
             }
-            return TotusWebViewInspector(webView: webView, devTools: .shared)
+            return TotusWebViewInspector(webView: webView, devTools: .shared) { [weak self, weak webView] in
+                guard let webView else { return }
+                self?.tabManager[webView]?.totusReinjectUserScripts()
+            }
         }
         let panel = TotusDevToolsView(inspector: inspector) { [weak self] in
             self?.dismiss(animated: true)
