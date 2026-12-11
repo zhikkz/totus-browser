@@ -120,6 +120,17 @@ final class TotusWindowProfileTests: XCTestCase {
         XCTAssertFalse(TotusAuxiliaryWebView.mayOpenInSafari(from: webView, stores: stores, routes: routes))
     }
 
+    @MainActor
+    func testSafariBypassAlert_tellsHowToInstallAConfigurationProfile() {
+        let calendar = TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar)
+        let configurationProfile = TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .configurationProfile)
+
+        XCTAssertEqual(calendar.message, TotusStrings.Profiles.safariBypassMessage)
+        XCTAssertEqual(configurationProfile.message, TotusStrings.Profiles.safariBypassConfigurationProfileMessage)
+        XCTAssertEqual(configurationProfile.title, TotusStrings.Profiles.safariBypassTitle)
+        XCTAssertEqual(configurationProfile.actions.map(\.title), [TotusStrings.Profiles.ok])
+    }
+
     // MARK: - Helpers
 
     /// Window A shows `work`, window B shows `home` and was used last.

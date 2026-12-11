@@ -31,10 +31,20 @@ extension TotusAuxiliaryWebView {
         return routes.configurations(forProfile: profileID).isEmpty
     }
 
+    /// What a link would have handed to Safari.
+    enum SafariHandoff {
+        case calendar
+        case configurationProfile
+    }
+
     @MainActor
-    static func safariBypassesProxyAlert() -> UIAlertController {
+    static func safariBypassesProxyAlert(for handoff: SafariHandoff) -> UIAlertController {
+        let message = switch handoff {
+        case .calendar: TotusStrings.Profiles.safariBypassMessage
+        case .configurationProfile: TotusStrings.Profiles.safariBypassConfigurationProfileMessage
+        }
         let alert = UIAlertController(title: TotusStrings.Profiles.safariBypassTitle,
-                                      message: TotusStrings.Profiles.safariBypassMessage,
+                                      message: message,
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: TotusStrings.Profiles.ok, style: .default))
         return alert

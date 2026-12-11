@@ -398,6 +398,11 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.",
             comment: "Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened.")
+        static let safariBypassConfigurationProfileMessage = NSLocalizedString(
+            "Profiles.SafariBypass.ConfigurationProfileMessage",
+            tableName: TotusStrings.table,
+            value: "This profile uses a proxy, so the file can’t be handed to Safari to install. Open this link in a profile that doesn’t use a proxy.",
+            comment: "Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy.")
         static let trayAllProfiles = NSLocalizedString(
             "Profiles.Tray.AllProfiles",
             tableName: TotusStrings.table,

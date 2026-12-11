@@ -218,6 +218,9 @@
 /* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
 "Profiles.SafariBypass.Message" = "这个标签页的配置文件使用代理，而 Safari 不经过 Totus 的代理，在那里打开会直接连接网站。";
 
+/* Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy. */
+"Profiles.SafariBypass.ConfigurationProfileMessage" = "当前配置文件使用了代理，无法交给 Safari 安装。请换一个不使用代理的配置文件打开这个链接。";
+
 /* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
 "Profiles.Tray.AllProfiles" = "全部";
 

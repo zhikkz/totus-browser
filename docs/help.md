@@ -78,7 +78,7 @@ Switch to Private in the tab list to open private tabs. They are not added to yo
 
 - **WebRTC 目前仍可能向网页暴露你的真实 IP 地址**：WebRTC 的 STUN 请求不经过代理。这个问题修好之前，不会发布带配置文件和代理功能的版本。
 - **欺诈网站警告不经过代理**：检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不走配置文件的代理。不想让这些检查从你的真实网络发出，可以在配置文件里关掉“欺诈网站警告”。
-- 日历文件（.ics）和描述文件（.mobileconfig）要交给 Safari 打开，而 Safari 不经过 Totus 的代理，所以在用代理的配置文件里，Totus 不会把它们交给 Safari，会提示“无法在 Safari 中打开”。
+- 日历文件（.ics）和描述文件（.mobileconfig）要交给 Safari 打开，而 Safari 不经过 Totus 的代理，所以在用代理的配置文件里，Totus 不会把它们交给 Safari，会提示“无法在 Safari 中打开”。要安装描述文件，请换一个不使用代理的配置文件打开这个链接。以后的版本会在 Totus 里直接处理日历文件，经过配置文件的代理下载。
 - 设置里打开的帮助页等网页不保存任何数据，走当前窗口的配置文件的代理。
 - 配置文件把网站数据和代理分开，但不改变设备本身的特征。网站仍然可以用屏幕尺寸、系统版本、字体等信息把不同配置文件联系起来。
 
@@ -92,7 +92,7 @@ In Settings → Profiles you can add, edit, duplicate and delete profiles, or op
 
 **Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note and proxy server). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
 
-Limitations: **WebRTC may still reveal your real IP address to pages**, because its STUN requests do not go through the proxy; no version with profiles and proxies will be published until this is fixed. **The Fraudulent Website Warning does not use the proxy**: the checks are made by the system's Safe Browsing service, as in Safari, so turn the warning off in the profile if they must not leave from your own network. Calendar files (.ics) and configuration profiles (.mobileconfig) must be opened by Safari, which does not use Totus's proxies, so profiles with a proxy do not hand them to Safari and say “Can’t Open in Safari” instead. Help and other pages opened from Settings keep no data and use the proxy of the window's profile. Profiles separate site data and proxies but do not change the device itself: sites can still link profiles through the screen size, system version, fonts and similar details.
+Limitations: **WebRTC may still reveal your real IP address to pages**, because its STUN requests do not go through the proxy; no version with profiles and proxies will be published until this is fixed. **The Fraudulent Website Warning does not use the proxy**: the checks are made by the system's Safe Browsing service, as in Safari, so turn the warning off in the profile if they must not leave from your own network. Calendar files (.ics) and configuration profiles (.mobileconfig) must be opened by Safari, which does not use Totus's proxies, so profiles with a proxy do not hand them to Safari and say “Can’t Open in Safari” instead. To install a configuration profile, open its link in a profile that doesn't use a proxy. A later version will handle calendar files in Totus itself, downloading them through the profile's proxy. Help and other pages opened from Settings keep no data and use the proxy of the window's profile. Profiles separate site data and proxies but do not change the device itself: sites can still link profiles through the screen size, system version, fonts and similar details.
 
 <a id="passwords"></a>
 ## 密码与自动填充 / Passwords and autofill

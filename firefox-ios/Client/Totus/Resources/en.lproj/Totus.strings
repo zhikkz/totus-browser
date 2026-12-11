@@ -218,6 +218,9 @@
 /* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
 "Profiles.SafariBypass.Message" = "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.";
 
+/* Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy. */
+"Profiles.SafariBypass.ConfigurationProfileMessage" = "This profile uses a proxy, so the file can’t be handed to Safari to install. Open this link in a profile that doesn’t use a proxy.";
+
 /* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
 "Profiles.Tray.AllProfiles" = "All Profiles";
 

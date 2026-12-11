@@ -1111,7 +1111,7 @@ extension BrowserViewController: WKNavigationDelegate {
 #if TOTUS
             // TOTUS: calendars open in Safari, which does not use the profile's proxy.
             guard TotusAuxiliaryWebView.mayOpenInSafari(from: webView) else {
-                present(TotusAuxiliaryWebView.safariBypassesProxyAlert(), animated: true)
+                present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar), animated: true)
                 return .cancel
             }
 #endif
@@ -1142,7 +1142,7 @@ extension BrowserViewController: WKNavigationDelegate {
         if featureFlagsProvider.isEnabled(.configurationProfile),
            response.mimeType == MIMEType.ConfigurationProfile,
            !TotusAuxiliaryWebView.mayOpenInSafari(from: webView) {
-            present(TotusAuxiliaryWebView.safariBypassesProxyAlert(), animated: true)
+            present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .configurationProfile), animated: true)
             return .cancel
         }
 #endif
