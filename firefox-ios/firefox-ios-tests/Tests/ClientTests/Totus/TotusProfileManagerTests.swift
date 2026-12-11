@@ -272,8 +272,13 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertNil(manager.currentProfileID(in: window), "A tab of a deleted profile opens tabs in the default one")
 
         manager.didSelectTab(ofProfile: work.id, in: window)
+        XCTAssertEqual(routes.profileID(inWindow: window), work.id)
+        XCTAssertNil(routes.profileID(inWindow: otherWindow))
+        manager.windowDidBecomeActive(otherWindow)
+        XCTAssertNil(routes.activeProfileID)
         manager.windowDidClose(window)
         XCTAssertNil(manager.currentProfileID(in: window))
+        XCTAssertNil(routes.profileID(inWindow: window), "A closed window falls back to the active profile")
     }
 
     func testSave_aNewProfile_setsItsProxyWithoutClosingWebViews() async throws {

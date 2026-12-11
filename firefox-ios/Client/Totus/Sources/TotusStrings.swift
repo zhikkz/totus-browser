@@ -388,6 +388,16 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "OK",
             comment: "Settings > Profiles: button that closes an error alert.")
+        static let safariBypassTitle = NSLocalizedString(
+            "Profiles.SafariBypass.Title",
+            tableName: TotusStrings.table,
+            value: "Can’t Open in Safari",
+            comment: "Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy.")
+        static let safariBypassMessage = NSLocalizedString(
+            "Profiles.SafariBypass.Message",
+            tableName: TotusStrings.table,
+            value: "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.",
+            comment: "Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened.")
         static let saveFailed = NSLocalizedString(
             "Profiles.SaveFailed",
             tableName: TotusStrings.table,

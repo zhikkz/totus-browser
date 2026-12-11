@@ -527,6 +527,10 @@ class SearchViewModel: FeatureFlaggable,
     private func setupSuggestClient(with defaultEngine: OpenSearchEngine) {
         let ua = SearchViewModel.userAgent ?? "FxSearch"
         suggestClient = SearchSuggestClient(searchEngine: defaultEngine, userAgent: ua)
+#if TOTUS
+        // TOTUS: suggestions go through the proxy of this window's profile.
+        suggestClient?.totusWindow = tabManager.windowUUID
+#endif
     }
 
     /// Determines if a suggestion should be shown based on the view model's privacy mode and

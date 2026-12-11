@@ -208,6 +208,11 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Settings/WebsiteDataManagement/WebsiteDataManagementViewController.swift`、`WebsiteDataManagementViewModel.swift` | 顶部选配置文件，列出和删除所选配置文件的网站数据，默认窗口的配置文件 |
 | `firefox-ios/Client/Frontend/TrackingProtection/TrackigProtectionRedux/TrackingProtectionModel.swift` | “清除 Cookie 和网站数据”清当前标签页所属配置文件的存储（无痕标签清它的无痕存储） |
 | `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/TopSiteHistoryManager.swift`、`TopSitesManager.swift` | 常用网站来自前台配置文件的历史，从常用网站里移除时删它的访问记录 |
+| `BrowserKit/Sources/Redux/Store.swift` | 运行中间件时把动作所属的窗口放进 `TotusWindowContext`，中间件读到的“正在用的配置文件”是这个窗口的 |
+| `firefox-ios/Client/Application/SceneDelegate.swift`、`Coordinators/Browser/BrowserCoordinator.swift` | 窗口切到前台时它的配置文件成为正在用的配置文件；关窗口时清掉它的记录 |
+| `firefox-ios/Client/Frontend/Browser/Search/SearchViewModel.swift`、`SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift`、`SearchLoader.swift`、`BrowserViewController/Views/BrowserViewController.swift` | 搜索建议、热门搜索、最近搜索和地址栏的历史建议用搜索所在窗口的配置文件 |
+| `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift`、`Onboarding/Views/PrivacyPolicyViewController.swift`、`Browser/TermsOfUse/View/TermsOfUseLinkViewController.swift` | 标签页外的网页用临时存储，走窗口配置文件的代理（`TotusAuxiliaryWebView`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 用代理的配置文件不把日历和描述文件交给 Safari 视图打开 |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试。
 

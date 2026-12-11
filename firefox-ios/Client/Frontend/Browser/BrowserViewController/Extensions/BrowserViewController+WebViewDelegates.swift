@@ -1106,6 +1106,13 @@ extension BrowserViewController: WKNavigationDelegate {
         if let url = responseURL,
            ["http", "https"].contains(url.scheme),
            response.mimeType == MIMEType.Calendar {
+#if TOTUS
+            // TOTUS: calendars open in Safari, which does not use the profile's proxy.
+            guard TotusAuxiliaryWebView.mayOpenInSafari(from: webView) else {
+                present(TotusAuxiliaryWebView.safariBypassesProxyAlert(), animated: true)
+                return .cancel
+            }
+#endif
             let alertMessage: String
             if let baseDomain = url.baseDomain {
                 alertMessage = String(format: .Alerts.AddToCalendar.Body, baseDomain)
@@ -1128,6 +1135,15 @@ extension BrowserViewController: WKNavigationDelegate {
             return .cancel
         }
 
+#if TOTUS
+        // TOTUS: configuration profiles open in Safari, which does not use the profile's proxy.
+        if featureFlagsProvider.isEnabled(.configurationProfile),
+           response.mimeType == MIMEType.ConfigurationProfile,
+           !TotusAuxiliaryWebView.mayOpenInSafari(from: webView) {
+            present(TotusAuxiliaryWebView.safariBypassesProxyAlert(), animated: true)
+            return .cancel
+        }
+#endif
         if presentConfigurationProfileAlertIfNeeded(for: response) {
             return .cancel
         }

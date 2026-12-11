@@ -212,6 +212,12 @@
 /* Settings > Profiles: button that closes an error alert. */
 "Profiles.OK" = "好";
 
+/* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
+"Profiles.SafariBypass.Title" = "无法在 Safari 中打开";
+
+/* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
+"Profiles.SafariBypass.Message" = "这个标签页的配置文件使用代理，而 Safari 不经过 Totus 的代理，在那里打开会直接连接网站。";
+
 /* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
 "Profiles.SaveFailed" = "无法保存配置文件。";
 

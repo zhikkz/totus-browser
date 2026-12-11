@@ -2317,12 +2317,15 @@ class BrowserViewController: UIViewController,
 
         let isPrivate = tabManager.selectedTab?.isPrivate ?? false
 
+#if TOTUS
+        // TOTUS: trending and recent searches of this window's profile.
+        let trendingClient = TrendingSearchClient(window: windowUUID)
+        let recentSearchProvider = DefaultRecentSearchProvider(
+            historyStorage: TotusActiveProfileHistory(profile: profile, window: windowUUID)
+        )
+#else
         let trendingClient = TrendingSearchClient()
 
-#if TOTUS
-        // TOTUS: recent searches of the profile in front.
-        let recentSearchProvider = DefaultRecentSearchProvider(historyStorage: TotusActiveProfileHistory(profile: profile))
-#else
         let recentSearchProvider = DefaultRecentSearchProvider(historyStorage: profile.places)
 #endif
 
@@ -2347,6 +2350,10 @@ class BrowserViewController: UIViewController,
             profile: profile,
             autocompleteView: addressToolbarContainer
         )
+#if TOTUS
+        // TOTUS: history suggestions of this window's profile.
+        searchLoader.totusWindow = windowUUID
+#endif
         searchLoader.addListener(searchViewModel)
         self.searchLoader = searchLoader
 

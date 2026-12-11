@@ -17,6 +17,10 @@ private let URLBeforePathRegex = try? NSRegularExpression(pattern: "^https?://([
 /// FIXME: FXIOS-14129 SearchLoader is not thread safe
 final class SearchLoader: Loader<Cursor<Site>, SearchViewModel>, @unchecked Sendable {
     fileprivate let profile: Profile
+#if TOTUS
+    // TOTUS: the window searched in, whose profile's history is suggested.
+    var totusWindow: WindowUUID?
+#endif
     fileprivate let autocompleteView: Autocompletable
     private let logger: Logger
 
@@ -53,8 +57,8 @@ final class SearchLoader: Loader<Cursor<Site>, SearchViewModel>, @unchecked Send
         completionHandler: @escaping (@Sendable ([Site]) -> Void)
     ) {
 #if TOTUS
-        // TOTUS: the history of the profile in front.
-        let places = profile.totusHistory
+        // TOTUS: the history of the profile of the window searched in.
+        let places = profile.totusHistory(forProfile: TotusProxyRoutes.shared.profileID(inWindow: totusWindow))
 #else
         let places = profile.places
 #endif

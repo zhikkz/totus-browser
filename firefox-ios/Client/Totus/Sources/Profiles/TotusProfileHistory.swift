@@ -23,9 +23,9 @@ final class TotusPerProfile<Value>: @unchecked Sendable {
         }
     }
 
-    /// The value of the profile in front.
+    /// The value of the profile of `TotusWindowContext.window`, or else of the active profile.
     func valueForActiveProfile(routes: TotusProxyRoutes = .shared, make: (UUID?) -> Value) -> Value {
-        value(forProfile: routes.activeProfileID, make: make)
+        value(forProfile: routes.profileID(inWindow: nil), make: make)
     }
 
     var allValues: [Value] {
@@ -33,14 +33,16 @@ final class TotusPerProfile<Value>: @unchecked Sendable {
     }
 }
 
-/// Recent searches, kept in the history of the profile in front when they are added or read.
+/// Recent searches, kept in the history of the profile the window uses when they are added or read. Without a
+/// window, that of `TotusWindowContext.window`, or else the active profile.
 struct TotusActiveProfileHistory: HistoryHandler {
     let profile: Profile
+    var window: WindowUUID?
     var routes: TotusProxyRoutes = .shared
     var databases: TotusProfilePlaces = .shared
 
     private var history: RustPlaces {
-        profile.totusHistory(forProfile: routes.activeProfileID, databases: databases)
+        profile.totusHistory(forProfile: routes.profileID(inWindow: window), databases: databases)
     }
 
     func applyObservation(visitObservation: VisitObservation,

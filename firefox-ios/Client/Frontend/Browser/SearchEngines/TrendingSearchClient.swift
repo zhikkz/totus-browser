@@ -31,6 +31,7 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     private let logger: Logger
 #if TOTUS
     private let sessionSlot: TotusSessionSlot
+    private let window: WindowUUID?
 #else
     private let urlSession: URLSession
 #endif
@@ -41,8 +42,9 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     }
 
 #if TOTUS
-    // TOTUS: a session for the profile in front, through its proxy; replaced when either changes.
+    // TOTUS: a session for the profile of the window searched in, through its proxy; replaced when either changes.
     init(
+        window: WindowUUID? = nil,
         logger: Logger = DefaultLogger.shared,
         sessionSlot: TotusSessionSlot = TotusSessionSlot(
             makeConfiguration: { URLSessionConfiguration.ephemeralMPTCP },
@@ -50,6 +52,7 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
         ),
         nimbus: FxNimbus = FxNimbus.shared
     ) {
+        self.window = window
         self.logger = logger
         self.sessionSlot = sessionSlot
         self.nimbus = nimbus
@@ -97,7 +100,7 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     private func fetch(from url: URL) async throws -> Data {
 #if TOTUS
         // TOTUS: sent with the User-Agent WebKit generated, and never without it.
-        let (urlSession, route) = sessionSlot.session()
+        let (urlSession, route) = sessionSlot.session(forWindow: window)
         let request = try await TotusNetwork.shared.prepare(URLRequest(url: url), route: route)
         let (data, response) = try await urlSession.data(for: request)
 #else

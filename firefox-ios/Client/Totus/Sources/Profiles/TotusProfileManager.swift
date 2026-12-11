@@ -108,11 +108,17 @@ final class TotusProfileManager {
     func didSelectTab(ofProfile profileID: UUID?, in window: WindowUUID) {
         let profileID = list.profile(withID: profileID ?? TotusProfile.defaultID)?.tabProfileID
         currentProfileIDs[window] = profileID
-        routes.activeProfileID = profileID
+        routes.setProfileID(profileID, inWindow: window)
+    }
+
+    /// The window's profile becomes the active one, for requests and data no window can be found for.
+    func windowDidBecomeActive(_ window: WindowUUID) {
+        routes.activateWindow(window)
     }
 
     func windowDidClose(_ window: WindowUUID) {
         currentProfileIDs[window] = nil
+        routes.removeWindow(window)
     }
 
     // MARK: - Editing
@@ -185,6 +191,7 @@ final class TotusProfileManager {
         // A tab opened while its tabs close belongs to the default profile.
         for (window, id) in currentProfileIDs where id == profileID {
             currentProfileIDs[window] = nil
+            routes.setProfileID(nil, inWindow: window)
         }
         if routes.activeProfileID == profileID {
             routes.activeProfileID = nil

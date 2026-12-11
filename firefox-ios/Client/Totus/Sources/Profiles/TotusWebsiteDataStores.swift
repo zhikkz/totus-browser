@@ -47,11 +47,6 @@ final class TotusWebsiteDataStores {
         return persistentStore(for: key)
     }
 
-    /// The persistent store of the profile in front, whose history the history panel shows and clears.
-    func activeStore(routes: TotusProxyRoutes = .shared) -> WKWebsiteDataStore {
-        store(forProfile: routes.activeProfileID, isPrivate: false)
-    }
-
     /// Sets a profile's proxy on both its stores. A store that web views have used keeps its connections unless
     /// `forcingSessionReset` is set, and then those web views must be gone first: see
     /// `DefaultWKEngineConfigurationProvider.applyProxyConfigurations(_:forcingSessionReset:)`.

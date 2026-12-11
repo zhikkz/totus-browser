@@ -1887,6 +1887,10 @@ final class BrowserCoordinator: BaseCoordinator,
 
             // Notify theme manager
             themeManager.windowDidClose(uuid: uuid)
+#if TOTUS
+            // TOTUS: the window's current profile goes with it.
+            TotusProfileManager.shared.windowDidClose(uuid)
+#endif
             releaseBrowserViewController()
         case .libraryOpened:
             // Auto-close library panel if it was opened in another iPad window. [FXIOS-8095]

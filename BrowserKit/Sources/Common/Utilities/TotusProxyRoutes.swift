@@ -21,6 +21,7 @@ public final class TotusProxyRoutes: @unchecked Sendable {
     private var revisions: [UUID: UInt64] = [:]
     private var nextRevision: UInt64 = 1
     private var activeID = TotusProxyRoutes.defaultProfileID
+    private var windowProfileIDs: [WindowUUID: UUID] = [:]
 
     public init() {}
 
@@ -55,6 +56,37 @@ public final class TotusProxyRoutes: @unchecked Sendable {
         configurations(forProfile: activeProfileID)
     }
 
+    /// Records the profile in use in a window (that of the tab last selected there), which also becomes the
+    /// active profile.
+    public func setProfileID(_ id: UUID?, inWindow window: WindowUUID) {
+        lock.withLock {
+            windowProfileIDs[window] = id ?? Self.defaultProfileID
+            activeID = id ?? Self.defaultProfileID
+        }
+    }
+
+    /// The profile of a window that has selected a tab becomes the active profile.
+    public func activateWindow(_ window: WindowUUID) {
+        lock.withLock {
+            if let id = windowProfileIDs[window] { activeID = id }
+        }
+    }
+
+    public func removeWindow(_ window: WindowUUID) {
+        _ = lock.withLock { windowProfileIDs.removeValue(forKey: window) }
+    }
+
+    /// The profile whose requests and data the UI of `window` uses. Without a window, that of
+    /// `TotusWindowContext.window`; without either, or for a window where no tab has been selected yet, the
+    /// active profile.
+    public func profileID(inWindow window: WindowUUID?) -> UUID? {
+        let window = window ?? TotusWindowContext.window
+        return lock.withLock {
+            let id = window.flatMap { windowProfileIDs[$0] } ?? activeID
+            return id == Self.defaultProfileID ? nil : id
+        }
+    }
+
     /// Prepares `configuration` for requests made for a profile (nil is the default profile): its proxy, and
     /// cookie, cache and credential stores that no other session shares. The returned route must go with every
     /// request of a session made from `configuration`; `TotusNetwork` sends none once the proxy has changed.
@@ -72,8 +104,9 @@ public final class TotusProxyRoutes: @unchecked Sendable {
     }
 
     /// `configure(_:forProfile:)` for the profile in front.
+    /// `configure(_:forProfile:)` for the profile of `TotusWindowContext.window`, or else the active profile.
     public func configureForActiveProfile(_ configuration: URLSessionConfiguration) -> TotusRoute {
-        configure(configuration, forProfile: activeProfileID)
+        configure(configuration, forProfile: profileID(inWindow: nil))
     }
 
     func isCurrent(_ route: TotusRoute) -> Bool {
@@ -107,6 +140,12 @@ public struct TotusRoute: Sendable {
     public var isCurrent: Bool { routes.isCurrent(self) }
 }
 
+/// The window whose action is being handled, for code that is not handed it: what it reads of the profile in
+/// use (`TotusProxyRoutes.profileID(inWindow: nil)`) is that window's. Bound with `$window.withValue`.
+public enum TotusWindowContext {
+    @TaskLocal public static var window: WindowUUID?
+}
+
 /// Keeps a session for each profile, and replaces it when the profile's proxy changes.
 @available(iOS 17.0, *)
 public final class TotusSessionSlot: @unchecked Sendable {
@@ -129,9 +168,14 @@ public final class TotusSessionSlot: @unchecked Sendable {
         self.makeSession = makeSession
     }
 
-    /// The session for the profile in front, for requests not made for a particular tab, and its route.
+    /// The session for the profile of `TotusWindowContext.window`, or else the active profile, and its route.
     public func session() -> (session: URLSession, route: TotusRoute) {
-        session(forProfile: routes.activeProfileID)
+        session(forWindow: nil)
+    }
+
+    /// The session for the profile a window uses (`TotusProxyRoutes.profileID(inWindow:)`), and its route.
+    public func session(forWindow window: WindowUUID?) -> (session: URLSession, route: TotusRoute) {
+        session(forProfile: routes.profileID(inWindow: window))
     }
 
     /// The session for a profile (nil is the default profile), and its route.

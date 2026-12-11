@@ -95,10 +95,10 @@ final class TotusProfilePlaces: @unchecked Sendable {
 }
 
 extension Profile {
-    /// The history of the profile in front (`TotusProxyRoutes.activeProfileID`), for history the UI shows or
-    /// changes outside a particular tab.
+    /// The history of the profile of `TotusWindowContext.window`, or else of the active profile, for history the
+    /// UI shows or changes outside a particular tab.
     var totusHistory: RustPlaces {
-        totusHistory(forProfile: TotusProxyRoutes.shared.activeProfileID)
+        totusHistory(forProfile: TotusProxyRoutes.shared.profileID(inWindow: nil))
     }
 
     /// The history of a profile; nil is the default profile, whose history is `places`.

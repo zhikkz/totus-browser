@@ -26,14 +26,15 @@ final class SearchSuggestClient: @unchecked Sendable {
 #endif
 
 #if TOTUS
-    // TOTUS: a session for the profile in front, through its proxy; replaced when either changes.
+    // TOTUS: a session for the profile of the window searched in, through its proxy; replaced when either changes.
+    var totusWindow: WindowUUID?
     private lazy var sessionSlot = TotusSessionSlot(
         makeConfiguration: { URLSessionConfiguration.ephemeralMPTCP },
         makeSession: { [userAgent = self.userAgent] in makeURLSession(userAgent: userAgent, configuration: $0) }
     )
     /// The session the query being started was prepared for.
     private var querySession: URLSession?
-    private var urlSession: URLSession { querySession ?? sessionSlot.session().session }
+    private var urlSession: URLSession { querySession ?? sessionSlot.session(forWindow: totusWindow).session }
 #else
     fileprivate lazy var urlSession: URLSession = makeURLSession(
         userAgent: self.userAgent,
@@ -64,7 +65,7 @@ final class SearchSuggestClient: @unchecked Sendable {
 #if TOTUS
         // TOTUS: sent once the User-Agent WebKit generated is known, and never without it.
         pendingQuery?.cancel()
-        let (session, route) = sessionSlot.session()
+        let (session, route) = sessionSlot.session(forWindow: totusWindow)
         pendingQuery = Task { @MainActor [weak self] in
             do {
                 let request = try await TotusNetwork.shared.prepare(URLRequest(url: url!), route: route)
