@@ -5,6 +5,7 @@
 import Common
 import Network
 import Security
+import Shared
 import Storage
 import TabDataStore
 import TestKit
@@ -483,7 +484,7 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(store.removedData, [work.id])
         XCTAssertFalse(history.isOpen, "The history database is closed before its directory is deleted")
         XCTAssertFalse(historyDatabases.places(forProfile: work.id, rootPath: historyRoot.path).isOpen)
-        XCTAssertEqual(closedTabs.tabs.map(\.url.host), ["home.example"], "Its recently closed tabs go with it")
+        XCTAssertEqual(closedTabs.tabs.map { $0.url.host }, ["home.example"], "Its recently closed tabs go with it")
     }
 
     func testRemove_theDefaultProfile_fails() async {
