@@ -25,8 +25,10 @@ final class TotusTestTimeline: NSObject {
         Self.startWatchdog()
     }
 
+    /// Writes each line with one unbuffered write, so the system log lines on the same output cannot split it.
     static func log(_ event: String, at date: Date = Date()) {
-        print("\(prefix) \(String(format: "%.3f", date.timeIntervalSince1970)) \(event)")
+        let line = "\(prefix) \(String(format: "%.3f", date.timeIntervalSince1970)) \(event)\n"
+        try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
     }
 
     private static func startWatchdog() {

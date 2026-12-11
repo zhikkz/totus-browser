@@ -2,4 +2,4 @@
 # a tag while a line here is not a comment; a manual run only warns. Delete the line in the commit that fixes it.
 #
 # id: what is wrong (where it is tracked)
-webrtc-ip-leak: with a proxy on, WebRTC still reaches STUN servers directly and gives pages the device's real IP address: with the SOCKS5 proxy on, CI run 48629685527's page got a server reflexive candidate and no relay one (M4 fixes it)
+webrtc-ip-leak: with a proxy on, WebRTC still reaches STUN servers directly and gives pages the device's real IP address: with the SOCKS5 proxy on, CI run 48629685527's page got a server reflexive candidate and no relay one, and in run 48660338401 the web view process looked up stun.l.google.com and sent it UDP itself (M4 fixes it)

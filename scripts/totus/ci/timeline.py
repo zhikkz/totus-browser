@@ -9,7 +9,8 @@ The ClientTests bundle (firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimel
 test starts and ends, and one for each time the main thread took half a second or more to answer. For each test
 in the given files, this prints every stall that began from WINDOW seconds before one of its runs to that run's
 end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run, and
-the test that was running at each crash of the test process.
+the test that was running at each crash of the test process. The tests run one at a time, so a run whose end is
+missing from the log (the line was cut off) is taken to have ended when the next one started.
 
 Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15]
 TESTS files hold one `Class/test` or `Class/test()` per line, optionally followed by a tab and a note
@@ -24,13 +25,13 @@ from pathlib import Path
 
 PREFIX = "TotusTimeline:"
 LINE = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) (start|end|stall) ?(.*)$")
-TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)\]")
+TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)")
 STALL = re.compile(r"(\d+)ms")
 FATAL = re.compile(r"(Fatal error: .*)$")
 
 
 def test_id(name):
-    """`Class/test` for an XCTestCase name such as `-[ClientTests.Class test]`."""
+    """`Class/test` for an XCTestCase name such as `-[ClientTests.Class test]`, or what is left of a cut-off one."""
     match = TEST_NAME.search(name)
     return f"{match.group(1)}/{match.group(2)}" if match else name.strip()
 
@@ -63,10 +64,12 @@ def read_events(log):
 def running_at(runs, time):
     """The test running at `time`, or `after <test>` between tests."""
     previous = None
-    for test, start, end in runs:
+    for index, (test, start, end) in enumerate(runs):
         if start > time:
             break
-        if end is None or time <= end:
+        if end is None:
+            end = runs[index + 1][1] if index + 1 < len(runs) else float("inf")
+        if time <= end:
             return test
         previous = test
     return f"after {previous}" if previous else "before the first test"

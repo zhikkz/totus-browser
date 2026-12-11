@@ -83,6 +83,24 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(subject.report("TotusTimeline: 1.0 start -[A b]\nFatal error: boom", [], longest=0)[-1],
                          "Crash in A/b: Fatal error: boom")
 
+    def test_runningAt_endsACutOffRunWhenTheNextTestStarts(self):
+        log = "\n".join([
+            "TotusTimeline: 100.000 start -[FxSuggestTelemetryTests testImpres2026-12-11 00:44:05.807388+0000 Client",
+            "sionTelemetry]",
+            "TotusTimeline: 101.000 stall 700ms",
+            "ClieTotusTimeline: 102.000 end -[FxSuggestTelemetryTests testImpressionTelemetry]nt[78816:715330] x",
+            "TotusTimeline: 103.000 start -[ClientTests.HistoryTests test_a]",
+            "TotusTimeline: 103.500 stall 900ms",
+            "TotusTimeline: 104.000 end -[ClientTests.HistoryTests test_a]",
+            "TotusTimeline: 104.500 stall 800ms",
+        ])
+        runs, _ = subject.read_events(log)
+        self.assertEqual(runs, [("FxSuggestTelemetryTests/testImpres2026", 100.0, None),
+                                ("HistoryTests/test_a", 103.0, 104.0)])
+        self.assertEqual(subject.running_at(runs, 101), "FxSuggestTelemetryTests/testImpres2026")
+        self.assertEqual(subject.running_at(runs, 103.5), "HistoryTests/test_a")
+        self.assertEqual(subject.running_at(runs, 104.5), "after HistoryTests/test_a")
+
     def test_report_withoutATimeline_saysSo(self):
         self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
 

@@ -281,7 +281,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
             throw XCTSkip("TOTUS_HTTP_PROXY, TOTUS_SOCKS_PROXY and TOTUS_PROXY_TARGET are not set")
         }
         let page = "https://\(target)/"
-        let targetText = "Example Domain"
+        // The start of the example domains' text, before and after its 2026 rewording.
+        let targetText = "This domain is for use in"
         // The app from the previous scenario must not send anything once the proxy phases start.
         XCUIApplication().terminate()
         Self.idle(3, "after the previous scenario")
@@ -524,13 +525,15 @@ final class TotusTrafficScenarioTests: XCTestCase {
         print("TOTUS-PHASE \(Date().timeIntervalSince1970) \(phase)")
     }
 
-    /// Waits for `text` in a web view, and prints how long that took or what the web views showed instead.
+    /// Waits for a web view text that starts with `text`, and prints how long that took or what the web views
+    /// showed instead.
     private static func waitForPage(_ app: XCUIApplication,
                                     text: String,
                                     timeout: TimeInterval,
                                     _ description: String) -> Bool {
         let start = Date()
-        let found = app.webViews.staticTexts[text].waitForExistence(timeout: timeout)
+        let found = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+            .waitForExistence(timeout: timeout)
         let seconds = Int(Date().timeIntervalSince(start))
         if found {
             print("Proxy: \(description) loaded after \(seconds) s")
