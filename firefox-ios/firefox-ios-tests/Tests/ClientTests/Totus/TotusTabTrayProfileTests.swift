@@ -5,6 +5,7 @@
 import Common
 import Foundation
 import Shared
+import SiteImageView
 import XCTest
 
 @testable import Client
@@ -286,11 +287,16 @@ final class TotusTabTrayProfileTests: TabManagerTestsBase {
         let model = TabModel.emptyState(tabUUID: "tab", title: "Title")
         let mark = TotusTabProfileMark(name: "Work", color: .blue)
 
-        let marked = model.totusMarked(mark)
+        let scope = SiteImageScope(profileID: work.id, isPrivate: false)
+
+        let marked = model.totusMarked(mark, imageScope: scope)
 
         XCTAssertEqual(marked.totusProfileMark, mark)
+        XCTAssertEqual(marked.totusImageScope, scope)
         XCTAssertNotEqual(marked, model, "The tray redraws a tab whose mark changed")
-        XCTAssertEqual(marked.totusMarked(nil), model)
+        var unmarked = marked.totusMarked(nil, imageScope: scope)
+        unmarked.totusImageScope = nil
+        XCTAssertEqual(unmarked, model)
     }
 
     @MainActor

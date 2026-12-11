@@ -6,6 +6,7 @@ import Common
 import Network
 import Security
 import Shared
+@testable import SiteImageView
 import Storage
 import TabDataStore
 import TestKit
@@ -29,6 +30,8 @@ final class TotusProfileManagerTests: XCTestCase {
     private var dataStores: TotusWebsiteDataStores!
     private var historyDatabases: TotusProfilePlaces!
     private var historyRoot: URL!
+    private var siteImages: TotusSiteImageStores!
+    private var siteImagesRoot: URL!
     private var removedStores: [UUID] = []
 
     override func setUp() async throws {
@@ -43,6 +46,8 @@ final class TotusProfileManagerTests: XCTestCase {
         dataStores = makeDataStores()
         historyDatabases = TotusProfilePlaces(notificationCenter: NotificationCenter())
         historyRoot = FileManager.default.temporaryDirectory.appendingPathComponent("totus-\(UUID().uuidString)")
+        siteImagesRoot = FileManager.default.temporaryDirectory.appendingPathComponent("totus-\(UUID().uuidString)")
+        siteImages = TotusSiteImageStores(directory: siteImagesRoot)
     }
 
     override func tearDown() async throws {
@@ -57,6 +62,9 @@ final class TotusProfileManagerTests: XCTestCase {
         historyDatabases = nil
         try? FileManager.default.removeItem(at: historyRoot)
         historyRoot = nil
+        siteImages = nil
+        try? FileManager.default.removeItem(at: siteImagesRoot)
+        siteImagesRoot = nil
         try await super.tearDown()
     }
 
@@ -282,6 +290,21 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertNil(routes.profileID(inWindow: window), "A closed window falls back to the active profile")
     }
 
+    func testImageScope_isTheWindowsCurrentProfile() {
+        let work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let window = WindowUUID()
+
+        XCTAssertEqual(manager.imageScope(in: window), SiteImageScope(profileID: nil, isPrivate: false))
+        manager.didSelectTab(ofProfile: work.id, in: window)
+
+        XCTAssertEqual(manager.imageScope(in: window), SiteImageScope(profileID: work.id, isPrivate: false))
+        XCTAssertEqual(manager.imageScope(in: window, isPrivate: true), SiteImageScope(profileID: work.id, isPrivate: true))
+        XCTAssertEqual(manager.imageScope(in: WindowUUID()), SiteImageScope(profileID: nil, isPrivate: false))
+    }
+
     func testSave_aNewProfile_setsItsProxyWithoutClosingWebViews() async throws {
         let manager = makeManager()
         manager.start(store: store)
@@ -465,6 +488,8 @@ final class TotusProfileManagerTests: XCTestCase {
         _ = dataStores.store(forProfile: work.id, isPrivate: false)
         let history = historyDatabases.places(forProfile: work.id, rootPath: historyRoot.path)
         XCTAssertTrue(history.isOpen)
+        let workImages = siteImages.stores(for: SiteImageScope(profileID: work.id, isPrivate: false))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: siteImages.profileDirectory(work.id).path))
         var stateWhenTabsClosed: (current: UUID?, removedStores: [UUID])?
         host.onEvent = { [unowned self] _ in
             stateWhenTabsClosed = (manager.currentProfileID(in: window), self.removedStores)
@@ -485,6 +510,8 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertFalse(history.isOpen, "The history database is closed before its directory is deleted")
         XCTAssertFalse(historyDatabases.places(forProfile: work.id, rootPath: historyRoot.path).isOpen)
         XCTAssertEqual(closedTabs.tabs.map { $0.url.host }, ["home.example"], "Its recently closed tabs go with it")
+        XCTAssertTrue(workImages.cleared.isSet)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: siteImages.profileDirectory(work.id).path))
     }
 
     func testRemove_theDefaultProfile_fails() async {
@@ -601,6 +628,7 @@ final class TotusProfileManagerTests: XCTestCase {
                                    routes: routes,
                                    dataStores: dataStores,
                                    historyDatabases: historyDatabases,
+                                   siteImages: siteImages,
                                    notificationCenter: notificationCenter,
                                    logger: MockLogger(),
                                    tabHosts: { [host] in [host] })

@@ -5,6 +5,7 @@
 import Common
 import Foundation
 import Network
+import SiteImageView
 import Storage
 import UIKit
 
@@ -48,6 +49,7 @@ final class TotusProfileManager {
     private let routes: TotusProxyRoutes
     private let dataStores: TotusWebsiteDataStores
     private let historyDatabases: TotusProfilePlaces
+    private let siteImages: TotusSiteImageStores
     private let notificationCenter: NotificationCenter
     private let logger: Logger
     private let tabHosts: @MainActor () -> [TotusProfileTabHosting]
@@ -60,6 +62,7 @@ final class TotusProfileManager {
          routes: TotusProxyRoutes = .shared,
          dataStores: TotusWebsiteDataStores = .shared,
          historyDatabases: TotusProfilePlaces = .shared,
+         siteImages: TotusSiteImageStores = .shared,
          notificationCenter: NotificationCenter = .default,
          logger: Logger = DefaultLogger.shared,
          tabHosts: @escaping @MainActor () -> [TotusProfileTabHosting] = TotusProfileManager.windowTabHosts) {
@@ -67,6 +70,7 @@ final class TotusProfileManager {
         self.routes = routes
         self.dataStores = dataStores
         self.historyDatabases = historyDatabases
+        self.siteImages = siteImages
         self.notificationCenter = notificationCenter
         self.logger = logger
         self.tabHosts = tabHosts
@@ -75,10 +79,12 @@ final class TotusProfileManager {
     var profiles: [TotusProfile] { list.profiles }
 
     /// Reads the profile list and sets every profile's proxy. The app calls this at launch, before it restores
-    /// tabs or sends any request. A removed profile's records go from `closedTabs` too.
+    /// tabs or sends any request. A removed profile's records go from `closedTabs` too. The site images every
+    /// profile shared in earlier versions are deleted.
     func start(store: TotusProfileStoring, closedTabs: ClosedTabsStore? = nil) {
         self.store = store
         self.closedTabs = closedTabs
+        siteImages.removeSharedCaches()
         list = store.load()
         for profile in list.profiles {
             applyProxy(of: profile, forcingSessionReset: false)
@@ -247,6 +253,7 @@ final class TotusProfileManager {
             logger.log("Could not delete a profile's website data: \(error)", level: .warning, category: .storage)
         }
         historyDatabases.removeProfile(profileID)
+        siteImages.clear(profileID: profileID)
         do {
             try store?.removeData(for: profileID)
         } catch {

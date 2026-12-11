@@ -6,6 +6,10 @@ import UIKit
 import Common
 import Redux
 import Shared
+#if TOTUS
+// TOTUS: for the profile the new tab's favicon is fetched for.
+import SiteImageView
+#endif
 
 @MainActor
 final class TabSwipeGestureHandler: NSObject, UIGestureRecognizerDelegate, StoreSubscriber {
@@ -233,7 +237,14 @@ final class TabSwipeGestureHandler: NSObject, UIGestureRecognizerDelegate, Store
             let pageSetting = newTabSettingsProvider?()
             switch pageSetting {
             case .homePage:
+#if TOTUS
+                // TOTUS: the favicon of the profile the new tab will belong to (D20).
+                let scope = TotusProfileManager.shared.imageScope(in: windowUUID,
+                                                                  isPrivate: tabManager.selectedTab?.isPrivate ?? false)
+                webPagePreview.setScreenshot(url: NewTabHomePageAccessors.getHomePage(prefs), totusScope: scope)
+#else
                 webPagePreview.setScreenshot(url: NewTabHomePageAccessors.getHomePage(prefs))
+#endif
             case .topSites:
                 webPagePreview.setScreenshot(nil)
             case nil, .blankPage:

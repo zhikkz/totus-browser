@@ -101,11 +101,20 @@ class EditBookmarkCell: UITableViewCell,
         ])
     }
 
+#if TOTUS
+    // TOTUS: the favicon of the profile it is shown for (D20).
+    func setData(siteURL: String?, title: String?, totusScope: SiteImageScope? = nil) {
+        titleTextfield.text = title
+        urlTextfield.text = siteURL
+        faviconImageView.setFavicon(FaviconImageViewModel(siteURLString: siteURL, totusScope: totusScope))
+    }
+#else
     func setData(siteURL: String?, title: String?) {
         titleTextfield.text = title
         urlTextfield.text = siteURL
         faviconImageView.setFavicon(FaviconImageViewModel(siteURLString: siteURL))
     }
+#endif
 
     func focusTitleTextField() {
         titleTextfield.becomeFirstResponder()

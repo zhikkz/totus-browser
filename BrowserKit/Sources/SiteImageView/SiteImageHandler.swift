@@ -11,7 +11,19 @@ public protocol SiteImageHandler: Sendable {
     func getImageFromMemory(model: SiteImageModel) -> UIImage?
     func cacheFaviconURL(siteURL: URL, faviconURL: URL)
     func clearAllCaches()
+#if TOTUS
+    // TOTUS: the favicon address a page gave, kept for the profile of its tab (D20).
+    func cacheFaviconURL(siteURL: URL, faviconURL: URL, totusScope: SiteImageScope?)
+#endif
 }
+
+#if TOTUS
+public extension SiteImageHandler {
+    func cacheFaviconURL(siteURL: URL, faviconURL: URL, totusScope: SiteImageScope?) {
+        cacheFaviconURL(siteURL: siteURL, faviconURL: faviconURL)
+    }
+}
+#endif
 
 public final class DefaultSiteImageHandler: SiteImageHandler {
     private let urlHandler: FaviconURLHandler
@@ -29,14 +41,28 @@ public final class DefaultSiteImageHandler: SiteImageHandler {
         } else {
             DefaultLetterImageGenerator()
         }
+#if TOTUS
+        // TOTUS: each image is fetched and kept for its profile (D20).
+        return DefaultSiteImageHandler(imageHandler: TotusScopedImageHandler(letterImageGenerator: letterImageGenerator))
+#else
         return DefaultSiteImageHandler(imageHandler: DefaultImageHandler(letterImageGenerator: letterImageGenerator))
+#endif
     }
 
+#if TOTUS
+    // TOTUS: each image is fetched and kept for its profile (D20).
+    init(urlHandler: FaviconURLHandler = TotusScopedFaviconURLHandler(),
+         imageHandler: ImageHandler = TotusScopedImageHandler()) {
+        self.urlHandler = urlHandler
+        self.imageHandler = imageHandler
+    }
+#else
     init(urlHandler: FaviconURLHandler = DefaultFaviconURLHandler(),
          imageHandler: ImageHandler = DefaultImageHandler()) {
         self.urlHandler = urlHandler
         self.imageHandler = imageHandler
     }
+#endif
 
     public func getImage(model: SiteImageModel) async -> UIImage {
         switch model.imageType {
@@ -46,10 +72,18 @@ public final class DefaultSiteImageHandler: SiteImageHandler {
             } catch {
                 // If hero image fails, we return a favicon image.
                 // Use a favicon model so the fallback isn't cached under the hero image key.
+#if TOTUS
+                let faviconModel = SiteImageModel(id: model.id,
+                                                  imageType: .favicon,
+                                                  siteURL: model.siteURL,
+                                                  siteResource: model.siteResource,
+                                                  totusScope: model.totusScope)
+#else
                 let faviconModel = SiteImageModel(id: model.id,
                                                   imageType: .favicon,
                                                   siteURL: model.siteURL,
                                                   siteResource: model.siteResource)
+#endif
                 return await getFaviconImage(imageModel: faviconModel)
             }
         case .favicon:
@@ -72,6 +106,13 @@ public final class DefaultSiteImageHandler: SiteImageHandler {
         imageHandler.clearCache()
     }
 
+#if TOTUS
+    public func cacheFaviconURL(siteURL: URL, faviconURL: URL, totusScope: SiteImageScope?) {
+        let cacheKey = SiteImageModel.generateCacheKey(siteURL: siteURL, type: .favicon)
+        urlHandler.cacheFaviconURL(cacheKey: cacheKey, faviconURL: faviconURL, totusScope: totusScope)
+    }
+#endif
+
     // MARK: - Private
 
     private func getHeroImage(imageModel: SiteImageModel) async throws -> UIImage {
@@ -87,7 +128,12 @@ public final class DefaultSiteImageHandler: SiteImageHandler {
     private func getFaviconImage(imageModel: SiteImageModel) async -> UIImage {
         // Check if we're already awaiting a request to get the favicon image for this cacheKey.
         // If so, simply await that request rather than begin a new one.
+#if TOTUS
+        // TOTUS: the same site in two profiles is two requests (D20).
+        let requestKey = imageModel.totusRequestKey
+#else
         let requestKey = imageModel.cacheKey
+#endif
         if let activeRequest = DefaultSiteImageHandler.requestQueue[requestKey] {
             return await activeRequest.value
         }
@@ -105,7 +151,13 @@ public final class DefaultSiteImageHandler: SiteImageHandler {
             // - Note:  This is a small optimization for when a SuggestedSite is actually visited and/or bookmarked by a user
             //           and the `SiteImageModel` isn't generated from a Home tile `Site` type.
             if case let .bundleAsset(_, resourceURL) = faviconImageModel.siteResource {
+#if TOTUS
+                urlHandler.cacheFaviconURL(cacheKey: faviconImageModel.cacheKey,
+                                           faviconURL: resourceURL,
+                                           totusScope: faviconImageModel.totusScope)
+#else
                 urlHandler.cacheFaviconURL(cacheKey: faviconImageModel.cacheKey, faviconURL: resourceURL)
+#endif
             }
 
             // Try to load the favicon image from the cache, or make a request to the favicon URL if it's not in the cache

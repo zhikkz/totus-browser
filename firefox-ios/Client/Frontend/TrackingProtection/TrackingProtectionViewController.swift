@@ -532,8 +532,16 @@ class TrackingProtectionViewController: UIViewController,
     }
 
     private func updateViewDetails() {
+#if TOTUS
+        // TOTUS: the favicon of the selected tab's profile (D20).
+        let scope = TotusProfileManager.shared.selectedTabImageScope(in: windowUUID)
+        let headerIcon = FaviconImageViewModel(siteURLString: model.originalURL.absoluteString,
+                                               faviconCornerRadius: TPMenuUX.UX.faviconCornerRadius,
+                                               totusScope: scope)
+#else
         let headerIcon = FaviconImageViewModel(siteURLString: model.originalURL.absoluteString,
                                                faviconCornerRadius: TPMenuUX.UX.faviconCornerRadius)
+#endif
         headerContainer.setupDetails(subtitle: model.websiteTitle,
                                      title: model.displayTitle,
                                      icon: headerIcon)

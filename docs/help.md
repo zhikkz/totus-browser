@@ -57,12 +57,13 @@ Switch to Private in the tab list to open private tabs. They are not added to yo
 
 - Cookie、网站数据和缓存，以及无痕标签的存储（无痕标签也用它所在配置文件的代理）；
 - 浏览历史、最近搜索、主页上的常用网站和“最近关闭的标签页”；
+- 网站图标和网站图片的缓存（无痕标签的只放在内存里，无痕浏览结束时清掉）；
 - 代理（HTTP、HTTPS 或 SOCKS5，可以带用户名和密码）；
 - “欺诈网站警告”开关。
 
 书签、固定的常用网站、保存的密码、银行卡和地址、下载的文件、跟踪保护例外和所有设置由所有配置文件共用。所以在一个配置文件里保存的密码，在其他配置文件的网站上也会提示填充。
 
-新标签页属于最后选中的标签页所在的配置文件。iPad 上每个窗口分别记住自己的配置文件。默认配置文件就是安装 Totus 以来原有的数据，不能删除。删除其他配置文件时，它的标签页、网站数据、历史和代理密码都会从设备上删除。
+新标签页属于最后选中的标签页所在的配置文件。iPad 上每个窗口分别记住自己的配置文件。默认配置文件就是安装 Totus 以来原有的数据，不能删除。删除其他配置文件时，它的标签页、网站数据、网站图标、历史和代理密码都会从设备上删除。
 
 **代理**：这个配置文件的网页，以及 Totus 替它发出的请求（搜索建议、网站图标、下载、长按保存图片等），都经过代理，网站的域名也交给代理解析，Totus 不在本机查询。代理连不上、密码错误或设置不完整时，网页和请求会失败，**不会改用直接连接**。代理的用户名和密码只存在这台设备的钥匙串里，不同步，导出配置文件时也不包含。
 
@@ -70,7 +71,7 @@ Switch to Private in the tab list to open private tabs. They are not added to yo
 
 **标签页列表**：有两个以上配置文件时，标签页列表顶部显示当前配置文件的颜色和名字，列表里只有这个配置文件的标签页（无痕标签页也一样）。点开它可以换成别的配置文件，当前窗口随之切换到那个配置文件（选中它最近用过的标签页，没有就新开一个）；也可以选“全部”，列出所有配置文件的标签页，每个标签页角上标着所属配置文件的颜色和名字，点开别的配置文件的标签页时窗口切换过去，并提示“已切换到配置文件 X”。工具栏和 iPad 顶部标签栏上的标签数、在地址栏上左右滑动、切换标签页的快捷键都只算当前配置文件的标签页。“关闭全部”和“关闭较早的标签页”只关列表里显示的标签页；关掉一个配置文件的最后一个标签页时，会在这个配置文件里新开一个。在只显示一个配置文件时拖动排序，位置按所有标签页的顺序调整。
 
-**清除数据**：“设置 → 数据管理”顶部的“清除范围”默认是当前窗口的配置文件，可以改成其他配置文件或“所有配置文件”。历史、缓存、Cookie 和网站数据只清所选配置文件的；下载的文件和跟踪保护例外由所有配置文件共用，只在选“所有配置文件”时出现。确认框里会列出要清除的配置文件。“网站数据”页顶部也可以选择配置文件。
+**清除数据**：“设置 → 数据管理”顶部的“清除范围”默认是当前窗口的配置文件，可以改成其他配置文件或“所有配置文件”。历史、缓存、Cookie 和网站数据只清所选配置文件的，清除浏览历史时也清掉这个配置文件的网站图标；下载的文件和跟踪保护例外由所有配置文件共用，只在选“所有配置文件”时出现。确认框里会列出要清除的配置文件。“网站数据”页顶部也可以选择配置文件。
 
 **导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注和代理服务器）。代理的用户名和密码从不导出，导入后需要重新填写；只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
 
@@ -82,13 +83,13 @@ Switch to Private in the tab list to open private tabs. They are not added to yo
 - 设置里打开的帮助页等网页不保存任何数据，走当前窗口的配置文件的代理。
 - 配置文件把网站数据和代理分开，但不改变设备本身的特征。网站仍然可以用屏幕尺寸、系统版本、字体等信息把不同配置文件联系起来。
 
-In Settings → Profiles you can add, edit, duplicate and delete profiles, or open a new tab in one directly. Each profile has its own cookies, site data and cache (private tabs get their own store too, and use the profile's proxy); its own history, recent searches, top sites on the home page and recently closed tabs; its own proxy (HTTP, HTTPS or SOCKS5, with an optional username and password); and its own Fraudulent Website Warning switch. Bookmarks, pinned top sites, saved passwords, cards and addresses, downloaded files, tracking protection exceptions and all settings are shared, so a password saved in one profile is offered on that site in every profile. A new tab belongs to the profile of the last selected tab; on iPad each window remembers its own profile. The default profile is the data you had before profiles existed and cannot be deleted; deleting another profile removes its tabs, site data, history and proxy password from the device.
+In Settings → Profiles you can add, edit, duplicate and delete profiles, or open a new tab in one directly. Each profile has its own cookies, site data and cache (private tabs get their own store too, and use the profile's proxy); its own history, recent searches, top sites on the home page and recently closed tabs; its own cache of site icons and images (private tabs keep theirs in memory only, until private browsing ends); its own proxy (HTTP, HTTPS or SOCKS5, with an optional username and password); and its own Fraudulent Website Warning switch. Bookmarks, pinned top sites, saved passwords, cards and addresses, downloaded files, tracking protection exceptions and all settings are shared, so a password saved in one profile is offered on that site in every profile. A new tab belongs to the profile of the last selected tab; on iPad each window remembers its own profile. The default profile is the data you had before profiles existed and cannot be deleted; deleting another profile removes its tabs, site data, site icons, history and proxy password from the device.
 
 **Proxy**: the profile's pages, and the requests Totus makes for it (search suggestions, site icons, downloads, saving images and so on), go through its proxy, which also resolves the site names; Totus does not look them up on the device. When the proxy cannot be reached, rejects the password or is not fully set up, pages and requests fail and **never fall back to a direct connection**. The proxy's username and password are kept only in this device's keychain, are not synced and are never exported. After a proxy change, the profile's open pages are closed and loaded again so that no old connection bypasses the new proxy. A download in progress finishes through the proxy it started with; a paused download uses the new proxy when it resumes.
 
 **Tab tray**: with more than one profile, the top of the tab tray shows the current profile's color and name, and lists only that profile's tabs (private tabs too). Tap it to pick another profile, which switches the window to it (its most recently used tab is selected, or a new tab opens), or All Profiles, which lists every profile's tabs with the profile's color and name on each; opening a tab of another profile switches the window to it and says “Switched to profile X”. The tab count on the toolbar and on the iPad tab bar, swiping on the address bar and the tab shortcuts only count the current profile's tabs. Close All and closing older tabs close only the tabs listed; closing the last tab of a profile opens a new one in it. Dragging a tab while one profile is listed moves it among all the tabs.
 
-**Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
+**Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles, and clearing history also clears the profile's site icons; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
 
 **Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note and proxy server). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
 

@@ -7,7 +7,17 @@ import Foundation
 
 protocol HTMLDataRequest: Sendable {
     func fetchDataForURL(_ url: URL) async throws -> Data
+#if TOTUS
+    // TOTUS: the profile the request is made for; without one, nothing is sent (D20).
+    var totusScope: SiteImageScope? { get }
+#endif
 }
+
+#if TOTUS
+extension HTMLDataRequest {
+    var totusScope: SiteImageScope? { nil }
+}
+#endif
 
 struct DefaultHTMLDataRequest: HTMLDataRequest {
     enum RequestConstants {
@@ -19,13 +29,17 @@ struct DefaultHTMLDataRequest: HTMLDataRequest {
         // swiftlint:enable line_length
     }
 
+#if TOTUS
+    var totusScope: SiteImageScope?
+#endif
+
     func fetchDataForURL(_ url: URL) async throws -> Data {
 #if TOTUS
-        // TOTUS: the proxy of the profile in front and the web views' User-Agent, not an old desktop Safari's;
-        // nothing is sent without them.
-        guard #available(iOS 17.0, *) else { throw SiteImageError.invalidHTML }
+        // TOTUS: the proxy of the profile the request is made for and the web views' User-Agent, not an old
+        // desktop Safari's; nothing is sent without them (D20).
+        guard #available(iOS 17.0, *), let totusScope else { throw SiteImageError.invalidHTML }
         let configuration = URLSessionConfiguration.ephemeral
-        let route = TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+        let route = TotusProxyRoutes.shared.configure(configuration, forProfile: totusScope.profileID)
         guard let userAgent = try? await TotusNetwork.shared.userAgent(for: route) else {
             throw SiteImageError.invalidHTML
         }

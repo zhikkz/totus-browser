@@ -76,7 +76,12 @@ final class TabTitleSupplementaryView: UICollectionReusableView, ThemeApplicable
         }
 
         if !tabModel.isFxHomeTab, let tabURL = tabModel.url?.absoluteString {
+#if TOTUS
+            // TOTUS: the favicon of the tab's profile (D20).
+            favicon.setFavicon(FaviconImageViewModel(siteURLString: tabURL, totusScope: tabModel.totusImageScope))
+#else
             favicon.setFavicon(FaviconImageViewModel(siteURLString: tabURL))
+#endif
         }
 
         if let theme {

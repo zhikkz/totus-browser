@@ -913,7 +913,13 @@ final class SearchViewController: SiteTableViewController,
         cell.leftImageView.layer.borderColor = UX.IconBorderColor.cgColor
         cell.leftImageView.layer.borderWidth = UX.IconBorderWidth
         if let urlString = urlString {
+#if TOTUS
+            // TOTUS: the favicons of the window's profile (D20).
+            cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: urlString,
+                                                                totusScope: self.viewModel.totusImageScope))
+#else
             cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: urlString))
+#endif
         }
         cell.accessoryView = nil
     }
@@ -930,7 +936,13 @@ final class SearchViewController: SiteTableViewController,
         cell.leftOverlayImageView.image = openAndSyncTabBadge
         cell.leftImageView.layer.borderColor = UX.IconBorderColor.cgColor
         cell.leftImageView.layer.borderWidth = UX.IconBorderWidth
+#if TOTUS
+        // TOTUS: the favicons of the window's profile (D20).
+        cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: urlString,
+                                                            totusScope: self.viewModel.totusImageScope))
+#else
         cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: urlString))
+#endif
         cell.accessoryView = nil
     }
 
@@ -960,7 +972,13 @@ final class SearchViewController: SiteTableViewController,
         cell.leftOverlayImageView.image = isBookmark ? bookmarkedBadge : nil
         cell.leftImageView.layer.borderColor = UX.IconBorderColor.cgColor
         cell.leftImageView.layer.borderWidth = UX.IconBorderWidth
+#if TOTUS
+        // TOTUS: the favicons of the window's profile (D20).
+        cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: description,
+                                                            totusScope: self.viewModel.totusImageScope))
+#else
         cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: description))
+#endif
         cell.accessoryView = nil
     }
 

@@ -14,6 +14,10 @@ struct BackForwardCellViewModel {
     var connectingBackwards: Bool
     var isCurrentTab: Bool
     var strokeBackgroundColor: UIColor
+#if TOTUS
+    // TOTUS: the profile of the tab whose history this is (D20).
+    var totusImageScope: SiteImageScope?
+#endif
 
     var cellTittle: String {
         return !site.title.isEmpty ? site.title : site.url
@@ -112,8 +116,15 @@ class BackForwardTableViewCell: UITableViewCell, ReusableCell, ThemeApplicable {
            InternalURL(url)?.isAboutHomeURL == true {
             faviconView.manuallySetImage(UIImage(named: ImageIdentifiers.firefoxFavicon) ?? UIImage())
         } else {
+#if TOTUS
+            // TOTUS: the favicon of the tab's profile (D20).
+            faviconView.setFavicon(FaviconImageViewModel(siteURLString: viewModel.site.url,
+                                                         faviconCornerRadius: UX.faviconCornerRadius,
+                                                         totusScope: viewModel.totusImageScope))
+#else
             faviconView.setFavicon(FaviconImageViewModel(siteURLString: viewModel.site.url,
                                                          faviconCornerRadius: UX.faviconCornerRadius))
+#endif
         }
 
         label.text = viewModel.cellTittle

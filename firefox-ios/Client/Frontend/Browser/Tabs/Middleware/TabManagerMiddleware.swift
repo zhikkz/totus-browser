@@ -403,7 +403,8 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
                                     hasHomeScreenshot: tab.hasHomeScreenshot,
                                     hasScreenshotOnDisk: tab.screenshotUUID != nil)
 #if TOTUS
-            tabs.append(tabModel.totusMarked(TotusProfileManager.shared.trayMark(of: tab, in: uuid)))
+            tabs.append(tabModel.totusMarked(TotusProfileManager.shared.trayMark(of: tab, in: uuid),
+                                             imageScope: tab.totusImageScope))
 #else
             tabs.append(tabModel)
 #endif

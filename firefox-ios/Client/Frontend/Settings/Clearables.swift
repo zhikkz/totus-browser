@@ -94,8 +94,14 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
 
     @MainActor
     func clearAfterHistory(success: Maybe<Void>) -> Success {
+#if TOTUS
+        // TOTUS: only the site images kept for the profile whose history is cleared (D20).
+        // Clear image data from Site Image Helper
+        TotusSiteImageStores.shared.clear(profileID: totusProfileID)
+#else
         // Clear image data from Site Image Helper
         siteImageHandler.clearAllCaches()
+#endif
 
 #if TOTUS
         // TOTUS: the profile's closed tabs and history metadata.

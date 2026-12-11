@@ -613,6 +613,10 @@ class MainMenuViewController: UIViewController,
                                      iconTintColor: isVPNOn ? currentTheme.colors.iconAccentViolet : nil)
         }()
 
+#if TOTUS
+        // TOTUS: the favicon of the selected tab's profile (D20).
+        menuContent.siteProtectionHeader.totusImageScope = TotusProfileManager.shared.selectedTabImageScope(in: windowUUID)
+#endif
         menuContent.siteProtectionHeader.setupDetails(
             title: siteProtectionsData.title,
             subtitle: siteProtectionsData.subtitle,

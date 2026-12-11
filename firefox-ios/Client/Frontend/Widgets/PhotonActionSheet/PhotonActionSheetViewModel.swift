@@ -5,6 +5,10 @@
 import Common
 import Storage
 import UIKit
+#if TOTUS
+// TOTUS: for the profile the site header's favicon is fetched for.
+import SiteImageView
+#endif
 
 public enum PresentationStyle {
     case centered // used in the home panels
@@ -26,6 +30,10 @@ class PhotonActionSheetViewModel {
     let site: Site?
     var bookmarkFolderTitle: String?
     var title: String?
+#if TOTUS
+    // TOTUS: the profile the site header's favicon is fetched and kept for: that of the sheet's window (D20).
+    var totusImageScope: SiteImageScope?
+#endif
 
     var presentationStyle: PresentationStyle {
         return modalStyle.getPhotonPresentationStyle()
@@ -88,7 +96,12 @@ class PhotonActionSheetViewModel {
                            category: .library)
                 return UIView()
             }
+#if TOTUS
+            // TOTUS: the favicon of the sheet's window's profile (D20).
+            header.configure(with: site, totusScope: totusImageScope)
+#else
             header.configure(with: site)
+#endif
             return header
         case .bookmarkFolder:
             guard let bookmarkFolderTitle = bookmarkFolderTitle else { break }

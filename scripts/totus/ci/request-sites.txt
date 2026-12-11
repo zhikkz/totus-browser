@@ -62,6 +62,7 @@ firefox-ios/Client/Extensions/URLSession+Extension.swift | helper | shared sessi
 # Local files
 BrowserKit/Sources/ContentBlockingGenerator/JsonHelper.swift | local | block list JSON while generating content blockers (build tool)
 BrowserKit/Sources/SiteImageView/FaviconURLProcessing/Cache/URLCacheFileManager.swift | local | icon URL cache
+BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageCache/TotusSiteImageStores.swift | local | icon URL cache of each profile
 BrowserKit/Sources/TabDataStore/TabFileManager.swift | local | tab session files
 BrowserKit/Sources/TabDataStore/TabSessionStore.swift | local | tab session files
 firefox-ios/Client/Application/RemoteSettings/RemoteDataType.swift | local | Remote Settings data bundled in the app

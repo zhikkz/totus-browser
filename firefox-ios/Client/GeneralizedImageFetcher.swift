@@ -40,11 +40,18 @@ struct GeneralizedImageFetcher: URLCaching {
             timeoutInterval: 5
         )
 
+#if TOTUS
+        // TOTUS: its only users are the account avatar and menu icons with an address, which Totus never has; with no
+        // profile to fetch them for, and a cache shared by every profile, it fetches nothing (D20).
+        _ = request
+        completion(nil)
+#else
         if let cachedImage = findCachedData(for: request, timestamp: timestamp) {
             completion(UIImage(data: cachedImage))
         } else {
             fetchImage(request: request, completion: completion)
         }
+#endif
     }
 
     private func fetchImage(

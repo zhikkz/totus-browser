@@ -186,14 +186,14 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 恢复标签页和发请求之前读出配置文件列表，给每个配置文件设好代理；把“最近关闭的标签页”交给 `TotusProfileManager`，删除配置文件时一起删掉它的记录 |
 | `firefox-ios/Client/Application/UnitTestAppDelegate.swift` | 单元测试的宿主 App 只用默认配置文件（列表不读写文件） |
 | `firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift` | 会话从 `TotusSessionSlot` 拿，用前台标签页的配置文件 |
-| `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift`、`ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 用前台标签页配置文件的代理；代理改了就不发 |
+| `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift`、`ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 用图片所属配置文件（`SiteImageScope`）的代理，没有配置文件时不发；代理改了就不发 |
 | `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 用文档所在标签页的配置文件的会话 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 文档、PDF、Wallet 卡券和下载都按网页视图的网站数据存储找到配置文件 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+DownloadQueueDelegate.swift` | 下载完的卡券不再联网，交给一个不属于任何配置文件的辅助类 |
 | `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 用所属配置文件的会话 |
 | `firefox-ios/Client/Frontend/Browser/DownloadHelper/DownloadHelper.swift`、`Download.swift` | 下载用所属配置文件的代理，配置文件不明时不联网 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制用当前标签页配置文件的代理 |
-| `firefox-ios/Client/GeneralizedImageFetcher.swift` | 会话从 `TotusSessionSlot` 拿 |
+| `firefox-ios/Client/GeneralizedImageFetcher.swift` | 什么都不取，直接回 nil（只用于 Totus 里不会出现的账号头像和账号菜单图标，D20） |
 | `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 用选中标签页配置文件的代理 |
 | `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | “开发者工具”前面加“配置文件”分区（功能开关 `profiles` 关掉时不显示） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 访问记录写进标签页所属配置文件的历史（`TotusProfileVisitRecorder`）；搜索框的最近搜索用前台配置文件的历史 |
@@ -217,6 +217,10 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabDisplayPanelViewController.swift`、`TabCell.swift`、`ExperimentTabCell.swift` | 列表顶部加配置文件菜单（`TotusTabTrayProfileHeader`，只有一个配置文件时不显示）；“全部”时标签页角上显示配置文件的颜色和名字，读屏也读出配置文件 |
 | `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 关掉选中的标签页后选同一个配置文件的标签页，这个配置文件没有标签页了就在它里面新开一个；“关闭较早的标签页”和关闭全部（`TotusTabTrayHosting`）只关标签页列表列出的 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Extensions/BrowserViewController+KeyCommands.swift`、`Browser/Toolbars/TabSwipeGestureHandler.swift`、`Toolbars/AddressToolbarContainer.swift`、`Browser/TopTabDisplayManager.swift` | 工具栏的标签数、地址栏左右滑动、切换标签的快捷键和 iPad 顶部标签栏只用窗口当前配置文件的标签页；选中的标签页换了配置文件时刷新顶部标签栏；显示“已切换到配置文件”的提示 |
+| `BrowserKit/Sources/SiteImageView/` 下的 `SiteImageModel.swift`、`FaviconImageViewModel.swift`、`HeroImageViewModel.swift`、`FaviconImageView.swift`、`HeroImageView.swift`、`SiteImageHandler.swift`、`FaviconURLProcessing/FaviconURLHandler.swift`、`ImageProcessing/ImageHandler.swift`、`ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift`、`ImageProcessing/SiteImageCache/DefaultImageCache.swift` | 图片带上所属的配置文件和是否无痕（`totusScope`），换了配置文件就重新取；缓存和图标地址按配置文件分开（`TotusSiteImageStores`），没有配置文件时不联网；`DefaultImageCache` 读自己的缓存而不是 Kingfisher 的默认缓存（D20） |
+| `BrowserKit/Sources/MenuKit/MenuSiteProtectionsHeader.swift` | 网站图标带上选中标签页的配置文件 |
+| 显示网站图片的界面：`TabCell.swift`、`ExperimentTabCell.swift`、`TabTitleSupplementaryView.swift`、`TopTabCell.swift`、`TabWebViewPreview.swift`、`TabSwipeGestureHandler.swift`、`BackForwardTableViewCell.swift`、`BackForwardListViewController.swift`、`HistoryPanel.swift`、`RecentlyClosedTabsPanel.swift`、`BookmarksViewController.swift`、`EditBookmarkCell.swift`、`EditBookmarkViewController.swift`、`GroupedEditBookmarkViewController.swift`、`SearchViewModel.swift`、`SearchViewController.swift`、`PhotonActionSheet.swift`、`PhotonActionSheetViewModel.swift`、`PhotonActionSheetSiteHeaderView.swift`、`TrackingProtectionViewController.swift`、`MainMenuViewController.swift`、`HomepageHeroImageViewModel.swift`、`TopSiteCell.swift`、`JumpBackInCell.swift`、`BookmarksCell.swift`、`HomepageViewController.swift`、`CustomSearchViewController.swift`、`UserActivityHandler.swift`、`Tab.swift`、`TabModel.swift`、`TabManagerMiddleware.swift` | 传入图片所属的配置文件：标签页自己的、窗口的或选中标签页的（D20） |
+| `firefox-ios/Client/Frontend/Settings/Clearables.swift`、`TabManagement/TabConfigurationProvider.swift` | 清除历史时只清这个配置文件的网站图片；结束无痕浏览时清掉无痕标签的图片 |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试。
 

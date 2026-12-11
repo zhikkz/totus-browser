@@ -21,6 +21,10 @@ public final class HeroImageView: UIView, SiteImageView {
     var currentURLString: String?
     private var ignoresAspectRatio = false
     private var completionHandler: (() -> Void)?
+#if TOTUS
+    // TOTUS: the profile of the image on display; the same site in another profile is another image (D20).
+    private var totusScope: SiteImageScope?
+#endif
 
     private lazy var heroImageView: UIImageView = .build { imageView in
         imageView.contentMode = .scaleAspectFill
@@ -64,6 +68,12 @@ public final class HeroImageView: UIView, SiteImageView {
     public func setHeroImage(_ viewModel: HeroImageViewModel) {
         ignoresAspectRatio = viewModel.ignoresAspectRatio
         setupHeroImageLayout(viewModel: viewModel)
+#if TOTUS
+        if viewModel.totusScope != totusScope {
+            currentURLString = nil
+            totusScope = viewModel.totusScope
+        }
+#endif
         setURL(viewModel.urlStringRequest, type: viewModel.type)
     }
 
@@ -86,9 +96,16 @@ public final class HeroImageView: UIView, SiteImageView {
         uniqueID = id
         currentURLString = siteURLString
 
+#if TOTUS
+        let model = SiteImageModel(id: id,
+                                   imageType: .heroImage,
+                                   siteURL: siteURL,
+                                   totusScope: totusScope)
+#else
         let model = SiteImageModel(id: id,
                                    imageType: .heroImage,
                                    siteURL: siteURL)
+#endif
         updateImage(model: model)
     }
 

@@ -20,6 +20,16 @@ protocol DefaultImageCache: Sendable {
 }
 
 extension ImageCache: DefaultImageCache {
+#if TOTUS
+    // TOTUS: this cache rather than the default one, since each profile has its own (D20).
+    func retrieve(forKey key: String) async throws -> UIImage? {
+        return try await retrieveImage(forKey: key).image
+    }
+
+    func retrieveFromMemory(forKey key: String) -> UIImage? {
+        return retrieveImageInMemoryCache(forKey: key)
+    }
+#else
     func retrieve(forKey key: String) async throws -> UIImage? {
         return try await Kingfisher.ImageCache.default.retrieveImage(forKey: key).image
     }
@@ -27,6 +37,7 @@ extension ImageCache: DefaultImageCache {
     func retrieveFromMemory(forKey key: String) -> UIImage? {
         return Kingfisher.ImageCache.default.retrieveImageInMemoryCache(forKey: key)
     }
+#endif
 
     func store(image: UIImage, forKey key: String) {
         self.store(image, forKey: key)

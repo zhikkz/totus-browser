@@ -476,7 +476,15 @@ class HistoryPanel: UIViewController,
         cell.descriptionLabel.isHidden = false
         cell.leftImageView.layer.borderColor = currentTheme().colors.borderPrimary.cgColor
         cell.leftImageView.layer.borderWidth = UX.IconBorderWidth
+#if TOTUS
+        // TOTUS: the favicons of the profile whose history the panel shows (D20).
+        cell.leftImageView.setFavicon(FaviconImageViewModel(
+            siteURLString: site.url,
+            totusScope: SiteImageScope(profileID: viewModel.totusProfileID, isPrivate: false)
+        ))
+#else
         cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: site.url))
+#endif
         cell.accessoryView = nil
         let theme = currentTheme()
         cell.applyTheme(theme: theme)

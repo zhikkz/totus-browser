@@ -5,6 +5,10 @@
 import WebEngine
 import Shared
 import WebKit
+#if TOTUS
+// TOTUS: for the site images of private tabs.
+import SiteImageView
+#endif
 
 @MainActor
 class TabConfigurationProvider {
@@ -49,6 +53,7 @@ class TabConfigurationProvider {
         configurationProvider.endPrivateBrowsingSession()
 #if TOTUS
         TotusWebsiteDataStores.shared.endPrivateBrowsing()
+        TotusSiteImageStores.shared.endPrivateBrowsing()
 #endif
     }
 

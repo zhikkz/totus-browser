@@ -6,6 +6,7 @@ import Common
 import Foundation
 import Redux
 import Shared
+import SiteImageView
 
 /// The profile a tab tray cell names, when the tray lists the tabs of every profile.
 struct TotusTabProfileMark: Hashable, Sendable {
@@ -132,9 +133,10 @@ extension TabManager {
 }
 
 extension TabModel {
-    func totusMarked(_ mark: TotusTabProfileMark?) -> TabModel {
+    func totusMarked(_ mark: TotusTabProfileMark?, imageScope: SiteImageScope) -> TabModel {
         var model = self
         model.totusProfileMark = mark
+        model.totusImageScope = imageScope
         return model
     }
 }

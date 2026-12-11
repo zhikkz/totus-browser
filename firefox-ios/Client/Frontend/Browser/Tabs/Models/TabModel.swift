@@ -3,6 +3,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Foundation
+#if TOTUS
+// TOTUS: for the profile the tab's favicon is fetched for.
+import SiteImageView
+#endif
 
 struct TabModel: Equatable, Identifiable, Hashable {
     var id: String { return tabUUID }
@@ -19,6 +23,8 @@ struct TabModel: Equatable, Identifiable, Hashable {
 #if TOTUS
     // TOTUS: the tab's profile, named while the tab tray lists the tabs of every profile (D10).
     var totusProfileMark: TotusTabProfileMark?
+    // TOTUS: the profile the tab's favicon is fetched and kept for (D20).
+    var totusImageScope: SiteImageScope?
 #endif
 
     /// Hash only the stable identity. `==` intentionally remains synthesized (full content):

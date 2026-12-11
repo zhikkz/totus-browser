@@ -9,6 +9,10 @@ import Common
 final class DefaultSiteImageDownloader: ImageDownloader, @unchecked Sendable, SiteImageDownloader {
     var timeoutDelay: Double { return 10 }
     var logger: Logger
+#if TOTUS
+    // TOTUS: the profile the image is downloaded for; without one, nothing is downloaded (D20).
+    private var totusScope: SiteImageScope?
+#endif
 
     init(name: String = "default", logger: Logger = DefaultLogger.shared) {
         self.logger = logger
@@ -20,16 +24,26 @@ final class DefaultSiteImageDownloader: ImageDownloader, @unchecked Sendable, Si
         }
     }
 
+#if TOTUS
+    convenience init(totusScope: SiteImageScope?) {
+        self.init()
+        self.totusScope = totusScope
+    }
+#endif
+
     /// Downloads an image at the given URL. Throws `SiteImageError` errors.
     func downloadImage(with url: URL) async throws -> SiteImageLoadingResult {
 #if TOTUS
-        // TOTUS: the proxy of the profile in front and the web views' User-Agent instead of CFNetwork's default;
-        // nothing is sent without them.
+        // TOTUS: the proxy of the profile the image is downloaded for and the web views' User-Agent instead of
+        // CFNetwork's default; nothing is sent without them (D20).
         guard #available(iOS 17.0, *) else {
             throw SiteImageError.unableToDownloadImage("Proxies need iOS 17")
         }
+        guard let totusScope else {
+            throw SiteImageError.unableToDownloadImage("No profile to download for")
+        }
         let configuration = URLSessionConfiguration.ephemeral
-        let route = TotusProxyRoutes.shared.configureForActiveProfile(configuration)
+        let route = TotusProxyRoutes.shared.configure(configuration, forProfile: totusScope.profileID)
         sessionConfiguration = configuration
         guard let userAgent = try? await TotusNetwork.shared.userAgent(for: route) else {
             throw SiteImageError.unableToDownloadImage("The User-Agent is not known yet")

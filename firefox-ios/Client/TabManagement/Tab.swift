@@ -302,10 +302,19 @@ class Tab: NSObject,
                   let faviconURLString = faviconURL,
                   let faviconUrl = URL(string: faviconURLString)
             else { return }
+#if TOTUS
+            // TOTUS: kept for the tab's profile (D20).
+            faviconHelper.cacheFaviconURL(
+                siteURL: url,
+                faviconURL: faviconUrl,
+                totusScope: totusImageScope
+            )
+#else
             faviconHelper.cacheFaviconURL(
                 siteURL: url,
                 faviconURL: faviconUrl
             )
+#endif
         }
     }
     fileprivate var lastRequest: URLRequest?

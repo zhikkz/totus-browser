@@ -224,7 +224,14 @@ class EditBookmarkViewController: UIViewController,
     }
 
     private func configureEditBookmarkCell(_ cell: EditBookmarkCell) {
+#if TOTUS
+        // TOTUS: bookmarks are shared; their favicons are those of the window's profile (D20).
+        cell.setData(siteURL: viewModel.bookmarkURL,
+                     title: viewModel.bookmarkTitle,
+                     totusScope: currentWindowUUID.map { TotusProfileManager.shared.imageScope(in: $0) })
+#else
         cell.setData(siteURL: viewModel.bookmarkURL, title: viewModel.bookmarkTitle)
+#endif
         cell.onURLFieldUpdate = { [weak self] in
             self?.viewModel.setUpdatedURL($0)
         }

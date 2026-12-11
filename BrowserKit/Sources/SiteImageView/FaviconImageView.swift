@@ -17,6 +17,10 @@ public final class FaviconImageView: UIImageView, SiteImageView {
     var imageFetcher: SiteImageHandler
     var currentURLString: String?
     private var completionHandler: (() -> Void)?
+#if TOTUS
+    // TOTUS: the profile of the image on display; the same site in another profile is another image (D20).
+    private var totusScope: SiteImageScope?
+#endif
 
     // MARK: - Init
 
@@ -64,6 +68,24 @@ public final class FaviconImageView: UIImageView, SiteImageView {
     // MARK: - SiteImageView
 
     func setURL(_ viewModel: FaviconImageViewModel) {
+#if TOTUS
+        let isNewScope = viewModel.totusScope != totusScope
+        guard let siteURLString = viewModel.siteURLString,
+              let siteURL = URL(string: siteURLString),
+              canMakeRequest(with: siteURLString) || isNewScope
+        else { return }
+
+        let id = UUID()
+        uniqueID = id
+        currentURLString = siteURLString
+        totusScope = viewModel.totusScope
+
+        let model = SiteImageModel(id: id,
+                                   imageType: .favicon,
+                                   siteURL: siteURL,
+                                   siteResource: viewModel.siteResource,
+                                   totusScope: viewModel.totusScope)
+#else
         guard let siteURLString = viewModel.siteURLString,
               let siteURL = URL(string: siteURLString),
               canMakeRequest(with: siteURLString)
@@ -77,6 +99,7 @@ public final class FaviconImageView: UIImageView, SiteImageView {
                                    imageType: .favicon,
                                    siteURL: siteURL,
                                    siteResource: viewModel.siteResource)
+#endif
 
         // Set directly rather than through `updateImage`, which would blank the view for a frame.
         if let cachedImage = imageFetcher.getImageFromMemory(model: model) {

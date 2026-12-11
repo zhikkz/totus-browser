@@ -24,6 +24,10 @@ final class BookmarksCell: UICollectionViewCell, ReusableCell, ThemeApplicable, 
     }
 
     private var heroImageView: HeroImageView = .build { _ in }
+#if TOTUS
+    // TOTUS: the profile the cell's images are fetched and kept for, set before it is configured (D20).
+    var totusImageScope: SiteImageScope?
+#endif
 
     let titleContainer: UIView = .build()
 
@@ -61,11 +65,21 @@ final class BookmarksCell: UICollectionViewCell, ReusableCell, ThemeApplicable, 
     }
 
     func configure(config: BookmarkConfiguration, theme: Theme) {
+#if TOTUS
+        // TOTUS: bookmarks are shared; their images are those of the window's profile (D20).
+        var heroImageViewModel = HomepageHeroImageViewModel(
+            urlStringRequest: config.site.url,
+            generalCornerRadius: UX.heroImageCornerRadius,
+            heroImageSize: UX.heroImageSize
+        )
+        heroImageViewModel.totusScope = totusImageScope
+#else
         let heroImageViewModel = HomepageHeroImageViewModel(
             urlStringRequest: config.site.url,
             generalCornerRadius: UX.heroImageCornerRadius,
             heroImageSize: UX.heroImageSize
         )
+#endif
         heroImageView.setHeroImage(heroImageViewModel)
         itemTitle.text = config.site.title
         accessibilityLabel = config.accessibilityLabel

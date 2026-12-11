@@ -112,9 +112,17 @@ final class CustomSearchViewController: SettingsTableViewController {
             throw CustomSearchError(.DuplicateEngine)
         }
 
+#if TOTUS
+        // TOTUS: the favicon is fetched through the proxy of the window's profile (D20).
+        let siteImageModel = SiteImageModel(id: UUID(),
+                                            imageType: .favicon,
+                                            siteURL: url,
+                                            totusScope: TotusProfileManager.shared.imageScope(in: windowUUID))
+#else
         let siteImageModel = SiteImageModel(id: UUID(),
                                             imageType: .favicon,
                                             siteURL: url)
+#endif
         let image = await faviconFetcher.getImage(model: siteImageModel)
 
         // Previously our custom engines did not have an engineID, however now we generate a unique

@@ -698,6 +698,10 @@ final class HomepageViewController: UIViewController,
             }
         case .topSite(let site, let textColor):
             return configuredCell(cellType: TopSiteCell.self, at: indexPath) { cell in
+#if TOTUS
+                // TOTUS: the favicon of the window's profile (D20).
+                cell.totusImageScope = TotusProfileManager.shared.imageScope(in: self.windowUUID)
+#endif
                 cell.configure(site, position: indexPath.row, theme: currentTheme, textColor: textColor)
             }
         case .addShortcutTile(let textColor):
@@ -715,6 +719,11 @@ final class HomepageViewController: UIViewController,
             }
         case .jumpBackIn(let tab):
             return configuredCell(cellType: JumpBackInCell.self, at: indexPath) { cell in
+#if TOTUS
+                // TOTUS: the images of the tab's profile (D20).
+                cell.totusImageScope = self.tabManager.getTabForUUID(uuid: tab.tabUUID)?.totusImageScope
+                    ?? TotusProfileManager.shared.imageScope(in: self.windowUUID)
+#endif
                 cell.configure(config: tab, theme: currentTheme)
             }
         case .jumpBackInSyncedTab(let config):
@@ -734,6 +743,10 @@ final class HomepageViewController: UIViewController,
             }
         case .bookmark(let item):
             return configuredCell(cellType: BookmarksCell.self, at: indexPath) { cell in
+#if TOTUS
+                // TOTUS: bookmarks are shared; their images are those of the window's profile (D20).
+                cell.totusImageScope = TotusProfileManager.shared.imageScope(in: self.windowUUID)
+#endif
                 cell.configure(config: item, theme: currentTheme)
             }
         case .merino(let story, _):

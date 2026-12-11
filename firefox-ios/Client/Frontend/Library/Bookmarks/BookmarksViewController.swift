@@ -596,7 +596,15 @@ final class BookmarksViewController: SiteTableViewController,
                     isBookmarked: true
                 )
                 if viewModel.leftImageView == nil {
+#if TOTUS
+                    // TOTUS: bookmarks are shared; their favicons are those of the window's profile (D20).
+                    cell.leftImageView.setFavicon(FaviconImageViewModel(
+                        siteURLString: site.url,
+                        totusScope: TotusProfileManager.shared.imageScope(in: windowUUID)
+                    ))
+#else
                     cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: site.url))
+#endif
                 }
 
                 let contextButton = createContextButton()

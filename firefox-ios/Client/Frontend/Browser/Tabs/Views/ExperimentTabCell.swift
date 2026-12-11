@@ -254,7 +254,13 @@ final class ExperimentTabCell: UICollectionViewCell, ThemeApplicable, ReusableCe
             screenshotView.image = nil
 
             if let tabURL = tabModel.url?.absoluteString {
+#if TOTUS
+                // TOTUS: the favicon of the tab's profile (D20).
+                smallFaviconView.setFavicon(FaviconImageViewModel(siteURLString: tabURL,
+                                                                  totusScope: tabModel.totusImageScope))
+#else
                 smallFaviconView.setFavicon(FaviconImageViewModel(siteURLString: tabURL))
+#endif
             }
         }
     }
