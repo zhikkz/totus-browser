@@ -4,7 +4,9 @@
 
 # Builds the release configuration for devices and packages it as an IPA without a certificate.
 # A tag v* publishes the IPA and its SHA-256 in a GitHub release (a prerelease if the tag has a
-# "-", e.g. v0.1.0-alpha.1); a manual run only keeps them as a workflow artifact. The tag must match
+# "-", e.g. v0.1.0-alpha.1). A manual run makes an internal test build for devices instead: anyone signed in to
+# GitHub can download the artifacts of this public repository, so it is named internal-test, carries a notice that
+# it has the known WebRTC leak and is only for testing, and is kept 3 days. The tag must match
 # TOTUS_VERSION, and the build number is this workflow's run number, which only grows. A tag also needs the
 # bundled block lists to match Remote Settings: run the "Totus update block lists" workflow first.
 # No tag is published while scripts/totus/release-blockers.txt lists an open blocker.
@@ -149,22 +151,44 @@ jobs:
             fi
             NAME="Totus-$TAG_VERSION.ipa"
           else
-            NAME="Totus-$VERSION-${GITHUB_RUN_NUMBER}.ipa"
+            NAME="Totus-$VERSION-${GITHUB_RUN_NUMBER}-internal-test.ipa"
           fi
           mkdir -p "$RUNNER_TEMP/out"
           scripts/totus/ci/package_ipa.sh "$RUNNER_TEMP/Totus.xcarchive" "$RUNNER_TEMP/out/$NAME"
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            NOTICE="$RUNNER_TEMP/out/README-internal-test.txt"
+            {
+              echo "Totus 内部测试包，含已知 WebRTC 泄露，仅供测试。"
+              echo "开着代理时，网页仍可能通过 WebRTC 拿到你的真实 IP 地址。这不是发布版，请勿日常使用。"
+              echo "Internal test build with the known WebRTC leak, for testing only: with a proxy, pages may still"
+              echo "learn your real IP address through WebRTC. This is not a release; do not use it day to day."
+              echo
+              echo "$NAME, version $VERSION, build $BUILD"
+              echo "Commit $GITHUB_SHA ($GITHUB_REF_NAME), run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "SHA-256 $(cut -d ' ' -f 1 "$RUNNER_TEMP/out/$NAME.sha256")"
+            } > "$NOTICE"
+            {
+              echo "## 内部测试包 / Internal test build"
+              echo
+              echo "**含已知 WebRTC 泄露，仅供测试。** Contains the known WebRTC leak; for testing only."
+              echo
+              echo "Artifact \`totus-internal-test-ipa-$GITHUB_RUN_NUMBER\` (kept 3 days): \`$NAME\`, commit \`$GITHUB_SHA\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           ls -l "$RUNNER_TEMP/out"
           echo "ipa=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Scan the IPA for brand names
         run: python3 scripts/totus/ci/brand_scan.py "$RUNNER_TEMP/out/${{ steps.package.outputs.ipa }}"
 
+      # A tag's IPA is published by the release job; a manual run's is only for testing on devices. Either way the
+      # artifact is public, so it is kept 3 days.
       - name: Upload IPA
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: totus-ipa-${{ github.run_number }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('totus-ipa-{0}', github.run_number) || format('totus-internal-test-ipa-{0}', github.run_number) }}
           path: ${{ runner.temp }}/out/
-          retention-days: 30
+          retention-days: 3
           if-no-files-found: error
 
       - name: Upload archive log
