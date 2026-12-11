@@ -187,14 +187,14 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/UnitTestAppDelegate.swift` | 单元测试的宿主 App 只用默认配置文件（列表不读写文件） |
 | `firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift` | 会话从 `TotusSessionSlot` 拿，用前台标签页的配置文件 |
 | `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift`、`ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 用图片所属配置文件（`SiteImageScope`）的代理，没有配置文件时不发；代理改了就不发 |
-| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 用文档所在标签页的配置文件的会话 |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 文档、PDF、Wallet 卡券和下载都按网页视图的网站数据存储找到配置文件 |
+| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 会话由 `TotusTabRequests` 按文档所在标签页准备（代理、Cookie 和写回、缓存、UA，D21） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 文档、PDF、Wallet 卡券、下载和长按菜单都带上标签页（`TotusTabRequestContext`）；PDF 不再手动加 Cookie 头，会话自己带标签页的 Cookie（D21） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+DownloadQueueDelegate.swift` | 下载完的卡券不再联网，交给一个不属于任何配置文件的辅助类 |
-| `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 用所属配置文件的会话 |
-| `firefox-ios/Client/Frontend/Browser/DownloadHelper/DownloadHelper.swift`、`Download.swift` | 下载用所属配置文件的代理，配置文件不明时不联网 |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制用当前标签页配置文件的代理 |
+| `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 用 `TotusTabRequests` 按网页视图取卡券，不再单独复制 Cookie（D21） |
+| `firefox-ios/Client/Frontend/Browser/DownloadHelper/DownloadHelper.swift`、`Download.swift` | 下载的会话由 `TotusTabRequests` 按发起下载的标签页准备，配置文件不明时不联网；完成或暂停时把服务器设的 Cookie 写回标签页（D21） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制用 `TotusTabRequests`，带网页所在网站的 Cookie（D21） |
 | `firefox-ios/Client/GeneralizedImageFetcher.swift` | 什么都不取，直接回 nil（只用于 Totus 里不会出现的账号头像和账号菜单图标，D20） |
-| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 用选中标签页配置文件的代理 |
+| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 由 `TotusTabRequests` 按选中标签页准备会话；没有标签页时用连不上的代理（D21） |
 | `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | “开发者工具”前面加“配置文件”分区（功能开关 `profiles` 关掉时不显示） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 访问记录写进标签页所属配置文件的历史（`TotusProfileVisitRecorder`）；搜索框的最近搜索用前台配置文件的历史 |
 | `firefox-ios/Client/Frontend/Browser/Toolbars/Redux/ToolbarMiddleware.swift` | 最近搜索用前台配置文件的历史 |
@@ -221,8 +221,9 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/MenuKit/MenuSiteProtectionsHeader.swift` | 网站图标带上选中标签页的配置文件 |
 | 显示网站图片的界面：`TabCell.swift`、`ExperimentTabCell.swift`、`TabTitleSupplementaryView.swift`、`TopTabCell.swift`、`TabWebViewPreview.swift`、`TabSwipeGestureHandler.swift`、`BackForwardTableViewCell.swift`、`BackForwardListViewController.swift`、`HistoryPanel.swift`、`RecentlyClosedTabsPanel.swift`、`BookmarksViewController.swift`、`EditBookmarkCell.swift`、`EditBookmarkViewController.swift`、`GroupedEditBookmarkViewController.swift`、`SearchViewModel.swift`、`SearchViewController.swift`、`PhotonActionSheet.swift`、`PhotonActionSheetViewModel.swift`、`PhotonActionSheetSiteHeaderView.swift`、`TrackingProtectionViewController.swift`、`MainMenuViewController.swift`、`HomepageHeroImageViewModel.swift`、`TopSiteCell.swift`、`JumpBackInCell.swift`、`BookmarksCell.swift`、`HomepageViewController.swift`、`CustomSearchViewController.swift`、`UserActivityHandler.swift`、`Tab.swift`、`TabModel.swift`、`TabManagerMiddleware.swift` | 传入图片所属的配置文件：标签页自己的、窗口的或选中标签页的（D20） |
 | `firefox-ios/Client/Frontend/Settings/Clearables.swift`、`TabManagement/TabConfigurationProvider.swift` | 清除历史时只清这个配置文件的网站图片；结束无痕浏览时清掉无痕标签的图片 |
+| `firefox-ios/Client/Frontend/Settings/Clearables.swift`、`TabManagement/TabConfigurationProvider.swift`、`TabManagement/Tab.swift`、`BrowserViewController+DownloadQueueDelegate.swift` | `CacheClearable` 带上配置文件，清缓存时一起清它替标签页发请求的缓存（`TotusRequestCaches`）；结束无痕浏览时清掉无痕标签的这些缓存；文档和卡券辅助类改用 `TotusTabRequestContext`（D21） |
 
-上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试。
+上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试，D21 后改用 `TotusTabRequestContext`。
 
 ## 3. 删除的上游文件
 

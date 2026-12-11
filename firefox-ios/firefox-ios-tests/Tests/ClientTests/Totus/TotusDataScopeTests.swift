@@ -68,7 +68,8 @@ final class TotusDataScopeTests: XCTestCase {
         XCTAssertEqual(history.compactMap { ($0 as? HistoryClearable)?.totusProfileID }, [work.id])
         XCTAssertEqual(history.count, 2)
         XCTAssertNil((history.first as? HistoryClearable)?.totusProfileID)
-        XCTAssertEqual(clearables(doing: CacheClearable()).filter { $0 is CacheClearable }.count, 2)
+        let caches = clearables(doing: CacheClearable()).compactMap { $0 as? CacheClearable }
+        XCTAssertEqual(caches.map(\.totusProfileID), [nil, work.id])
         XCTAssertEqual(clearables(doing: CookiesClearable()).filter { $0 is CookiesClearable }.count, 2)
         XCTAssertEqual(clearables(doing: SiteDataClearable()).filter { $0 is SiteDataClearable }.count, 2)
 

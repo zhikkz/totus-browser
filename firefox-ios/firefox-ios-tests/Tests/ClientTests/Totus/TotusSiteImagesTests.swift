@@ -116,9 +116,13 @@ final class TotusSiteImagesTests: TabManagerTestsBase {
 
     func testRequestKey_separatesTheSameSiteInTwoProfiles() {
         let url = URL(string: "https://example.com")!
-        let work = SiteImageModel(id: UUID(), imageType: .favicon, siteURL: url,
+        let work = SiteImageModel(id: UUID(),
+                                  imageType: .favicon,
+                                  siteURL: url,
                                   totusScope: SiteImageScope(profileID: UUID(), isPrivate: false))
-        let home = SiteImageModel(id: UUID(), imageType: .favicon, siteURL: url,
+        let home = SiteImageModel(id: UUID(),
+                                  imageType: .favicon,
+                                  siteURL: url,
                                   totusScope: SiteImageScope(profileID: nil, isPrivate: false))
         let none = SiteImageModel(id: UUID(), imageType: .favicon, siteURL: url)
 

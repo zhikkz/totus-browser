@@ -224,7 +224,7 @@ final class TotusProfileTests: XCTestCase {
         XCTAssertEqual(routes.activeProfileID, id)
         XCTAssertEqual(routes.activeConfigurations.count, 1)
         let configuration = URLSessionConfiguration.ephemeral
-        XCTAssertEqual(routes.configureForActiveProfile(configuration).profileID, id)
+        XCTAssertEqual(routes.configure(configuration, forProfile: routes.profileID(inWindow: nil)).profileID, id)
         XCTAssertEqual(configuration.proxyConfigurations.count, 1)
 
         routes.removeProfile(id)
@@ -232,7 +232,7 @@ final class TotusProfileTests: XCTestCase {
         routes.activeProfileID = nil
         XCTAssertNil(routes.activeProfileID)
         let defaultConfiguration = URLSessionConfiguration.ephemeral
-        XCTAssertNil(routes.configureForActiveProfile(defaultConfiguration).profileID)
+        XCTAssertNil(routes.configure(defaultConfiguration, forProfile: routes.profileID(inWindow: nil)).profileID)
         XCTAssertTrue(defaultConfiguration.proxyConfigurations.isEmpty)
     }
 }

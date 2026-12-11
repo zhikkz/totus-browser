@@ -487,9 +487,8 @@ extension BrowserViewController: WKUIDelegate {
                                        writeToPhotoAlbum: writeToPhotoAlbum)
 
 #if TOTUS
-            // TOTUS: the image is fetched through the proxy of the tab's profile.
-            actionBuilder.totusProfileID = currentTab.totusProfileKey
-            actionBuilder.totusUserAgent = currentTab.totusRequestUserAgent
+            // TOTUS: the image is fetched through the proxy of the tab's profile, with its cookies.
+            actionBuilder.totusContext = TotusTabRequestContext(tab: currentTab, page: currentTab.url)
 #endif
             actionBuilder.addCopyImage(url: url)
 
@@ -1060,10 +1059,7 @@ extension BrowserViewController: WKNavigationDelegate {
             forceDownload: forceDownload) {
             // Open our helper and nullifies the helper when done with it
 #if TOTUS
-            let profileID = TotusWebsiteDataStores.shared.profileID(of: webView.configuration.websiteDataStore)
-            let passBookHelper = OpenPassBookHelper(presenter: self,
-                                                    profileID: profileID,
-                                                    userAgent: .tab(customUserAgent: webView.customUserAgent))
+            let passBookHelper = OpenPassBookHelper(presenter: self, context: TotusTabRequestContext(webView: webView))
 #else
             let passBookHelper = OpenPassBookHelper(presenter: self)
 #endif
@@ -1079,8 +1075,7 @@ extension BrowserViewController: WKNavigationDelegate {
            let request = request {
 #if TOTUS
             let temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
-                                                             profileID: tab.profileID,
-                                                             userAgent: tab.totusRequestUserAgent,
+                                                             context: TotusTabRequestContext(webView: webView),
                                                              request: request)
 #else
             let temporaryDocument = DefaultTemporaryDocument(preflightResponse: response, request: request)
@@ -1158,10 +1153,7 @@ extension BrowserViewController: WKNavigationDelegate {
             /// FXIOS-12201: Need to hold reference to downloadHelper,
             /// so we can use this later in `webView(_:navigationResponse:didBecome:)`
 #if TOTUS
-            downloadHelper.totusProfileID = TotusWebsiteDataStores.shared.profileID(
-                of: webView.configuration.websiteDataStore
-            )
-            downloadHelper.totusUserAgent = .tab(customUserAgent: webView.customUserAgent)
+            downloadHelper.totusContext = TotusTabRequestContext(webView: webView)
 #endif
             self.downloadHelper = downloadHelper
             return .download
@@ -1187,12 +1179,10 @@ extension BrowserViewController: WKNavigationDelegate {
                 if webViewDocFetchEnabled {
                     // WebView fetch reads the document directly from the view, so no request is required.
                     tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
-                                                                     profileID: tab.profileID,
-                                                                     userAgent: tab.totusRequestUserAgent)
+                                                                     context: TotusTabRequestContext(webView: webView))
                 } else if let request {
                     tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
-                                                                     profileID: tab.profileID,
-                                                                     userAgent: tab.totusRequestUserAgent,
+                                                                     context: TotusTabRequestContext(webView: webView),
                                                                      request: request)
                 } else {
                     tab.temporaryDocument = nil
@@ -1264,17 +1254,15 @@ extension BrowserViewController: WKNavigationDelegate {
         }
 
 #if TOTUS
-        // TOTUS: the PDF is fetched through the proxy of the tab's profile, with the tab's User-Agent.
-        let profileID = tab.profileID
-        let userAgent = tab.totusRequestUserAgent
-        let makePDF: @MainActor ([HTTPCookie], URLCredential?) -> DefaultTemporaryDocument = { cookies, credential in
+        // TOTUS: the PDF is fetched through the proxy of the tab's profile, with its cookies, cache and User-Agent.
+        // The session sends the tab's cookies itself, so none are added to the request.
+        let context = TotusTabRequestContext(tab: tab)
+        let makePDF: @MainActor ([HTTPCookie], URLCredential?) -> DefaultTemporaryDocument = { _, credential in
             DefaultTemporaryDocument(
                 filename: filename,
                 request: request,
-                profileID: profileID,
-                userAgent: userAgent,
+                context: context,
                 mimeType: MIMEType.PDF,
-                cookies: cookies,
                 credential: credential
             )
         }

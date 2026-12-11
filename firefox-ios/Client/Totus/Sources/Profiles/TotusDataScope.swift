@@ -63,7 +63,7 @@ enum TotusScopedClearables {
         case is HistoryClearable:
             return profileIDs.map { HistoryClearable(profile: profile, tabManager: tabManager, totusProfileID: $0) }
         case is CacheClearable:
-            return profileIDs.map { CacheClearable(dataStore: store($0)) }
+            return profileIDs.map { CacheClearable(dataStore: store($0), totusProfileID: $0) }
         case is CookiesClearable:
             return profileIDs.map { CookiesClearable(dataStore: store($0)) }
         case is SiteDataClearable:

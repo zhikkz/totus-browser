@@ -80,6 +80,11 @@ class ProblemTests(unittest.TestCase):
                        "TotusNetwork.shared.prepare(request, route: route)\nsession.dataTask(with: request)",
         "Slot.swift": "let (session, route) = sessionSlot.session()\nlet slot: TotusSessionSlot\n"
                       "session.totusDataTask(with: request, route: route) { _, _, _ in }",
+        "Injected.swift": "init(routes: TotusProxyRoutes = .shared) {}\n"
+                          "let route = routes.configure(configuration, forProfile: id)\n"
+                          "TotusNetwork.shared.prepare(request, route: route)\nURLSession(configuration: configuration)",
+        "Unused.swift": "init(routes: TotusProxyRoutes = .shared) {}\n"
+                        "TotusNetwork.shared.prepare(request, route: route)\nURLSession.shared.dataTask(with: request)",
         "Direct.swift": "TotusNetwork.shared.prepare(request, route: route)\nURLSession.shared.dataTask(with: request)",
         "Ungated.swift": "URLSession.shared.dataTask(with: url)",
         "Quiet.swift": "struct Quiet {}",
@@ -100,10 +105,12 @@ class ProblemTests(unittest.TestCase):
         self.assertEqual(problems[0], "Ungated.swift is listed as gated but does not send through TotusNetwork")
 
     def test_a_gated_file_must_use_the_profile_proxy(self):
-        found = {name: [".dataTask("] for name in ("Gated.swift", "Slot.swift", "Direct.swift")}
-        problems = self.check(found, "Gated.swift | gated | a\nSlot.swift | gated | b\nDirect.swift | gated | c\n")
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn("Direct.swift is listed as gated but does not take its session from TotusProxyRoutes", problems[0])
+        names = ("Gated.swift", "Slot.swift", "Injected.swift", "Unused.swift", "Direct.swift")
+        found = {name: [".dataTask("] for name in names}
+        problems = self.check(found, "".join(f"{name} | gated | n\n" for name in names))
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("Unused.swift is listed as gated but does not take its session from TotusProxyRoutes", problems[0])
+        self.assertIn("Direct.swift is listed as gated but does not take its session from TotusProxyRoutes", problems[1])
 
     def test_via_targets_must_be_gated(self):
         found = {"Gated.swift": [".dataTask("], "Ungated.swift": [".dataTask("], "Hero.swift": ["LPMetadataProvider("]}

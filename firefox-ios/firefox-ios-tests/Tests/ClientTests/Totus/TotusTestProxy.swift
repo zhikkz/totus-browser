@@ -197,15 +197,22 @@ final class TotusTestTarget: @unchecked Sendable {
     static let title = "Totus proxy target"
 
     private let listener: TotusTestListener
+    private let log: TotusTestRequestLog
 
-    init() throws {
+    /// - Parameter headers: header lines every response carries too, such as `Set-Cookie: a=b; Path=/`.
+    init(headers: [String] = []) throws {
+        let log = TotusTestRequestLog()
+        self.log = log
         listener = try TotusTestListener { connection in
-            await TotusTestTarget.serve(connection)
+            await TotusTestTarget.serve(connection, headers: headers, log: log)
         }
     }
 
     /// Connections the server accepted.
     var connectionCount: Int { listener.acceptedCount }
+
+    /// The request line and headers of each request the server received, in order.
+    var requestHeads: [String] { log.heads }
 
     func start() async throws -> UInt16 {
         try await listener.start()
@@ -215,19 +222,30 @@ final class TotusTestTarget: @unchecked Sendable {
         listener.stop()
     }
 
-    private static func serve(_ connection: TotusTestConnection) async {
+    private static func serve(_ connection: TotusTestConnection, headers: [String], log: TotusTestRequestLog) async {
         let body = Data("<!DOCTYPE html><html><head><title>\(title)</title></head><body>OK</body></html>".utf8)
-        let head = [
+        let head = ([
             "HTTP/1.1 200 OK",
             "Content-Type: text/html; charset=utf-8",
             "Content-Length: \(body.count)",
             "Cache-Control: no-store",
-            "", "",
-        ].joined(separator: "\r\n")
-        while (try? await connection.read(until: Data("\r\n\r\n".utf8))) != nil {
+        ] + headers + ["", ""]).joined(separator: "\r\n")
+        while let request = try? await connection.read(until: Data("\r\n\r\n".utf8)) {
+            log.append(String(decoding: request, as: UTF8.self))
             guard (try? await connection.send(Data(head.utf8) + body)) != nil else { break }
         }
         connection.connection.cancel()
+    }
+}
+
+private final class TotusTestRequestLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [String] = []
+
+    var heads: [String] { lock.withLock { all } }
+
+    func append(_ head: String) {
+        lock.withLock { all.append(head) }
     }
 }
 

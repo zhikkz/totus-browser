@@ -44,7 +44,8 @@ REQUEST_API = re.compile(
     r"|\b(?:Data|String|NSData|NSString)\(\s*contentsOf(?:URL)?:"
 )
 GATE = re.compile(r"\bTotusNetwork\b|\.totusDataTask\(")
-PROXY = re.compile(r"\bTotusProxyRoutes\.shared\.configure(?:ForActiveProfile)?\(|\bTotusSessionSlot\b")
+PROXY = re.compile(r"\bTotusProxyRoutes\.shared\.configure\(|\bTotusSessionSlot\b"
+                   r"|\bTotusProxyRoutes\s*=\s*\.shared\b[\s\S]*\broutes\.configure\(")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 
 

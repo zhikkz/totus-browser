@@ -103,12 +103,6 @@ public final class TotusProxyRoutes: @unchecked Sendable {
         return TotusRoute(profileID: id == Self.defaultProfileID ? nil : id, revision: revision, routes: self)
     }
 
-    /// `configure(_:forProfile:)` for the profile in front.
-    /// `configure(_:forProfile:)` for the profile of `TotusWindowContext.window`, or else the active profile.
-    public func configureForActiveProfile(_ configuration: URLSessionConfiguration) -> TotusRoute {
-        configure(configuration, forProfile: profileID(inWindow: nil))
-    }
-
     func isCurrent(_ route: TotusRoute) -> Bool {
         let key = route.profileID ?? Self.defaultProfileID
         return lock.withLock { (revisions[key] ?? 0) == route.revision }

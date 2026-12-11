@@ -79,9 +79,7 @@ extension BrowserViewController: DownloadQueueDelegate {
                OpenPassBookHelper.shouldOpenWithPassBook(mimeType: download.mimeType) {
 #if TOTUS
                 // TOTUS: the pass is already downloaded; nothing is sent for it.
-                let passBookHelper = OpenPassBookHelper(presenter: self,
-                                                        profileID: TotusProfile.unknownID,
-                                                        userAgent: .standard)
+                let passBookHelper = OpenPassBookHelper(presenter: self, context: .unknown)
 #else
                 let passBookHelper = OpenPassBookHelper(presenter: self)
 #endif

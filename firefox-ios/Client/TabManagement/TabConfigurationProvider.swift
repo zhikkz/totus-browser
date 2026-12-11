@@ -54,6 +54,7 @@ class TabConfigurationProvider {
 #if TOTUS
         TotusWebsiteDataStores.shared.endPrivateBrowsing()
         TotusSiteImageStores.shared.endPrivateBrowsing()
+        TotusRequestCaches.shared.endPrivateBrowsing()
 #endif
     }
 

@@ -407,7 +407,7 @@ final class TotusDevToolsTests: XCTestCase {
 
     // MARK: - Inspector helpers
 
-    func testCookieFilters_matchHostPathAndScheme() throws {
+    func testCookieFilter_keepsTheHostAndItsParentDomainsOnEveryPath() throws {
         let url = try XCTUnwrap(URL(string: "http://www.example.com/app/page"))
         let cookies = try [
             ("host", "www.example.com", "/", false),
@@ -424,7 +424,6 @@ final class TotusDevToolsTests: XCTestCase {
         }
         XCTAssertEqual(TotusWebViewInspector.cookies(cookies, for: url).map(\.name),
                        ["host", "otherPath", "parent", "path", "secure"])
-        XCTAssertEqual(TotusWebViewInspector.requestCookies(cookies, for: url).map(\.name), ["host", "parent", "path"])
     }
 
     func testNewCookie_isSecureOnHTTPS() throws {

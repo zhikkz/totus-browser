@@ -277,18 +277,20 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [TotusRecordingURLProtocol.self]
         let session = URLSession(configuration: configuration)
-        let route = TotusProxyRoutes.shared.configure(URLSessionConfiguration.ephemeral, forProfile: nil)
         subject = DefaultTemporaryDocument(filename: filename,
                                            request: request,
-                                           profileID: nil,
-                                           userAgent: .tab(customUserAgent: "TotusTab/1"),
-                                           sessionProvider: { _ in (session, route) })
+                                           context: totusContext(userAgent: .tab(customUserAgent: "TotusTab/1")),
+                                           makeSession: { _ in session })
 
         _ = await subject.download()
 
         let sent = TotusRecordingURLProtocol.recorder.requests.first
         XCTAssertEqual(sent?.value(forHTTPHeaderField: "User-Agent"), "TotusTab/1")
         subject = nil
+    }
+
+    private func totusContext(userAgent: TotusRequestUserAgent = .standard) -> TotusTabRequestContext {
+        TotusTabRequestContext(profileID: nil, isPrivate: true, cookieStore: nil, userAgent: userAgent, page: nil)
     }
 
 #endif
@@ -300,15 +302,13 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         cookies: [HTTPCookie] = []
     ) async -> DefaultTemporaryDocument {
 #if TOTUS
-        let route = TotusProxyRoutes.shared.configure(URLSessionConfiguration.ephemeral, forProfile: nil)
         let subject = DefaultTemporaryDocument(
             filename: filename,
             request: request,
-            profileID: nil,
-            userAgent: .standard,
+            context: totusContext(),
             mimeType: mimeType,
             cookies: cookies,
-            sessionProvider: { _ in (session, route) }
+            makeSession: { _ in session }
         )
 #else
         let subject = DefaultTemporaryDocument(
@@ -330,14 +330,12 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         session: URLSession
     ) async -> DefaultTemporaryDocument {
 #if TOTUS
-        let route = TotusProxyRoutes.shared.configure(URLSessionConfiguration.ephemeral, forProfile: nil)
         let subject = DefaultTemporaryDocument(
             preflightResponse: response,
-            profileID: nil,
-            userAgent: .standard,
+            context: totusContext(),
             request: request,
             mimeType: mimeType,
-            sessionProvider: { _ in (session, route) }
+            makeSession: { _ in session }
         )
 #else
         let subject = DefaultTemporaryDocument(

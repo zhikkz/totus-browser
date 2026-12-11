@@ -32,6 +32,7 @@ final class TotusProfileManagerTests: XCTestCase {
     private var historyRoot: URL!
     private var siteImages: TotusSiteImageStores!
     private var siteImagesRoot: URL!
+    private var requestCaches: TotusRequestCaches!
     private var removedStores: [UUID] = []
 
     override func setUp() async throws {
@@ -48,6 +49,7 @@ final class TotusProfileManagerTests: XCTestCase {
         historyRoot = FileManager.default.temporaryDirectory.appendingPathComponent("totus-\(UUID().uuidString)")
         siteImagesRoot = FileManager.default.temporaryDirectory.appendingPathComponent("totus-\(UUID().uuidString)")
         siteImages = TotusSiteImageStores(directory: siteImagesRoot)
+        requestCaches = TotusRequestCaches(directory: siteImagesRoot.appendingPathComponent("requests"))
     }
 
     override func tearDown() async throws {
@@ -63,6 +65,7 @@ final class TotusProfileManagerTests: XCTestCase {
         try? FileManager.default.removeItem(at: historyRoot)
         historyRoot = nil
         siteImages = nil
+        requestCaches = nil
         try? FileManager.default.removeItem(at: siteImagesRoot)
         siteImagesRoot = nil
         try await super.tearDown()
@@ -490,6 +493,9 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertTrue(history.isOpen)
         let workImages = siteImages.stores(for: SiteImageScope(profileID: work.id, isPrivate: false))
         XCTAssertTrue(FileManager.default.fileExists(atPath: siteImages.profileDirectory(work.id).path))
+        let workRequests = try XCTUnwrap(requestCaches.cache(forProfile: work.id, isPrivate: false))
+        try FileManager.default.createDirectory(at: requestCaches.profileDirectory(work.id),
+                                                withIntermediateDirectories: true)
         var stateWhenTabsClosed: (current: UUID?, removedStores: [UUID])?
         host.onEvent = { [unowned self] _ in
             stateWhenTabsClosed = (manager.currentProfileID(in: window), self.removedStores)
@@ -512,6 +518,8 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(closedTabs.tabs.map { $0.url.host }, ["home.example"], "Its recently closed tabs go with it")
         XCTAssertTrue(workImages.cleared.isSet)
         XCTAssertFalse(FileManager.default.fileExists(atPath: siteImages.profileDirectory(work.id).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: requestCaches.profileDirectory(work.id).path))
+        XCTAssertFalse(requestCaches.cache(forProfile: work.id, isPrivate: false) === workRequests)
     }
 
     func testRemove_theDefaultProfile_fails() async {
@@ -629,6 +637,7 @@ final class TotusProfileManagerTests: XCTestCase {
                                    dataStores: dataStores,
                                    historyDatabases: historyDatabases,
                                    siteImages: siteImages,
+                                   requestCaches: requestCaches,
                                    notificationCenter: notificationCenter,
                                    logger: MockLogger(),
                                    tabHosts: { [host] in [host] })

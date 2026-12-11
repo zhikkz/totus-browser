@@ -18,10 +18,8 @@ class WebContextMenuActionsProvider {
     private var actions = [UIAction]()
     private let menuType: MenuType
 #if TOTUS
-    // TOTUS: the profile of the tab the menu is for, whose proxy fetches the image to copy.
-    var totusProfileID = TotusProfile.defaultID
-    // TOTUS: the User-Agent of that tab, which the request for the image sends.
-    var totusUserAgent = TotusRequestUserAgent.standard
+    // TOTUS: the tab the menu is for, whose proxy, cookies, cache and User-Agent fetch the image to copy.
+    var totusContext = TotusTabRequestContext.unknown
 #endif
 
     private var telemetryOrigin: ContextMenuTelemetry.OriginExtra {
@@ -227,8 +225,7 @@ class WebContextMenuActionsProvider {
     func addCopyImage(url: URL) {
         let origin = telemetryOrigin
 #if TOTUS
-        let profileID = totusProfileID
-        let userAgent = totusUserAgent
+        let context = totusContext
 #endif
         // The handler captures values only, never `self`. The provider is deallocated as soon as the menu is built,
         // so capturing `self` would drop the telemetry and abort the copy once the handler runs
@@ -272,7 +269,7 @@ class WebContextMenuActionsProvider {
             }
 #if TOTUS
             // TOTUS: through the proxy of the tab's profile, with the tab's User-Agent.
-            Self.totusFetchImage(url, profileID: profileID, userAgent: userAgent, completion: completion)
+            Self.totusFetchImage(url, context: context, completion: completion)
 #else
             makeURLSession(
                 userAgent: UserAgent.fxaUserAgent,
@@ -301,17 +298,20 @@ class WebContextMenuActionsProvider {
     }
 
 #if TOTUS
-    // TOTUS: fetches the image to copy through the proxy of the tab's profile, sent with the tab's User-Agent and
-    // not at all without it.
+    // TOTUS: fetches the image to copy through the proxy of the tab's profile, with its cookies, cache and
+    // User-Agent, and not at all without them.
     @MainActor
     private static func totusFetchImage(_ url: URL,
-                                        profileID: UUID,
-                                        userAgent: TotusRequestUserAgent,
+                                        context: TotusTabRequestContext,
                                         completion: @escaping @Sendable (Data?, URLResponse?, Error?) -> Void) {
-        let configuration = URLSessionConfiguration.defaultMPTCP
-        let route = TotusProxyRoutes.shared.configure(configuration, forProfile: profileID)
-        makeURLSession(userAgent: UserAgent.fxaUserAgent, configuration: configuration)
-            .totusDataTask(with: URLRequest(url: url), route: route, userAgent: userAgent, completionHandler: completion)
+        Task {
+            do {
+                let (data, response) = try await TotusTabRequests.shared.data(for: URLRequest(url: url), context: context)
+                completion(data, response, nil)
+            } catch {
+                completion(nil, nil, error)
+            }
+        }
     }
 #endif
 }

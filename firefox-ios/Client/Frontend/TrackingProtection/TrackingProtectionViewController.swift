@@ -228,14 +228,15 @@ class TrackingProtectionViewController: UIViewController,
                   internalURL.isCertificateErrorURL,
                   let originalURL = internalURL.originalURLFromErrorPage {
 #if TOTUS
-            // TOTUS: through the proxy of the selected tab's profile, with its User-Agent.
-            let fetcher = CertificatesFetcher()
-            if let tab = model.selectedTab {
-                fetcher.totusTab = (tab.totusProfileKey, tab.totusRequestUserAgent)
-            }
-            fetcher.getCertificates(for: originalURL) { [weak self] certificates in
-                Task { @MainActor in
-                    self?.model.certificates = certificates ?? []
+            // TOTUS: through the proxy of the selected tab's profile, with its cookies and User-Agent.
+            let context = model.selectedTab.map { TotusTabRequestContext(tab: $0) } ?? .unknown
+            Task {
+                let fetcher = CertificatesFetcher()
+                await fetcher.totusPrepare(for: context)
+                fetcher.getCertificates(for: originalURL) { [weak self] certificates in
+                    Task { @MainActor in
+                        self?.model.certificates = certificates ?? []
+                    }
                 }
             }
 #else

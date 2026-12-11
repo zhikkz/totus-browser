@@ -15,7 +15,9 @@
 #   local              reads only files: in the app bundle or its container, or one the user picks in the file picker
 #
 # A gated request goes through the proxy of its profile: the tab's for a request made for a tab, the profile in front
-# for the rest. Its session has a cookie store of its own and no cache; a tab's cookies are added only where noted.
+# for the rest. Its session has a cookie store of its own and no cache. A request made for a tab is prepared by
+# TotusTabRequests: the tab's cookies, with the ones the response sets written back to the tab, and the profile's
+# cache, in memory for private tabs.
 #
 # Format: path | kind | note
 
@@ -25,14 +27,15 @@ BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteIma
 BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift | via BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift, BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift | Totus never uses LPMetadataProvider, which sends its own User-Agent outside the app's sessions
 firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift | gated | search suggestions from the chosen search engine
 firefox-ios/Client/Frontend/Browser/SearchEngines/TrendingSearchClient.swift | gated | trending searches from the chosen search engine
-firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift | gated | downloads the web view hands to the app; its profile, with the tab's cookies
-firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift | gated | documents (PDF and others) opened from a link; the tab's profile, with its cookies
-firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift | gated | Wallet passes; the web view's profile, with its cookies on the second try
-firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift | gated | an image from the long-press menu (save, share); the selected tab's profile
-firefox-ios/Client/Frontend/Browser/BrowserViewController/Actions/WebContextMenuActionsProvider.swift | gated | an image from the long-press menu (copy); the tab's profile
+firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | gated | requests made for a tab: its profile's proxy and cache, its cookies, written back
+firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | downloads the web view hands to the app
+firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | documents (PDF and others) opened from a link
+firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | Wallet passes
+firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | an image from the long-press menu (save, share), with the cookies of the page's site
+firefox-ios/Client/Frontend/Browser/BrowserViewController/Actions/WebContextMenuActionsProvider.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | an image from the long-press menu (copy), with the cookies of the page's site
 firefox-ios/Client/GeneralizedImageFetcher.swift | gated | icons for menus and the account avatar
-firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page
-firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | gated | the page's original HTML for the developer tools; the web view's profile, with its cookies
+firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page; set up by TotusTabRequests for the selected tab, else a proxy that cannot connect
+firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | the page's original HTML for the developer tools
 
 # Off in Totus
 BrowserKit/Sources/LLMKit/LiteLLMClient.swift | off | hosted summarizer and Quick Answers on Mozilla's LLM service: flags off in TotusPolicy, no endpoint or key in Info.plist

@@ -135,14 +135,21 @@ class CacheClearable: Clearable {
     var label: String { .ClearableCache }
     private let logger: Logger
 #if TOTUS
-    // TOTUS: the website data store whose cache is cleared, as the cookie and site data clearables have.
+    // TOTUS: the website data store whose cache is cleared, as the cookie and site data clearables have, and the
+    // profile whose requests made for its tabs are cleared from their cache; nil is the default profile.
     private let dataStore: WKWebsiteDataStore
+    let totusProfileID: UUID?
+    private let requestCaches: TotusRequestCaches
 
     @MainActor
     init(logger: Logger = DefaultLogger.shared,
-         dataStore: WKWebsiteDataStore = .default()) {
+         dataStore: WKWebsiteDataStore = .default(),
+         totusProfileID: UUID? = nil,
+         requestCaches: TotusRequestCaches = .shared) {
         self.logger = logger
         self.dataStore = dataStore
+        self.totusProfileID = totusProfileID
+        self.requestCaches = requestCaches
     }
 #else
     init(logger: Logger = DefaultLogger.shared) {
@@ -153,8 +160,9 @@ class CacheClearable: Clearable {
     func clear() -> Success {
         let dataTypes = Set([WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache])
 #if TOTUS
-        // TOTUS: its store.
+        // TOTUS: its store, and the cache of the requests made for the profile's tabs.
         dataStore.removeData(ofTypes: dataTypes, modifiedSince: .distantPast, completionHandler: {})
+        requestCaches.clear(profileID: totusProfileID)
 #else
         WKWebsiteDataStore.default().removeData(ofTypes: dataTypes, modifiedSince: .distantPast, completionHandler: {})
 #endif

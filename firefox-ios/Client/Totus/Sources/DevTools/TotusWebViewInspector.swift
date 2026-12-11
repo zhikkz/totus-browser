@@ -96,15 +96,15 @@ final class TotusWebViewInspector: TotusPageInspecting {
 
     private weak var webView: WKWebView?
     private let devTools: TotusDevTools
-    private let sessions: TotusSessionSlot
+    private let requests: TotusTabRequests
 
-    /// - Parameter sessions: the sessions requests for the page go through, by the profile of its web view.
+    /// - Parameter requests: sends the requests made for the page, with the proxy, cookies and cache of its profile.
     init(webView: WKWebView,
          devTools: TotusDevTools,
-         sessions: TotusSessionSlot = .tabRequests) {
+         requests: TotusTabRequests = .shared) {
         self.webView = webView
         self.devTools = devTools
-        self.sessions = sessions
+        self.requests = requests
     }
 
     var url: URL? {
@@ -135,30 +135,23 @@ final class TotusWebViewInspector: TotusPageInspecting {
         try await call(Self.domSourceScript, in: Self.readerWorld) as? String ?? ""
     }
 
-    /// Requests the page's address again, with the tab's cookies, user agent and proxy, and returns the body as text.
+    /// Requests the page's address again through the tab's proxy, with its cookies and User-Agent, and returns the body
+    /// as text. Cookies the response sets are kept, as when the page loads.
     func originalSource() async throws -> String {
         guard let webView, let url = webView.url else { throw TotusInspectorError.noPage }
-        let profileID = TotusWebsiteDataStores.shared.profileID(of: webView.configuration.websiteDataStore)
-        let (session, route) = sessions.session(forProfile: profileID)
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        let cookies = Self.requestCookies(await allCookies(), for: url)
-        for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
-            request.setValue(value, forHTTPHeaderField: name)
-        }
-        request.setValue(try await userAgent(of: webView, route: route), forHTTPHeaderField: "User-Agent")
-        request.httpShouldHandleCookies = false
-        guard route.isCurrent else { throw TotusNetworkError.proxyChanged }
-        let (data, response) = try await session.data(for: request)
+        let context = TotusTabRequestContext(webView: webView, userAgent: await userAgent(of: webView))
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, response) = try await requests.data(for: request, context: context)
         return Self.text(from: data, encodingName: response.textEncodingName)
     }
 
     /// What the page reports, which follows the tab's desktop or mobile mode; if it cannot be read, the tab's own
     /// User-Agent, and never one Totus composed.
-    private func userAgent(of webView: WKWebView, route: TotusRoute) async throws -> String {
+    private func userAgent(of webView: WKWebView) async -> TotusRequestUserAgent {
         if let userAgent = try? await call("return navigator.userAgent;", in: Self.readerWorld) as? String {
-            return userAgent
+            return .tab(customUserAgent: userAgent)
         }
-        return try await TotusNetwork.shared.userAgent(for: route, .tab(customUserAgent: webView.customUserAgent))
+        return .tab(customUserAgent: webView.customUserAgent)
     }
 
     static func text(from data: Data, encodingName: String?) -> String {
@@ -203,18 +196,6 @@ final class TotusWebViewInspector: TotusPageInspecting {
             }
             return host == domain
         }.sorted { ($0.name, $0.path) < ($1.name, $1.path) }
-    }
-
-    /// The cookies a request to `url` carries: those of its host whose path contains the URL's path, and
-    /// secure ones only over HTTPS.
-    static func requestCookies(_ cookies: [HTTPCookie], for url: URL) -> [HTTPCookie] {
-        let path = url.path.isEmpty ? "/" : url.path
-        let isSecure = url.scheme?.lowercased() == "https"
-        return Self.cookies(cookies, for: url).filter { cookie in
-            let pathMatches = path == cookie.path || cookie.path == "/" || path.hasPrefix(
-                cookie.path.hasSuffix("/") ? cookie.path : cookie.path + "/")
-            return pathMatches && (isSecure || !cookie.isSecure)
-        }
     }
 
     /// A copy of `cookie` with another value, keeping its domain, path, expiry and flags.

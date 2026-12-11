@@ -50,6 +50,7 @@ final class TotusProfileManager {
     private let dataStores: TotusWebsiteDataStores
     private let historyDatabases: TotusProfilePlaces
     private let siteImages: TotusSiteImageStores
+    private let requestCaches: TotusRequestCaches
     private let notificationCenter: NotificationCenter
     private let logger: Logger
     private let tabHosts: @MainActor () -> [TotusProfileTabHosting]
@@ -63,6 +64,7 @@ final class TotusProfileManager {
          dataStores: TotusWebsiteDataStores = .shared,
          historyDatabases: TotusProfilePlaces = .shared,
          siteImages: TotusSiteImageStores = .shared,
+         requestCaches: TotusRequestCaches = .shared,
          notificationCenter: NotificationCenter = .default,
          logger: Logger = DefaultLogger.shared,
          tabHosts: @escaping @MainActor () -> [TotusProfileTabHosting] = TotusProfileManager.windowTabHosts) {
@@ -71,6 +73,7 @@ final class TotusProfileManager {
         self.dataStores = dataStores
         self.historyDatabases = historyDatabases
         self.siteImages = siteImages
+        self.requestCaches = requestCaches
         self.notificationCenter = notificationCenter
         self.logger = logger
         self.tabHosts = tabHosts
@@ -254,6 +257,7 @@ final class TotusProfileManager {
         }
         historyDatabases.removeProfile(profileID)
         siteImages.clear(profileID: profileID)
+        requestCaches.clear(profileID: profileID)
         do {
             try store?.removeData(for: profileID)
         } catch {

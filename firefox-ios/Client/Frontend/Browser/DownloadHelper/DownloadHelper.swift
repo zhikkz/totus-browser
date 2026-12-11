@@ -13,10 +13,8 @@ class DownloadHelper: NSObject {
     private let preflightResponse: URLResponse
     private let cookieStore: WKHTTPCookieStore
 #if TOTUS
-    // TOTUS: the profile of the web view the download comes from; its proxy carries the download.
-    var totusProfileID = TotusProfile.unknownID
-    // TOTUS: the User-Agent of that web view, which the download sends.
-    var totusUserAgent = TotusRequestUserAgent.standard
+    // TOTUS: the tab the download comes from, whose proxy, cookies, cache and User-Agent the download uses.
+    var totusContext = TotusTabRequestContext.unknown
 #endif
 
     @MainActor
@@ -80,8 +78,7 @@ class DownloadHelper: NSObject {
                                           request: request)
         else { return nil }
 #if TOTUS
-        download.profileID = totusProfileID
-        download.requestUserAgent = totusUserAgent
+        download.totusContext = totusContext
 #endif
 
         let expectedSize = download.totalBytesExpected != nil ? ByteCountFormatter.string(
