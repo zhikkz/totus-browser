@@ -40,6 +40,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         AccessibilityIdentifiers.Settings.CreditCard.title,
     ]
     private static let settingsBudget: TimeInterval = 18 * 60
+    /// Whether an earlier attempt of test9Proxy stopped the proxy, which a retry cannot start again.
+    private static var proxyStopped = false
 
     private var scheme = ""
     /// Whether the walk printed the screen when it first could not reach a row.
@@ -289,6 +291,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
               let target = environment["TOTUS_PROXY_TARGET"], !target.isEmpty else {
             throw XCTSkip("TOTUS_HTTP_PROXY, TOTUS_SOCKS_PROXY and TOTUS_PROXY_TARGET are not set")
         }
+        guard !Self.proxyStopped else {
+            throw XCTSkip("An earlier attempt stopped the test proxy")
+        }
+        // The query only keeps each phase's page apart in WebKit's cache: the address bar shows the host alone.
         let page = "https://\(target)/"
         // The app from the previous scenario must not send anything once the proxy phases start.
         XCUIApplication().terminate()
@@ -298,7 +304,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/http")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=http"))
-        XCTAssertTrue(Self.waitForLoad(app, address: "through=http", timeout: 180, "the page through the HTTP proxy"),
+        XCTAssertTrue(Self.waitForLoad(app, host: target, timeout: 180, "the page through the HTTP proxy"),
                       "The page did not load through the HTTP proxy")
         Self.idle(10, "on the page through the HTTP proxy")
         app.terminate()
@@ -307,7 +313,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/socks")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))
-        let socksLoaded = Self.waitForLoad(app, address: "through=socks", timeout: 180, "the page through the SOCKS5 proxy")
+        let socksLoaded = Self.waitForLoad(app, host: target, timeout: 180, "the page through the SOCKS5 proxy")
         XCTAssertTrue(socksLoaded, "The page did not load through the SOCKS5 proxy")
         Self.idle(10, "on the page through the SOCKS5 proxy")
         if socksLoaded {
@@ -329,13 +335,19 @@ final class TotusTrafficScenarioTests: XCTestCase {
         }
 
         Self.mark("proxy/stopped")
+        let stopped = "Totus test proxy stopped"
+        Self.proxyStopped = true
         app.open(try Self.openURL(scheme: scheme, page: "http://control.totus.test/stop"))
-        XCTAssertTrue(Self.waitForPage(app, text: "Totus test proxy stopped", timeout: 120, "the control page"),
+        XCTAssertTrue(Self.waitForPage(app, text: stopped, timeout: 120, "the control page"),
                       "The proxy's control page did not load")
         Self.idle(3, "while the proxy stops")
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=nothing"))
-        XCTAssertFalse(Self.waitForLoad(app, address: "through=nothing", timeout: 90, "the page without the proxy"),
-                       "The page loaded without the proxy")
+        let loadedWithoutProxy = Self.waitForLoad(app,
+                                                  host: target,
+                                                  replacing: stopped,
+                                                  timeout: 90,
+                                                  "the page without the proxy")
+        XCTAssertFalse(loadedWithoutProxy, "The page loaded without the proxy")
         Self.idle(10, "after the proxy stopped")
         app.terminate()
     }
@@ -654,23 +666,28 @@ final class TotusTrafficScenarioTests: XCTestCase {
         print("TOTUS-PHASE \(Date().timeIntervalSince1970) \(phase)")
     }
 
-    /// Waits until the address bar holds `address` and the web view shows a page with a link and no error page,
-    /// and prints how long that took or what the web views showed instead. Other sites' pages are checked this way
-    /// rather than by their wording, which changes. Stops early at the error page.
+    /// Waits until the address bar shows `host` and the web view shows text that is neither the error page's nor,
+    /// when `previousText` is given, the previous page's, and prints how long that took or what the web views
+    /// showed instead. Other sites' pages are checked this way rather than by their wording or links, which change.
+    /// Stops early at the error page.
+    /// - Parameter previousText: the start of a text of the page shown before, in case the new page opens in its tab.
     private static func waitForLoad(_ app: XCUIApplication,
-                                    address: String,
+                                    host: String,
+                                    replacing previousText: String? = nil,
                                     timeout: TimeInterval,
                                     _ description: String) -> Bool {
         let start = Date()
         let bar = app.textFields[AccessibilityIdentifiers.Browser.AddressToolbar.searchTextField]
-        let errorPage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ErrorDomain'"))
-            .firstMatch
+        let texts = app.webViews.staticTexts
+        let tryAgain = app.webViews.buttons[String.ErrorPageTryAgain]
+        let errorDomain = texts.matching(NSPredicate(format: "label CONTAINS 'ErrorDomain'")).firstMatch
+        let previous = previousText.map { texts.matching(NSPredicate(format: "label BEGINSWITH %@", $0)).firstMatch }
         var outcome: String?
         while outcome == nil && Date().timeIntervalSince(start) < timeout {
-            if (bar.value as? String)?.contains(address) ?? false {
-                if errorPage.exists {
+            if (bar.value as? String)?.contains(host) ?? false {
+                if tryAgain.exists || errorDomain.exists {
                     outcome = "showed the error page"
-                } else if app.webViews.links.firstMatch.exists {
+                } else if texts.firstMatch.exists && !(previous?.exists ?? false) {
                     outcome = "loaded"
                 }
             }
