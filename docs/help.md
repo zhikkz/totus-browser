@@ -9,10 +9,12 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [追踪保护 / Tracking protection](#tracking-protection)
 - [广告拦截 / Ad blocking](#block-ads)
 - [无痕浏览 / Private browsing](#private-browsing)
+- [配置文件和代理 / Profiles and proxies](#profiles)
 - [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
 - [开发者工具 / Developer tools](#developer-tools)
 - [“连接不安全”提示 / “Connection not secure”](#connection-not-secure)
+- [已知限制 / Known limitations](#known-limitations)
 
 <a id="tracking-protection"></a>
 ## 追踪保护 / Tracking protection
@@ -47,6 +49,44 @@ The ad blocker is off by default; turn it on in Settings → Browsing. It uses t
 - 下载的文件和新建的书签会保留下来。
 
 Switch to Private in the tab list to open private tabs. They are not added to your history, and once all of them are closed Totus discards their cookies, site data and cache. Private browsing does **not** make you anonymous: the sites you visit, your network provider and your employer's or school's network can still see your traffic; sites still know who you are once you sign in; and downloads and bookmarks you create are kept.
+
+<a id="profiles"></a>
+## 配置文件和代理 / Profiles and proxies
+
+在“设置 → 配置文件”里可以新建、编辑、复制和删除配置文件，也可以直接在某个配置文件里打开新标签页。每个配置文件有自己的：
+
+- Cookie、网站数据和缓存，以及无痕标签的存储（无痕标签也用它所在配置文件的代理）；
+- 浏览历史、最近搜索、主页上的常用网站和“最近关闭的标签页”；
+- 代理（HTTP、HTTPS 或 SOCKS5，可以带用户名和密码）；
+- “欺诈网站警告”开关。
+
+书签、固定的常用网站、保存的密码、银行卡和地址、下载的文件、跟踪保护例外和所有设置由所有配置文件共用。所以在一个配置文件里保存的密码，在其他配置文件的网站上也会提示填充。
+
+新标签页属于最后选中的标签页所在的配置文件。iPad 上每个窗口分别记住自己的配置文件。默认配置文件就是安装 Totus 以来原有的数据，不能删除。删除其他配置文件时，它的标签页、网站数据、历史和代理密码都会从设备上删除。
+
+**代理**：这个配置文件的网页，以及 Totus 替它发出的请求（搜索建议、网站图标、下载、长按保存图片等），都经过代理，网站的域名也交给代理解析，Totus 不在本机查询。代理连不上、密码错误或设置不完整时，网页和请求会失败，**不会改用直接连接**。代理的用户名和密码只存在这台设备的钥匙串里，不同步，导出配置文件时也不包含。
+
+改了代理后，这个配置文件已经打开的网页会关掉再重新加载，避免旧连接绕过新代理。正在进行的下载继续用改之前的代理下完；暂停后再继续的下载改用新的代理。
+
+**清除数据**：“设置 → 数据管理”顶部的“清除范围”默认是当前窗口的配置文件，可以改成其他配置文件或“所有配置文件”。历史、缓存、Cookie 和网站数据只清所选配置文件的；下载的文件和跟踪保护例外由所有配置文件共用，只在选“所有配置文件”时出现。确认框里会列出要清除的配置文件。“网站数据”页顶部也可以选择配置文件。
+
+**导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注和代理服务器）。代理的用户名和密码从不导出，导入后需要重新填写；只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
+
+需要知道的限制：
+
+- **WebRTC 目前仍可能向网页暴露你的真实 IP 地址**：WebRTC 的 STUN 请求不经过代理。这个问题修好之前，不会发布带配置文件和代理功能的版本。
+- **欺诈网站警告不经过代理**：检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不走配置文件的代理。不想让这些检查从你的真实网络发出，可以在配置文件里关掉“欺诈网站警告”。
+- 配置文件把网站数据和代理分开，但不改变设备本身的特征。网站仍然可以用屏幕尺寸、系统版本、字体等信息把不同配置文件联系起来。
+
+In Settings → Profiles you can add, edit, duplicate and delete profiles, or open a new tab in one directly. Each profile has its own cookies, site data and cache (private tabs get their own store too, and use the profile's proxy); its own history, recent searches, top sites on the home page and recently closed tabs; its own proxy (HTTP, HTTPS or SOCKS5, with an optional username and password); and its own Fraudulent Website Warning switch. Bookmarks, pinned top sites, saved passwords, cards and addresses, downloaded files, tracking protection exceptions and all settings are shared, so a password saved in one profile is offered on that site in every profile. A new tab belongs to the profile of the last selected tab; on iPad each window remembers its own profile. The default profile is the data you had before profiles existed and cannot be deleted; deleting another profile removes its tabs, site data, history and proxy password from the device.
+
+**Proxy**: the profile's pages, and the requests Totus makes for it (search suggestions, site icons, downloads, saving images and so on), go through its proxy, which also resolves the site names; Totus does not look them up on the device. When the proxy cannot be reached, rejects the password or is not fully set up, pages and requests fail and **never fall back to a direct connection**. The proxy's username and password are kept only in this device's keychain, are not synced and are never exported. After a proxy change, the profile's open pages are closed and loaded again so that no old connection bypasses the new proxy. A download in progress finishes through the proxy it started with; a paused download uses the new proxy when it resumes.
+
+**Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
+
+**Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note and proxy server). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
+
+Limitations: **WebRTC may still reveal your real IP address to pages**, because its STUN requests do not go through the proxy; no version with profiles and proxies will be published until this is fixed. **The Fraudulent Website Warning does not use the proxy**: the checks are made by the system's Safe Browsing service, as in Safari, so turn the warning off in the profile if they must not leave from your own network. Profiles separate site data and proxies but do not change the device itself: sites can still link profiles through the screen size, system version, fonts and similar details.
 
 <a id="passwords"></a>
 ## 密码与自动填充 / Passwords and autofill
@@ -107,3 +147,19 @@ Limitations: Eruda runs inside the page, so **pages can detect it**; open it onl
 通常的处理办法：检查设备的日期和时间是否正确；换一个网络（例如从公共 Wi-Fi 换到移动数据）再试；稍后再访问。不要在这样的页面上输入密码或银行卡信息。
 
 Totus shows “Connection not secure” instead of loading a page when the site's certificate cannot be verified: it has expired, is for another domain, was issued by an untrusted authority, or someone is intercepting the connection. Check that the device date and time are correct, try another network (for example mobile data instead of public Wi-Fi), or try again later. Do not enter passwords or card details on such a page.
+
+<a id="known-limitations"></a>
+## 已知限制 / Known limitations
+
+Totus 以未签名的安装包发布，由你用自己的 Apple ID 签名安装，拿不到只有 App Store 浏览器才有的系统权限，所以：
+
+- **不能设为默认浏览器**：其他 App 里的链接仍会用系统的默认浏览器打开。
+- **网页不能使用 Service Worker**：网页里没有 `navigator.serviceWorker`，靠它的离线使用、网页推送通知和“添加到主屏幕”后的离线应用都不能用；只用它做缓存的网站一般仍能打开。网站可以通过这一点察觉到你用的不是 Safari。
+- **不支持系统的通行密钥（Passkey）**：iOS 只允许 App 为自己关联的域名使用通行密钥。以后可以用密码管理器的浏览器扩展在网页里提供通行密钥。
+
+其他限制：
+
+- 开着代理时 WebRTC 可能暴露真实 IP，欺诈网站警告的检查不经过代理，见[配置文件和代理](#profiles)。
+- 网页由系统的 WebKit 渲染，WebKit 自己的限制（例如支持的视频格式）在 Totus 里同样存在。
+
+Totus is published as an unsigned app that you sign with your own Apple ID, so it cannot get the system permissions reserved for browsers distributed on the App Store. As a result, **it cannot be the default browser**: links in other apps still open in the system's default browser. **Pages cannot use Service Workers**: `navigator.serviceWorker` is missing, so offline use, web push notifications and offline home-screen web apps do not work; sites that use Service Workers only for caching usually still load. Sites can tell from this that you are not using Safari. **System passkeys are not available**: iOS allows an app to use passkeys only for its own associated domains; a password manager's browser extension may provide passkeys in pages in a later version. With a proxy, WebRTC may reveal your real IP address and the Fraudulent Website Warning's checks do not use the proxy; see [Profiles and proxies](#profiles). Pages are rendered by the system's WebKit, so WebKit's own limits (such as the video formats it plays) apply in Totus too.
