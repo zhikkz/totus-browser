@@ -267,6 +267,12 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
             guard let tabUUID = action.tabUUID else { return }
             prefetchScreenshot(for: tabUUID, windowUUID: action.windowUUID)
 
+#if TOTUS
+        // TOTUS: the tray's profile menu changed which tabs it lists (D10).
+        case TotusTabPanelActionType.profileChoiceChanged:
+            triggerRefresh(uuid: action.windowUUID, isPrivate: action.panelType == .privateTabs)
+#endif
+
         default:
             break
         }
@@ -298,16 +304,31 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
     }
 
     private func normalTabsCountTextForTabTray(for windowUUID: WindowUUID) -> String {
+#if TOTUS
+        // TOTUS: the tray counts the tabs it lists (D10).
+        return tabManager(for: windowUUID)?.totusTrayTabs(isPrivate: false).count.description ?? ""
+#else
         return tabManager(for: windowUUID)?.normalTabs.count.description ?? ""
+#endif
     }
 
     private func privateTabsCountTextForTabTray(for windowUUID: WindowUUID) -> String {
+#if TOTUS
+        // TOTUS: the tray counts the tabs it lists (D10).
+        return tabManager(for: windowUUID)?.totusTrayTabs(isPrivate: true).count.description ?? ""
+#else
         return tabManager(for: windowUUID)?.privateTabs.count.description ?? ""
+#endif
     }
 
     private func shouldEnableDeleteTabsButton(for windowUUID: WindowUUID, isPrivateMode: Bool) -> Bool {
         guard let tabManager = tabManager(for: windowUUID) else { return false }
+#if TOTUS
+        // TOTUS: the tray counts the tabs it lists (D10).
+        let tabsCount = tabManager.totusTrayTabs(isPrivate: isPrivateMode).count
+#else
         let tabsCount = !isPrivateMode ? tabManager.normalTabs.count : tabManager.privateTabs.count
+#endif
         return tabsCount > 0 ? true : false
     }
 
@@ -365,7 +386,12 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         var tabs = [TabModel]()
         guard let tabManager = tabManager(for: uuid) else { return [] }
         let selectedTab = tabManager.selectedTab
+#if TOTUS
+        // TOTUS: the tabs of the window's current profile, or those of every profile, marked with it (D10).
+        let tabManagerTabs = tabManager.totusTrayTabs(isPrivate: isPrivateMode)
+#else
         let tabManagerTabs = isPrivateMode ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         tabManagerTabs.forEach { tab in
             let tabModel = TabModel(tabUUID: tab.tabUUID,
                                     isSelected: tab.tabUUID == selectedTab?.tabUUID,
@@ -376,7 +402,11 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
                                     screenshot: tab.screenshot,
                                     hasHomeScreenshot: tab.hasHomeScreenshot,
                                     hasScreenshotOnDisk: tab.screenshotUUID != nil)
+#if TOTUS
+            tabs.append(tabModel.totusMarked(TotusProfileManager.shared.trayMark(of: tab, in: uuid)))
+#else
             tabs.append(tabModel)
+#endif
         }
 
         return tabs
@@ -420,9 +450,19 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
                                      method: .drop,
                                      object: .tab,
                                      value: .tabTray)
+#if TOTUS
+        // TOTUS: the indices are among the tabs the tray lists, which may be those of one profile (D10).
+        if let tabManager {
+            tabManager.totusReorderTabs(isPrivate: moveTabData.isPrivate,
+                                        fromIndex: moveTabData.originIndex,
+                                        toIndex: moveTabData.destinationIndex,
+                                        among: tabManager.totusTrayTabs(isPrivate: moveTabData.isPrivate))
+        }
+#else
         tabManager?.reorderTabs(isPrivate: moveTabData.isPrivate,
                                 fromIndex: moveTabData.originIndex,
                                 toIndex: moveTabData.destinationIndex)
+#endif
 
         let model = getTabsDisplayModel(for: moveTabData.isPrivate, uuid: uuid)
         let action = TabPanelMiddlewareAction(tabDisplayModel: model,
@@ -444,9 +484,14 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         //      A) the last normal active tab is closed, or
         //      B) the last of ALL normal tabs are closed (i.e. all tabs are inactive and closed at once),
         // then we want to close the tray.
+#if TOTUS
+        // TOTUS: the last of the tabs the tray lists (D10).
+        let isLastActiveTab = tabManager.totusTrayTabs(isPrivate: isPrivate).count == 1
+#else
         let isLastActiveTab = isPrivate
                             ? tabManager.privateTabs.count == 1
                             : tabManager.normalTabs.count == 1
+#endif
         tabManager.removeTab(tabUUID)
         return isLastActiveTab
     }
@@ -458,7 +503,13 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         let shouldDismiss = closeTab(with: tabUUID, uuid: uuid, isPrivate: isPrivate)
         triggerRefresh(uuid: uuid, isPrivate: isPrivate)
 
-        if isPrivate && tabManager.privateTabs.isEmpty {
+#if TOTUS
+        // TOTUS: the tray shows its empty private panel when it lists no private tab (D10).
+        let isPrivatePanelEmpty = tabManager.totusTrayTabs(isPrivate: true).isEmpty
+#else
+        let isPrivatePanelEmpty = tabManager.privateTabs.isEmpty
+#endif
+        if isPrivate && isPrivatePanelEmpty {
             let didLoadAction = TabPanelViewAction(panelType: isPrivate ? .privateTabs : .tabs,
                                                    windowUUID: uuid,
                                                    actionType: TabPanelViewActionType.tabPanelDidLoad)
@@ -503,7 +554,16 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         guard let tabsState = state.componentState(TabsPanelState.self, for: .tabsPanel, window: uuid) else { return }
 
         tabsPanelTelemetry.closeAllTabsSheetOptionSelected(option: .all, mode: tabsState.isPrivateMode ? .private : .normal)
+#if TOTUS
+        // TOTUS: closes the tabs the tray lists, which may be those of one profile (D10).
+        if let host = tabManager as? TotusTabTrayHosting {
+            host.totusRemoveAllTrayTabs(isPrivateMode: tabsState.isPrivateMode)
+        } else {
+            tabManager?.removeAllTabs(isPrivateMode: tabsState.isPrivateMode)
+        }
+#else
         tabManager?.removeAllTabs(isPrivateMode: tabsState.isPrivateMode)
+#endif
 
         triggerRefresh(uuid: uuid, isPrivate: tabsState.isPrivateMode)
 
@@ -551,7 +611,17 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         let tabManager = tabManager(for: uuid)
         guard let tab = tabManager?.getTabForUUID(uuid: tabUUID) else { return }
 
+#if TOTUS
+        // TOTUS: a tab of another profile switches the window to it, which the browser then says (D10).
+        let profiles = TotusProfileManager.shared
+        let previousProfileID = profiles.currentProfileKey(in: uuid)
         tabManager?.selectTab(tab)
+        if profiles.currentProfileKey(in: uuid) != previousProfileID {
+            profiles.announceSwitch(in: uuid)
+        }
+#else
+        tabManager?.selectTab(tab)
+#endif
 
         tabsPanelTelemetry.tabSelected(at: selectedTabIndex, mode: panelType.modeForTelemetry)
 

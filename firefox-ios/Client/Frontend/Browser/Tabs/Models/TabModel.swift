@@ -16,6 +16,10 @@ struct TabModel: Equatable, Identifiable, Hashable {
     let screenshot: UIImage?
     let hasHomeScreenshot: Bool
     let hasScreenshotOnDisk: Bool
+#if TOTUS
+    // TOTUS: the tab's profile, named while the tab tray lists the tabs of every profile (D10).
+    var totusProfileMark: TotusTabProfileMark?
+#endif
 
     /// Hash only the stable identity. `==` intentionally remains synthesized (full content):
     /// Redux subscriptions rely on content inequality to propagate updates, and the diffable

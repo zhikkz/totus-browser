@@ -218,6 +218,21 @@
 /* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
 "Profiles.SafariBypass.Message" = "这个标签页的配置文件使用代理，而 Safari 不经过 Totus 的代理，在那里打开会直接连接网站。";
 
+/* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
+"Profiles.Tray.AllProfiles" = "全部";
+
+/* Tab tray: accessibility label of the profile menu at the top. %@ is the profile shown, or All Profiles. */
+"Profiles.Tray.PickerLabel" = "配置文件：%@";
+
+/* Tab tray: accessibility hint of the profile menu at the top. */
+"Profiles.Tray.PickerHint" = "选择显示哪个配置文件的标签页。选中某个配置文件会把这个窗口切换到它。";
+
+/* Tab tray, listing the tabs of every profile: accessibility label of a tab. %1$@ is the tab's title, %2$@ its profile's name. */
+"Profiles.Tray.TabProfile" = "%1$@，配置文件 %2$@";
+
+/* Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name. */
+"Profiles.Tray.Switched" = "已切换到配置文件 %@";
+
 /* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
 "Profiles.SaveFailed" = "无法保存配置文件。";
 

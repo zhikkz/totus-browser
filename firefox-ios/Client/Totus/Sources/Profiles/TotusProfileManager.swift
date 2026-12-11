@@ -37,6 +37,9 @@ final class TotusProfileManager {
     static let shared = TotusProfileManager()
 
     static let didChangeNotification = Notification.Name("TotusProfileManagerDidChange")
+    /// Posted when the tab tray switched a window to another profile; `userInfo` holds the window under
+    /// `WindowUUID.userInfoKey`.
+    static let didSwitchWindowProfileNotification = Notification.Name("TotusProfileManagerDidSwitchWindowProfile")
 
     private(set) var list = TotusProfileList.initial
     private var store: TotusProfileStoring?
@@ -49,6 +52,7 @@ final class TotusProfileManager {
     private let logger: Logger
     private let tabHosts: @MainActor () -> [TotusProfileTabHosting]
     private var currentProfileIDs: [WindowUUID: UUID] = [:]
+    private var traysShowingAllProfiles: Set<WindowUUID> = []
     private var unreadableCredentials: Set<UUID> = []
     private var protectedDataObserver: NSObjectProtocol?
 
@@ -118,7 +122,36 @@ final class TotusProfileManager {
 
     func windowDidClose(_ window: WindowUUID) {
         currentProfileIDs[window] = nil
+        traysShowingAllProfiles.remove(window)
         routes.removeWindow(window)
+    }
+
+    // MARK: - Tab tray
+
+    /// Whether the window's tab tray lists the tabs of every profile, rather than those of its current profile.
+    func trayShowsAllProfiles(in window: WindowUUID) -> Bool {
+        traysShowingAllProfiles.contains(window)
+    }
+
+    func setTrayShowsAllProfiles(_ showsAll: Bool, in window: WindowUUID) {
+        if showsAll {
+            traysShowingAllProfiles.insert(window)
+        } else {
+            traysShowingAllProfiles.remove(window)
+        }
+    }
+
+    /// The name of the window's current profile, as the user sees it.
+    func currentProfileName(in window: WindowUUID) -> String {
+        let profile = list.profile(withID: currentProfileID(in: window) ?? TotusProfile.defaultID)
+        return profile.map(TotusProfilesModel.displayName(of:)) ?? TotusStrings.Profiles.defaultName
+    }
+
+    /// Tells the window that its current profile was switched from the tab tray, so that it says which it is in.
+    func announceSwitch(in window: WindowUUID) {
+        notificationCenter.post(name: Self.didSwitchWindowProfileNotification,
+                                object: self,
+                                userInfo: [WindowUUID.userInfoKey: window])
     }
 
     // MARK: - Editing

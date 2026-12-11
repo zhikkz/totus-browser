@@ -177,7 +177,12 @@ final class TabSwipeGestureHandler: NSObject, UIGestureRecognizerDelegate, Store
         let translation = gesture.translation(in: contentContainer)
 
         guard let selectedTab = tabManager.selectedTab else { return }
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let tabs = tabManager.totusCurrentProfileTabs(isPrivate: selectedTab.isPrivate)
+#else
         let tabs = selectedTab.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         guard let index = tabs.firstIndex(where: { $0 === selectedTab }) else { return }
 
         let isSwipingLeft = translation.x < 0

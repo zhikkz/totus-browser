@@ -213,6 +213,10 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/Search/SearchViewModel.swift`、`SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift`、`SearchLoader.swift`、`BrowserViewController/Views/BrowserViewController.swift` | 搜索建议、热门搜索、最近搜索和地址栏的历史建议用搜索所在窗口的配置文件 |
 | `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift`、`Onboarding/Views/PrivacyPolicyViewController.swift`、`Browser/TermsOfUse/View/TermsOfUseLinkViewController.swift` | 标签页外的网页用临时存储，走窗口配置文件的代理（`TotusAuxiliaryWebView`） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 用代理的配置文件不把日历和描述文件交给 Safari 视图打开 |
+| `firefox-ios/Client/Frontend/Browser/Tabs/Middleware/TabManagerMiddleware.swift`、`Tabs/Models/TabModel.swift` | 标签页列表只列窗口当前配置文件的标签页，选“全部”时列出所有配置文件的并带上配置文件（`TabModel.totusProfileMark`）；数量、关闭最后一个、拖动排序（换算成全局位置）、关闭全部都按列出的标签页算；点开别的配置文件的标签页后通知浏览器提示已切换；新增 `TotusTabPanelActionType.profileChoiceChanged` 刷新列表 |
+| `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabDisplayPanelViewController.swift`、`TabCell.swift`、`ExperimentTabCell.swift` | 列表顶部加配置文件菜单（`TotusTabTrayProfileHeader`，只有一个配置文件时不显示）；“全部”时标签页角上显示配置文件的颜色和名字，读屏也读出配置文件 |
+| `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 关掉选中的标签页后选同一个配置文件的标签页，这个配置文件没有标签页了就在它里面新开一个；“关闭较早的标签页”和关闭全部（`TotusTabTrayHosting`）只关标签页列表列出的 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Extensions/BrowserViewController+KeyCommands.swift`、`Browser/Toolbars/TabSwipeGestureHandler.swift`、`Toolbars/AddressToolbarContainer.swift`、`Browser/TopTabDisplayManager.swift` | 工具栏的标签数、地址栏左右滑动、切换标签的快捷键和 iPad 顶部标签栏只用窗口当前配置文件的标签页；选中的标签页换了配置文件时刷新顶部标签栏；显示“已切换到配置文件”的提示 |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试。
 

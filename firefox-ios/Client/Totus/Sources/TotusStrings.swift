@@ -398,6 +398,31 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.",
             comment: "Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened.")
+        static let trayAllProfiles = NSLocalizedString(
+            "Profiles.Tray.AllProfiles",
+            tableName: TotusStrings.table,
+            value: "All Profiles",
+            comment: "Tab tray: the choice in the profile menu at the top that lists the tabs of every profile.")
+        static let trayPickerLabel = NSLocalizedString(
+            "Profiles.Tray.PickerLabel",
+            tableName: TotusStrings.table,
+            value: "Profile: %@",
+            comment: "Tab tray: accessibility label of the profile menu at the top. %@ is the profile shown, or All Profiles.")
+        static let trayPickerHint = NSLocalizedString(
+            "Profiles.Tray.PickerHint",
+            tableName: TotusStrings.table,
+            value: "Chooses which profile’s tabs are shown. Choosing a profile switches this window to it.",
+            comment: "Tab tray: accessibility hint of the profile menu at the top.")
+        static let trayTabProfile = NSLocalizedString(
+            "Profiles.Tray.TabProfile",
+            tableName: TotusStrings.table,
+            value: "%1$@, profile %2$@",
+            comment: "Tab tray, listing the tabs of every profile: accessibility label of a tab. %1$@ is the tab's title, %2$@ its profile's name.")
+        static let traySwitched = NSLocalizedString(
+            "Profiles.Tray.Switched",
+            tableName: TotusStrings.table,
+            value: "Switched to profile %@",
+            comment: "Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name.")
         static let saveFailed = NSLocalizedString(
             "Profiles.SaveFailed",
             tableName: TotusStrings.table,

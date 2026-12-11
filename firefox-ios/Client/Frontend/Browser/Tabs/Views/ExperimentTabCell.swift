@@ -48,6 +48,10 @@ final class ExperimentTabCell: UICollectionViewCell, ThemeApplicable, ReusableCe
         view.clipsToBounds = false
     }
 
+#if TOTUS
+    // TOTUS: the tab's profile, while the tray lists the tabs of every profile (D10).
+    private let totusProfileBadge = TotusTabProfileBadgeView()
+#endif
     private lazy var screenshotView: TabCellCustomImage = .build { view in
         view.layer.cornerRadius = UX.cornerRadius
         view.isAccessibilityElement = false
@@ -168,6 +172,11 @@ final class ExperimentTabCell: UICollectionViewCell, ThemeApplicable, ReusableCe
                                  theme: theme)
 
         configureScreenshot(tabModel: tabModel)
+#if TOTUS
+        totusProfileBadge.show(tabModel.totusProfileMark, in: backgroundHolder)
+        accessibilityLabel = TotusTabProfileBadgeView.accessibilityLabel(accessibilityLabel,
+                                                                         with: tabModel.totusProfileMark)
+#endif
 
         if let theme {
             applyTheme(theme: theme)

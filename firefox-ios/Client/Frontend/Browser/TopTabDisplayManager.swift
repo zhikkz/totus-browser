@@ -101,7 +101,12 @@ class TopTabDisplayManager: NSObject {
 
     @MainActor
     private var isSelectedTabTypeEmpty: Bool {
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        return tabManager.totusCurrentProfileTabs(isPrivate: isPrivate).isEmpty
+#else
         return isPrivate ? tabManager.privateTabs.isEmpty : tabManager.normalTabs.isEmpty
+#endif
     }
 
     // Dragging on the collection view is either an 'active drag' where the item is moved, or
@@ -127,7 +132,12 @@ class TopTabDisplayManager: NSObject {
     @MainActor
     var shouldPresentUndoToastOnHomepage: Bool {
         guard !isPrivate else { return false }
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        return tabManager.totusCurrentProfileTabs(isPrivate: false).count == 1
+#else
         return tabManager.normalTabs.count == 1
+#endif
     }
 
     @MainActor
@@ -225,7 +235,12 @@ class TopTabDisplayManager: NSObject {
 
     @MainActor
     private func getTabs() -> [Tab] {
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let allTabs = tabManager.totusCurrentProfileTabs(isPrivate: isPrivate)
+#else
         let allTabs = self.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         self.filteredTabs = allTabs
         return allTabs
     }
@@ -533,7 +548,15 @@ extension TopTabDisplayManager: UICollectionViewDropDelegate {
 
         coordinator.drop(dragItem, toItemAt: destinationIndexPath)
 
+#if TOTUS
+        // TOTUS: the indices are among the tabs shown, those of the window's current profile (D10).
+        self.tabManager.totusReorderTabs(isPrivate: self.isPrivate,
+                                         fromIndex: sourceIndex,
+                                         toIndex: destinationIndexPath.item,
+                                         among: filteredTabs)
+#else
         self.tabManager.reorderTabs(isPrivate: self.isPrivate, fromIndex: sourceIndex, toIndex: destinationIndexPath.item)
+#endif
 
         if let indexToRemove = filteredTabs.firstIndex(of: tab) {
             filteredTabs.remove(at: indexToRemove)
@@ -617,6 +640,10 @@ extension TopTabDisplayManager: TabManagerDelegate {
         }
 
         guard tab.isPrivate == self.isPrivate else { return }
+#if TOTUS
+        // TOTUS: a tab of another profile is not shown (D10).
+        guard tabManager.totusIsInCurrentProfile(tab) else { return }
+#endif
 
         updateWith(animationType: .addTab) { [unowned self] in
             let indexToPlaceTab = getIndexToPlaceTab(placeNextToParentTab: placeNextToParentTab)

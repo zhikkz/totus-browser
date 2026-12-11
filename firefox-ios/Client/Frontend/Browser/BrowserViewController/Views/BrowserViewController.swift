@@ -1441,6 +1441,10 @@ class BrowserViewController: UIViewController,
             onSettingsDismissed()
         case .ReadingListUpdated:
             updateReaderModeBar()
+#if TOTUS
+        case TotusProfileManager.didSwitchWindowProfileNotification:
+            totusSayProfileSwitch(notificationWindowUUID: windowUUID)
+#endif
         default: break
         }
     }
@@ -1471,6 +1475,14 @@ class BrowserViewController: UIViewController,
                 .ReadingListUpdated
             ]
         )
+#if TOTUS
+        // TOTUS: says which profile the window switched to from the tab tray (D10).
+        startObservingNotifications(
+            withNotificationCenter: notificationCenter,
+            forObserver: self,
+            observing: [TotusProfileManager.didSwitchWindowProfileNotification]
+        )
+#endif
     }
 
     private func onSettingsDismissed() {
@@ -4971,6 +4983,12 @@ extension BrowserViewController: TabManagerDelegate {
            previousTab != nil && previousTab?.isPrivate != selectedTab.isPrivate {
             privateModeButton.setSelected(selectedTab.isPrivate, animated: true)
         }
+#if TOTUS
+        // TOTUS: the top tabs are those of the selected tab's profile (D10).
+        if let previousTab, previousTab.totusProfileKey != selectedTab.totusProfileKey {
+            topTabsViewController?.refreshTabs()
+        }
+#endif
         readerModeCache = selectedTab.isPrivate ? MemoryReaderModeCache.shared : DiskReaderModeCache.shared
         ReaderModeHandlers.setCache(readerModeCache)
 
@@ -5140,7 +5158,12 @@ extension BrowserViewController: TabManagerDelegate {
 
     func updateTabCountUsingTabManager(_ tabManager: TabManager, animated: Bool = true) {
         if let selectedTab = tabManager.selectedTab {
+#if TOTUS
+            // TOTUS: the tabs of the window's current profile (D10).
+            let count = tabManager.totusCurrentProfileTabs(isPrivate: selectedTab.isPrivate).count
+#else
             let count = selectedTab.isPrivate ? tabManager.privateTabs.count : tabManager.normalTabs.count
+#endif
             updateToolbarTabCount(count)
         }
     }
