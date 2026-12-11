@@ -75,15 +75,21 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
 #if TOTUS
         // TOTUS: the profile's history.
         return profile.totusHistory(forProfile: totusProfileID).deleteEverythingHistory()
-#else
-        return profile.places.deleteEverythingHistory()
-#endif
             .bindQueue(.main) { success in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
                     return self.clearAfterHistory(success: success)
                 }
             }
+#else
+        return profile.places.deleteEverythingHistory()
+            .bindQueue(.main) { success in
+                // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
+                MainActor.assumeIsolated {
+                    return self.clearAfterHistory(success: success)
+                }
+            }
+#endif
     }
 
     @MainActor
