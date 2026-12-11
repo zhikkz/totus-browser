@@ -132,6 +132,7 @@ final class TotusClosedTabsStoreTests: XCTestCase {
 }
 
 /// A closed tab as the app saved it before profiles, archived under `ClosedTab`'s class name.
+@objc(TotusPreProfilesClosedTab)
 private final class TotusPreProfilesClosedTab: NSObject, NSSecureCoding {
     static var supportsSecureCoding: Bool { true }
 
