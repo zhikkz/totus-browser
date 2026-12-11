@@ -19,6 +19,22 @@ final class WebsiteDataManagementViewModel: @unchecked Sendable {
     var onViewModelChanged: () -> Void = {}
     /// Called when only `selectedRecords` changes, so observers can update in place instead of reloading.
     var onSelectionChanged: () -> Void = {}
+#if TOTUS
+    // TOTUS: the website data store listed and cleared; nil is WebKit's default store, the default profile's.
+    private(set) var totusDataStore: WKWebsiteDataStore?
+
+    @MainActor
+    private var dataStore: WKWebsiteDataStore { totusDataStore ?? .default() }
+
+    /// Lists the website data of another store, with nothing selected.
+    @MainActor
+    func totusShowWebsiteData(of dataStore: WKWebsiteDataStore) {
+        totusDataStore = dataStore
+        siteRecords = []
+        selectedRecords = []
+        loadAllWebsiteData()
+    }
+#endif
 
     var clearButtonTitle: String {
         switch selectedRecords.count {
@@ -32,11 +48,22 @@ final class WebsiteDataManagementViewModel: @unchecked Sendable {
         state = .loading
 
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
+#if TOTUS
+        // TOTUS: the chosen store.
+        let requested = totusDataStore
+        dataStore.fetchDataRecords(ofTypes: types) { [weak self] records in
+            guard self?.totusDataStore === requested else { return }
+            self?.siteRecords = records.sorted { $0.displayName < $1.displayName }
+            self?.state = .displayInitial
+            self?.onViewModelChanged()
+        }
+#else
         WKWebsiteDataStore.default().fetchDataRecords(ofTypes: types) { [weak self] records in
             self?.siteRecords = records.sorted { $0.displayName < $1.displayName }
             self?.state = .displayInitial
             self?.onViewModelChanged()
         }
+#endif
 
         self.onViewModelChanged()
     }
@@ -71,12 +98,22 @@ final class WebsiteDataManagementViewModel: @unchecked Sendable {
         onViewModelChanged()
 
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
+#if TOTUS
+        // TOTUS: the chosen store.
+        dataStore.removeData(ofTypes: types, for: Array(selectedRecords)) { [weak self] in
+            self?.state = previousState
+            self?.siteRecords.removeAll { self?.selectedRecords.contains($0) ?? false }
+            self?.selectedRecords = []
+            self?.onViewModelChanged()
+        }
+#else
         WKWebsiteDataStore.default().removeData(ofTypes: types, for: Array(selectedRecords)) { [weak self] in
             self?.state = previousState
             self?.siteRecords.removeAll { self?.selectedRecords.contains($0) ?? false }
             self?.selectedRecords = []
             self?.onViewModelChanged()
         }
+#endif
     }
 
     @MainActor
@@ -86,11 +123,21 @@ final class WebsiteDataManagementViewModel: @unchecked Sendable {
         onViewModelChanged()
 
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
+#if TOTUS
+        // TOTUS: the chosen store.
+        dataStore.removeData(ofTypes: types, modifiedSince: .distantPast) { [weak self] in
+            self?.siteRecords = []
+            self?.selectedRecords = []
+            self?.state = previousState
+            self?.onViewModelChanged()
+        }
+#else
         WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast) { [weak self] in
             self?.siteRecords = []
             self?.selectedRecords = []
             self?.state = previousState
             self?.onViewModelChanged()
         }
+#endif
     }
 }

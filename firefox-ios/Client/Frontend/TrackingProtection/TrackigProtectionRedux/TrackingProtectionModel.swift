@@ -244,9 +244,20 @@ class TrackingProtectionModel {
 
     func clearCookiesAndSiteData() {
         guard let domain = originalURL.baseDomain else { return }
+#if TOTUS
+        // TOTUS: the website data of the tab's profile, or of its private tabs.
+        guard let selectedTab else { return }
+        let dataStore = TotusWebsiteDataStores.shared.store(forProfile: selectedTab.profileID,
+                                                            isPrivate: selectedTab.isPrivate)
+        Task {
+            await CookiesClearable(dataStore: dataStore).clear(forDomain: domain)
+            await SiteDataClearable(dataStore: dataStore).clear(forDomain: domain)
+        }
+#else
         Task {
             await CookiesClearable().clear(forDomain: domain)
             await SiteDataClearable().clear(forDomain: domain)
         }
+#endif
     }
 }

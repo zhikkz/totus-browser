@@ -203,6 +203,10 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Utils/HistoryDeletionUtility.swift`、`Frontend/Library/ClearHistorySheetProvider.swift` | 历史面板里“清除最近历史”只清面板所在窗口的配置文件的历史、网站数据和最近关闭的标签页；“全部”只重置这个配置文件的标签页的前进后退记录 |
 | `firefox-ios/Storage/RecentlyClosedTabs.swift` | `ClosedTab` 多存一个 `profileID`（默认配置文件不写；没有这个字段的旧记录算默认配置文件）；每个配置文件各留最近 10 个，新增按配置文件读取、弹出、清除和按时间删除的方法 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Extensions/BrowserViewController+KeyCommands.swift`、`Frontend/Library/RecentlyClosedTabsPanel/RecentlyClosedTabsPanel.swift` | 关掉的标签页带着它的配置文件记下来；“最近关闭的标签页”只列窗口当前配置文件的记录，重新打开时回到那个配置文件；⌘⇧T 重开选中标签页所在配置文件最近关掉的一个 |
+| `firefox-ios/Client/Frontend/Settings/ClearPrivateDataTableViewController.swift` | 顶部加清除范围（`TotusDataScopeHeaderView`，默认窗口的配置文件，可选“所有配置文件”）；所有配置文件共用的项目只在“所有配置文件”时显示；清除时每一项对范围内的每个配置文件各做一次（`TotusScopedClearables`）；确认框列出要清除的配置文件；进入“网站数据”时带上所选配置文件 |
+| `firefox-ios/Client/Frontend/Settings/Clearables.swift` | `HistoryClearable` 可以指定配置文件（历史、最近关闭的标签页、历史元数据、只重置这个配置文件的标签页的前进后退记录）；`CacheClearable` 和另外两个网站数据清除项一样可以指定网站数据存储 |
+| `firefox-ios/Client/Frontend/Settings/WebsiteDataManagement/WebsiteDataManagementViewController.swift`、`WebsiteDataManagementViewModel.swift` | 顶部选配置文件，列出和删除所选配置文件的网站数据，默认窗口的配置文件 |
+| `firefox-ios/Client/Frontend/TrackingProtection/TrackigProtectionRedux/TrackingProtectionModel.swift` | “清除 Cookie 和网站数据”清当前标签页所属配置文件的存储（无痕标签清它的无痕存储） |
 | `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/TopSiteHistoryManager.swift`、`TopSitesManager.swift` | 常用网站来自前台配置文件的历史，从常用网站里移除时删它的访问记录 |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法。

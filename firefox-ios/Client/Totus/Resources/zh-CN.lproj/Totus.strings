@@ -337,3 +337,18 @@
 
 /* Settings > Profiles > import: error when the profiles of an export file cannot be added. */
 "Profiles.Import.Failed" = "无法导入配置文件。";
+
+/* Settings > Data Management: the button at the top that chooses whose data is cleared. Takes a profile name or “All profiles”. */
+"DataManagement.Scope" = "清除范围：%@";
+
+/* Settings > Data Management: the choice that clears the data of every profile. */
+"DataManagement.AllProfiles" = "所有配置文件";
+
+/* Settings > Data Management: note under the button that chooses whose data is cleared. */
+"DataManagement.Scope.Note" = "下载的文件和跟踪保护例外由所有配置文件共用，只在选择“所有配置文件”时出现。";
+
+/* Settings > Data Management: line of the confirmation before clearing. Takes the names of the profiles. */
+"DataManagement.Confirm.Profiles" = "将清除这些配置文件的数据：%@";
+
+/* Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name. */
+"DataManagement.WebsiteData.Profile" = "配置文件：%@";

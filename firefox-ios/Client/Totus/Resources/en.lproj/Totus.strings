@@ -337,3 +337,18 @@
 
 /* Settings > Profiles > import: error when the profiles of an export file cannot be added. */
 "Profiles.Import.Failed" = "The profiles could not be imported.";
+
+/* Settings > Data Management: the button at the top that chooses whose data is cleared. Takes a profile name or “All profiles”. */
+"DataManagement.Scope" = "Clear data of: %@";
+
+/* Settings > Data Management: the choice that clears the data of every profile. */
+"DataManagement.AllProfiles" = "All profiles";
+
+/* Settings > Data Management: note under the button that chooses whose data is cleared. */
+"DataManagement.Scope.Note" = "Downloaded files and tracking protection exceptions are shared by all profiles, so they appear only when you choose All profiles.";
+
+/* Settings > Data Management: line of the confirmation before clearing. Takes the names of the profiles. */
+"DataManagement.Confirm.Profiles" = "Profiles to clear: %@";
+
+/* Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name. */
+"DataManagement.WebsiteData.Profile" = "Profile: %@";

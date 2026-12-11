@@ -605,5 +605,33 @@ enum TotusStrings {
                 comment: "Settings > Profiles > import: error when the profiles of an export file cannot be added.")
         }
     }
+
+    enum DataManagement {
+        static let scope = NSLocalizedString(
+            "DataManagement.Scope",
+            tableName: TotusStrings.table,
+            value: "Clear data of: %@",
+            comment: "Settings > Data Management: the button at the top that chooses whose data is cleared. Takes a profile name or “All profiles”.")
+        static let allProfiles = NSLocalizedString(
+            "DataManagement.AllProfiles",
+            tableName: TotusStrings.table,
+            value: "All profiles",
+            comment: "Settings > Data Management: the choice that clears the data of every profile.")
+        static let sharedNote = NSLocalizedString(
+            "DataManagement.Scope.Note",
+            tableName: TotusStrings.table,
+            value: "Downloaded files and tracking protection exceptions are shared by all profiles, so they appear only when you choose All profiles.",
+            comment: "Settings > Data Management: note under the button that chooses whose data is cleared.")
+        static let confirmProfiles = NSLocalizedString(
+            "DataManagement.Confirm.Profiles",
+            tableName: TotusStrings.table,
+            value: "Profiles to clear: %@",
+            comment: "Settings > Data Management: line of the confirmation before clearing. Takes the names of the profiles.")
+        static let websiteDataProfile = NSLocalizedString(
+            "DataManagement.WebsiteData.Profile",
+            tableName: TotusStrings.table,
+            value: "Profile: %@",
+            comment: "Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name.")
+    }
 }
 // swiftlint:enable line_length
