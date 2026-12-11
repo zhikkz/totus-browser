@@ -168,9 +168,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
                 let code = app.textViews["TotusDevTools.Code"]
                 if code.waitForExistence(timeout: 5) {
                     code.tap()
-                    code.typeText("document.title")
+                    // A result worked out on the page, so the check does not depend on the site's wording.
+                    code.typeText("[\"totus\", 6 * 7].join(\"-\")")
                     element("TotusDevTools.Run", in: app).tap()
-                    XCTAssertTrue(app.staticTexts["Example Domain"].waitForExistence(timeout: 10), "Code did not run")
+                    XCTAssertTrue(app.staticTexts["totus-42"].waitForExistence(timeout: 10), "Code did not run")
                 }
             }
             goBack(app)
@@ -283,8 +284,6 @@ final class TotusTrafficScenarioTests: XCTestCase {
             throw XCTSkip("TOTUS_HTTP_PROXY, TOTUS_SOCKS_PROXY and TOTUS_PROXY_TARGET are not set")
         }
         let page = "https://\(target)/"
-        // The start of the example domains' text, before and after its 2026 rewording.
-        let targetText = "This domain is for use in"
         // The app from the previous scenario must not send anything once the proxy phases start.
         XCUIApplication().terminate()
         Self.idle(3, "after the previous scenario")
@@ -293,7 +292,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/http")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=http"))
-        XCTAssertTrue(Self.waitForPage(app, text: targetText, timeout: 180, "the page through the HTTP proxy"),
+        XCTAssertTrue(Self.waitForLoad(app, address: "through=http", timeout: 180, "the page through the HTTP proxy"),
                       "The page did not load through the HTTP proxy")
         Self.idle(10, "on the page through the HTTP proxy")
         app.terminate()
@@ -302,7 +301,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/socks")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))
-        XCTAssertTrue(Self.waitForPage(app, text: targetText, timeout: 180, "the page through the SOCKS5 proxy"),
+        XCTAssertTrue(Self.waitForLoad(app, address: "through=socks", timeout: 180,
+                                       "the page through the SOCKS5 proxy"),
                       "The page did not load through the SOCKS5 proxy")
         Self.idle(10, "on the page through the SOCKS5 proxy")
 
@@ -326,7 +326,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
                       "The proxy's control page did not load")
         Self.idle(3, "while the proxy stops")
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=nothing"))
-        XCTAssertFalse(Self.waitForPage(app, text: targetText, timeout: 90, "the page without the proxy"),
+        XCTAssertFalse(Self.waitForLoad(app, address: "through=nothing", timeout: 90, "the page without the proxy"),
                        "The page loaded without the proxy")
         Self.idle(10, "after the proxy stopped")
         app.terminate()
@@ -561,6 +561,39 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     private static func mark(_ phase: String) {
         print("TOTUS-PHASE \(Date().timeIntervalSince1970) \(phase)")
+    }
+
+    /// Waits until the address bar holds `address` and the web view shows a page with a link and no error page,
+    /// and prints how long that took or what the web views showed instead. Other sites' pages are checked this way
+    /// rather than by their wording, which changes. Stops early at the error page.
+    private static func waitForLoad(_ app: XCUIApplication,
+                                    address: String,
+                                    timeout: TimeInterval,
+                                    _ description: String) -> Bool {
+        let start = Date()
+        let bar = app.textFields[AccessibilityIdentifiers.Browser.AddressToolbar.searchTextField]
+        let errorPage = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ErrorDomain'"))
+            .firstMatch
+        var outcome: String?
+        while outcome == nil && Date().timeIntervalSince(start) < timeout {
+            if (bar.value as? String)?.contains(address) ?? false {
+                if errorPage.exists {
+                    outcome = "showed the error page"
+                } else if app.webViews.links.firstMatch.exists {
+                    outcome = "loaded"
+                }
+            }
+            if outcome == nil { idle(1, description) }
+        }
+        let seconds = Int(Date().timeIntervalSince(start))
+        if outcome == "loaded" {
+            print("Proxy: \(description) loaded after \(seconds) s")
+            return true
+        }
+        let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
+        print("Proxy: \(description) \(outcome ?? "not loaded") after \(seconds) s; the address bar holds "
+              + "\(bar.value ?? "nothing"), the web views show \(shown)")
+        return false
     }
 
     /// Waits for a web view text that starts with `text`, and prints how long that took or what the web views

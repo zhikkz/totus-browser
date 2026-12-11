@@ -32,6 +32,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - CI：`timeline.py` 加了 `--classes`，汇总指定测试类的用时和主线程卡顿；卡顿总数后面加上总时长。Totus 基线工作流也按顺序跑测试（和 Totus CI 一样），对带时间线的提交打印同样的汇总，用来在全新的运行器上对比上游原版和 Totus。
 - `TranslationsSchemeHandlerTests/test_start_validModelsRequest_sendsResponseAndFinishes` 列入 `upstream-flaky-tests.txt`：上游原版完整跑 ClientTests 时它也失败过（对照运行 48625713050 两次尝试都失败，48625727465 通过），它只等 1 秒主线程上的任务，整套测试负载高时会超时。
 - CI：手动运行 Totus CI 时可以勾选 `site_checks`，在模拟器的 Safari 和 Totus 里依次打开几个用到 Service Worker 的网站（只拿它做离线缓存的，和离不开它的），记下每个页面显示的文字和截图，写进兼容性说明；这一步不影响运行结果。设置页遍历走不到某一行时，打印当时的界面状态，CI 也不再只显示遍历输出的最后 80 行。
+- CI：代理场景判断 example.net 打没打开，不再看页面上的文字（它 2026 年改过一次措辞），改看地址栏里是不是这一次打开的地址、页面里有没有链接、是不是错误页；看到错误页就算没打开。开发者工具场景改为在控制台算一个结果再核对，不再读网站的标题。
 - 发布前检查：`scripts/totus/release-blockers.txt` 列出发布前必须解决的问题，Release 工作流在标签上遇到未解决的条目就失败，不打包也不发布（手动运行只给警告）。现在的条目是开着代理时 WebRTC 可能暴露真实 IP，M4 修好后删除。
 
 ### M2 汇报后的调整
