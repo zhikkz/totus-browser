@@ -9,10 +9,12 @@ The ClientTests bundle (firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimel
 test starts and ends, and one for each time the main thread took half a second or more to answer. For each test
 in the given files, this prints every stall that began from WINDOW seconds before one of its runs to that run's
 end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run, and
-the test that was running at each crash of the test process. The tests run one at a time, so a run whose end is
-missing from the log (the line was cut off) is taken to have ended when the next one started.
+the test that was running at each crash of the test process. With --classes, it also prints how long the tests of
+each named class took and how much of that the main thread spent stalled, to compare runs of different commits.
+The tests run one at a time, so a run whose end is missing from the log (the line was cut off) is taken to have
+ended when the next one started.
 
-Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15]
+Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15] [--classes CLASS ...]
 TESTS files hold one `Class/test` or `Class/test()` per line, optionally followed by a tab and a note
 (rerun.txt and flagged.txt from test_summary.py).
 """
@@ -107,7 +109,24 @@ def clock(time):
     return datetime.fromtimestamp(time, tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
 
 
-def report(log, tests, window=5.0, longest=15):
+def class_summary(runs, stalls, name):
+    """One line on the runs of the tests of class `name`: their count and length, and the stalls that began in them."""
+    spans = []
+    for index, (test, start, end) in enumerate(runs):
+        if test.split("/", 1)[0] != name:
+            continue
+        if end is None:
+            end = runs[index + 1][1] if index + 1 < len(runs) else start
+        spans.append((start, end))
+    if not spans:
+        return f"{name}: never started"
+    inside = [ms for time, ms in stalls if any(start <= time <= end for start, end in spans)]
+    length = sum(end - start for start, end in spans)
+    return (f"{name}: {len(spans)} runs in {length:.1f} s, {len(inside)} stalls of {sum(inside) / 1000:.1f} s, "
+            f"longest {max(inside, default=0)} ms")
+
+
+def report(log, tests, window=5.0, longest=15, classes=()):
     runs, stalls = read_events(log)
     if not runs:
         return ["No timeline in the log."]
@@ -126,7 +145,9 @@ def report(log, tests, window=5.0, longest=15):
                 lines.append(f"    stall {ms} ms at {clock(time)}, in {running_at(runs, time)}")
             if not near:
                 lines.append("    no stall")
-    lines.append(f"Longest main-thread stalls ({len(stalls)} in all):")
+    lines.extend(class_summary(runs, stalls, name) for name in classes)
+    total = sum(ms for _, ms in stalls) / 1000
+    lines.append(f"Longest main-thread stalls ({len(stalls)} in all, {total:.1f} s in total):")
     for time, ms in sorted(stalls, key=lambda stall: -stall[1])[:longest]:
         lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
     for test, message in crashes(log):
@@ -140,9 +161,10 @@ def main(argv):
     parser.add_argument("tests", type=Path, nargs="*")
     parser.add_argument("--window", type=float, default=5.0)
     parser.add_argument("--longest", type=int, default=15)
+    parser.add_argument("--classes", nargs="*", default=[])
     args = parser.parse_args(argv)
     log = args.log.read_text(encoding="utf-8", errors="replace") if args.log.exists() else ""
-    print("\n".join(report(log, read_tests(args.tests), args.window, args.longest)))
+    print("\n".join(report(log, read_tests(args.tests), args.window, args.longest, args.classes)))
     return 0
 
 

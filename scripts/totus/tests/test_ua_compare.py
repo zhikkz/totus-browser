@@ -4,14 +4,16 @@
 
 import io
 import json
+import os
 import sys
 import tempfile
 import threading
+import types
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -129,6 +131,23 @@ class CompareTests(unittest.TestCase):
             path.write_text(json.dumps({}))
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(subject.main(["ua_compare.py", str(path)]), 1)
+
+
+class EchoServerLogTests(unittest.TestCase):
+    def log(self, path):
+        request = types.SimpleNamespace(path=path, address_string=lambda: "127.0.0.1")
+        output = io.StringIO()
+        with redirect_stderr(output):
+            server.make_handler(server.Results(os.devnull)).log_message(request, "%s", f"GET {path} 200")
+        return output.getvalue()
+
+    def test_logsEachRequestWithItsTime(self):
+        self.assertRegex(self.log("/page/iphone-safari"),
+                         r"^\d\d:\d\d:\d\d\.\d{3} 127\.0\.0\.1 GET /page/iphone-safari 200\n$")
+
+    def test_leavesOutThePolledResults(self):
+        self.assertEqual(self.log("/results"), "")
+        self.assertEqual(self.log("/results?x=1"), "")
 
 
 class EchoServerTests(unittest.TestCase):

@@ -362,7 +362,7 @@ jobs:
               -derivedDataPath "$RUNNER_TEMP/dd" \
               -resultBundlePath "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device.log" 2>&1) || status=1
-            grep -E "error:|\*\* TEST" "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
+            grep -E "error:|\*\* TEST|TotusUA:" "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
             xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" || true
             python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" \
@@ -372,6 +372,8 @@ jobs:
             xcrun simctl erase "$id" || true
           done
           kill "$SERVER_PID" || true
+          echo "--- User-Agent server requests ---"
+          cat "$RUNNER_TEMP/artifacts/ua-server.log" || true
           python3 scripts/totus/ci/ua_compare.py "$RESULTS" --summary "$GITHUB_STEP_SUMMARY" || status=1
           exit $status
 
@@ -410,8 +412,10 @@ jobs:
             --markdown "$GITHUB_STEP_SUMMARY"
           verdict=$?
           echo "--- Main-thread stalls around new failures and retried tests ---"
+          # The classes also summed in Totus baseline runs, to compare with a run on a fresh runner.
           python3 ../scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/rerun.txt" \
-            "$RUNNER_TEMP/flagged.txt" || true
+            "$RUNNER_TEMP/flagged.txt" \
+            --classes SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests || true
           # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
           if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
             echo "Only listed upstream failures: see scripts/totus/ci/known-test-failures.txt and upstream-flaky-tests.txt"

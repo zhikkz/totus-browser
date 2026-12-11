@@ -14,7 +14,8 @@ GET /report/<label>  records what the page saw, on the visit it names (the lates
 GET /results         returns every visit as JSON: {label: [{"header", "js", "platform"}, ...]}
 
 Usage: ua_echo_server.py PORT RESULTS.json
-Every change is also written to RESULTS.json.
+Every change is also written to RESULTS.json. Every request but /results, which the UI test polls, is logged to
+stderr with its UTC time.
 """
 
 import html
@@ -22,6 +23,7 @@ import json
 import re
 import sys
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -111,7 +113,10 @@ def make_handler(results):
             self.wfile.write(data)
 
         def log_message(self, format, *args):
-            sys.stderr.write("%s %s\n" % (self.address_string(), format % args))
+            if urlsplit(self.path).path == "/results":
+                return
+            time = datetime.now(timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+            sys.stderr.write("%s %s %s\n" % (time, self.address_string(), format % args))
 
     return Handler
 

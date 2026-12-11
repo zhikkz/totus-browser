@@ -59,7 +59,7 @@ class TimelineTests(unittest.TestCase):
             "    stall 1400 ms at 00:16:41.700, in TranslationsSchemeHandlerTests/test_start_validModelsRequest",
             "  run 2: 00:16:50.000, 0.10 s",
             "    no stall",
-            "Longest main-thread stalls (3 in all):",
+            "Longest main-thread stalls (3 in all, 2.9 s in total):",
         ])
         self.assertEqual(lines[7], "  1400 ms at 00:16:41.700, in TranslationsSchemeHandlerTests/test_start_validModelsRequest")
 
@@ -71,7 +71,7 @@ class TimelineTests(unittest.TestCase):
             "    no stall",
             "TabTests/testMissing",
             "  never started",
-            "Longest main-thread stalls (3 in all):",
+            "Longest main-thread stalls (3 in all, 2.9 s in total):",
             "Crash in TabTests/testCrash: Fatal error: No definition registered for type: Client.DocumentLogger",
         ])
 
@@ -101,6 +101,14 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(subject.running_at(runs, 103.5), "HistoryTests/test_a")
         self.assertEqual(subject.running_at(runs, 104.5), "after HistoryTests/test_a")
 
+    def test_report_summarizesTheNamedClasses(self):
+        lines = subject.report(LOG, [], classes=["TranslationsSchemeHandlerTests", "TabTests", "HistoryTests"])
+        self.assertEqual(lines[:3], [
+            "TranslationsSchemeHandlerTests: 2 runs in 1.2 s, 1 stalls of 1.4 s, longest 1400 ms",
+            "TabTests: 1 runs in 0.0 s, 0 stalls of 0.0 s, longest 0 ms",
+            "HistoryTests: never started",
+        ])
+
     def test_report_withoutATimeline_saysSo(self):
         self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
 
@@ -120,7 +128,7 @@ class TimelineTests(unittest.TestCase):
         printed = output.getvalue().splitlines()
         self.assertEqual([line for line in printed if not line.startswith(" ")],
                          ["TabTests/testCrash", "TranslationsMiddlewareTests/test_a",
-                          "Longest main-thread stalls (3 in all):",
+                          "Longest main-thread stalls (3 in all, 2.9 s in total):",
                           "Crash in TabTests/testCrash: Fatal error: No definition registered for type: Client.DocumentLogger"])
 
 

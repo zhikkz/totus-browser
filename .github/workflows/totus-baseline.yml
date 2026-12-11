@@ -16,6 +16,9 @@ on:
       tests:
         description: Space-separated ClientTests classes or Class/test names, or all
         required: true
+      classes:
+        description: ClientTests classes whose time and main-thread stalls to sum, for commits with the test timeline
+        default: SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests
       signing:
         description: adhoc signs like Totus CI (entitlements included); none builds unsigned
         type: choice
@@ -73,6 +76,7 @@ jobs:
         working-directory: firefox-ios
         env:
           TESTS: ${{ inputs.tests }}
+          CLASSES: ${{ inputs.classes }}
           SIGNING: ${{ inputs.signing }}
         run: |
           set +e
@@ -89,6 +93,7 @@ jobs:
           if [ "$TESTS" = all ]; then
             ONLY=(-only-testing:ClientTests)
           fi
+          [[ "$CLASSES" =~ ^[A-Za-z0-9_\ ]*$ ]] || { echo "Bad class names: $CLASSES"; exit 2; }
           xcodebuild test \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
@@ -100,6 +105,7 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             "${SIGN[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
+            -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
@@ -110,6 +116,11 @@ jobs:
             --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" || true
           echo "Passed only on xcodebuild's retry:"
           cat "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
+          # Commits from Totus print a test timeline; the unmodified upstream base prints none.
+          echo "--- Main-thread stalls ---"
+          # shellcheck disable=SC2086
+          python3 ../totus-ci/scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/flagged.txt" \
+            --classes $CLASSES || true
           exit $status
 
       - name: Upload logs
