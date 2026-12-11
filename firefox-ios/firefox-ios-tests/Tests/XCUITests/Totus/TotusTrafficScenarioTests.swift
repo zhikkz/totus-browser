@@ -41,6 +41,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
     private static let settingsBudget: TimeInterval = 18 * 60
 
     private var scheme = ""
+    /// Whether the walk printed the screen when it first could not reach a row.
+    private var describedScreen = false
 
     override func setUp() async throws {
         try await super.setUp()
@@ -389,8 +391,24 @@ final class TotusTrafficScenarioTests: XCTestCase {
             }
             scroll(app, up: attempt < 8)
         }
-        print("Settings walk could not reach \(key)")
+        print("Settings walk could not reach \(key): \(walkState(of: cell, in: app))")
+        if !describedScreen {
+            describedScreen = true
+            for line in app.debugDescription.split(separator: "\n").prefix(60) {
+                print("Settings walk screen: \(line)")
+            }
+        }
         return false
+    }
+
+    /// What the walk sees when a row is out of reach, to tell a covered page from a closed one.
+    private func walkState(of cell: XCUIElement, in app: XCUIApplication) -> String {
+        let bar = app.navigationBars.firstMatch
+        let row = cell.exists ? "at \(cell.frame), hittable \(cell.isHittable)" : "missing"
+        return "app state \(app.state.rawValue), page \(bar.exists ? bar.identifier : "none"), "
+            + "Settings \(settingsRoot(app).exists ? "open" : "closed"), \(app.tables.count) tables, "
+            + "\(app.collectionViews.count) collection views, \(app.cells.count) cells, row \(row), "
+            + "\(app.alerts.count) alerts, \(app.sheets.count) sheets"
     }
 
     /// Opens each row of the page `row` opened, and returns the pages that took the walk one level deeper. The walk

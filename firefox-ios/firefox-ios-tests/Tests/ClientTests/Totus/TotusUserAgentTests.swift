@@ -74,6 +74,8 @@ final class TotusUserAgentTests: XCTestCase {
     @MainActor
     func testTabRequests_sendWhatTheTabsWebViewSends() async throws {
         let profile = makeProfile()
+        DependencyHelperMock().bootstrapDependencies(injectedProfile: profile)
+        defer { DependencyHelperMock().reset() }
         let tab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
         let webView = TabWebView(frame: .zero,
                                  configuration: .init(),

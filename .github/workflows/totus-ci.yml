@@ -271,7 +271,7 @@ jobs:
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
           grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:" \
-            "$RUNNER_TEMP/artifacts/ui-test.log" | tail -80 || true
+            "$RUNNER_TEMP/artifacts/ui-test.log" | cut -c 1-400 | head -400 || true
           echo "--- Test proxy ---"
           cat "$RUNNER_TEMP/artifacts/proxy.log" || true
           grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true
@@ -297,9 +297,9 @@ jobs:
           grep -i -E "example\.com|wikipedia" "$RUNNER_TEMP/artifacts/app.log" | tail -20 || true
           # What the payment methods page waits for: the walk prints when it tapped and when the prompt came.
           echo "--- Device owner authentication log ---"
-          xcrun simctl spawn "$UDID" log show --last 15m --style compact \
+          xcrun simctl spawn "$UDID" log show --last 2h --style compact \
             --predicate 'process == "coreauthd" OR subsystem == "com.apple.LocalAuthentication" OR (process == "Client" AND (eventMessage CONTAINS[c] "LAContext" OR eventMessage CONTAINS "authorized URLs"))' \
-            2> /dev/null | cut -c 1-300 | tail -80 || true
+            2> /dev/null | cut -c 1-300 | tail -150 || true
           # The unit tests start from a clean device.
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl erase "$UDID"
