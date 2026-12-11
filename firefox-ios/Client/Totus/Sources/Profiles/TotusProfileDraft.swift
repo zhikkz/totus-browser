@@ -27,6 +27,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
     var port: String
     var username: String
     var password: String
+    var warnsOfFraudulentWebsites: Bool
     let original: TotusProfile?
     private let originalCredential: TotusProxyCredential?
 
@@ -41,6 +42,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
         port = profile?.proxy.map { String($0.port) } ?? ""
         username = credential?.username ?? ""
         password = credential?.password ?? ""
+        warnsOfFraudulentWebsites = profile?.warnsOfFraudulentWebsites ?? true
         original = profile
         originalCredential = credential
     }
@@ -92,6 +94,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
                      color: color,
                      note: note.trimmingCharacters(in: .whitespacesAndNewlines),
                      proxy: proxy,
+                     warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
                      createdAt: original?.createdAt ?? createdAt)
     }
 

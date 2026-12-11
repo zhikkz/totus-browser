@@ -117,8 +117,14 @@ final class TotusProfileManager {
 
     // MARK: - Editing
 
+    /// Whether the profile's pages warn of fraudulent websites. A profile not in the list warns.
+    func warnsOfFraudulentWebsites(inProfile profileID: UUID?) -> Bool {
+        list.profile(withID: profileID ?? TotusProfile.defaultID)?.warnsOfFraudulentWebsites ?? true
+    }
+
     /// Adds or replaces a profile. When its proxy or password changes, its web views are closed, the proxy is
-    /// set with its old connections dropped, and the selected tabs come back.
+    /// set with its old connections dropped, and the selected tabs come back. When its fraudulent website warning
+    /// changes, its web views are closed and come back with the new setting.
     func save(_ profile: TotusProfile, credential: TotusProxyCredentialChange = .keep) async throws {
         var profile = profile
         switch credential {
@@ -145,6 +151,8 @@ final class TotusProfileManager {
             applyProxy(of: profile, forcingSessionReset: false)
         } else if previous?.proxy != profile.proxy || credential != .keep {
             await changeProxy(of: profile)
+        } else if previous?.warnsOfFraudulentWebsites != profile.warnsOfFraudulentWebsites {
+            await reloadWebViews(of: profile)
         }
         notificationCenter.post(name: Self.didChangeNotification, object: self)
     }
@@ -210,11 +218,18 @@ final class TotusProfileManager {
     // MARK: - Proxies
 
     private func changeProxy(of profile: TotusProfile) async {
+        await reloadWebViews(of: profile) {
+            applyProxy(of: profile, forcingSessionReset: true)
+        }
+    }
+
+    /// Closes the profile's web views, makes the change, and brings back the selected tabs' web views.
+    private func reloadWebViews(of profile: TotusProfile, after change: () -> Void = {}) async {
         let hosts = tabHosts()
         for host in hosts {
             await host.totusTearDownWebViews(ofProfile: profile.tabProfileID)
         }
-        applyProxy(of: profile, forcingSessionReset: true)
+        change()
         for host in hosts {
             host.totusRestoreSelectedTab(ofProfile: profile.tabProfileID)
         }

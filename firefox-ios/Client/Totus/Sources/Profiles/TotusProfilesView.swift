@@ -16,6 +16,7 @@ enum TotusProfilesIdentifiers {
     static let name = "TotusProfiles.Name"
     static let note = "TotusProfiles.Note"
     static let usesProxy = "TotusProfiles.UsesProxy"
+    static let fraudWarning = "TotusProfiles.FraudWarning"
     static let proxyType = "TotusProfiles.ProxyType"
     static let server = "TotusProfiles.Server"
     static let port = "TotusProfiles.Port"
@@ -310,6 +311,12 @@ struct TotusProfileEditorView: View {
                 TotusProfileColorPicker(selection: $draft.color)
             }
             TotusProxySection(draft: $draft)
+            Section {
+                Toggle(Strings.fraudWarning, isOn: $draft.warnsOfFraudulentWebsites)
+                    .accessibilityIdentifier(TotusProfilesIdentifiers.fraudWarning)
+            } footer: {
+                Text(Strings.fraudWarningFooter)
+            }
         }
         .navigationTitle(draft.isNew ? Strings.add : Strings.edit)
         .navigationBarTitleDisplayMode(.inline)

@@ -54,6 +54,9 @@ final class TotusProfileDraftTests: XCTestCase {
         draft.name = "Office"
         XCTAssertEqual(draft.profile().createdAt, Self.createdAt)
         XCTAssertEqual(draft.profile().name, "Office")
+        XCTAssertTrue(draft.warnsOfFraudulentWebsites)
+        draft.warnsOfFraudulentWebsites = false
+        XCTAssertFalse(draft.profile().warnsOfFraudulentWebsites)
     }
 
     func testProxy_needsAServerAndAPortFrom1To65535() {

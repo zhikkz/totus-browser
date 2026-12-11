@@ -53,11 +53,14 @@ class TabConfigurationProvider {
     }
 
 #if TOTUS
-    // TOTUS: each profile has its own website data and proxy, in a store for normal and one for private tabs.
-    func configuration(for tab: Tab) -> WKEngineConfiguration {
+    // TOTUS: each profile has its own website data and proxy, in a store for normal and one for private tabs, and
+    // its own fraudulent website warning setting.
+    func configuration(for tab: Tab, profiles: TotusProfileManager = .shared) -> WKEngineConfiguration {
         let engineConfiguration = configuration(isPrivate: tab.isPrivate)
         engineConfiguration.webViewConfiguration.websiteDataStore =
             TotusWebsiteDataStores.shared.store(forProfile: tab.profileID, isPrivate: tab.isPrivate)
+        engineConfiguration.webViewConfiguration.preferences.isFraudulentWebsiteWarningEnabled =
+            profiles.warnsOfFraudulentWebsites(inProfile: tab.profileID)
         return engineConfiguration
     }
 #endif

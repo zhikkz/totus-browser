@@ -249,7 +249,13 @@
 "Profiles.Proxy.Password" = "Password (Optional)";
 
 /* Settings > Profiles > profile editor: note under the proxy fields. */
-"Profiles.Proxy.Footer" = "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.";
+"Profiles.Proxy.Footer" = "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.";
+
+/* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
+"Profiles.FraudWarning" = "Fraudulent Website Warning";
+
+/* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
+"Profiles.FraudWarning.Footer" = "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.";
 
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "Enter a name.";

@@ -136,6 +136,7 @@ final class TotusProfileTransferTests: XCTestCase {
         let file = try TotusProfileTransfer.read(Data(json.utf8))
         XCTAssertEqual(file.profiles.first?.color, .gray)
         XCTAssertEqual(file.profiles.first?.note, "")
+        XCTAssertEqual(file.profiles.first?.warnsOfFraudulentWebsites, true)
     }
 
     func testImport_addsNewProfilesWithTheirCookiesAndNoPassword() async throws {
@@ -151,6 +152,7 @@ final class TotusProfileTransferTests: XCTestCase {
                                                     host: "proxy.example",
                                                     port: 1080,
                                                     needsCredential: true),
+                warnsOfFraudulentWebsites: false,
                 cookies: [TotusExportedCookie(session)]
             ),
         ])
@@ -167,6 +169,7 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(work.note, "n")
         XCTAssertEqual(work.createdAt, Self.exportedAt)
         XCTAssertEqual(work.proxy, TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080))
+        XCTAssertFalse(work.warnsOfFraudulentWebsites)
         XCTAssertNil(credentials.credentials[work.id])
         XCTAssertEqual(cookies.byProfile[work.id]?.map(\.value), ["abc"])
         XCTAssertNil(cookies.byProfile[summary.profiles[0].id])

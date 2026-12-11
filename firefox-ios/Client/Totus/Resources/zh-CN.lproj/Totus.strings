@@ -249,7 +249,13 @@
 "Profiles.Proxy.Password" = "密码（可选）";
 
 /* Settings > Profiles > profile editor: note under the proxy fields. */
-"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。目前 WebRTC 仍可能向网页暴露你的真实 IP 地址。";
+"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。欺诈网站警告的检查不经过代理。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。目前 WebRTC 仍可能向网页暴露你的真实 IP 地址。";
+
+/* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
+"Profiles.FraudWarning" = "欺诈网站警告";
+
+/* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
+"Profiles.FraudWarning.Footer" = "打开被安全浏览列为欺诈或有害的网站前显示警告。检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不经过这个配置文件的代理。";
 
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "请输入名称。";

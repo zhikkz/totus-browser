@@ -180,7 +180,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/TabDataStore/TabData.swift` | 新增 `profileID`（可选，空就是默认配置文件；没有这个字段的旧数据照常读出） |
 | `firefox-ios/Client/TabManagement/Tab.swift` | 新增 `profileID`；打开链接里的文档时把它交给 `TemporaryDocument` |
 | `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 新标签页属于打开它的标签页的配置文件，否则属于窗口的当前配置文件；弹出窗口属于打开者的配置文件；保存和恢复标签页时带上 `profileID`；选中标签页时把它的配置文件设为窗口的当前配置文件；网页视图用标签页所属配置文件的配置；实现 `TotusProfileTabHosting`（代理改动前关掉这个配置文件的网页视图、改完恢复选中的标签页、删除配置文件时关掉它的标签页、清除一个配置文件的全部历史时只重置它的标签页的前进后退记录） |
-| `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 新增 `configuration(for:)`，按标签页的配置文件和无痕与否选网站数据存储；结束无痕浏览时一起丢掉各配置文件的无痕存储 |
+| `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 新增 `configuration(for:)`，按标签页的配置文件和无痕与否选网站数据存储，并设上这个配置文件的“欺诈网站警告”；结束无痕浏览时一起丢掉各配置文件的无痕存储 |
 | `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 新增 `totusProxyStack`：各配置文件的存储换代理时也用上游丢掉旧连接的办法 |
 | `BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift` | 上游 VPN 的会话和 `withVPNProxy()` 改用连不上的代理（Totus 不用上游 VPN，留下的调用方一律不直连） |
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 恢复标签页和发请求之前读出配置文件列表，给每个配置文件设好代理；把“最近关闭的标签页”交给 `TotusProfileManager`，删除配置文件时一起删掉它的记录 |

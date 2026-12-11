@@ -75,17 +75,19 @@ final class TotusProfileTests: XCTestCase {
         XCTAssertEqual(profile.name, "")
         XCTAssertEqual(profile.color, .gray)
         XCTAssertNil(profile.proxy)
+        XCTAssertTrue(profile.warnsOfFraudulentWebsites, "Profiles saved before the setting warn")
     }
 
     func testDuplicate_copiesTheSettingsButNotTheIdentity() {
         let proxy = TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080, hasCredential: true)
-        let original = TotusProfile(name: "Work", color: .red, note: "note", proxy: proxy)
+        let original = TotusProfile(name: "Work", color: .red, note: "note", proxy: proxy, warnsOfFraudulentWebsites: false)
         let copy = original.duplicate(named: "Work 2")
         XCTAssertNotEqual(copy.id, original.id)
         XCTAssertEqual(copy.name, "Work 2")
         XCTAssertEqual(copy.color, .red)
         XCTAssertEqual(copy.note, "note")
         XCTAssertEqual(copy.proxy, proxy)
+        XCTAssertFalse(copy.warnsOfFraudulentWebsites)
     }
 
     func testProxySettings_validation() {

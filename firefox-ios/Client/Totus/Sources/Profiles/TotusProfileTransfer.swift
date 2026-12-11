@@ -18,14 +18,21 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
         var color: TotusProfileColor
         var note: String
         var proxy: Proxy?
+        var warnsOfFraudulentWebsites: Bool
         /// Nil when the export left cookies out.
         var cookies: [TotusExportedCookie]?
 
-        init(name: String, color: TotusProfileColor, note: String, proxy: Proxy?, cookies: [TotusExportedCookie]?) {
+        init(name: String,
+             color: TotusProfileColor,
+             note: String,
+             proxy: Proxy?,
+             warnsOfFraudulentWebsites: Bool = true,
+             cookies: [TotusExportedCookie]?) {
             self.name = name
             self.color = color
             self.note = note
             self.proxy = proxy
+            self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
             self.cookies = cookies
         }
 
@@ -35,6 +42,8 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
             color = (try? container.decodeIfPresent(TotusProfileColor.self, forKey: .color)) ?? .gray
             note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
             proxy = try container.decodeIfPresent(Proxy.self, forKey: .proxy)
+            warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites)
+                ?? true
             cookies = try container.decodeIfPresent([TotusExportedCookie].self, forKey: .cookies)
         }
     }
@@ -167,6 +176,7 @@ struct TotusProfileTransfer {
                                                         color: profile.color,
                                                         note: profile.note,
                                                         proxy: proxy,
+                                                        warnsOfFraudulentWebsites: profile.warnsOfFraudulentWebsites,
                                                         cookies: exportedCookies))
         }
         return TotusProfileExportFile(exportedAt: exportedAt, profiles: entries)
@@ -194,6 +204,7 @@ struct TotusProfileTransfer {
                                        color: entry.color,
                                        note: entry.note,
                                        proxy: proxy,
+                                       warnsOfFraudulentWebsites: entry.warnsOfFraudulentWebsites,
                                        createdAt: now)
             try await manager.save(profile)
             let imported = (entry.cookies ?? []).compactMap(\.httpCookie)

@@ -451,8 +451,18 @@ enum TotusStrings {
         static let proxyFooter = NSLocalizedString(
             "Profiles.Proxy.Footer",
             tableName: TotusStrings.table,
-            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.",
+            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.",
             comment: "Settings > Profiles > profile editor: note under the proxy fields.")
+        static let fraudWarning = NSLocalizedString(
+            "Profiles.FraudWarning",
+            tableName: TotusStrings.table,
+            value: "Fraudulent Website Warning",
+            comment: "Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent.")
+        static let fraudWarningFooter = NSLocalizedString(
+            "Profiles.FraudWarning.Footer",
+            tableName: TotusStrings.table,
+            value: "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.",
+            comment: "Settings > Profiles > profile editor: note under the fraudulent website warning switch.")
         static let invalidName = NSLocalizedString(
             "Profiles.Problem.Name",
             tableName: TotusStrings.table,

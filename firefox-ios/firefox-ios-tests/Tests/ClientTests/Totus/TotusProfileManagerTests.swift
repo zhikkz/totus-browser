@@ -328,6 +328,24 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(store.list.profiles.last?.color, .red)
     }
 
+    func testSave_aFraudWarningChange_reloadsTheProfilesWebViewsButKeepsItsProxy() async throws {
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let route = routes.configure(.ephemeral, forProfile: work.id)
+        var changed = work
+        changed.warnsOfFraudulentWebsites = false
+
+        try await manager.save(changed)
+
+        XCTAssertEqual(host.events, [.tearDown(work.id, proxies: 1), .restore(work.id, proxies: 1)])
+        XCTAssertTrue(route.isCurrent, "The proxy and its connections stay")
+        XCTAssertFalse(manager.warnsOfFraudulentWebsites(inProfile: work.id))
+        XCTAssertTrue(manager.warnsOfFraudulentWebsites(inProfile: nil))
+        XCTAssertTrue(manager.warnsOfFraudulentWebsites(inProfile: UUID()), "A profile not in the list warns")
+    }
+
     func testSave_aPassword_keepsItInTheKeychainOnly() async throws {
         let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
         store.list = TotusProfileList(profiles: [work])
@@ -538,6 +556,26 @@ final class TotusProfileManagerTests: XCTestCase {
         let defaultTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
         let defaultTabStore = provider.configuration(for: defaultTab).webViewConfiguration.websiteDataStore
         XCTAssertTrue(defaultTabStore === WKWebsiteDataStore.default())
+    }
+
+    func testTabConfiguration_usesTheFraudWarningOfTheTabsProfile() {
+        let profile = makeProfile()
+        DependencyHelperMock().bootstrapDependencies(injectedProfile: profile)
+        defer { DependencyHelperMock().reset() }
+        let work = TotusProfile(name: "Work", color: .blue, warnsOfFraudulentWebsites: false)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let provider = TabConfigurationProvider(profile: profile, tabManager: MockTabManager())
+        let workTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
+        workTab.profileID = work.id
+        let defaultTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
+
+        let workPreferences = provider.configuration(for: workTab, profiles: manager).webViewConfiguration.preferences
+        XCTAssertFalse(workPreferences.isFraudulentWebsiteWarningEnabled)
+        let defaultPreferences = provider.configuration(for: defaultTab, profiles: manager)
+            .webViewConfiguration.preferences
+        XCTAssertTrue(defaultPreferences.isFraudulentWebsiteWarningEnabled)
     }
 
     // MARK: - Helpers

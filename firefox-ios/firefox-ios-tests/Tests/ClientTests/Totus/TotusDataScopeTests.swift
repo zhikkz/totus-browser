@@ -45,7 +45,8 @@ final class TotusDataScopeTests: XCTestCase {
         XCTAssertFalse(TotusScopedClearables.isShared(CacheClearable()))
         XCTAssertFalse(TotusScopedClearables.isShared(CookiesClearable()))
         XCTAssertFalse(TotusScopedClearables.isShared(SiteDataClearable()))
-        XCTAssertFalse(TotusScopedClearables.isShared(HistoryClearable(profile: makeProfile(), tabManager: MockTabManager())))
+        let history = HistoryClearable(profile: makeProfile(), tabManager: MockTabManager())
+        XCTAssertFalse(TotusScopedClearables.isShared(history))
     }
 
     func testClearables_makeOnePerProfileForProfileData() {

@@ -19,6 +19,8 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
     var note: String
     /// Nil connects directly.
     var proxy: TotusProxySettings?
+    /// Whether the profile's pages warn before opening a site WebKit's safe browsing lists as fraudulent.
+    var warnsOfFraudulentWebsites: Bool
     let createdAt: Date
 
     var isDefault: Bool { id == Self.defaultID }
@@ -38,12 +40,14 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
          color: TotusProfileColor,
          note: String = "",
          proxy: TotusProxySettings? = nil,
+         warnsOfFraudulentWebsites: Bool = true,
          createdAt: Date = Date()) {
         self.id = id
         self.name = name
         self.color = color
         self.note = note
         self.proxy = proxy
+        self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
         self.createdAt = createdAt
     }
 
@@ -54,12 +58,19 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
         color = (try? container.decodeIfPresent(TotusProfileColor.self, forKey: .color)) ?? .gray
         note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
         proxy = try container.decodeIfPresent(TotusProxySettings.self, forKey: .proxy)
+        warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites) ?? true
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
     }
 
     /// A new profile with this one's settings and proxy, but none of its data.
     func duplicate(named name: String, id: UUID = UUID(), createdAt: Date = Date()) -> TotusProfile {
-        TotusProfile(id: id, name: name, color: color, note: note, proxy: proxy, createdAt: createdAt)
+        TotusProfile(id: id,
+                     name: name,
+                     color: color,
+                     note: note,
+                     proxy: proxy,
+                     warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
+                     createdAt: createdAt)
     }
 }
 
