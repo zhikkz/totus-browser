@@ -62,7 +62,7 @@ class TestListsTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as output:
             subject.main(["test_lists.py", "names"])
         names = output.getvalue().split()
-        self.assertIn("HTTPDownloadTests/testResume_createsSessionLazily", names)
+        self.assertIn("HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays", names)
         self.assertTrue(all("(" not in name for name in names))
 
 
