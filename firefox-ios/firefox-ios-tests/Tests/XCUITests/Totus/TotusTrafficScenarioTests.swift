@@ -121,7 +121,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         for row in walkOrder
         where !Self.leafPages.contains(row) && Date() < deadline && openFromRoot(row, top: rows.first, in: app) {
             Self.mark("settings/\(row)")
-            visited += walkChildren(of: row, in: app, deadline: deadline)
+            visited += walkChildren(of: row, top: rows.first, in: app, deadline: deadline)
             guard returnToRoot(app) else { break }
         }
         print("Settings walk opened \(visited.count) pages: \(visited.joined(separator: ", "))")
@@ -288,7 +288,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
     /// Opens the homepage and the bookmarks panel in a profile that shares the default profile's bookmarks, then the
     /// panel in one with its own. No profile has visited the bookmark's host, so neither may fetch its icon: CI checks
     /// the app sent nothing in the `bookmarks` phases and never looked the host up.
-    func test8ProfilesBookmarks() throws {
+    func test8ProfilesBookmarks() {
         let app = Self.makeApp()
         app.launchArguments.append(LaunchArguments.TotusTestBookmarkProfiles)
         app.launch()
@@ -303,7 +303,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(10, "on the homepage of a profile sharing the bookmarks")
 
         Self.mark("bookmarks/shared-panel")
-        try openBookmarksPanel(app, library: "Bookmarks shared with the default profile")
+        openBookmarksPanel(app, library: "Bookmarks shared with the default profile")
         XCTAssertTrue(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 10),
                       "The sharing profile does not list the default profile's bookmark")
         Self.idle(10, "on the bookmarks of a profile sharing them")
@@ -316,7 +316,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("bookmarks/separate-panel")
         separate.tap()
         XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
-        try openBookmarksPanel(app, library: "This profile’s own bookmarks")
+        openBookmarksPanel(app, library: "This profile’s own bookmarks")
         XCTAssertFalse(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 5),
                        "A profile with its own bookmarks lists the default profile's")
         Self.idle(5, "on the bookmarks of a profile with its own")
@@ -324,11 +324,31 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("bookmarks-done")
     }
 
-    private func openBookmarksPanel(_ app: XCUIApplication, library: String) throws {
-        app.open(try XCTUnwrap(URL(string: "\(scheme)://deep-link?url=/homepanel/bookmarks")))
+    /// Opens the bookmarks panel from the menu, as a person does, and checks the library it says it shows. When it
+    /// is another, prints the profile the tab tray says the window uses.
+    private func openBookmarksPanel(_ app: XCUIApplication, library: String) {
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        MainMenuScreen(app: app).tapBookmarks()
         let banner = element("TotusBookmarks.Library", in: app)
         XCTAssertTrue(banner.waitForExistence(timeout: 10), "The bookmarks panel does not say which library it shows")
         XCTAssertEqual(banner.label, library)
+        guard banner.label != library else { return }
+        closeLibrary(app)
+        print("Bookmarks: the panel showed \"\(banner.label)\"; the tab tray shows \(trayProfile(app))")
+        ToolbarScreen(app: app).tapSettingsMenuButton()
+        MainMenuScreen(app: app).tapBookmarks()
+    }
+
+    /// The label of the tab tray's profile picker: the profile it says the window uses.
+    private func trayProfile(_ app: XCUIApplication) -> String {
+        ToolbarScreen(app: app).tapOnTabsButton()
+        let picker = app.buttons["TotusTabTrayProfileButton"]
+        let label = picker.waitForExistence(timeout: 10) ? "\"\(picker.label)\"" : "no profile picker"
+        let done = app.buttons[AccessibilityIdentifiers.TabTray.doneButton]
+        if done.waitForExistence(timeout: 5) {
+            done.tap()
+        }
+        return label
     }
 
     private func closeLibrary(_ app: XCUIApplication) {
@@ -616,11 +636,14 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     /// Opens each row of the page `row` opened, and returns the pages that took the walk one level deeper. The walk
     /// leaves the page after two consecutive rows it cannot reach.
-    private func walkChildren(of row: String, in app: XCUIApplication, deadline: Date) -> [String] {
-        // A tap during the previous page's animation can leave the first Settings page showing.
-        guard settingsRoot(app).waitForNonExistence(timeout: 5) else {
-            print("Settings walk: \(row) did not open a page")
-            return []
+    private func walkChildren(of row: String, top: String?, in app: XCUIApplication, deadline: Date) -> [String] {
+        // A tap during the previous page's animation can leave the first Settings page showing: tap the row again.
+        if !settingsRoot(app).waitForNonExistence(timeout: 5) {
+            print("Settings walk: \(row) did not open a page; tapping it again")
+            guard open(row, top: top, in: app), settingsRoot(app).waitForNonExistence(timeout: 5) else {
+                print("Settings walk: \(row) did not open a page")
+                return []
+            }
         }
         let page = app.navigationBars.firstMatch.identifier
         var visited: [String] = []

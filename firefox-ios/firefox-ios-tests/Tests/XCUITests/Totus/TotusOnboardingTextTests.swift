@@ -38,10 +38,13 @@ final class TotusOnboardingTextTests: XCTestCase {
     }
 
     /// Launches a fresh install in `language`, taps each screen's primary button until the onboarding closes, and
-    /// returns the texts it showed. Each one that looks like a string key fails the test.
+    /// returns the texts it showed. Each one that looks like a string key fails the test. `ClearProfile` works only
+    /// with `Test`, which starts the UI-test app delegate: without it the first walk marks the onboarding as seen
+    /// and the second launch skips it.
     private func walkOnboarding(language: String, locale: String) -> [String] {
         let app = XCUIApplication()
         app.launchArguments = [
+            LaunchArguments.Test,
             LaunchArguments.ClearProfile,
             LaunchArguments.DisableAnimations,
             "-AppleLanguages", "(\(language))",
