@@ -29,6 +29,7 @@ class LeakTraceTests(unittest.TestCase):
         self.assertEqual(patched.count("import QuartzCore\nimport XCTest\n"), 1)
         self.assertIn("TotusLeakTrace.install()", patched)
         self.assertIn("CATransaction.flush()", patched)
+        self.assertIn("first layer tree after \\(", patched)
         self.assertEqual(patched.count("enum TotusLeakTrace"), 1)
         self.assertNotIn("\\\\(", patched, "Swift interpolations keep one backslash")
 
@@ -48,6 +49,15 @@ class LeakTraceTests(unittest.TestCase):
         self.assertEqual(subject.parse(line),
                          ("28859", "0x10abe4000", "-[ClientTests.TabWebViewTests testAddPullRefresh]"))
         self.assertIsNone(subject.parse("TotusLeakTrace: after the main thread waited 120 s"))
+
+    def test_firstCommitSummary_givesTheDelaysAndThoseNearTheTestsSleep(self):
+        lines = [f"Client[1:2] TotusLeakTrace: first layer tree after {delay} ms"
+                 for delay in (400, 950, 1020, 500, 1300)] + ["TotusLeakTrace: pid=1 address=0x1 test=t"]
+
+        self.assertEqual(subject.first_commit_summary(lines),
+                         "First layer tree of 5 web views: median 950 ms, 90th percentile 1300 ms, longest 1300 ms; "
+                         "2 between 900 and 1100 ms")
+        self.assertEqual(subject.first_commit_summary(["nothing"]), "No first layer tree delays logged")
 
     def test_main_patchesTheFileAndFailsOnASecondRun(self):
         with tempfile.TemporaryDirectory() as directory:

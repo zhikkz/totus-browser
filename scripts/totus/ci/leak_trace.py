@@ -67,6 +67,7 @@ HELPER = """
 enum TotusLeakTrace {
     nonisolated(unsafe) private static var installed = false
     nonisolated(unsafe) private static let eventsKey = UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1)
+    nonisolated(unsafe) private static let firstUpdateKey = UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1)
 
     @MainActor
     static func install() {
@@ -119,10 +120,38 @@ enum TotusLeakTrace {
         let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
         let selector = NSSelectorFromString(name)
         let replacement: @convention(block) (AnyObject, AnyObject?) -> Void = { webView, argument in
+            recordFirstCommit(webView)
             record(webView, name)
             original(webView, selector, argument)
         }
         method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    /// Logs, once per web view, how long after its first visible-rect update its web process's first layer tree
+    /// arrived and scheduled another.
+    private static func recordFirstCommit(_ webView: AnyObject) {
+        let now = Date().timeIntervalSince1970
+        guard let first = objc_getAssociatedObject(webView, firstUpdateKey) as? NSNumber else {
+            // A web view whose first update came from its layer tree, as before the hooks, is not timed.
+            let start = isCalledFromLayerTreeCommit() ? 0 : now
+            objc_setAssociatedObject(webView, firstUpdateKey, NSNumber(value: start), .OBJC_ASSOCIATION_RETAIN)
+            return
+        }
+        guard first.doubleValue > 0, isCalledFromLayerTreeCommit() else { return }
+        objc_setAssociatedObject(webView, firstUpdateKey, NSNumber(value: 0), .OBJC_ASSOCIATION_RETAIN)
+        NSLog("%@", "TotusLeakTrace: first layer tree after \\(Int((now - first.doubleValue) * 1000)) ms")
+    }
+
+    private static func isCalledFromLayerTreeCommit() -> Bool {
+        var info = Dl_info()
+        for address in Thread.callStackReturnAddresses.prefix(20) {
+            guard dladdr(UnsafeRawPointer(bitPattern: address.uintValue), &info) != 0,
+                  let symbol = info.dli_sname else { continue }
+            if String(cString: symbol).contains("didCommitLayerTree") {
+                return true
+            }
+        }
+        return false
     }
 
     private static func record(_ webView: AnyObject, _ name: String) {
@@ -147,6 +176,7 @@ enum TotusLeakTrace {
 IMPORT = "import XCTest\n"
 
 LINE = re.compile(r"TotusLeakTrace: pid=(\d+) address=(0x[0-9a-f]+) test=(.*?)\s*$")
+FIRST_COMMIT = re.compile(r"TotusLeakTrace: first layer tree after (\d+) ms")
 
 
 def patch(source, hold_seconds):
@@ -163,6 +193,20 @@ def parse(line):
     return match.groups() if match else None
 
 
+def first_commit_summary(lines, window=(900, 1100)):
+    """A line on the delays logged between a web view's first visible-rect update and its first layer tree."""
+    delays = sorted(int(m.group(1)) for m in map(FIRST_COMMIT.search, lines) if m)
+    if not delays:
+        return "No first layer tree delays logged"
+
+    def percentile(fraction):
+        return delays[min(len(delays) - 1, int(fraction * len(delays)))]
+
+    near = sum(window[0] <= delay <= window[1] for delay in delays)
+    return (f"First layer tree of {len(delays)} web views: median {percentile(0.5)} ms, 90th percentile "
+            f"{percentile(0.9)} ms, longest {delays[-1]} ms; {near} between {window[0]} and {window[1]} ms")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -171,6 +215,8 @@ def main(argv=None):
     patch_command.add_argument("--hold", type=int, default=120, help="seconds the main thread waits")
     parse_command = commands.add_parser("parse", help="print the pid, address and test of a logged leak")
     parse_command.add_argument("line")
+    summary_command = commands.add_parser("summary", help="summarize the first layer tree delays in a test log")
+    summary_command.add_argument("log", type=Path)
     args = parser.parse_args(argv)
 
     if args.command == "patch":
@@ -180,6 +226,9 @@ def main(argv=None):
             return 1
         args.file.write_text(patched)
         print(f"Added the leak trace to {args.file}")
+        return 0
+    if args.command == "summary":
+        print(first_commit_summary(args.log.read_text(errors="replace").splitlines()))
         return 0
     parsed = parse(args.line)
     if parsed is None:

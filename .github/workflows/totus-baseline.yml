@@ -214,6 +214,7 @@ jobs:
           if [ "$LEAK_TRACE" = true ]; then
             sleep 5
             pkill -f "simctl spawn $UDID log stream" || true
+            python3 ../totus-ci/scripts/totus/ci/leak_trace.py summary "$RUNNER_TEMP/test.log" || true
             echo "--- What referenced the objects the leak checks found alive ---"
             grep "TotusLeakTrace:" "$RUNNER_TEMP/test.log" | cut -c 1-400 | head -1500 || true
             # The whole trees are in the uploaded logs; here, the direct referrers and the blocks and tasks.
