@@ -6,8 +6,9 @@ import Foundation
 import XCTest
 
 /// The principal class of the ClientTests bundle, named in its Info.plist. It prints when each test starts and ends,
-/// and each time the main thread takes `stallThreshold` or longer to answer, so CI can show what held up a test
-/// that missed a short wait (scripts/totus/ci/timeline.py).
+/// each time the main thread takes `stallThreshold` or longer to answer, and each time a detached task takes that long
+/// to start (a task stall: Swift's shared threads were all busy), so CI can show what held up a test that missed a
+/// short wait (scripts/totus/ci/timeline.py).
 @objc(TotusTestTimeline)
 final class TotusTestTimeline: NSObject {
     static let prefix = "TotusTimeline:"
@@ -22,7 +23,12 @@ final class TotusTestTimeline: NSObject {
                 MainActor.assumeIsolated { TotusTestTimelineObserver.register() }
             }
         }
-        Self.startWatchdog()
+        Self.startWatchdog(named: "TotusTestTimeline", event: "stall") { answered in
+            DispatchQueue.main.async { answered.signal() }
+        }
+        Self.startWatchdog(named: "TotusTestTimeline.tasks", event: "taskstall") { answered in
+            Task.detached(priority: .userInitiated) { answered.signal() }
+        }
     }
 
     /// Writes each line with one unbuffered write, so the system log lines on the same output cannot split it.
@@ -31,20 +37,24 @@ final class TotusTestTimeline: NSObject {
         try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
     }
 
-    private static func startWatchdog() {
+    /// Every 0.1 s, has `send` signal a semaphore from elsewhere, and logs `event` when that takes `stallThreshold`
+    /// or longer.
+    private static func startWatchdog(named name: String,
+                                      event: String,
+                                      send: @escaping @Sendable (DispatchSemaphore) -> Void) {
         let thread = Thread {
             while true {
                 let answered = DispatchSemaphore(value: 0)
                 let sent = Date()
-                DispatchQueue.main.async { answered.signal() }
+                send(answered)
                 if answered.wait(timeout: .now() + stallThreshold) == .timedOut {
                     answered.wait()
-                    log("stall \(Int(Date().timeIntervalSince(sent) * 1000))ms", at: sent)
+                    log("\(event) \(Int(Date().timeIntervalSince(sent) * 1000))ms", at: sent)
                 }
                 Thread.sleep(forTimeInterval: 0.1)
             }
         }
-        thread.name = "TotusTestTimeline"
+        thread.name = name
         thread.qualityOfService = .userInteractive
         thread.start()
     }

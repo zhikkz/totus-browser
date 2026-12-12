@@ -504,7 +504,7 @@ jobs:
             --log "$RUNNER_TEMP/test.log" --rerun "$RUNNER_TEMP/rerun.txt" --flagged "$RUNNER_TEMP/flagged.txt" \
             --markdown "$GITHUB_STEP_SUMMARY"
           verdict=$?
-          echo "--- Main-thread stalls around new failures and retried tests ---"
+          echo "--- Main-thread and task stalls around new failures and retried tests ---"
           # The classes also summed in Totus baseline runs, to compare with a run on a fresh runner.
           python3 ../scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/rerun.txt" \
             "$RUNNER_TEMP/flagged.txt" \

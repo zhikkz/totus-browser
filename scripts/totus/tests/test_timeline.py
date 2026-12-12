@@ -114,6 +114,31 @@ class TimelineTests(unittest.TestCase):
             "HistoryTests: never started",
         ])
 
+    def test_report_listsTaskStallsBesideMainThreadStalls(self):
+        log = "\n".join([
+            "TotusTimeline: 100.000 start -[ClientTests.SummarizerMiddlewareTests test_a]",
+            "TotusTimeline: 100.100 taskstall 1200ms",
+            "TotusTimeline: 100.300 stall 600ms",
+            "TotusTimeline: 102.000 end -[ClientTests.SummarizerMiddlewareTests test_a]",
+            "TotusTimeline: 103.000 taskstall 700ms",
+        ])
+        lines = subject.report(log, ["SummarizerMiddlewareTests/test_a"], window=0, longest=1,
+                               classes=["SummarizerMiddlewareTests"])
+        self.assertEqual(subject.read_task_stalls(log), [(100.1, 1200), (103.0, 700)])
+        self.assertEqual(lines, [
+            "SummarizerMiddlewareTests: no result from xcodebuild",
+            "SummarizerMiddlewareTests/test_a",
+            "  run 1: 00:01:40.000, 2.00 s",
+            "    task stall 1200 ms at 00:01:40.100, in SummarizerMiddlewareTests/test_a",
+            "    stall 600 ms at 00:01:40.300, in SummarizerMiddlewareTests/test_a",
+            "SummarizerMiddlewareTests: 1 runs in 2.0 s, 1 stalls of 0.6 s, longest 600 ms; "
+            "1 task stalls of 1.2 s, longest 1200 ms",
+            "Longest main-thread stalls (1 in all, 0.6 s in total):",
+            "  600 ms at 00:01:40.300, in SummarizerMiddlewareTests/test_a",
+            "Longest task stalls (2 in all, 1.9 s in total):",
+            "  1200 ms at 00:01:40.100, in SummarizerMiddlewareTests/test_a",
+        ])
+
     def test_report_withoutATimeline_saysSo(self):
         self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
 

@@ -207,7 +207,7 @@ jobs:
             2> /dev/null | cut -c 1-400 | tail -200 || true
           echo "Passed only on xcodebuild's retry:"
           cat "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
-          echo "--- Main-thread stalls ---"
+          echo "--- Main-thread and task stalls ---"
           # shellcheck disable=SC2086
           python3 ../totus-ci/scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/flagged.txt" \
             --classes $CLASSES || true
