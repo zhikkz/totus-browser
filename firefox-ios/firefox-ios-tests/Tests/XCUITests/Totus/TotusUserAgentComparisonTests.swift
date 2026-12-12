@@ -24,6 +24,7 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         else {
             throw XCTSkip("TOTUS_UA_SERVER, TOTUS_UA_DEVICE or TOTUS_URL_SCHEME is not set")
         }
+        executionTimeAllowance = 25 * 60
         self.server = server
 
         let safariLabel = "\(device)-safari"

@@ -28,6 +28,7 @@ final class TotusServiceWorkerSitesTests: XCTestCase {
         else {
             throw XCTSkip("TOTUS_SITE_CHECKS or TOTUS_URL_SCHEME is not set")
         }
+        executionTimeAllowance = 20 * 60
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         let totus = XCUIApplication()
         totus.launchArguments = [

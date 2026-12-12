@@ -55,11 +55,12 @@ final class TotusTrafficScenarioTests: XCTestCase {
         }
         self.scheme = scheme
         addUIInterruptionMonitor(withDescription: "System alert") { (alert) -> Bool in
-            for title in ["Don’t Allow", "Don't Allow", "Cancel", "OK"] where alert.buttons[title].exists {
-                alert.buttons[title].firstMatch.tap()
-                return true
+            guard let button = Self.button(in: alert, titled: ["Don’t Allow", "Don't Allow", "Cancel", "OK"]) else {
+                return false
             }
-            return false
+            print("Dismissed the system alert \(alert.label)")
+            button.tap()
+            return true
         }
     }
 
@@ -95,6 +96,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     func test3SettingsPages() {
+        executionTimeAllowance = Self.settingsBudget + 7 * 60
         let app = Self.makeApp()
         app.launch()
         Self.mark("settings")
@@ -286,6 +288,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
     /// page must not load. The proxy runs on loopback, so CI checks the app sent nothing the capture sees and never
     /// looked the target up.
     func test9Proxy() throws {
+        executionTimeAllowance = 20 * 60
         let environment = ProcessInfo.processInfo.environment
         guard let http = environment["TOTUS_HTTP_PROXY"], !http.isEmpty,
               let socks = environment["TOTUS_SOCKS_PROXY"], !socks.isEmpty,
@@ -438,15 +441,27 @@ final class TotusTrafficScenarioTests: XCTestCase {
         XCTFail("The menu of \(element.label) has no \(item) item")
     }
 
-    /// Dismisses the alert the system (Photos asks before the first image is saved) or the app shows, if any.
-    /// The Photos alert of iOS 27 holds its buttons twice, so a title matches more than one element.
+    /// Dismisses the Photos permission alert, then the alert the app shows, if any. CI grants Photos access before
+    /// the UI tests, so the permission alert shows only when that grant did not hold.
     private static func dismissSystemOrAppAlert(in app: XCUIApplication) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for alert in [springboard.alerts.firstMatch, app.alerts.firstMatch] where alert.waitForExistence(timeout: 3) {
-            print("Proxy: dismissed the alert \(alert.label)")
-            let title = ["Don’t Allow", "Don't Allow", "OK"].first { alert.buttons[$0].exists }
-            (title.map { alert.buttons[$0] } ?? alert.buttons.firstMatch).firstMatch.tap()
+        let permission = springboard.alerts.matching(NSPredicate(format: "label CONTAINS[c] 'Photos'")).firstMatch
+        if permission.waitForExistence(timeout: 3) {
+            print("Proxy: the Photos permission alert showed although CI granted access: \(permission.label)")
+            button(in: permission, titled: ["Don’t Allow", "Don't Allow"])?.tap()
         }
+        let alert = app.alerts.firstMatch
+        if alert.waitForExistence(timeout: 3) {
+            print("Proxy: dismissed the alert \(alert.label)")
+            button(in: alert, titled: ["OK"])?.tap()
+        }
+    }
+
+    /// The button of `alert` titled one of `titles` that can be tapped, looked for in that alert only. The Photos
+    /// alert of iOS 27 holds its buttons twice.
+    private static func button(in alert: XCUIElement, titled titles: [String]) -> XCUIElement? {
+        let buttons = alert.buttons.matching(NSPredicate(format: "label IN %@", titles)).allElementsBoundByIndex
+        return buttons.first { $0.isHittable } ?? buttons.first
     }
 
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

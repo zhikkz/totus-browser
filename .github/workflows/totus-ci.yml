@@ -34,6 +34,9 @@ env:
   PROXY_TARGET: example.net
   UA_TEST: XCUITests/TotusUserAgentComparisonTests
   SITES_TEST: XCUITests/TotusServiceWorkerSitesTests
+  # Seconds a UI test may run before XCTest stops it, and the most a test may ask for with executionTimeAllowance.
+  UI_TEST_ALLOWANCE: 600
+  UI_TEST_MAX_ALLOWANCE: 1800
 
 jobs:
   scripts:
@@ -283,6 +286,8 @@ jobs:
             --socks-password "$PROXY_PASSWORD" --resolve "$PROXY_TARGET=$PROXY_TARGET_ADDRESS" \
             > "$RUNNER_TEMP/artifacts/proxy.log" 2>&1 &
           PROXY=$!
+          # Saving an image in the proxy scenario needs Photos access: granted here, iOS asks nothing.
+          xcrun simctl privacy "$UDID" grant photos-add "$BUNDLE_ID" || echo "Could not grant Photos access"
           phase "UI tests"
           set +e
           (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
@@ -296,6 +301,9 @@ jobs:
             -only-testing:"$UI_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+            -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
             -resultBundlePath "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
           ui_status=$?
@@ -400,6 +408,9 @@ jobs:
               -only-testing:"$UA_TEST" \
               -destination "platform=iOS Simulator,id=$id" \
               -derivedDataPath "$RUNNER_TEMP/dd" \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+              -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
               -resultBundlePath "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device.log" 2>&1) || status=1
             grep -E "error:|\*\* TEST|TotusUA:" "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
@@ -437,6 +448,9 @@ jobs:
             -only-testing:"$SITES_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+            -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
             -resultBundlePath "$RUNNER_TEMP/Sites.xcresult" \
             > "$RUNNER_TEMP/artifacts/sites-test.log" 2>&1) || true
           grep -E "error:|\*\* TEST|TotusSites:" "$RUNNER_TEMP/artifacts/sites-test.log" | cut -c 1-1500 || true
