@@ -30,6 +30,8 @@ env:
   CONFIGURATION: Debug
   APP_NAME: Client.app
   UI_TEST: XCUITests/TotusTrafficScenarioTests
+  # Runs before the traffic scenarios, which skip the onboarding.
+  ONBOARDING_TEST: XCUITests/TotusOnboardingTextTests
   # The proxy scenario's page. Nothing else in the run opens it, so a lookup of it can only come from that scenario.
   PROXY_TARGET: example.net
   UA_TEST: XCUITests/TotusUserAgentComparisonTests
@@ -88,6 +90,9 @@ jobs:
 
       - name: Check requests outside the web views
         run: python3 scripts/totus/ci/request_sites.py
+
+      - name: Check the text of the onboarding and messages in English and Chinese
+        run: python3 scripts/totus/ci/nimbus_strings.py
 
   # One job on one runner: macOS runners are scarce, and the unit tests reuse the app it builds.
   simulator:
@@ -193,6 +198,7 @@ jobs:
             -scheme "$SCHEME" \
             -configuration "$CONFIGURATION" \
             -testPlan Smoketest \
+            -only-testing:"$ONBOARDING_TEST" \
             -only-testing:"$UI_TEST" \
             -only-testing:"$UA_TEST" \
             -only-testing:"$SITES_TEST" \
@@ -271,9 +277,11 @@ jobs:
           sleep 30
           xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
-          # 3. UI tests, which mark their own phases: browsing, background and back, every Settings page,
-          # a new private tab, the developer tools, Summarize, a local page that loads trackers, and pages through the
-          # test proxies, which test_proxy.py serves on loopback, with the requests the app makes for a tab. They
+          # 3. UI tests: first the onboarding of a fresh install in English and Chinese, whose texts must not be
+          # string keys. Then the scenarios, which mark their own phases: browsing, background and back, every
+          # Settings page, a new private tab, the developer tools, Summarize, a local page that loads trackers, and
+          # pages through the test proxies, which test_proxy.py serves on loopback, with the requests the app makes
+          # for a tab. They
           # relaunch the app with the arguments that mark onboarding as seen (onboarding holds back links)
           # and open pages through the app's own links: `simctl openurl` stops at a confirmation that
           # nothing taps. Loopback traffic to the local page server is not captured.
@@ -298,6 +306,7 @@ jobs:
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
             -testPlan Smoketest \
+            -only-testing:"$ONBOARDING_TEST" \
             -only-testing:"$UI_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
@@ -310,7 +319,7 @@ jobs:
           set -e
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
-          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:" \
+          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:" \
             "$RUNNER_TEMP/artifacts/ui-test.log" | cut -c 1-400 | head -400 || true
           echo "--- Test proxy ---"
           cat "$RUNNER_TEMP/artifacts/proxy.log" || true

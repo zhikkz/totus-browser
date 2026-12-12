@@ -73,6 +73,14 @@ final class TotusOnboardingTests: XCTestCase {
                        "Pick your theme")
     }
 
+    func testChineseStrings_holdTheFeatureText() {
+        let bundles = [Bundle.main, Strings.bundle].compactMap { $0.fallbackTranslationBundle(language: "zh-CN") }
+
+        XCTAssertFalse(bundles.isEmpty, "No zh-CN strings in the app or its string bundle")
+        XCTAssertEqual(bundles.getString(named: "Onboarding/Onboarding.Modern.BrandRefresh.Customization.Theme.Title.v148"),
+                       "选取主题")
+    }
+
     // MARK: - Helpers
 
     private struct CardSpec {
