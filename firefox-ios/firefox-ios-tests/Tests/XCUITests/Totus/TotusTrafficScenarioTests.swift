@@ -380,15 +380,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
             return
         }
         for item in [String.ContextMenuCopyImage, String.ContextMenuSaveImage] {
-            image.press(forDuration: 1.5)
-            let button = app.buttons[item]
-            guard button.waitForExistence(timeout: 10) else {
-                XCTFail("The image's menu has no \(item) item")
-                continue
-            }
-            button.tap()
-            Self.idle(5, item)
-            Self.dismissSystemOrAppAlert(in: app)
+            chooseFromMenu(of: image, item, in: app)
         }
 
         let downloadNow = app.tables["Context Menu"].buttons[StandardImageIdentifiers.Large.download]
@@ -426,6 +418,26 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     /// Dismisses the alert the system (Photos asks before the first image is saved) or the app shows, if any.
+    /// Long-presses `element` and chooses `item` from its menu, pressing again once if the menu does not show it.
+    /// The menu of a link previews the link's page, so it may take a while to settle.
+    private func chooseFromMenu(of element: XCUIElement, _ item: String, in app: XCUIApplication) {
+        let button = app.buttons[item]
+        for attempt in 1...2 {
+            element.press(forDuration: 1.5)
+            if button.waitForExistence(timeout: 20) {
+                button.tap()
+                _ = button.waitForNonExistence(timeout: 10)
+                Self.idle(5, item)
+                Self.dismissSystemOrAppAlert(in: app)
+                return
+            }
+            let labels = app.buttons.allElementsBoundByIndex.map { $0.label }.filter { !$0.isEmpty }
+            print("Proxy: press \(attempt) on \(element.label) showed no \(item) item; buttons: \(labels)")
+            Self.dismissSystemOrAppAlert(in: app)
+        }
+        XCTFail("The menu of \(element.label) has no \(item) item")
+    }
+
     private static func dismissSystemOrAppAlert(in app: XCUIApplication) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for alert in [springboard.alerts.firstMatch, app.alerts.firstMatch] where alert.waitForExistence(timeout: 3) {

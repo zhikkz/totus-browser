@@ -525,12 +525,16 @@
     started = { container: container, headNodes: headNodes, repairer: documentRepairer, globals: globals };
   }
 
-  // Removes Eruda, what it added to the page and the API. A page global Eruda replaced while it started is put
-  // back; one that is still not what it was before (Eruda replaced it later, or the page wrapped Eruda's) is
-  // reported, and the page should be reloaded.
+  // Removes Eruda, what it added to the page and the API. A page global that still holds what Eruda put there
+  // when it started is put back; Eruda's own restore puts back bound copies of the console methods, not the
+  // originals. One that is still not what it was before (Eruda replaced it later, or the page wrapped Eruda's)
+  // is reported, and the page should be reloaded.
   function destroy() {
     destroyed = true;
     var leftovers = [];
+    var current = started ? started.globals.map(function (entry) {
+      return entry.target[entry.key];
+    }) : [];
     if (eruda) {
       try {
         eruda.destroy();
@@ -553,9 +557,8 @@
         }
       });
       started.repairer.release();
-      started.globals.forEach(function (entry) {
-        var current = entry.target[entry.key];
-        if (current !== entry.before && current === entry.after) {
+      started.globals.forEach(function (entry, index) {
+        if (current[index] === entry.after && entry.target[entry.key] !== entry.before) {
           try {
             entry.target[entry.key] = entry.before;
           } catch (error) {
