@@ -26,6 +26,16 @@ class LeakTraceTests(unittest.TestCase):
         self.assertIn("the main thread waited 90 s", patched)
         self.assertNotIn("__HOLD__", patched)
         self.assertEqual(patched.count("func trackForMemoryLeaks"), source.count("func trackForMemoryLeaks"))
+        self.assertEqual(patched.count("import QuartzCore\nimport XCTest\n"), 1)
+        self.assertIn("TotusLeakTrace.install()", patched)
+        self.assertIn("CATransaction.flush()", patched)
+        self.assertEqual(patched.count("enum TotusLeakTrace"), 1)
+        self.assertNotIn("\\\\(", patched, "Swift interpolations keep one backslash")
+
+    def test_patch_withoutTheXCTestImport_isNone(self):
+        source = TESTKIT.read_text().replace(subject.IMPORT, "")
+
+        self.assertIsNone(subject.patch(source, 90))
 
     def test_patch_ofAnUnknownLeakCheck_isNone(self):
         self.assertIsNone(subject.patch("func trackForMemoryLeaks() {}", 90))

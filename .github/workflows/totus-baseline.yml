@@ -215,11 +215,12 @@ jobs:
             sleep 5
             pkill -f "simctl spawn $UDID log stream" || true
             echo "--- What referenced the objects the leak checks found alive ---"
-            grep "TotusLeakTrace:" "$RUNNER_TEMP/test.log" | cut -c 1-300 | head -100 || true
+            grep "TotusLeakTrace:" "$RUNNER_TEMP/test.log" | cut -c 1-400 | head -1500 || true
+            # The whole trees are in the uploaded logs; here, the direct referrers and the blocks and tasks.
             for trace in "$TRACES"/*.txt; do
               [ -f "$trace" ] || continue
               echo "=== $(basename "$trace")"
-              head -400 "$trace" | cut -c 1-300
+              grep -E "^ {4,6}[0-9]+ |^--- |Found |MallocBlock|Task|Client\.|Totus" "$trace" | cut -c 1-300 | head -300
             done
           fi
           exit $status

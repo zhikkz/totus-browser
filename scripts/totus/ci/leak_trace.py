@@ -6,7 +6,9 @@
 
 `patch` rewrites `trackForMemoryLeaks` in TestKit: when the object outlives the test, the check logs the test
 process, the object's address and the test, then holds the main thread while the workflow asks `leaks` what
-references the object. After the assertion it lets the main thread run, and logs whether and when the object goes.
+references the object. After the assertion it logs the web view's pending visible-rect update and the last calls
+that scheduled one, with their stacks, commits the main thread's Core Animation transaction, then lets the main
+thread run, and logs whether and when the object goes.
 `parse` reads the logged line back for the workflow.
 """
 
@@ -26,6 +28,7 @@ ORIGINAL = """    @MainActor
 PATCHED = """    @MainActor
     func trackForMemoryLeaks(_ object: AnyObject?, file: StaticString = #filePath, line: UInt = #line) {
         // TOTUS-LEAK-TRACE: added by the baseline workflow, never committed.
+        TotusLeakTrace.install()
         let testName = name
         addTeardownBlock { [weak object] in
             if let address = object.map({ UInt(bitPattern: Unmanaged.passUnretained($0).toOpaque()) }) {
@@ -36,6 +39,14 @@ PATCHED = """    @MainActor
                       + (object == nil ? "released" : "still alive"))
             }
             XCTAssertNil(object, "Memory leak detected in \\(file):\\(line)", file: file, line: line)
+            if let alive = object {
+                TotusLeakTrace.describe(alive).forEach { NSLog("%@", "TotusLeakTrace: \\($0)") }
+            }
+            if object != nil {
+                CATransaction.flush()
+                NSLog("%@", "TotusLeakTrace: after CATransaction.flush() on the main thread, the object is "
+                      + (object == nil ? "released" : "still alive"))
+            }
             if object != nil {
                 let start = Date()
                 while object != nil, Date().timeIntervalSince(start) < 30 {
@@ -49,14 +60,101 @@ PATCHED = """    @MainActor
     }
 """
 
+HELPER = """
+// TOTUS-LEAK-TRACE: added by the baseline workflow, never committed.
+/// Records, on each web view, the last calls that scheduled a visible-rect update, whose pending
+/// Core Animation pre-commit handler keeps the web view alive.
+enum TotusLeakTrace {
+    nonisolated(unsafe) private static var installed = false
+    nonisolated(unsafe) private static let eventsKey = UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1)
+
+    @MainActor
+    static func install() {
+        guard !installed else { return }
+        installed = true
+        hook("_addUpdateVisibleContentRectPreCommitHandler")
+        hookWithArgument("_scheduleVisibleContentRectUpdateAfterScrollInView:")
+    }
+
+    static func describe(_ object: AnyObject) -> [String] {
+        var lines = ["retain count \\(CFGetRetainCount(object))"]
+        if let webViewClass = NSClassFromString("WKWebView"),
+           (object as? NSObject)?.isKind(of: webViewClass) == true,
+           let ivar = class_getInstanceVariable(webViewClass, "_hasScheduledVisibleRectUpdate") {
+            let pointer = Unmanaged.passUnretained(object).toOpaque().advanced(by: ivar_getOffset(ivar))
+            lines.append("_hasScheduledVisibleRectUpdate \\(pointer.load(as: UInt8.self))")
+        }
+        let events = (objc_getAssociatedObject(object, eventsKey) as? NSArray) ?? []
+        lines.append("last visible-rect scheduling calls, oldest first: \\(events.count)")
+        for case let event as String in events {
+            lines += event.split(separator: "\\n").map(String.init)
+        }
+        return lines
+    }
+
+    private static func method(_ name: String) -> Method? {
+        guard let webViewClass = NSClassFromString("WKWebView"),
+              let method = class_getInstanceMethod(webViewClass, NSSelectorFromString(name)) else {
+            NSLog("%@", "TotusLeakTrace: WKWebView has no \\(name)")
+            return nil
+        }
+        return method
+    }
+
+    private static func hook(_ name: String) {
+        guard let method = method(name) else { return }
+        typealias Original = @convention(c) (AnyObject, Selector) -> Void
+        let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
+        let selector = NSSelectorFromString(name)
+        let replacement: @convention(block) (AnyObject) -> Void = { webView in
+            record(webView, name)
+            original(webView, selector)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    private static func hookWithArgument(_ name: String) {
+        guard let method = method(name) else { return }
+        typealias Original = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
+        let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
+        let selector = NSSelectorFromString(name)
+        let replacement: @convention(block) (AnyObject, AnyObject?) -> Void = { webView, argument in
+            record(webView, name)
+            original(webView, selector, argument)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    private static func record(_ webView: AnyObject, _ name: String) {
+        let events: NSMutableArray
+        if let existing = objc_getAssociatedObject(webView, eventsKey) as? NSMutableArray {
+            events = existing
+        } else {
+            events = NSMutableArray()
+            objc_setAssociatedObject(webView, eventsKey, events, .OBJC_ASSOCIATION_RETAIN)
+        }
+        let thread = Thread.isMainThread ? "main thread" : "thread \\(pthread_mach_thread_np(pthread_self()))"
+        let time = String(format: "%.3f", Date().timeIntervalSince1970)
+        let stack = Thread.callStackSymbols.dropFirst(1).prefix(28).map { "    " + $0 }
+        events.add((["\\(time) \\(name) on the \\(thread)"] + stack).joined(separator: "\\n"))
+        if events.count > 8 {
+            events.removeObject(at: 0)
+        }
+    }
+}
+"""
+
+IMPORT = "import XCTest\n"
+
 LINE = re.compile(r"TotusLeakTrace: pid=(\d+) address=(0x[0-9a-f]+) test=(.*?)\s*$")
 
 
 def patch(source, hold_seconds):
     """The source with the tracing leak check, or None when it has no leak check this script knows."""
-    if source.count(ORIGINAL) != 1:
+    if source.count(ORIGINAL) != 1 or source.count(IMPORT) != 1:
         return None
-    return source.replace(ORIGINAL, PATCHED.replace("__HOLD__", str(hold_seconds)))
+    patched = source.replace(ORIGINAL, PATCHED.replace("__HOLD__", str(hold_seconds)))
+    return patched.replace(IMPORT, "import QuartzCore\n" + IMPORT) + HELPER
 
 
 def parse(line):
