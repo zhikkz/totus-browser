@@ -73,8 +73,39 @@ enum TotusLeakTrace {
     static func install() {
         guard !installed else { return }
         installed = true
+        NSLog("%@", "TotusLeakTrace: at the first leak check, \\(webKitProcesses())")
         hook("_addUpdateVisibleContentRectPreCommitHandler")
         hookWithArgument("_scheduleVisibleContentRectUpdateAfterScrollInView:")
+    }
+
+    /// The web content processes of WebKit's shared process pool, from its test-only accessors.
+    private static func webKitProcesses() -> String {
+        let shared = NSSelectorFromString("_sharedProcessPool")
+        guard let poolClass = NSClassFromString("WKProcessPool"),
+              let sharedMethod = class_getClassMethod(poolClass, shared) else {
+            return "WebKit has no shared process pool"
+        }
+        typealias Shared = @convention(c) (AnyObject, Selector) -> AnyObject?
+        let sharedPool = unsafeBitCast(method_getImplementation(sharedMethod), to: Shared.self)
+        guard let pool = sharedPool(poolClass as AnyObject, shared) as? NSObject else {
+            return "WebKit has no shared process pool"
+        }
+        func count(_ name: String) -> String {
+            let selector = NSSelectorFromString(name)
+            guard pool.responds(to: selector), let implementation = pool.method(for: selector) else { return "?" }
+            typealias Count = @convention(c) (AnyObject, Selector) -> Int
+            return String(unsafeBitCast(implementation, to: Count.self)(pool, selector))
+        }
+        var prewarmed = "?"
+        let prewarmedSelector = NSSelectorFromString("_hasPrewarmedWebProcess")
+        if pool.responds(to: prewarmedSelector), let implementation = pool.method(for: prewarmedSelector) {
+            typealias Flag = @convention(c) (AnyObject, Selector) -> Bool
+            prewarmed = unsafeBitCast(implementation, to: Flag.self)(pool, prewarmedSelector) ? "yes" : "no"
+        }
+        return "web content processes \\(count("_webProcessCount")), "
+            + "without prewarmed \\(count("_webProcessCountIgnoringPrewarmed")), "
+            + "without prewarmed and cached \\(count("_webProcessCountIgnoringPrewarmedAndCached")); "
+            + "prewarmed \\(prewarmed)"
     }
 
     static func describe(_ object: AnyObject) -> [String] {
@@ -135,6 +166,9 @@ enum TotusLeakTrace {
             // A web view whose first update came from its layer tree, as before the hooks, is not timed.
             let start = isCalledFromLayerTreeCommit() ? 0 : now
             objc_setAssociatedObject(webView, firstUpdateKey, NSNumber(value: start), .OBJC_ASSOCIATION_RETAIN)
+            if start > 0 {
+                NSLog("%@", "TotusLeakTrace: new web view; \\(webKitProcesses())")
+            }
             return
         }
         guard first.doubleValue > 0, isCalledFromLayerTreeCommit() else { return }
@@ -177,6 +211,7 @@ IMPORT = "import XCTest\n"
 
 LINE = re.compile(r"TotusLeakTrace: pid=(\d+) address=(0x[0-9a-f]+) test=(.*?)\s*$")
 FIRST_COMMIT = re.compile(r"TotusLeakTrace: first layer tree after (\d+) ms")
+NEW_WEB_VIEW = re.compile(r"TotusLeakTrace: new web view; .*prewarmed (yes|no|\?)\s*$")
 
 
 def patch(source, hold_seconds):
@@ -207,6 +242,16 @@ def first_commit_summary(lines, window=(900, 1100)):
             f"{percentile(0.9)} ms, longest {delays[-1]} ms; {near} between {window[0]} and {window[1]} ms")
 
 
+def new_web_view_summary(lines):
+    """A line on how many web views were created and how many of them found a prewarmed web process."""
+    states = [m.group(1) for m in map(NEW_WEB_VIEW.search, lines) if m]
+    if not states:
+        return "No new web views logged"
+    counts = {state: states.count(state) for state in sorted(set(states))}
+    prewarmed = ", ".join(f"{state} {count}" for state, count in counts.items())
+    return f"{len(states)} new web views; a prewarmed web process when created: {prewarmed}"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -228,7 +273,9 @@ def main(argv=None):
         print(f"Added the leak trace to {args.file}")
         return 0
     if args.command == "summary":
-        print(first_commit_summary(args.log.read_text(errors="replace").splitlines()))
+        lines = args.log.read_text(errors="replace").splitlines()
+        print(new_web_view_summary(lines))
+        print(first_commit_summary(lines))
         return 0
     parsed = parse(args.line)
     if parsed is None:

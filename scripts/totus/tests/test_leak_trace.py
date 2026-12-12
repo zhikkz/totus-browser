@@ -59,6 +59,17 @@ class LeakTraceTests(unittest.TestCase):
                          "2 between 900 and 1100 ms")
         self.assertEqual(subject.first_commit_summary(["nothing"]), "No first layer tree delays logged")
 
+    def test_newWebViewSummary_countsWebViewsByPrewarmedProcess(self):
+        line = ("Client[1:2] TotusLeakTrace: new web view; web content processes 2, without prewarmed 1, "
+                "without prewarmed and cached 1; prewarmed {}")
+        lines = [line.format(state) for state in ("yes", "no", "yes", "?")]
+        lines.append("TotusLeakTrace: at the first leak check, web content processes 1, without prewarmed 1, "
+                     "without prewarmed and cached 1; prewarmed no")
+
+        self.assertEqual(subject.new_web_view_summary(lines),
+                         "4 new web views; a prewarmed web process when created: ? 1, no 1, yes 2")
+        self.assertEqual(subject.new_web_view_summary(["nothing"]), "No new web views logged")
+
     def test_main_patchesTheFileAndFailsOnASecondRun(self):
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "XCTestExtension.swift"
