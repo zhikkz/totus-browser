@@ -74,12 +74,13 @@ REQUESTS_HOST = "requests.totus.test"
 REQUESTS_PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tab requests</title></head>
 <body><h1>Totus tab requests</h1>
-<p><img src="/image.png" alt="Totus test image" width="200" height="200"></p>
+<p><a href="/linked"><img src="/image.png" alt="Totus test image" width="200" height="200"></a></p>
 <p><a href="/download.bin">Download the test file</a></p>
 <p><a href="/pass.pkpass">Add the test pass</a></p>
 </body></html>
 """
-# A 1×1 PNG, shown large enough on the page to be long-pressed.
+# A 1×1 PNG, shown large enough on the page to be long-pressed. The image is in a link because the app's menu for
+# a long press, with Copy Image and Save Image, comes only for links: WebKit gives it no element without one.
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 # path: (cookie name, content type, extra headers, body)
 REQUESTS_FILES = {

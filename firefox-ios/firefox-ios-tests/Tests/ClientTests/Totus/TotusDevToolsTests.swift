@@ -216,7 +216,7 @@ final class TotusDevToolsTests: XCTestCase {
         devTools.injectIfNeeded(into: webView)
         try await load(Self.page(csp: "style-src 'self'; font-src 'self'"), in: webView)
 
-        let started = await devTools.isStarted(in: webView)
+        let started = await waitUntilStarted(devTools, in: webView)
         XCTAssertTrue(started)
         let shown = await devTools.show(in: webView)
         XCTAssertTrue(shown)
@@ -246,7 +246,7 @@ final class TotusDevToolsTests: XCTestCase {
         XCTAssertEqual(webView.configuration.userContentController.userScripts.count, 1)
 
         try await load(Self.page(csp: nil), in: webView)
-        let startedOnNextPage = await devTools.isStarted(in: webView)
+        let startedOnNextPage = await waitUntilStarted(devTools, in: webView)
         XCTAssertTrue(startedOnNextPage)
         // Eruda adds console entries to its view only while it is shown.
         let shownOnNextPage = await devTools.show(in: webView)
@@ -291,7 +291,7 @@ final class TotusDevToolsTests: XCTestCase {
         XCTAssertTrue(shown)
 
         try await load(server.url("/quiet"), in: webView, waiter: waiter)
-        let startedOnAQuietPage = await devTools.isStarted(in: webView)
+        let startedOnAQuietPage = await waitUntilStarted(devTools, in: webView)
         XCTAssertTrue(startedOnAQuietPage)
 
         try await load(server.url("/reports"), in: webView, waiter: waiter)
@@ -312,7 +312,7 @@ final class TotusDevToolsTests: XCTestCase {
         let shown = await devTools.show(in: webView)
         XCTAssertTrue(shown)
         await devTools.hide(in: webView)
-        let hidden = try await pageState(in: webView)
+        let hidden = try await pageState(in: webView, waitsForConsole: false)
         XCTAssertEqual(hidden["hasHost"] as? Bool, true)
 
         var reinjected = 0
@@ -377,7 +377,7 @@ final class TotusDevToolsTests: XCTestCase {
         let startedInClosedTab = await devTools.isStarted(in: closedTab)
         XCTAssertFalse(startedInClosedTab)
         try await load(Self.page(csp: nil), in: otherTab)
-        let startedInOtherTab = await devTools.isStarted(in: otherTab)
+        let startedInOtherTab = await waitUntilStarted(devTools, in: otherTab)
         XCTAssertTrue(startedInOtherTab)
     }
 
@@ -600,14 +600,21 @@ final class TotusDevToolsTests: XCTestCase {
         webView.navigationDelegate = nil
     }
 
-    /// What the page and Eruda look like, read in the page's world.
-    private func pageState(in webView: WKWebView) async throws -> [String: Any] {
+    /// What the page and Eruda look like, read in the page's world. Unless `waitsForConsole` is false, waits up to
+    /// 10 seconds for Eruda's console to show the page's early output, as a slow run takes longer to lay it out.
+    private func pageState(in webView: WKWebView, waitsForConsole: Bool = true) async throws -> [String: Any] {
         let script = """
-            await new Promise((resolve) => setTimeout(resolve, 300));
-            const host = Array.from(document.documentElement.children)
-                .find((element) => element.shadowRoot && element.shadowRoot.querySelector(".eruda-dev-tools"));
-            const root = host ? host.shadowRoot : null;
-            const console = root ? root.querySelector(".eruda-console") : null;
+            const deadline = Date.now() + (waitsForConsole ? 10000 : 0);
+            let host, root, console;
+            do {
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                host = Array.from(document.documentElement.children)
+                    .find((element) => element.shadowRoot && element.shadowRoot.querySelector(".eruda-dev-tools"));
+                root = host ? host.shadowRoot : null;
+                console = root ? root.querySelector(".eruda-console") : null;
+            } while (Date.now() < deadline
+                && !(console && getComputedStyle(console).display === "block"
+                    && root.textContent.includes("early-log-marker")));
             const kinds = {};
             window.violations.forEach((kind) => { kinds[kind] = (kinds[kind] || 0) + 1; });
             return {
@@ -621,8 +628,21 @@ final class TotusDevToolsTests: XCTestCase {
                 violationKinds: JSON.stringify(kinds)
             };
             """
-        let value = try await webView.callAsyncJavaScript(script, arguments: ["name": apiName], contentWorld: .page)
+        let value = try await webView.callAsyncJavaScript(
+            script,
+            arguments: ["name": apiName, "waitsForConsole": waitsForConsole],
+            contentWorld: .page)
         return try XCTUnwrap(value as? [String: Any])
+    }
+
+    /// Waits up to 10 seconds for Eruda to start with the page in `webView`.
+    private func waitUntilStarted(_ devTools: TotusDevTools, in webView: WKWebView) async -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if await devTools.isStarted(in: webView) { return true }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        return false
     }
 }
 
