@@ -32,6 +32,8 @@ final class TotusProfilesModelTests: XCTestCase {
             dataStores: TotusWebsiteDataStores(makePersistentStore: { _ in .nonPersistent() },
                                                makeDefaultStore: { .nonPersistent() },
                                                removePersistentStore: { _ in }),
+            libraries: TotusProfileLibraries(),
+            libraryStores: TotusProfileLibraryStores(notificationCenter: NotificationCenter()),
             notificationCenter: notificationCenter,
             logger: MockLogger(),
             tabHosts: { [] }
@@ -184,6 +186,52 @@ final class TotusProfilesModelTests: XCTestCase {
 
         await model.remove(.makeDefault())
         XCTAssertEqual(model.failure, TotusStrings.Profiles.removeFailed)
+    }
+
+    func testAskToRemove_saysWhatTheProfilesOwnLibraryHolds() async {
+        let work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [work])
+        manager.start(store: store)
+        let contents = TotusLibraryContents(bookmarks: 3, pinnedSites: 1, readingList: 0)
+        let model = TotusProfilesModel(manager: manager,
+                                       notificationCenter: notificationCenter,
+                                       libraryContents: { $0 == work.id ? contents : TotusLibraryContents() },
+                                       openTab: { _ in })
+
+        await model.askToRemove(.makeDefault())
+        XCTAssertNil(model.removal)
+
+        await model.askToRemove(work)
+        XCTAssertEqual(model.removal, TotusProfileRemoval(profile: work, contents: contents))
+    }
+
+    func testRemovalMessage_mentionsTheOwnLibraryOnlyWhenItHoldsSomething() {
+        let work = TotusProfile(name: "Work", color: .blue)
+        let empty = TotusProfileRemoval(profile: work, contents: TotusLibraryContents())
+        let full = TotusProfileRemoval(profile: work,
+                                       contents: TotusLibraryContents(bookmarks: 3, pinnedSites: 1, readingList: 0))
+
+        XCTAssertEqual(TotusProfilesModel.removalMessage(for: empty), TotusStrings.Profiles.deleteMessage)
+        XCTAssertEqual(TotusProfilesModel.removalMessage(for: full),
+                       TotusStrings.Profiles.deleteMessage + " "
+                       + String(format: TotusStrings.Profiles.deleteLibraryMessage, 3, 1, 0))
+    }
+
+    func testBookmarksLibraryTitle_namesTheWindowsLibraryOnceThereAreProfiles() async throws {
+        manager.start(store: store)
+        let window = WindowUUID()
+        XCTAssertNil(manager.bookmarksLibraryTitle(in: window))
+
+        let separate = TotusProfile(name: "Work", color: .blue)
+        let sharing = TotusProfile(name: "Home", color: .green, sharesBookmarks: true)
+        try await manager.save(separate)
+        try await manager.save(sharing)
+
+        XCTAssertEqual(manager.bookmarksLibraryTitle(in: window), TotusStrings.Profiles.libraryDefault)
+        manager.didSelectTab(ofProfile: separate.id, in: window)
+        XCTAssertEqual(manager.bookmarksLibraryTitle(in: window), TotusStrings.Profiles.librarySeparate)
+        manager.didSelectTab(ofProfile: sharing.id, in: window)
+        XCTAssertEqual(manager.bookmarksLibraryTitle(in: window), TotusStrings.Profiles.libraryShared)
     }
 
     func testOpenNewTab_asksForATabInTheProfile() {

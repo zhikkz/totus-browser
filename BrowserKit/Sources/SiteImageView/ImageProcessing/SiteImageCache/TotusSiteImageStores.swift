@@ -357,13 +357,43 @@ struct TotusScopedImageHandler: ImageHandler {
                                        letterImageGenerator: letterImageGenerator,
                                        heroImageFetcher: heroImageFetcher)
         }
-        return DefaultImageHandler(imageCache: stores.stores(for: scope).imageCache,
+        let cache = TotusVisitedHostImageCache(cache: stores.stores(for: scope).imageCache,
+                                               siteURL: model.siteURL,
+                                               scope: scope,
+                                               stores: stores)
+        return DefaultImageHandler(imageCache: cache,
                                    faviconFetcher: TotusVisitedHostFaviconFetcher(siteURL: model.siteURL,
                                                                                   scope: scope,
                                                                                   stores: stores,
                                                                                   fetcher: faviconFetcher),
                                    letterImageGenerator: letterImageGenerator,
                                    heroImageFetcher: TotusCachedHeroImagesOnly())
+    }
+}
+
+/// The profile's image cache for a site it may never have been to. Nothing is kept until the profile's history has
+/// the site's host: the letter shown before must not stand in for the site's own icon once the profile visits it.
+struct TotusVisitedHostImageCache: SiteImageCache {
+    let cache: SiteImageCache
+    let siteURL: URL
+    let scope: SiteImageScope
+    let stores: TotusSiteImageStores
+
+    func getImage(cacheKey: String, type: SiteImageType) async throws -> UIImage {
+        try await cache.getImage(cacheKey: cacheKey, type: type)
+    }
+
+    nonisolated func getImageFromMemory(cacheKey: String, type: SiteImageType) -> UIImage? {
+        cache.getImageFromMemory(cacheKey: cacheKey, type: type)
+    }
+
+    func cacheImage(image: UIImage, cacheKey: String, type: SiteImageType) async {
+        guard await stores.hasVisited(siteURL, scope: scope) else { return }
+        await cache.cacheImage(image: image, cacheKey: cacheKey, type: type)
+    }
+
+    func clear() async {
+        await cache.clear()
     }
 }
 

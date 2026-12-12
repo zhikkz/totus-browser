@@ -34,6 +34,23 @@ final class TotusProfileDraftTests: XCTestCase {
         XCTAssertEqual(draft.credentialChange, .keep)
     }
 
+    func testBookmarks_areSeparateUnlessTheProfileShares() {
+        var draft = TotusProfileDraft(profile: nil, credential: nil, newColor: .green)
+        draft.name = "Work"
+        XCTAssertFalse(draft.sharesBookmarks)
+        XCTAssertFalse(draft.profile(createdAt: Self.createdAt).sharesBookmarks)
+
+        let sharing = TotusProfile(name: "Work", color: .blue, sharesBookmarks: true)
+        var editing = TotusProfileDraft(profile: sharing, credential: nil, newColor: .green)
+        XCTAssertTrue(editing.sharesBookmarks)
+        editing.sharesBookmarks = false
+        XCTAssertFalse(editing.profile(createdAt: Self.createdAt).sharesBookmarks)
+
+        var home = TotusProfileDraft(profile: .makeDefault(), credential: nil, newColor: .green)
+        home.sharesBookmarks = true
+        XCTAssertFalse(home.profile(createdAt: Self.createdAt).sharesBookmarks, "The default profile has its own")
+    }
+
     func testDefaultProfile_canKeepItsEmptyName() {
         let draft = TotusProfileDraft(profile: .makeDefault(), credential: nil)
 

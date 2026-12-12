@@ -32,6 +32,8 @@ final class TotusProfileTransferTests: XCTestCase {
             dataStores: TotusWebsiteDataStores(makePersistentStore: { _ in .nonPersistent() },
                                                makeDefaultStore: { .nonPersistent() },
                                                removePersistentStore: { _ in }),
+            libraries: TotusProfileLibraries(),
+            libraryStores: TotusProfileLibraryStores(notificationCenter: NotificationCenter()),
             notificationCenter: notificationCenter,
             logger: MockLogger(),
             tabHosts: { [] }
@@ -89,6 +91,38 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertFalse(try exportedJSON(file).contains(Self.credential.password))
     }
 
+    func testExport_keepsTheBookmarksSettingButNoBookmarks() async throws {
+        var work = makeWorkProfile()
+        work.sharesBookmarks = true
+        let separate = TotusProfile(name: "Separate", color: .blue)
+        store.list = TotusProfileList(profiles: [work, separate])
+        manager.start(store: store)
+
+        let file = await makeTransfer().export([TotusProfile.defaultID, work.id, separate.id], includingCookies: false)
+
+        XCTAssertEqual(file.profiles.map(\.sharesBookmarks), [false, true, false])
+        let json = try exportedJSON(file)
+        XCTAssertFalse(json.contains("bookmarks\""), "An export holds no bookmarks: \(json)")
+    }
+
+    func testImport_keepsTheBookmarksSetting() async throws {
+        manager.start(store: store)
+        let file = TotusProfileExportFile(exportedAt: Self.exportedAt, profiles: [
+            TotusProfileExportFile.Entry(name: "Shared",
+                                         color: .red,
+                                         note: "",
+                                         proxy: nil,
+                                         sharesBookmarks: true,
+                                         cookies: nil),
+            TotusProfileExportFile.Entry(name: "Separate", color: .blue, note: "", proxy: nil, cookies: nil),
+        ])
+
+        _ = try await makeTransfer().importProfiles(from: file, now: Self.exportedAt)
+
+        XCTAssertEqual(manager.profiles.dropFirst().map(\.name), ["Shared", "Separate"])
+        XCTAssertEqual(manager.profiles.map(\.sharesBookmarks), [false, true, false])
+    }
+
     func testCookie_keepsItsAttributes() throws {
         // Within 400 days: the system shortens a cookie's life to that.
         let expires = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 + 30 * 86_400).rounded())
@@ -138,6 +172,7 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(file.profiles.first?.color, .gray)
         XCTAssertEqual(file.profiles.first?.note, "")
         XCTAssertEqual(file.profiles.first?.warnsOfFraudulentWebsites, true)
+        XCTAssertEqual(file.profiles.first?.sharesBookmarks, false)
     }
 
     func testImport_addsNewProfilesWithTheirCookiesAndNoPassword() async throws {

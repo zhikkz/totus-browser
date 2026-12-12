@@ -76,6 +76,7 @@ final class TotusProfileTests: XCTestCase {
         XCTAssertEqual(profile.color, .gray)
         XCTAssertNil(profile.proxy)
         XCTAssertTrue(profile.warnsOfFraudulentWebsites, "Profiles saved before the setting warn")
+        XCTAssertFalse(profile.sharesBookmarks, "Profiles saved before the setting have their own bookmarks")
     }
 
     func testDuplicate_copiesTheSettingsButNotTheIdentity() {
@@ -88,6 +89,16 @@ final class TotusProfileTests: XCTestCase {
         XCTAssertEqual(copy.note, "note")
         XCTAssertEqual(copy.proxy, proxy)
         XCTAssertFalse(copy.warnsOfFraudulentWebsites)
+        XCTAssertFalse(copy.sharesBookmarks)
+    }
+
+    func testDuplicate_copiesTheBookmarksSettingOfProfilesOtherThanTheDefault() {
+        let sharing = TotusProfile(name: "Work", color: .red, sharesBookmarks: true)
+        XCTAssertTrue(sharing.duplicate(named: "Work 2").sharesBookmarks)
+
+        var home = TotusProfile.makeDefault()
+        home.sharesBookmarks = true
+        XCTAssertFalse(home.duplicate(named: "Home 2").sharesBookmarks, "The default profile has its own bookmarks")
     }
 
     func testProxySettings_validation() {

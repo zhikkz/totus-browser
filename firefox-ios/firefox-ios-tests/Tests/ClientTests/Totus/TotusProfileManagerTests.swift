@@ -636,6 +636,8 @@ final class TotusProfileManagerTests: XCTestCase {
                                    routes: routes,
                                    dataStores: dataStores,
                                    historyDatabases: historyDatabases,
+                                   libraries: TotusProfileLibraries(),
+                                   libraryStores: TotusProfileLibraryStores(notificationCenter: NotificationCenter()),
                                    siteImages: siteImages,
                                    requestCaches: requestCaches,
                                    notificationCenter: notificationCenter,

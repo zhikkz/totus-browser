@@ -60,11 +60,23 @@ Switch to Private in the tab list to open private tabs. They are not added to yo
 - 浏览历史、最近搜索、主页上的常用网站和“最近关闭的标签页”；
 - 网站图标和网站图片的缓存（无痕标签的只放在内存里，无痕浏览结束时清掉）；
 - 代理（HTTP、HTTPS 或 SOCKS5，可以带用户名和密码）；
-- “欺诈网站警告”开关。
+- “欺诈网站警告”开关；
+- 书签、固定的常用网站和阅读列表（默认如此，见下面的“书签和固定网站”）。
 
-书签、固定的常用网站、保存的密码、银行卡和地址、下载的文件、跟踪保护例外和所有设置由所有配置文件共用。所以在一个配置文件里保存的密码，在其他配置文件的网站上也会提示填充。
+保存的密码、银行卡和地址、下载的文件、跟踪保护例外和所有设置由所有配置文件共用。所以在一个配置文件里保存的密码，在其他配置文件的网站上也会提示填充。
 
-新标签页属于最后选中的标签页所在的配置文件。iPad 上每个窗口分别记住自己的配置文件。默认配置文件就是安装 Totus 以来原有的数据，不能删除。删除其他配置文件时，它的标签页、网站数据、网站图标、历史和代理密码都会从设备上删除。
+**书签和固定网站**：默认配置文件以外的每个配置文件，在编辑页里有“书签和固定网站”一项，可以选“独立”（默认）或“与默认配置文件共用”。默认配置文件始终用自己的书签。
+
+- 独立：这个配置文件有自己的书签、固定的常用网站和阅读列表，从空开始，不从别的配置文件复制。
+- 共用：这个配置文件显示并修改默认配置文件的书签、固定网站和阅读列表。
+- 来回切换不会合并或丢失任何东西：改成共用后，它自己的书签还在，只是不显示；改回独立后重新显示。
+- 书签面板、主页上的书签和常用网站、地址栏的书签建议、阅读模式的“加入阅读列表”和长按菜单里的“加入书签”“固定”都按当前窗口的配置文件走。有两个以上配置文件时，书签面板顶部写明当前用的是哪一份：“本配置文件独立的书签”“与默认配置文件共用的书签”或“默认配置文件的书签”。
+- 删除配置文件时，如果它有自己的书签、固定网站或阅读列表，确认框里会写明各有几项，会一起删掉。复制配置文件只复制这个设置，不复制书签。导出和导入配置文件时带上这个设置，不带书签内容。
+- 从其他浏览器导入的书签，以及在别的 App 里用“分享”加入的书签和阅读列表，放进默认配置文件。
+
+**书签和常用网站的图标**：显示书签和固定网站时，Totus 先用这个配置文件自己的图标缓存。缓存里没有时，只有这个配置文件的历史里访问过同一个网站（主机名完全相同），才经过它的代理去取图标，而且只请求网站的根地址（比如 `https://example.com/`），不请求书签的完整网址；否则显示首字母图标。这样共用的书签不会让一个配置文件去访问它从没去过的网站，或者请求另一个身份专属的网址。访问过这个网站以后，下次显示时就会换成网站自己的图标。
+
+新标签页属于最后选中的标签页所在的配置文件。iPad 上每个窗口分别记住自己的配置文件。默认配置文件就是安装 Totus 以来原有的数据，不能删除。删除其他配置文件时，它的标签页、网站数据、网站图标、历史、自己的书签、固定网站和阅读列表以及代理密码都会从设备上删除。
 
 **代理**：这个配置文件的网页，以及 Totus 替它发出的请求（搜索建议、网站图标、下载、长按保存图片等），都经过代理，网站的域名也交给代理解析，Totus 不在本机查询。代理连不上、密码错误或设置不完整时，网页和请求会失败，**不会改用直接连接**。代理的用户名和密码只存在这台设备的钥匙串里，不同步，导出配置文件时也不包含。
 
@@ -76,7 +88,7 @@ Totus 替某个标签页发的请求（下载、打开链接里的文档和 PDF�
 
 **清除数据**：“设置 → 数据管理”顶部的“清除范围”默认是当前窗口的配置文件，可以改成其他配置文件或“所有配置文件”。历史、缓存、Cookie 和网站数据只清所选配置文件的，清除浏览历史时也清掉这个配置文件的网站图标；下载的文件和跟踪保护例外由所有配置文件共用，只在选“所有配置文件”时出现。确认框里会列出要清除的配置文件。“网站数据”页顶部也可以选择配置文件。
 
-**导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注和代理服务器）。代理的用户名和密码从不导出，导入后需要重新填写；只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
+**导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注、代理服务器、“欺诈网站警告”和“书签和固定网站”两项设置，不含书签内容）。代理的用户名和密码从不导出，导入后需要重新填写；只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
 
 需要知道的限制：
 
@@ -86,7 +98,11 @@ Totus 替某个标签页发的请求（下载、打开链接里的文档和 PDF�
 - 设置里打开的帮助页等网页不保存任何数据，走当前窗口的配置文件的代理。
 - 配置文件把网站数据和代理分开，但不改变设备本身的特征。网站仍然可以用屏幕尺寸、系统版本、字体等信息把不同配置文件联系起来。
 
-In Settings → Profiles you can add, edit, duplicate and delete profiles, or open a new tab in one directly. Each profile has its own cookies, site data and cache (private tabs get their own store too, and use the profile's proxy); its own history, recent searches, top sites on the home page and recently closed tabs; its own cache of site icons and images (private tabs keep theirs in memory only, until private browsing ends); its own proxy (HTTP, HTTPS or SOCKS5, with an optional username and password); and its own Fraudulent Website Warning switch. Bookmarks, pinned top sites, saved passwords, cards and addresses, downloaded files, tracking protection exceptions and all settings are shared, so a password saved in one profile is offered on that site in every profile. A new tab belongs to the profile of the last selected tab; on iPad each window remembers its own profile. The default profile is the data you had before profiles existed and cannot be deleted; deleting another profile removes its tabs, site data, site icons, history and proxy password from the device.
+In Settings → Profiles you can add, edit, duplicate and delete profiles, or open a new tab in one directly. Each profile has its own cookies, site data and cache (private tabs get their own store too, and use the profile's proxy); its own history, recent searches, top sites on the home page and recently closed tabs; its own cache of site icons and images (private tabs keep theirs in memory only, until private browsing ends); its own proxy (HTTP, HTTPS or SOCKS5, with an optional username and password); its own Fraudulent Website Warning switch; and, unless set otherwise, its own bookmarks, pinned top sites and reading list. Saved passwords, cards and addresses, downloaded files, tracking protection exceptions and all settings are shared, so a password saved in one profile is offered on that site in every profile. A new tab belongs to the profile of the last selected tab; on iPad each window remembers its own profile. The default profile is the data you had before profiles existed and cannot be deleted; deleting another profile removes its tabs, site data, site icons, history, its own bookmarks, pinned sites and reading list, and its proxy password from the device.
+
+**Bookmarks and pinned sites**: every profile other than the default has a “Bookmarks and Pinned Sites” choice in its editor: Separate (the default) or Shared with Default Profile. The default profile always uses its own. A separate profile has its own bookmarks, pinned top sites and reading list, which start empty: nothing is copied from another profile. A shared profile shows and changes the default profile's. Switching never merges or loses anything: while a profile shares, its own bookmarks stay but are hidden, and they show again when it is set back to Separate. The bookmarks panel, the bookmarks and top sites on the home page, bookmark suggestions in the address bar, Add to Reading List in reader mode, and Add Bookmark and Pin in the long-press menus all follow the window's profile; with more than one profile, the top of the bookmarks panel says which bookmarks it shows (“This profile’s own bookmarks”, “Bookmarks shared with the default profile” or “The default profile’s bookmarks”). When you delete a profile with bookmarks, pinned sites or a reading list of its own, the confirmation says how many of each are deleted with it. Duplicating a profile copies the choice but no bookmarks; exporting and importing a profile carries the choice but no bookmarks. Bookmarks imported from another browser, and bookmarks and reading list items added from other apps with Share, go to the default profile.
+
+**Icons of bookmarks and top sites**: the icon of a bookmark or a pinned site comes from the profile's own icon cache. When it is not there, Totus fetches it through the profile's proxy only if the profile's history has a visit to the same host (the exact host name), and then only from the site's root address (such as `https://example.com/`), never the bookmarked address; otherwise the site gets a letter. A shared bookmark therefore never makes a profile contact a site it has never been to, or request an address that belongs to another identity. Once the profile has visited the site, its own icon shows the next time.
 
 **Proxy**: the profile's pages, and the requests Totus makes for it (search suggestions, site icons, downloads, saving images and so on), go through its proxy, which also resolves the site names; Totus does not look them up on the device. When the proxy cannot be reached, rejects the password or is not fully set up, pages and requests fail and **never fall back to a direct connection**. The proxy's username and password are kept only in this device's keychain, are not synced and are never exported. The requests Totus makes for a tab (downloads, documents and PDFs opened from links, Wallet passes, saving, sharing or copying an image, the certificates on the connection details page, the original HTML in the developer tools) use the tab's cookies and User-Agent and its profile's cache, and the cookies the server sets or deletes in its response go back to the tab, as when the page makes the request itself. Saving an image sends only the cookies of the page's site. For private tabs this cache is kept in memory only, until private browsing ends; clearing a profile's cache or deleting the profile deletes it too. After a proxy change, the profile's open pages are closed and loaded again so that no old connection bypasses the new proxy. A download in progress finishes through the proxy it started with; a paused download uses the new proxy when it resumes.
 
@@ -94,7 +110,7 @@ In Settings → Profiles you can add, edit, duplicate and delete profiles, or op
 
 **Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles, and clearing history also clears the profile's site icons; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
 
-**Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note and proxy server). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
+**Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note, proxy server, and the Fraudulent Website Warning and Bookmarks and Pinned Sites choices, but no bookmarks). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
 
 Limitations: **WebRTC may still reveal your real IP address to pages**, because its STUN requests do not go through the proxy; no version with profiles and proxies will be published until this is fixed. **The Fraudulent Website Warning does not use the proxy**: the checks are made by the system's Safe Browsing service, as in Safari, so turn the warning off in the profile if they must not leave from your own network. Calendar files (.ics) and configuration profiles (.mobileconfig) must be opened by Safari, which does not use Totus's proxies, so profiles with a proxy do not hand them to Safari and say “Can’t Open in Safari” instead. To install a configuration profile, open its link in a profile that doesn't use a proxy. A later version will handle calendar files in Totus itself, downloading them through the profile's proxy. Help and other pages opened from Settings keep no data and use the proxy of the window's profile. Profiles separate site data and proxies but do not change the device itself: sites can still link profiles through the screen size, system version, fonts and similar details.
 

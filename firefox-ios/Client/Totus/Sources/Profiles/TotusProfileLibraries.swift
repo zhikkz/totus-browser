@@ -242,8 +242,12 @@ struct TotusWindowBookmarks: BookmarksHandler {
 struct TotusProfilePinnedSites: PinnedSites {
     let profile: Profile
     let profileID: UUID?
+    var libraries: TotusProfileLibraries = .shared
+    var stores: TotusProfileLibraryStores = .shared
 
-    private var pinnedSites: PinnedSites { profile.totusPinnedSites(forProfile: profileID) }
+    private var pinnedSites: PinnedSites {
+        profile.totusPinnedSites(forProfile: profileID, libraries: libraries, stores: stores)
+    }
 
     func remove(pinnedSite site: Site) async throws {
         try await pinnedSites.remove(pinnedSite: site)
@@ -282,9 +286,10 @@ struct TotusLibraryContents: Equatable, Sendable {
 extension Profile {
     /// What the profile's own library holds, whether it uses that library or shares the default profile's now.
     func totusOwnLibraryContents(ofProfile profileID: UUID,
+                                 databases: TotusProfilePlaces = .shared,
                                  stores: TotusProfileLibraryStores = .shared) async -> TotusLibraryContents {
         guard profileID != TotusProfile.defaultID else { return TotusLibraryContents() }
-        let places = totusHistory(forProfile: profileID)
+        let places = totusHistory(forProfile: profileID, databases: databases)
         let pinnedSites = stores.pinnedSites(forProfile: profileID, rootPath: files.rootPath, prefs: prefs)
         let readingList = stores.readingList(forProfile: profileID, rootPath: files.rootPath, prefs: prefs)
         let roots = [BookmarkRoots.MobileFolderGUID] + BookmarkRoots.DesktopRoots.sorted()
