@@ -11,10 +11,21 @@ public struct SiteImageScope: Hashable, Sendable {
     /// nil is the default profile.
     public let profileID: UUID?
     public let isPrivate: Bool
+    /// For a site the profile may never have been to, such as a bookmark or a pinned site: its images come from the
+    /// profile's caches, and when they are not there, from the site's root page, and only once the profile's
+    /// history has a visit to the site's host. Otherwise the site gets a letter.
+    public private(set) var onlyVisitedHosts = false
 
     public init(profileID: UUID?, isPrivate: Bool) {
         self.profileID = profileID
         self.isPrivate = isPrivate
+    }
+
+    /// The scope for sites the profile may never have been to.
+    public var forSitesNotVisited: SiteImageScope {
+        var scope = self
+        scope.onlyVisitedHosts = true
+        return scope
     }
 }
 
@@ -32,7 +43,8 @@ public extension SiteImageModel {
     var totusRequestKey: String {
         guard let totusScope else { return "none|\(cacheKey)" }
         let profile = totusScope.profileID?.uuidString ?? "default"
-        return "\(profile)|\(totusScope.isPrivate ? "private" : "normal")|\(cacheKey)"
+        let fetching = totusScope.onlyVisitedHosts ? "visited" : "any"
+        return "\(profile)|\(totusScope.isPrivate ? "private" : "normal")|\(fetching)|\(cacheKey)"
     }
 }
 

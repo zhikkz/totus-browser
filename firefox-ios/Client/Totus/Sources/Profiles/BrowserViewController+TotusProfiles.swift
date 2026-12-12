@@ -4,6 +4,7 @@
 
 import Common
 import Foundation
+import Storage
 
 extension BrowserViewController {
     /// Says which profile the window switched to, after a tab of another profile was chosen in the tab tray.
@@ -11,5 +12,15 @@ extension BrowserViewController {
         guard notificationWindowUUID == windowUUID else { return }
         let name = TotusProfileManager.shared.currentProfileName(in: windowUUID)
         showPlainToast(message: String(format: TotusStrings.Profiles.traySwitched, name))
+    }
+
+    /// The bookmarks the window's profile uses.
+    var totusBookmarks: RustPlaces {
+        profile.totusBookmarks(inWindow: windowUUID)
+    }
+
+    /// The reading list the window's profile uses.
+    var totusReadingList: ReadingList {
+        profile.totusReadingList(inWindow: windowUUID)
     }
 }

@@ -291,7 +291,7 @@ class MainTests(unittest.TestCase):
                                                 "--silent-phase", "idle")
 
         self.assertEqual(status, 1)
-        self.assertIn("::error title=Proxy bypassed::Client (100) reached www.wikipedia.org tcp/443 in idle,", output)
+        self.assertIn("::error title=Silent scenario::Client (100) reached www.wikipedia.org tcp/443 in idle,", output)
         self.assertIn("In idle, the app and its web views reached www.wikipedia.org tcp/443 (Client (100))", output)
         self.assertIn("`www.wikipedia.org` :x:", summary)
 
@@ -307,7 +307,7 @@ class MainTests(unittest.TestCase):
                                           "--silent-phase", "first launch")
 
         self.assertEqual(status, 1)
-        self.assertIn("reached example.com dns in first launch, where everything must go through the proxy", output)
+        self.assertIn("reached example.com dns in first launch, where the app must send nothing the capture sees", output)
 
     def test_forbidden_lookup_fails_for_any_process_but_not_connections(self):
         status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",

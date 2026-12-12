@@ -83,9 +83,19 @@ class BookmarksCoordinator: BaseCoordinator,
     // MARK: - BookmarksCoordinatorDelegate
 
     func start(from folder: FxBookmarkNode) {
+#if TOTUS
+        // TOTUS: the bookmarks the window's profile uses.
+        let viewModel = BookmarksPanelViewModel(profile: profile,
+                                                bookmarksHandler: TotusWindowBookmarks(profile: profile,
+                                                                                       window: windowUUID),
+                                                bookmarkFolderGUID: folder.guid,
+                                                bookmarksSaver: totusSaver)
+        viewModel.totusWindow = windowUUID
+#else
         let viewModel = BookmarksPanelViewModel(profile: profile,
                                                 bookmarksHandler: profile.places,
                                                 bookmarkFolderGUID: folder.guid)
+#endif
         let controller = BookmarksViewController(viewModel: viewModel, windowUUID: windowUUID)
         controller.bookmarkCoordinatorDelegate = self
         controller.libraryPanelDelegate = libraryCoordinator
@@ -94,18 +104,34 @@ class BookmarksCoordinator: BaseCoordinator,
 
     func start(parentFolder: FxBookmarkNode, bookmark: FxBookmarkNode) {
         if featureFlagsProvider.isEnabled(.newBookmarkFolderTree) {
+#if TOTUS
+            let viewModel = GroupedEditBookmarkViewModel(parentFolder: parentFolder,
+                                                         node: bookmark,
+                                                         profile: profile,
+                                                         bookmarksSaver: totusSaver,
+                                                         folderFetcher: totusGroupedFolders)
+#else
             let viewModel = GroupedEditBookmarkViewModel(parentFolder: parentFolder,
                                                          node: bookmark,
                                                          profile: profile)
+#endif
             viewModel.bookmarkCoordinatorDelegate = self
             let controller = GroupedEditBookmarkViewController(viewModel: viewModel,
                                                                windowUUID: windowUUID,
                                                                shouldUsePrivateOverride: shouldUsePrivateOverride)
             router.setRootViewController(controller)
         } else {
+#if TOTUS
+            let viewModel = EditBookmarkViewModel(parentFolder: parentFolder,
+                                                  node: bookmark,
+                                                  profile: profile,
+                                                  bookmarksSaver: totusSaver,
+                                                  folderFetcher: totusFolders)
+#else
             let viewModel = EditBookmarkViewModel(parentFolder: parentFolder,
                                                   node: bookmark,
                                                   profile: profile)
+#endif
             viewModel.bookmarkCoordinatorDelegate = self
             let controller = EditBookmarkViewController(viewModel: viewModel,
                                                         windowUUID: windowUUID,
@@ -215,7 +241,15 @@ class BookmarksCoordinator: BaseCoordinator,
     }
 
     private func makeEditBookmarkController(for node: FxBookmarkNode?, folder: FxBookmarkNode) -> UIViewController {
+#if TOTUS
+        let viewModel = EditBookmarkViewModel(parentFolder: folder,
+                                              node: node,
+                                              profile: profile,
+                                              bookmarksSaver: totusSaver,
+                                              folderFetcher: totusFolders)
+#else
         let viewModel = EditBookmarkViewModel(parentFolder: folder, node: node, profile: profile)
+#endif
         viewModel.onBookmarkSaved = { [weak self] in
             self?.reloadLastBookmarksController()
         }
@@ -235,7 +269,15 @@ class BookmarksCoordinator: BaseCoordinator,
     }
 
     private func makeGroupedEditBookmarkController(for node: FxBookmarkNode?, folder: FxBookmarkNode) -> UIViewController {
+#if TOTUS
+        let viewModel = GroupedEditBookmarkViewModel(parentFolder: folder,
+                                                     node: node,
+                                                     profile: profile,
+                                                     bookmarksSaver: totusSaver,
+                                                     folderFetcher: totusGroupedFolders)
+#else
         let viewModel = GroupedEditBookmarkViewModel(parentFolder: folder, node: node, profile: profile)
+#endif
         viewModel.onBookmarkSaved = { [weak self] in
             self?.reloadLastBookmarksController()
         }
@@ -257,9 +299,17 @@ class BookmarksCoordinator: BaseCoordinator,
     private func makeEditFolderController(for node: FxBookmarkNode?,
                                           folder: FxBookmarkNode,
                                           parentFolderSelector: ParentFolderSelector?) -> UIViewController {
+#if TOTUS
+        let viewModel = EditFolderViewModel(profile: profile,
+                                            parentFolder: folder,
+                                            folder: node,
+                                            bookmarkSaver: totusSaver,
+                                            folderFetcher: totusFolders)
+#else
         let viewModel = EditFolderViewModel(profile: profile,
                                             parentFolder: folder,
                                             folder: node)
+#endif
         viewModel.onBookmarkSaved = { [weak self] in
             self?.reloadLastBookmarksController()
         }
@@ -281,9 +331,17 @@ class BookmarksCoordinator: BaseCoordinator,
     private func makeGroupedEditFolderController(for node: FxBookmarkNode?,
                                                  folder: FxBookmarkNode,
                                                  parentFolderSelector: GroupedParentFolderSelector?) -> UIViewController {
+#if TOTUS
+        let viewModel = GroupedEditFolderViewModel(profile: profile,
+                                                   parentFolder: folder,
+                                                   folder: node,
+                                                   bookmarkSaver: totusSaver,
+                                                   folderFetcher: totusGroupedFolders)
+#else
         let viewModel = GroupedEditFolderViewModel(profile: profile,
                                                    parentFolder: folder,
                                                    folder: node)
+#endif
         viewModel.onBookmarkSaved = { [weak self] in
             self?.reloadLastBookmarksController()
         }
@@ -302,6 +360,23 @@ class BookmarksCoordinator: BaseCoordinator,
         return controller
     }
 
+#if TOTUS
+    // TOTUS: what the edit pages save to and list the folders of: the bookmarks the window's profile uses.
+    private var totusSaver: BookmarksSaver {
+        DefaultBookmarksSaver(profile: profile, totusWindow: windowUUID)
+    }
+
+    private var totusFolders: FolderHierarchyFetcher {
+        DefaultFolderHierarchyFetcher(profile: profile, rootFolderGUID: BookmarkRoots.RootGUID, totusWindow: windowUUID)
+    }
+
+    private var totusGroupedFolders: GroupedFolderHierarchyFetcher {
+        GroupedDefaultFolderHierarchyFetcher(profile: profile,
+                                             rootFolderGUID: BookmarkRoots.RootGUID,
+                                             totusWindow: windowUUID)
+    }
+
+#endif
     private func makeSignInController() -> UIViewController {
         let fxaParams = FxALaunchParams(entrypoint: .libraryPanel, query: [:])
         let viewController = FirefoxAccountSignInViewController(profile: profile,

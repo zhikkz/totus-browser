@@ -21,19 +21,24 @@ final class TotusProfilesModel: ObservableObject {
     @Published var isImporting = false
     /// What an import added, shown in an alert.
     @Published var importMessage: String?
+    /// The profile the user asked to delete, shown in a confirmation with what its own library holds.
+    @Published var removal: TotusProfileRemoval?
 
     private let manager: TotusProfileManager
     private let transfer: TotusProfileTransfer
     private let openTab: @MainActor (TotusProfile) -> Void
+    private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
     private var subscription: AnyCancellable?
 
     init(manager: TotusProfileManager = .shared,
          transfer: TotusProfileTransfer? = nil,
          notificationCenter: NotificationCenter = .default,
+         libraryContents: @escaping @MainActor (UUID) async -> TotusLibraryContents = { _ in TotusLibraryContents() },
          openTab: @escaping @MainActor (TotusProfile) -> Void) {
         self.manager = manager
         self.transfer = transfer ?? TotusProfileTransfer(manager: manager)
         self.openTab = openTab
+        self.libraryContents = libraryContents
         profiles = manager.profiles
         subscription = notificationCenter
             .publisher(for: TotusProfileManager.didChangeNotification, object: manager)
@@ -84,6 +89,22 @@ final class TotusProfilesModel: ObservableObject {
         } catch {
             failure = TotusStrings.Profiles.saveFailed
         }
+    }
+
+    /// Asks before deleting the profile, saying what its own library holds.
+    func askToRemove(_ profile: TotusProfile) async {
+        guard !profile.isDefault else { return }
+        removal = TotusProfileRemoval(profile: profile, contents: await libraryContents(profile.id))
+    }
+
+    static func removalMessage(for removal: TotusProfileRemoval) -> String {
+        let contents = removal.contents
+        guard !contents.isEmpty else { return TotusStrings.Profiles.deleteMessage }
+        let library = String(format: TotusStrings.Profiles.deleteLibraryMessage,
+                             contents.bookmarks,
+                             contents.pinnedSites,
+                             contents.readingList)
+        return TotusStrings.Profiles.deleteMessage + " " + library
     }
 
     func remove(_ profile: TotusProfile) async {
@@ -161,6 +182,14 @@ final class TotusProfilesModel: ObservableObject {
         }
         return message
     }
+}
+
+/// A profile about to be deleted, and what its own library holds.
+struct TotusProfileRemoval: Equatable, Identifiable {
+    let profile: TotusProfile
+    let contents: TotusLibraryContents
+
+    var id: UUID { profile.id }
 }
 
 /// What an export includes.

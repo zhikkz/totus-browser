@@ -973,9 +973,9 @@ final class SearchViewController: SiteTableViewController,
         cell.leftImageView.layer.borderColor = UX.IconBorderColor.cgColor
         cell.leftImageView.layer.borderWidth = UX.IconBorderWidth
 #if TOTUS
-        // TOTUS: the favicons of the window's profile (D20).
-        cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: description,
-                                                            totusScope: self.viewModel.totusImageScope))
+        // TOTUS: the favicons of the window's profile; a bookmark's site may be one it has not been to (D20).
+        let scope = isBookmark ? self.viewModel.totusImageScope.forSitesNotVisited : self.viewModel.totusImageScope
+        cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: description, totusScope: scope))
 #else
         cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: description))
 #endif

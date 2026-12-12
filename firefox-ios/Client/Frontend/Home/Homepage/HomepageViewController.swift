@@ -699,8 +699,9 @@ final class HomepageViewController: UIViewController,
         case .topSite(let site, let textColor):
             return configuredCell(cellType: TopSiteCell.self, at: indexPath) { cell in
 #if TOTUS
-                // TOTUS: the favicon of the window's profile (D20).
-                cell.totusImageScope = TotusProfileManager.shared.imageScope(in: self.windowUUID)
+                // TOTUS: a pinned site may be one the window's profile has not been to: its favicon comes from the
+                // profile's cache, or from the site's root once the profile's history has the host (D20).
+                cell.totusImageScope = TotusProfileManager.shared.bookmarkImageScope(in: self.windowUUID)
 #endif
                 cell.configure(site, position: indexPath.row, theme: currentTheme, textColor: textColor)
             }
@@ -744,8 +745,9 @@ final class HomepageViewController: UIViewController,
         case .bookmark(let item):
             return configuredCell(cellType: BookmarksCell.self, at: indexPath) { cell in
 #if TOTUS
-                // TOTUS: bookmarks are shared; their images are those of the window's profile (D20).
-                cell.totusImageScope = TotusProfileManager.shared.imageScope(in: self.windowUUID)
+                // TOTUS: the window's profile may never have been to a bookmarked site: its image comes from the
+                // profile's cache, or its favicon from the site's root once the profile's history has the host (D20).
+                cell.totusImageScope = TotusProfileManager.shared.bookmarkImageScope(in: self.windowUUID)
 #endif
                 cell.configure(config: item, theme: currentTheme)
             }
@@ -1538,7 +1540,12 @@ final class HomepageViewController: UIViewController,
             url: url.absoluteString,
             title: url.shortDisplayString.capitalized
         )
+#if TOTUS
+        // TOTUS: the pinned sites the window's profile uses.
+        profile.totusPinnedSites(inWindow: windowUUID).addPinnedTopSite(site)
+#else
         profile.pinnedSites.addPinnedTopSite(site)
+#endif
         store.dispatch(
             TopSitesAction(
                 shortcutPinnedSource: .homescreenButton,

@@ -758,6 +758,18 @@ extension RustPlaces {
         }
     }
 
+#if TOTUS
+    /// TOTUS: whether the history has a visit to a page of `host`.
+    public func hasVisits(toHost host: String) -> Deferred<Maybe<Bool>> {
+        return withReader { connection in
+            let count = try connection.getVisitCountForHost(host: host,
+                                                            before: PlacesTimestamp(Date().toMillisecondsSince1970()),
+                                                            excludedTypes: VisitTransitionSet(0))
+            return count > 0
+        }
+    }
+#endif
+
     public func getVisitPageWithBound(
         limit: Int,
         offset: Int,

@@ -186,6 +186,12 @@ class ReadingListPanel: UITableViewController,
     )
 
     private var records: [ReadingListItem]?
+#if TOTUS
+    // TOTUS: the reading list the window's profile uses.
+    private var readingList: ReadingList { profile.totusReadingList(inWindow: windowUUID) }
+#else
+    private var readingList: ReadingList { profile.readingList }
+#endif
 
     init(
         profile: Profile,
@@ -277,7 +283,7 @@ class ReadingListPanel: UITableViewController,
         let prevNumberOfRecords = records?.count
         tableView.tableHeaderView = nil
 
-        if let newRecords = profile.readingList.getAvailableRecords().value.successValue {
+        if let newRecords = readingList.getAvailableRecords().value.successValue {
             records = newRecords
 
             if let records = records, records.isEmpty {
@@ -409,7 +415,7 @@ class ReadingListPanel: UITableViewController,
             let url = URL(string: record.url),
             let encodedURL = url.encodeReaderModeURL(ReaderModeSchemeHandler.currentBaseURL) {
             // Mark the item as read
-            profile.readingList.updateRecord(record, unread: false)
+            readingList.updateRecord(record, unread: false)
             // Reading list items are closest in concept to bookmarks.
             let visitType = VisitType.bookmark
             navigationHandler?.openUrl(encodedURL, visitType: visitType)
@@ -466,7 +472,7 @@ class ReadingListPanel: UITableViewController,
                 object: .readingListItem,
                 value: .readingListPanel
             )
-            profile.readingList.deleteRecord(record, completion: { success in
+            readingList.deleteRecord(record, completion: { success in
                 guard success else { return }
                 DispatchQueue.main.async {
                     self.records?.remove(at: indexPath.row)
@@ -489,7 +495,7 @@ class ReadingListPanel: UITableViewController,
                 value: !record.unread ? .markAsUnread : .markAsRead,
                 extras: [ "from": "reading-list-panel" ]
             )
-            if let updatedRecord = profile.readingList.updateRecord(
+            if let updatedRecord = readingList.updateRecord(
                 record,
                 unread: !record.unread
             ).value.successValue {

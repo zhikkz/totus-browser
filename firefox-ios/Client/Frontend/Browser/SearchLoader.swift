@@ -40,7 +40,13 @@ final class SearchLoader: Loader<Cursor<Site>, SearchViewModel>, @unchecked Send
         limit: UInt,
         completionHandler: @escaping (@Sendable ([Site]) -> Void)
     ) {
-        profile.places.searchBookmarks(query: query, limit: limit).upon { result in
+#if TOTUS
+        // TOTUS: the bookmarks the profile of the window searched in uses.
+        let places = profile.totusBookmarks(inWindow: totusWindow)
+#else
+        let places = profile.places
+#endif
+        places.searchBookmarks(query: query, limit: limit).upon { result in
             guard let bookmarkItems = result.successValue else {
                 completionHandler([])
                 return

@@ -8,6 +8,7 @@ import UIKit
 /// The Settings row that opens the profiles page.
 final class TotusProfilesSetting: Setting {
     private let manager: TotusProfileManager
+    private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
     private let openTab: @MainActor (TotusProfile) -> Void
 
     override var accessoryView: UIImageView? {
@@ -25,15 +26,17 @@ final class TotusProfilesSetting: Setting {
 
     init(theme: Theme,
          manager: TotusProfileManager = .shared,
+         libraryContents: @escaping @MainActor (UUID) async -> TotusLibraryContents = { _ in TotusLibraryContents() },
          openTab: @escaping @MainActor (TotusProfile) -> Void) {
         self.manager = manager
+        self.libraryContents = libraryContents
         self.openTab = openTab
         super.init(title: NSAttributedString(string: TotusStrings.Profiles.title,
                                              attributes: [.foregroundColor: theme.colors.textPrimary]))
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
-        let model = TotusProfilesModel(manager: manager, openTab: openTab)
+        let model = TotusProfilesModel(manager: manager, libraryContents: libraryContents, openTab: openTab)
         navigationController?.pushViewController(TotusProfilesViewController(model: model), animated: true)
     }
 }
@@ -42,7 +45,9 @@ extension AppSettingsTableViewController {
     /// Settings > Profiles. Opening a tab there closes Settings to show it.
     func totusProfileSettings() -> [SettingSection] {
         guard let profile, TotusFeatureFlags(prefs: profile.prefs).isEnabled(.profiles) else { return [] }
-        let setting = TotusProfilesSetting(theme: currentTheme()) { [weak self] selected in
+        let setting = TotusProfilesSetting(theme: currentTheme(),
+                                           libraryContents: { await profile.totusOwnLibraryContents(ofProfile: $0) }
+        ) { [weak self] selected in
             self?.tabManager?.totusOpenNewTab(inProfile: selected.tabProfileID)
             self?.settingsDelegate?.didFinish()
         }

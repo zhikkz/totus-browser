@@ -192,7 +192,7 @@
 "Profiles.DefaultName" = "默认";
 
 /* Settings > Profiles: note under the list of profiles. */
-"Profiles.Footer" = "每个配置文件有自己的 Cookie、网站数据和代理。新标签页属于最后选中的标签页所在的配置文件。书签由所有配置文件共用。";
+"Profiles.Footer" = "每个配置文件有自己的 Cookie、网站数据、历史记录和代理。新标签页属于最后选中的标签页所在的配置文件。除默认配置文件外，每个配置文件有自己的书签和固定网站，也可以设为与默认配置文件共用。";
 
 /* Settings > Profiles: shown under a profile that uses no proxy. */
 "Profiles.Direct" = "直接连接";
@@ -301,6 +301,30 @@
 
 /* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
 "Profiles.FraudWarning.Footer" = "打开被安全浏览列为欺诈或有害的网站前显示警告。检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不经过这个配置文件的代理。";
+
+/* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
+"Profiles.Bookmarks" = "书签和固定网站";
+
+/* Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses its own bookmarks, pinned sites and reading list. */
+"Profiles.Bookmarks.Separate" = "独立";
+
+/* Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses the default profile's bookmarks, pinned sites and reading list. */
+"Profiles.Bookmarks.Shared" = "与默认配置文件共用";
+
+/* Settings > Profiles > profile editor: note under the bookmarks picker. */
+"Profiles.Bookmarks.Footer" = "独立：这个配置文件有自己的书签、固定网站和阅读列表，从空开始。共用：使用默认配置文件的。切换时两边的内容都保留，改回独立时它自己的会重新显示，不会合并。";
+
+/* Settings > Profiles: added to the message of the alert before a profile with bookmarks of its own is deleted. Takes the number of its bookmarks, pinned sites and reading list items. */
+"Profiles.Delete.Library" = "它自己的书签（%1$d 个）、固定网站（%2$d 个）和阅读列表（%3$d 篇）也会一起删除。";
+
+/* Bookmarks panel: shown above the bookmarks when the window's profile has its own bookmarks. */
+"Profiles.Library.Separate" = "本配置文件独立的书签";
+
+/* Bookmarks panel: shown above the bookmarks when the window's profile uses the default profile's bookmarks. */
+"Profiles.Library.Shared" = "与默认配置文件共用的书签";
+
+/* Bookmarks panel: shown above the bookmarks when the window uses the default profile and other profiles exist. */
+"Profiles.Library.Default" = "默认配置文件的书签";
 
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "请输入名称。";

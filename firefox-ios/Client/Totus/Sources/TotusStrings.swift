@@ -358,7 +358,7 @@ enum TotusStrings {
         static let footer = NSLocalizedString(
             "Profiles.Footer",
             tableName: TotusStrings.table,
-            value: "Each profile has its own cookies, website data and proxy. New tabs open in the profile of the tab you selected last. Bookmarks are shared by all profiles.",
+            value: "Each profile has its own cookies, website data, history and proxy. New tabs open in the profile of the tab you selected last. A profile other than the default has its own bookmarks and pinned sites unless you set it to share the default profile’s.",
             comment: "Settings > Profiles: note under the list of profiles.")
         static let direct = NSLocalizedString(
             "Profiles.Direct",
@@ -540,6 +540,46 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.",
             comment: "Settings > Profiles > profile editor: note under the fraudulent website warning switch.")
+        static let bookmarks = NSLocalizedString(
+            "Profiles.Bookmarks",
+            tableName: TotusStrings.table,
+            value: "Bookmarks and Pinned Sites",
+            comment: "Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's.")
+        static let bookmarksSeparate = NSLocalizedString(
+            "Profiles.Bookmarks.Separate",
+            tableName: TotusStrings.table,
+            value: "Separate",
+            comment: "Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses its own bookmarks, pinned sites and reading list.")
+        static let bookmarksShared = NSLocalizedString(
+            "Profiles.Bookmarks.Shared",
+            tableName: TotusStrings.table,
+            value: "Shared with Default Profile",
+            comment: "Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses the default profile's bookmarks, pinned sites and reading list.")
+        static let bookmarksFooter = NSLocalizedString(
+            "Profiles.Bookmarks.Footer",
+            tableName: TotusStrings.table,
+            value: "Separate: this profile has its own bookmarks, pinned sites and reading list, which start empty. Shared: it uses the default profile’s. Switching keeps both: this profile’s own come back when you switch back, and nothing is merged.",
+            comment: "Settings > Profiles > profile editor: note under the bookmarks picker.")
+        static let deleteLibraryMessage = NSLocalizedString(
+            "Profiles.Delete.Library",
+            tableName: TotusStrings.table,
+            value: "Its own bookmarks (%1$d), pinned sites (%2$d) and reading list (%3$d) are deleted too.",
+            comment: "Settings > Profiles: added to the message of the alert before a profile with bookmarks of its own is deleted. Takes the number of its bookmarks, pinned sites and reading list items.")
+        static let librarySeparate = NSLocalizedString(
+            "Profiles.Library.Separate",
+            tableName: TotusStrings.table,
+            value: "This profile’s own bookmarks",
+            comment: "Bookmarks panel: shown above the bookmarks when the window's profile has its own bookmarks.")
+        static let libraryShared = NSLocalizedString(
+            "Profiles.Library.Shared",
+            tableName: TotusStrings.table,
+            value: "Bookmarks shared with the default profile",
+            comment: "Bookmarks panel: shown above the bookmarks when the window's profile uses the default profile's bookmarks.")
+        static let libraryDefault = NSLocalizedString(
+            "Profiles.Library.Default",
+            tableName: TotusStrings.table,
+            value: "The default profile’s bookmarks",
+            comment: "Bookmarks panel: shown above the bookmarks when the window uses the default profile and other profiles exist.")
         static let invalidName = NSLocalizedString(
             "Profiles.Problem.Name",
             tableName: TotusStrings.table,

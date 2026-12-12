@@ -20,6 +20,11 @@ final class TotusOnboardingTextTests: XCTestCase {
         }
     }
 
+    override func tearDown() async throws {
+        XCUIApplication().terminate()
+        try await super.tearDown()
+    }
+
     func testOnboardingTextInEnglish() {
         let texts = walkOnboarding(language: "en", locale: "en_US")
         XCTAssertTrue(texts.contains { $0.range(of: "[A-Za-z]{3}", options: .regularExpression) != nil },

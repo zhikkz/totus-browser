@@ -10,9 +10,15 @@ import Storage
 final class BookmarksMiddleware {
     private let bookmarksHandler: BookmarksHandler
     private let bookmarkItemsLimit: UInt = 8
+#if TOTUS
+    private let totusProfile: Profile
+#endif
 
     init(profile: Profile = AppContainer.shared.resolve()) {
         self.bookmarksHandler = profile.places
+#if TOTUS
+        self.totusProfile = profile
+#endif
     }
 
     lazy var bookmarksProvider: Middleware<AppState> = (legacyProvider, modernProvider)
@@ -33,6 +39,10 @@ final class BookmarksMiddleware {
     }
 
     private func handleInitializeBookmarksAction(windowUUID: WindowUUID) {
+#if TOTUS
+        // TOTUS: the recent bookmarks of the bookmarks the window's profile uses.
+        let bookmarksHandler: BookmarksHandler = TotusWindowBookmarks(profile: totusProfile, window: windowUUID)
+#endif
         bookmarksHandler.getRecentBookmarks(limit: bookmarkItemsLimit) { bookmarks in
             ensureMainThread {
                 let bookmarks = bookmarks.map {

@@ -66,7 +66,7 @@ final class BookmarksCell: UICollectionViewCell, ReusableCell, ThemeApplicable, 
 
     func configure(config: BookmarkConfiguration, theme: Theme) {
 #if TOTUS
-        // TOTUS: bookmarks are shared; their images are those of the window's profile (D20).
+        // TOTUS: the images of the scope the homepage gives, for sites the profile may never have been to (D20).
         var heroImageViewModel = HomepageHeroImageViewModel(
             urlStringRequest: config.site.url,
             generalCornerRadius: UX.heroImageCornerRadius,

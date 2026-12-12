@@ -21,8 +21,9 @@ Usage: process_traffic.py PKTAP.txt CAPTURE.pcap [options]
   --strict-phase NAME  in the scenarios named NAME or NAME/…, a host outside --allow that the app or its web views
                        reach or look up is an error, not a warning; the report lists what they reached there
   --forbid DOMAIN      a domain no process may reach or look up, such as trackers a scenario expects blocked
-  --silent-phase NAME  in the scenarios named NAME or NAME/…, which run through a proxy on loopback, anything the
-                       app or its web views send, even to an allowed host or a DNS query, is an error
+  --silent-phase NAME  in the scenarios named NAME or NAME/…, which send nothing themselves or only through a proxy
+                       on loopback, anything the app or its web views send, even to an allowed host or a DNS query,
+                       is an error
   --forbid-lookup DOMAIN  a domain no process may look up, such as the target only the proxy may resolve
   --markdown FILE      append the report, e.g. to $GITHUB_STEP_SUMMARY
 
@@ -277,8 +278,8 @@ def main(argv=None):
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--strict-phase", action="append", default=[])
     parser.add_argument("--forbid", action="append", default=[])
-    # Scenarios run through a proxy on loopback, which the capture does not see: the app and its web views
-    # must send nothing, not even a DNS query.
+    # Scenarios that send nothing, or only through a proxy on loopback, which the capture does not see: the app and
+    # its web views must send nothing, not even a DNS query.
     parser.add_argument("--silent-phase", action="append", default=[])
     # Names only the proxy may resolve: a lookup of one by any process is an error.
     parser.add_argument("--forbid-lookup", action="append", default=[])
@@ -337,9 +338,9 @@ def main(argv=None):
                               "resolve")
             elif entry.kind in APP_KINDS and silent:
                 failures.add((label, host))
-                flags.append("BYPASSED")
-                errors.append(f"::error title=Proxy bypassed::{label} reached {host} {service} in "
-                              f"{', '.join(silent)}, where everything must go through the proxy")
+                flags.append("SILENT")
+                errors.append(f"::error title=Silent scenario::{label} reached {host} {service} in "
+                              f"{', '.join(silent)}, where the app must send nothing the capture sees")
             elif entry.kind in APP_KINDS and strict and not allowed(host, domains):
                 failures.add((label, host))
                 flags.append("STRICT")

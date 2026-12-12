@@ -28,6 +28,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
     var username: String
     var password: String
     var warnsOfFraudulentWebsites: Bool
+    var sharesBookmarks: Bool
     let original: TotusProfile?
     private let originalCredential: TotusProxyCredential?
 
@@ -43,6 +44,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
         username = credential?.username ?? ""
         password = credential?.password ?? ""
         warnsOfFraudulentWebsites = profile?.warnsOfFraudulentWebsites ?? true
+        sharesBookmarks = profile?.sharesBookmarks ?? false
         original = profile
         originalCredential = credential
     }
@@ -95,6 +97,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
                      note: note.trimmingCharacters(in: .whitespacesAndNewlines),
                      proxy: proxy,
                      warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
+                     sharesBookmarks: !isDefault && sharesBookmarks,
                      createdAt: original?.createdAt ?? createdAt)
     }
 

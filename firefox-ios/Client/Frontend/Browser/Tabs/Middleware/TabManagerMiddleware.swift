@@ -50,7 +50,12 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         self.summarizerNimbusUtils = summarizerNimbusUtility
         self.summarizerConfigFactory = summarizerConfigFactory
         self.profile = profile
+#if TOTUS
+        // TOTUS: the bookmarks of the profile of the action's window, which the store makes the profile in use.
+        self.bookmarksHandler = TotusWindowBookmarks(profile: profile)
+#else
         self.bookmarksHandler = profile.places
+#endif
         self.logger = logger
         self.windowManager = windowManager
         self.bookmarksSaver = bookmarksSaver ?? DefaultBookmarksSaver(profile: profile)
@@ -979,7 +984,13 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         dataQueue: DispatchQueue,
         completion: @escaping @Sendable (Bool) -> Void
     ) {
-        profile.places.isBookmarked(url: url).uponQueue(dataQueue) { result in
+#if TOTUS
+        // TOTUS: the bookmarks of the profile of the action's window (`TotusWindowContext`).
+        let places = profile.totusBookmarks(inWindow: nil)
+#else
+        let places = profile.places
+#endif
+        places.isBookmarked(url: url).uponQueue(dataQueue) { result in
             completion(result.successValue ?? false)
         }
     }
@@ -989,7 +1000,12 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         dataQueue: DispatchQueue,
         completion: @escaping @Sendable (Bool) -> Void
     ) {
-        profile.pinnedSites.isPinnedTopSite(url).uponQueue(dataQueue) { result in
+#if TOTUS
+        let pinnedSites = profile.totusPinnedSites(inWindow: nil)
+#else
+        let pinnedSites = profile.pinnedSites
+#endif
+        pinnedSites.isPinnedTopSite(url).uponQueue(dataQueue) { result in
             completion(result.successValue ?? false)
         }
     }
@@ -999,7 +1015,12 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
         dataQueue: DispatchQueue,
         completion: @escaping @Sendable (Bool) -> Void
     ) {
-        profile.readingList.getRecordWithURL(url).uponQueue(dataQueue) { result in
+#if TOTUS
+        let readingList = profile.totusReadingList(inWindow: nil)
+#else
+        let readingList = profile.readingList
+#endif
+        readingList.getRecordWithURL(url).uponQueue(dataQueue) { result in
             completion(result.successValue != nil)
         }
     }
@@ -1114,7 +1135,12 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
 
         let urlToBookmark = url.saveableURL.absoluteString
 
-        profile.places.deleteBookmarksWithURL(url: urlToBookmark)
+#if TOTUS
+        let places = profile.totusBookmarks(inWindow: uuid)
+#else
+        let places = profile.places
+#endif
+        places.deleteBookmarksWithURL(url: urlToBookmark)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
@@ -1133,7 +1159,11 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
 
         let site = Site.createBasicSite(url: url, title: tab.displayTitle)
 
+#if TOTUS
+        profile.totusPinnedSites(inWindow: uuid).addPinnedTopSite(site)
+#else
         profile.pinnedSites.addPinnedTopSite(site)
+#endif
         store.dispatch(
             TopSitesAction(
                 shortcutPinnedSource: .appMenu,
@@ -1152,7 +1182,11 @@ final class TabManagerMiddleware: FeatureFlaggable, CanRemoveQuickActionBookmark
 
         let site = Site.createBasicSite(url: url, title: tab.displayTitle)
 
+#if TOTUS
+        profile.totusPinnedSites(inWindow: uuid).removeFromPinnedTopSites(site)
+#else
         profile.pinnedSites.removeFromPinnedTopSites(site)
+#endif
         store.dispatch(
             TopSitesAction(
                 shortcutUnpinnedSource: .appMenu,

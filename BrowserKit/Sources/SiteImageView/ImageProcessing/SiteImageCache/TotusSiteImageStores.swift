@@ -6,7 +6,14 @@
 import Common
 import Foundation
 import Kingfisher
+import LinkPresentation
 import UIKit
+
+/// Answers, for the images of sites a profile may never have been to, whether its history has a host.
+public protocol TotusVisitedHosts: Sendable {
+    /// Whether the history of a profile (nil is the default) has a visit to a page of `host`.
+    func hasVisited(host: String, inProfile profileID: UUID?) async -> Bool
+}
 
 /// The site image caches of each profile: images and favicon addresses on disk for its normal tabs and in memory
 /// for its private tabs, and in memory for images shown without a profile. No profile reads another's, since a
@@ -31,6 +38,7 @@ public final class TotusSiteImageStores: @unchecked Sendable {
 
     private let lock = NSLock()
     private var stores: [Key: Stores] = [:]
+    private var visitedHosts: TotusVisitedHosts?
     private let directory: URL
 
     /// - Parameter directory: where each profile's caches go, in a folder named after it.
@@ -47,6 +55,32 @@ public final class TotusSiteImageStores: @unchecked Sendable {
             stores[key] = made
             return made
         }
+    }
+
+    /// Set by the app: until then, no site a profile may never have been to is fetched.
+    public func setVisitedHosts(_ visitedHosts: TotusVisitedHosts?) {
+        lock.withLock { self.visitedHosts = visitedHosts }
+    }
+
+    /// Whether the history of the scope's profile has the host of `siteURL`.
+    func hasVisited(_ siteURL: URL, scope: SiteImageScope) async -> Bool {
+        guard let host = siteURL.host?.lowercased(), !host.isEmpty,
+              let visitedHosts = lock.withLock({ self.visitedHosts })
+        else { return false }
+        return await visitedHosts.hasVisited(host: host, inProfile: scope.profileID)
+    }
+
+    /// The root page of a site, the only page read for a site the profile may never have been to.
+    static func siteRoot(of siteURL: URL) -> URL? {
+        guard let scheme = siteURL.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = siteURL.host, !host.isEmpty
+        else { return nil }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = host
+        components.port = siteURL.port
+        components.path = "/"
+        return components.url
     }
 
     /// Clears what is kept for a profile's normal and private tabs; nil is the default profile.
@@ -236,16 +270,31 @@ actor TotusURLCacheFile: URLCacheFileManager {
     }
 }
 
-/// Fetches and keeps each favicon address for the profile the favicon is shown for.
+/// Fetches and keeps each favicon address for the profile the favicon is shown for. For a site the profile may
+/// never have been to, the address comes from the profile's cache, or else from the site's root page once the
+/// profile's history has the site's host.
 struct TotusScopedFaviconURLHandler: FaviconURLHandler {
     private let stores: TotusSiteImageStores
+    private let network: @Sendable (SiteImageScope?) -> HTMLDataRequest
 
-    init(stores: TotusSiteImageStores = .shared) {
+    init(stores: TotusSiteImageStores = .shared,
+         network: @escaping @Sendable (SiteImageScope?) -> HTMLDataRequest = { DefaultHTMLDataRequest(totusScope: $0) }) {
         self.stores = stores
+        self.network = network
     }
 
     func getFaviconURL(model: SiteImageModel) async throws -> URL {
-        try await handler(for: model.totusScope).getFaviconURL(model: model)
+        guard let scope = model.totusScope, scope.onlyVisitedHosts else {
+            return try await handler(for: model.totusScope).getFaviconURL(model: model)
+        }
+        if let cached = try? await stores.stores(for: scope).urlCache.getURLFromCache(cacheKey: model.cacheKey) {
+            return cached
+        }
+        guard let root = TotusSiteImageStores.siteRoot(of: model.siteURL),
+              await stores.hasVisited(model.siteURL, scope: scope)
+        else { throw SiteImageError.noFaviconURLFound }
+        let rootModel = SiteImageModel(id: model.id, imageType: .favicon, siteURL: root, totusScope: scope)
+        return try await handler(for: scope).getFaviconURL(model: rootModel)
     }
 
     /// Addresses not given for a profile are not kept.
@@ -260,41 +309,85 @@ struct TotusScopedFaviconURLHandler: FaviconURLHandler {
     }
 
     private func handler(for scope: SiteImageScope?) -> DefaultFaviconURLHandler {
-        DefaultFaviconURLHandler(urlFetcher: DefaultFaviconURLFetcher(network: DefaultHTMLDataRequest(totusScope: scope)),
+        DefaultFaviconURLHandler(urlFetcher: DefaultFaviconURLFetcher(network: network(scope)),
                                  urlCache: stores.stores(for: scope).urlCache)
     }
 }
 
-/// Fetches and keeps each image for the profile it is shown for.
+/// Fetches and keeps each image for the profile it is shown for. For a site the profile may never have been to,
+/// the favicon is downloaded only once the profile's history has the site's host, and the hero image, which
+/// would read the full address, only comes from the cache.
 struct TotusScopedImageHandler: ImageHandler {
     private let stores: TotusSiteImageStores
     private let letterImageGenerator: LetterImageGenerator
+    private let faviconFetcher: FaviconFetcher
+    private let heroImageFetcher: HeroImageFetcher
 
     init(letterImageGenerator: LetterImageGenerator = DefaultLetterImageGenerator(),
-         stores: TotusSiteImageStores = .shared) {
+         stores: TotusSiteImageStores = .shared,
+         faviconFetcher: FaviconFetcher = DefaultFaviconFetcher(),
+         heroImageFetcher: HeroImageFetcher = DefaultHeroImageFetcher()) {
         self.letterImageGenerator = letterImageGenerator
         self.stores = stores
+        self.faviconFetcher = faviconFetcher
+        self.heroImageFetcher = heroImageFetcher
     }
 
     func fetchFavicon(imageModel: SiteImageModel) async -> UIImage {
-        await handler(for: imageModel.totusScope).fetchFavicon(imageModel: imageModel)
+        await handler(for: imageModel).fetchFavicon(imageModel: imageModel)
     }
 
     func fetchFaviconFromMemory(imageModel: SiteImageModel) -> UIImage? {
-        handler(for: imageModel.totusScope).fetchFaviconFromMemory(imageModel: imageModel)
+        handler(for: imageModel).fetchFaviconFromMemory(imageModel: imageModel)
     }
 
     func fetchHeroImage(imageModel: SiteImageModel) async throws -> UIImage {
-        try await handler(for: imageModel.totusScope).fetchHeroImage(imageModel: imageModel)
+        try await handler(for: imageModel).fetchHeroImage(imageModel: imageModel)
     }
 
     func clearCache() {
         stores.clearAll()
     }
 
-    private func handler(for scope: SiteImageScope?) -> DefaultImageHandler {
-        DefaultImageHandler(imageCache: stores.stores(for: scope).imageCache,
-                            letterImageGenerator: letterImageGenerator)
+    private func handler(for model: SiteImageModel) -> DefaultImageHandler {
+        let scope = model.totusScope
+        guard let scope, scope.onlyVisitedHosts else {
+            return DefaultImageHandler(imageCache: stores.stores(for: scope).imageCache,
+                                       faviconFetcher: faviconFetcher,
+                                       letterImageGenerator: letterImageGenerator,
+                                       heroImageFetcher: heroImageFetcher)
+        }
+        return DefaultImageHandler(imageCache: stores.stores(for: scope).imageCache,
+                                   faviconFetcher: TotusVisitedHostFaviconFetcher(siteURL: model.siteURL,
+                                                                                  scope: scope,
+                                                                                  stores: stores,
+                                                                                  fetcher: faviconFetcher),
+                                   letterImageGenerator: letterImageGenerator,
+                                   heroImageFetcher: TotusCachedHeroImagesOnly())
+    }
+}
+
+/// Downloads a favicon only once the profile's history has the host of the site it is shown for.
+struct TotusVisitedHostFaviconFetcher: FaviconFetcher {
+    let siteURL: URL
+    let scope: SiteImageScope
+    let stores: TotusSiteImageStores
+    let fetcher: FaviconFetcher
+
+    func fetchFavicon(from imageURL: URL, imageDownloader: SiteImageDownloader) async throws -> UIImage {
+        guard await stores.hasVisited(siteURL, scope: scope) else {
+            throw SiteImageError.unableToDownloadImage("The profile has not visited the site")
+        }
+        return try await fetcher.fetchFavicon(from: imageURL, imageDownloader: imageDownloader)
+    }
+}
+
+/// Reads no page: the hero image of a site the profile may never have been to only comes from the cache.
+struct TotusCachedHeroImagesOnly: HeroImageFetcher {
+    func fetchHeroImage(from siteURL: URL,
+                        metadataProvider: LPMetadataProvider,
+                        network: HTMLDataRequest) async throws -> UIImage {
+        throw SiteImageError.noHeroImage
     }
 }
 #endif

@@ -44,6 +44,8 @@ public enum LaunchArguments {
     public static let TotusAddTestCreditCard = "TOTUS_ADD_TEST_CREDIT_CARD"
     // TOTUS: after the prefix, the default profile's proxy as a URL: http://host:port or socks5://user:password@host:port.
     public static let TotusTestProxyPrefix = "TOTUS_TEST_PROXY:"
+    // TOTUS: a bookmark in the default profile's library, and profiles that share that library or have their own.
+    public static let TotusTestBookmarkProfiles = "TOTUS_TEST_BOOKMARK_PROFILES"
 
     // After the colon, put the name of the file to load from test bundle
     public static let LoadDatabasePrefix = "FIREFOX_LOAD_DB_NAMED:"

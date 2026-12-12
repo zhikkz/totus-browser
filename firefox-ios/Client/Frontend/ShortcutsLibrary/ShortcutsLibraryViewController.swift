@@ -253,6 +253,10 @@ class ShortcutsLibraryViewController: UIViewController,
             }
 
             if let topSiteCell = topSiteCell as? TopSiteCell {
+#if TOTUS
+                // TOTUS: the favicon of the window's profile, which may never have been to the site (D20).
+                topSiteCell.totusImageScope = TotusProfileManager.shared.bookmarkImageScope(in: windowUUID)
+#endif
                 topSiteCell.configure(site, position: indexPath.row, theme: currentTheme, textColor: nil)
                 return topSiteCell
             }
@@ -407,7 +411,12 @@ class ShortcutsLibraryViewController: UIViewController,
             url: url.absoluteString,
             title: url.shortDisplayString.capitalized
         )
+#if TOTUS
+        // TOTUS: the pinned sites the window's profile uses.
+        profile.totusPinnedSites(inWindow: windowUUID).addPinnedTopSite(site)
+#else
         profile.pinnedSites.addPinnedTopSite(site)
+#endif
         store.dispatch(
             TopSitesAction(
                 shortcutPinnedSource: .homescreenButton,

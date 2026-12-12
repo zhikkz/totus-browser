@@ -192,7 +192,7 @@
 "Profiles.DefaultName" = "Default";
 
 /* Settings > Profiles: note under the list of profiles. */
-"Profiles.Footer" = "Each profile has its own cookies, website data and proxy. New tabs open in the profile of the tab you selected last. Bookmarks are shared by all profiles.";
+"Profiles.Footer" = "Each profile has its own cookies, website data, history and proxy. New tabs open in the profile of the tab you selected last. A profile other than the default has its own bookmarks and pinned sites unless you set it to share the default profile’s.";
 
 /* Settings > Profiles: shown under a profile that uses no proxy. */
 "Profiles.Direct" = "Direct connection";
@@ -301,6 +301,30 @@
 
 /* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
 "Profiles.FraudWarning.Footer" = "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.";
+
+/* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
+"Profiles.Bookmarks" = "Bookmarks and Pinned Sites";
+
+/* Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses its own bookmarks, pinned sites and reading list. */
+"Profiles.Bookmarks.Separate" = "Separate";
+
+/* Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses the default profile's bookmarks, pinned sites and reading list. */
+"Profiles.Bookmarks.Shared" = "Shared with Default Profile";
+
+/* Settings > Profiles > profile editor: note under the bookmarks picker. */
+"Profiles.Bookmarks.Footer" = "Separate: this profile has its own bookmarks, pinned sites and reading list, which start empty. Shared: it uses the default profile’s. Switching keeps both: this profile’s own come back when you switch back, and nothing is merged.";
+
+/* Settings > Profiles: added to the message of the alert before a profile with bookmarks of its own is deleted. Takes the number of its bookmarks, pinned sites and reading list items. */
+"Profiles.Delete.Library" = "Its own bookmarks (%1$d), pinned sites (%2$d) and reading list (%3$d) are deleted too.";
+
+/* Bookmarks panel: shown above the bookmarks when the window's profile has its own bookmarks. */
+"Profiles.Library.Separate" = "This profile’s own bookmarks";
+
+/* Bookmarks panel: shown above the bookmarks when the window's profile uses the default profile's bookmarks. */
+"Profiles.Library.Shared" = "Bookmarks shared with the default profile";
+
+/* Bookmarks panel: shown above the bookmarks when the window uses the default profile and other profiles exist. */
+"Profiles.Library.Default" = "The default profile’s bookmarks";
 
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "Enter a name.";

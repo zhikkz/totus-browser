@@ -367,7 +367,8 @@ jobs:
           # Hosts the app and its web views reached, by process and scenario; any host outside the
           # scenario's pages is a warning, a blocked host from any process an error. While a summary is
           # made, and on the tracker page, any other host is an error, and so is any lookup of or
-          # connection to a tracker the page loads.
+          # connection to a tracker the page loads. In the proxy scenarios, and while a profile shows bookmarks of
+          # hosts it never visited, the app must send nothing at all.
           A="$RUNNER_TEMP/artifacts"
           forbid=()
           while read -r host category; do
@@ -378,7 +379,8 @@ jobs:
             --app-path "/$APP_NAME/" --simulator /CoreSimulator/ \
             --allow example.com --allow wikipedia.org --allow wikimedia.org \
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
-            --silent-phase proxy --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
+            --silent-phase proxy --silent-phase bookmarks \
+            --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,
           # and the cookies set in reply went back to the tab.

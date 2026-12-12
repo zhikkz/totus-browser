@@ -128,6 +128,16 @@ class UITestAppDelegate: AppDelegate {
         } catch {
             fatalError("Could not set the test proxy: \(error)")
         }
+        // TOTUS: a bookmark of a host no profile has visited, and profiles that share it or not, for the favicon
+        // scenario.
+        do {
+            if try TotusTestBookmarksLaunch.addProfiles(arguments: launchArguments,
+                                                        store: TotusProfileFileStore(rootPath: profile.files.rootPath)) {
+                TotusTestBookmarksLaunch.addBookmark(to: profile.places)
+            }
+        } catch {
+            fatalError("Could not add the test profiles: \(error)")
+        }
 #endif
 
         if launchArguments.contains(LaunchArguments.ResetMicrosurveyExpirationCount) {

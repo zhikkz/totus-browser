@@ -413,6 +413,16 @@ public class PlacesReadConnection {
         }
     }
 
+    // TOTUS: how many visits the history has to pages of a host. This package has no TOTUS flag to fence it with.
+    open func getVisitCountForHost(host: String, before: PlacesTimestamp, excludedTypes: VisitTransitionSet)
+        throws -> Int64
+    {
+        return try queue.sync {
+            try self.checkApi()
+            return try self.conn.getVisitCountForHost(host: host, before: before, excludeTypes: excludedTypes)
+        }
+    }
+
     open func getVisitPageWithBound(
         bound: Int64,
         offset: Int64,

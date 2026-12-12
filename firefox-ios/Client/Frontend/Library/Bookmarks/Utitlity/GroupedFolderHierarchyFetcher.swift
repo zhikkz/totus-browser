@@ -3,6 +3,9 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Foundation
+#if TOTUS
+import Common
+#endif
 import MozillaAppServices
 
 protocol GroupedFolderHierarchyFetcher: Sendable {
@@ -105,11 +108,19 @@ struct FolderGroup: Equatable, Identifiable {
 struct GroupedDefaultFolderHierarchyFetcher: GroupedFolderHierarchyFetcher {
     let profile: Profile
     let rootFolderGUID: String
+#if TOTUS
+    // TOTUS: the window whose profile's bookmark folders are listed; without one, those of the profile in use.
+    var totusWindow: WindowUUID?
+
+    private var places: RustPlaces { profile.totusBookmarks(inWindow: totusWindow) }
+#else
+    private var places: RustPlaces { profile.places }
+#endif
 
     func fetchFolders(excludedGuids: [String] = []) async -> [GroupedFolder] {
         let numDesktopBookmarks = await countDesktopBookmarks()
         return await withCheckedContinuation { continuation in
-            profile.places.getBookmarksTree(rootGUID: rootFolderGUID, recursive: true) { result in
+            places.getBookmarksTree(rootGUID: rootFolderGUID, recursive: true) { result in
                 var folders = [GroupedFolder]()
                 defer { continuation.resume(returning: folders) }
                 switch result {
@@ -208,7 +219,7 @@ struct GroupedDefaultFolderHierarchyFetcher: GroupedFolderHierarchyFetcher {
 
     private func countDesktopBookmarks() async -> Int? {
         return await withCheckedContinuation { continuation in
-            profile.places.countBookmarksInTrees(folderGuids: BookmarkRoots.DesktopRoots.map { $0 }) { result in
+            places.countBookmarksInTrees(folderGuids: BookmarkRoots.DesktopRoots.map { $0 }) { result in
                 switch result {
                 case .success(let count):
                     continuation.resume(returning: count)

@@ -67,9 +67,20 @@ class LibraryCoordinator: BaseCoordinator,
 
     private func makeChildPanels() -> [UINavigationController] {
         let bookmarksPanel: UIViewController
+#if TOTUS
+        // TOTUS: the bookmarks the window's profile uses.
+        let bookmarksViewModel = BookmarksPanelViewModel(
+            profile: profile,
+            bookmarksHandler: TotusWindowBookmarks(profile: profile, window: windowUUID),
+            bookmarksSaver: DefaultBookmarksSaver(profile: profile, totusWindow: windowUUID)
+        )
+        bookmarksViewModel.totusWindow = windowUUID
+        bookmarksPanel = BookmarksViewController(viewModel: bookmarksViewModel, windowUUID: windowUUID)
+#else
         bookmarksPanel = BookmarksViewController(viewModel: BookmarksPanelViewModel(profile: profile,
                                                                                     bookmarksHandler: profile.places),
                                                  windowUUID: windowUUID)
+#endif
         let historyPanel = HistoryPanel(profile: profile, windowUUID: windowUUID)
         let downloadsPanel = DownloadsPanel(windowUUID: windowUUID)
         let readingListPanel = ReadingListPanel(profile: profile, windowUUID: windowUUID)

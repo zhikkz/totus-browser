@@ -17,6 +17,7 @@ enum TotusProfilesIdentifiers {
     static let note = "TotusProfiles.Note"
     static let usesProxy = "TotusProfiles.UsesProxy"
     static let fraudWarning = "TotusProfiles.FraudWarning"
+    static let bookmarks = "TotusProfiles.Bookmarks"
     static let proxyType = "TotusProfiles.ProxyType"
     static let server = "TotusProfiles.Server"
     static let port = "TotusProfiles.Port"
@@ -66,7 +67,6 @@ final class TotusProfilesViewController: UIHostingController<TotusProfilesView> 
 
 struct TotusProfilesView: View {
     @ObservedObject var model: TotusProfilesModel
-    @State private var deleting: TotusProfile?
 
     var body: some View {
         typealias Strings = TotusStrings.Profiles
@@ -94,14 +94,14 @@ struct TotusProfilesView: View {
                 TotusProfileEditorView(model: model, draft: draft)
             }
         }
-        .alert(deleteTitle, isPresented: isDeleting, presenting: deleting) { profile in
+        .alert(deleteTitle, isPresented: isDeleting, presenting: model.removal) { removal in
             Button(Strings.deleteConfirm, role: .destructive) {
-                Task { await model.remove(profile) }
+                Task { await model.remove(removal.profile) }
             }
             .accessibilityIdentifier(TotusProfilesIdentifiers.deleteConfirm)
             Button(Strings.cancel, role: .cancel) {}
-        } message: { _ in
-            Text(Strings.deleteMessage)
+        } message: { removal in
+            Text(TotusProfilesModel.removalMessage(for: removal))
         }
         .alert(model.failure ?? "", isPresented: isFailing) {
             Button(Strings.ok) {}
@@ -126,7 +126,7 @@ struct TotusProfilesView: View {
     private func actions(for profile: TotusProfile) -> some View {
         if !profile.isDefault {
             Button(TotusStrings.Profiles.delete, systemImage: "trash", role: .destructive) {
-                deleting = profile
+                Task { await model.askToRemove(profile) }
             }
         }
         Button(TotusStrings.Profiles.duplicate, systemImage: "plus.square.on.square.fill") {
@@ -135,12 +135,12 @@ struct TotusProfilesView: View {
     }
 
     private var deleteTitle: String {
-        let name = deleting.map { TotusProfilesModel.displayName(of: $0) } ?? ""
+        let name = model.removal.map { TotusProfilesModel.displayName(of: $0.profile) } ?? ""
         return String(format: TotusStrings.Profiles.deleteTitle, name)
     }
 
     private var isDeleting: Binding<Bool> {
-        Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+        Binding(get: { model.removal != nil }, set: { if !$0 { model.removal = nil } })
     }
 
     /// Failures while the editor or the export sheet is open show there.
@@ -311,6 +311,17 @@ struct TotusProfileEditorView: View {
                 TotusProfileColorPicker(selection: $draft.color)
             }
             TotusProxySection(draft: $draft)
+            if !draft.isDefault {
+                Section {
+                    Picker(Strings.bookmarks, selection: $draft.sharesBookmarks) {
+                        Text(Strings.bookmarksSeparate).tag(false)
+                        Text(Strings.bookmarksShared).tag(true)
+                    }
+                    .accessibilityIdentifier(TotusProfilesIdentifiers.bookmarks)
+                } footer: {
+                    Text(Strings.bookmarksFooter)
+                }
+            }
             Section {
                 Toggle(Strings.fraudWarning, isOn: $draft.warnsOfFraudulentWebsites)
                     .accessibilityIdentifier(TotusProfilesIdentifiers.fraudWarning)

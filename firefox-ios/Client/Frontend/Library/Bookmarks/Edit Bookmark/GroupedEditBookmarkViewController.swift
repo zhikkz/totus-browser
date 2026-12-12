@@ -231,10 +231,11 @@ final class GroupedEditBookmarkViewController: UIViewController,
 
     private func configureEditBookmarkCell(_ cell: EditBookmarkCell) {
 #if TOTUS
-        // TOTUS: bookmarks are shared; their favicons are those of the window's profile (D20).
+        // TOTUS: the window's profile may never have been to a bookmarked site: its favicon comes from the
+        // profile's cache, or from the site's root once the profile's history has the host (D20).
         cell.setData(siteURL: viewModel.bookmarkURL,
                      title: viewModel.bookmarkTitle,
-                     totusScope: currentWindowUUID.map { TotusProfileManager.shared.imageScope(in: $0) })
+                     totusScope: currentWindowUUID.map { TotusProfileManager.shared.bookmarkImageScope(in: $0) })
 #else
         cell.setData(siteURL: viewModel.bookmarkURL, title: viewModel.bookmarkTitle)
 #endif

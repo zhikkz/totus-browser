@@ -555,8 +555,14 @@ class BrowserViewController: UIViewController,
         self.searchEnginesManager = searchEnginesManager
         self.googleLensTelemetry = GoogleLensTelemetry(gleanWrapper: gleanWrapper)
         self.contextMenuTelemetry = ContextMenuTelemetry(gleanWrapper: gleanWrapper)
+#if TOTUS
+        // TOTUS: the bookmarks the window's profile uses.
+        self.bookmarksSaver = DefaultBookmarksSaver(profile: profile, totusWindow: tabManager.windowUUID)
+        self.bookmarksHandler = TotusWindowBookmarks(profile: profile, window: tabManager.windowUUID)
+#else
         self.bookmarksSaver = DefaultBookmarksSaver(profile: profile)
         self.bookmarksHandler = profile.places
+#endif
         self.zoomManager = ZoomPageManager(windowUUID: tabManager.windowUUID)
         self.tabsPanelTelemetry = TabsPanelTelemetry(gleanWrapper: gleanWrapper, logger: logger)
         self.toolbarTelemetry = ToolbarTelemetry(gleanWrapper: gleanWrapper)
@@ -2506,7 +2512,12 @@ class BrowserViewController: UIViewController,
     }
 
     func removeBookmark(urlString: String, title: String?, site: Site? = nil) {
-        profile.places.deleteBookmarksWithURL(url: urlString)
+#if TOTUS
+        let places = totusBookmarks
+#else
+        let places = profile.places
+#endif
+        places.deleteBookmarksWithURL(url: urlString)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
@@ -2523,8 +2534,13 @@ class BrowserViewController: UIViewController,
             // Special case for mobile folder since it's title is "mobile" and we want to display it as "Bookmarks"
             if let recentBookmarkFolderGuid = profile.prefs.stringForKey(PrefsKeys.RecentBookmarkFolder),
                recentBookmarkFolderGuid != BookmarkRoots.MobileFolderGUID {
+#if TOTUS
+                let places = totusBookmarks
+#else
+                let places = profile.places
+#endif
                 // Ensure the recentBookmarkFolderGuid exists in the places db
-                profile.places.getBookmark(guid: recentBookmarkFolderGuid)
+                places.getBookmark(guid: recentBookmarkFolderGuid)
                     .uponQueue(.main) { result in
                         // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                         MainActor.assumeIsolated {
@@ -2570,14 +2586,19 @@ class BrowserViewController: UIViewController,
         let bookmarksTelemetry = BookmarksTelemetry()
         bookmarksTelemetry.editBookmark(eventLabel: .addBookmarkToast)
 
-        profile.places.getBookmarksWithURL(url: urlString)
+#if TOTUS
+        let places = totusBookmarks
+#else
+        let places = profile.places
+#endif
+        places.getBookmarksWithURL(url: urlString)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
                     guard let bookmarkItem = result.successValue?.first,
                           let parentGuid = bookmarkItem.parentGUID else { return }
 
-                    self.profile.places.getBookmark(guid: parentGuid)
+                    places.getBookmark(guid: parentGuid)
                         .uponQueue(.main) { result in
                             // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                             MainActor.assumeIsolated {
@@ -3263,7 +3284,12 @@ class BrowserViewController: UIViewController,
             return false
         }
 
-        let result = profile.readingList.createRecordWithURL(
+#if TOTUS
+        let readingList = totusReadingList
+#else
+        let readingList = profile.readingList
+#endif
+        let result = readingList.createRecordWithURL(
             url.absoluteString,
             title: tab.title ?? "",
             addedBy: UIDevice.current.name

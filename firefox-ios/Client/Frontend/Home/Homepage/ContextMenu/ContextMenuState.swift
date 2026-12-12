@@ -304,7 +304,13 @@ struct ContextMenuState {
         // The context menu is built synchronously on the main thread, so we cap the bookmark
         // lookup with a short timeout instead of blocking indefinitely on a contended Places
         // DB (which could trip the watchdog). On timeout we default to "not bookmarked".
-        let isBookmarked = profile.places.isBookmarked(url: site.url)
+#if TOTUS
+        // TOTUS: the bookmarks the window's profile uses.
+        let places = profile.totusBookmarks(inWindow: windowUUID)
+#else
+        let places = profile.places
+#endif
+        let isBookmarked = places.isBookmarked(url: site.url)
             .value(timeout: .milliseconds(100))?.successValue ?? false
         if isBookmarked {
             bookmarkAction = getRemoveBookmarkAction(site: site)

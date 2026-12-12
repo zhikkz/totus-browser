@@ -298,7 +298,12 @@ final class TopSitesManager: TopSitesManagerInterface, UserFeaturePreferenceProv
     }
 
     func pinTopSite(_ site: Site) {
+#if TOTUS
+        // TOTUS: the pinned sites of the profile in front.
+        profile.totusPinnedSites(inWindow: nil).addPinnedTopSite(site)
+#else
         profile.pinnedSites.addPinnedTopSite(site)
+#endif
     }
 
     func unpinTopSite(_ site: Site) async {

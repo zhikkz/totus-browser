@@ -884,7 +884,13 @@ extension HistoryPanel {
 
     /// When long pressed, a menu appears giving the choice of pinning as a Top Site.
     func pinToTopSites(_ site: Site) {
-        profile.pinnedSites.addPinnedTopSite(site)
+#if TOTUS
+        // TOTUS: the pinned sites of the profile whose history the panel shows.
+        let pinnedSites = profile.totusPinnedSites(forProfile: viewModel.totusProfileID)
+#else
+        let pinnedSites = profile.pinnedSites
+#endif
+        pinnedSites.addPinnedTopSite(site)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {

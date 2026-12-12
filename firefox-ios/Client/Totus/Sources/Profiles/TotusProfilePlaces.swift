@@ -7,10 +7,10 @@ import Foundation
 import Storage
 import UIKit
 
-/// The history databases of the profiles other than the default, which keeps the app's own `Profile.places`. That
-/// one also holds the bookmarks of every profile. A profile's database is `places.db` in its directory, opened on
-/// first use. All of them close while the app is in the background, like the app's own databases, and reopen
-/// when it is active again.
+/// The history databases of the profiles other than the default, which keeps the app's own `Profile.places`. A
+/// profile's database is `places.db` in its directory, opened on first use; it also holds the profile's own
+/// bookmarks (`TotusProfileLibraries`). All of them close while the app is in the background, like the app's own
+/// databases, and reopen when it is active again.
 final class TotusProfilePlaces: @unchecked Sendable {
     static let shared = TotusProfilePlaces()
     static let fileName = "places.db"

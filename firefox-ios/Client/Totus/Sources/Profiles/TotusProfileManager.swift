@@ -49,6 +49,8 @@ final class TotusProfileManager {
     private let routes: TotusProxyRoutes
     private let dataStores: TotusWebsiteDataStores
     private let historyDatabases: TotusProfilePlaces
+    private let libraries: TotusProfileLibraries
+    private let libraryStores: TotusProfileLibraryStores
     private let siteImages: TotusSiteImageStores
     private let requestCaches: TotusRequestCaches
     private let notificationCenter: NotificationCenter
@@ -63,6 +65,8 @@ final class TotusProfileManager {
          routes: TotusProxyRoutes = .shared,
          dataStores: TotusWebsiteDataStores = .shared,
          historyDatabases: TotusProfilePlaces = .shared,
+         libraries: TotusProfileLibraries = .shared,
+         libraryStores: TotusProfileLibraryStores = .shared,
          siteImages: TotusSiteImageStores = .shared,
          requestCaches: TotusRequestCaches = .shared,
          notificationCenter: NotificationCenter = .default,
@@ -72,6 +76,8 @@ final class TotusProfileManager {
         self.routes = routes
         self.dataStores = dataStores
         self.historyDatabases = historyDatabases
+        self.libraries = libraries
+        self.libraryStores = libraryStores
         self.siteImages = siteImages
         self.requestCaches = requestCaches
         self.notificationCenter = notificationCenter
@@ -89,6 +95,7 @@ final class TotusProfileManager {
         self.closedTabs = closedTabs
         siteImages.removeSharedCaches()
         list = store.load()
+        libraries.update(with: list.profiles)
         for profile in list.profiles {
             applyProxy(of: profile, forcingSessionReset: false)
         }
@@ -194,6 +201,7 @@ final class TotusProfileManager {
         updated.save(profile)
         try store?.save(updated)
         list = updated
+        libraries.update(with: list.profiles)
 
         if previous == nil {
             applyProxy(of: profile, forcingSessionReset: false)
@@ -230,6 +238,7 @@ final class TotusProfileManager {
         updated.remove(profileID)
         try store?.save(updated)
         list = updated
+        libraries.update(with: list.profiles)
         // A tab opened while its tabs close belongs to the default profile.
         for (window, id) in currentProfileIDs where id == profileID {
             currentProfileIDs[window] = nil
@@ -256,6 +265,7 @@ final class TotusProfileManager {
             logger.log("Could not delete a profile's website data: \(error)", level: .warning, category: .storage)
         }
         historyDatabases.removeProfile(profileID)
+        libraryStores.removeProfile(profileID)
         siteImages.clear(profileID: profileID)
         requestCaches.clear(profileID: profileID)
         do {

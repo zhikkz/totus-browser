@@ -40,6 +40,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         AccessibilityIdentifiers.Settings.CreditCard.title,
     ]
     private static let settingsBudget: TimeInterval = 18 * 60
+    /// The title `TotusTestBookmarksLaunch` gives the bookmark of `LaunchArguments.TotusTestBookmarkProfiles`.
+    private static let testBookmark = "Totus Test Bookmark"
     /// Whether an earlier attempt of test9Proxy stopped the proxy, which a retry cannot start again.
     private static var proxyStopped = false
 
@@ -281,6 +283,63 @@ final class TotusTrafficScenarioTests: XCTestCase {
         XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
         Self.idle(5, "in a new tab of the new profile")
         app.terminate()
+    }
+
+    /// Opens the homepage and the bookmarks panel in a profile that shares the default profile's bookmarks, then the
+    /// panel in one with its own. No profile has visited the bookmark's host, so neither may fetch its icon: CI checks
+    /// the app sent nothing in the `bookmarks` phases and never looked the host up.
+    func test8ProfilesBookmarks() throws {
+        let app = Self.makeApp()
+        app.launchArguments.append(LaunchArguments.TotusTestBookmarkProfiles)
+        app.launch()
+        guard openSettings(app), open("TotusProfiles.Setting", in: app) else { return }
+        let shared = element("TotusProfiles.OpenNewTab.Shared", in: app)
+        XCTAssertTrue(shared.waitForExistence(timeout: 10), "The test profiles are not listed")
+        Self.mark("bookmarks/shared-homepage")
+        shared.tap()
+        XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
+        let onHomepage = app.staticTexts[Self.testBookmark].waitForExistence(timeout: 10)
+        print("Bookmarks: the homepage of the sharing profile \(onHomepage ? "shows" : "does not show") the bookmark")
+        Self.idle(10, "on the homepage of a profile sharing the bookmarks")
+
+        Self.mark("bookmarks/shared-panel")
+        try openBookmarksPanel(app, library: "Bookmarks shared with the default profile")
+        XCTAssertTrue(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 10),
+                      "The sharing profile does not list the default profile's bookmark")
+        Self.idle(10, "on the bookmarks of a profile sharing them")
+        closeLibrary(app)
+
+        Self.mark("bookmarks-settings")
+        guard openSettings(app), open("TotusProfiles.Setting", in: app) else { return }
+        let separate = element("TotusProfiles.OpenNewTab.Separate", in: app)
+        XCTAssertTrue(separate.waitForExistence(timeout: 10), "The test profiles are not listed")
+        Self.mark("bookmarks/separate-panel")
+        separate.tap()
+        XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
+        try openBookmarksPanel(app, library: "This profile’s own bookmarks")
+        XCTAssertFalse(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 5),
+                       "A profile with its own bookmarks lists the default profile's")
+        Self.idle(5, "on the bookmarks of a profile with its own")
+        app.terminate()
+        Self.mark("bookmarks-done")
+    }
+
+    private func openBookmarksPanel(_ app: XCUIApplication, library: String) throws {
+        app.open(try XCTUnwrap(URL(string: "\(scheme)://deep-link?url=/homepanel/bookmarks")))
+        let banner = element("TotusBookmarks.Library", in: app)
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "The bookmarks panel does not say which library it shows")
+        XCTAssertEqual(banner.label, library)
+    }
+
+    private func closeLibrary(_ app: XCUIApplication) {
+        let done = app.buttons[AccessibilityIdentifiers.LibraryPanels.topRightButton]
+        if done.waitForExistence(timeout: 5) {
+            done.tap()
+        } else {
+            app.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(app.tables[AccessibilityIdentifiers.LibraryPanels.BookmarksPanel.tableView]
+            .waitForNonExistence(timeout: 10), "The library did not close")
     }
 
     /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, makes the requests the

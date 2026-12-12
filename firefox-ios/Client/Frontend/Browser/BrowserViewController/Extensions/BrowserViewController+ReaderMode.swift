@@ -67,9 +67,15 @@ extension BrowserViewController {
     func updateReaderModeBar() {
         guard let readerModeBar = readerModeBar else { return }
         readerModeBar.applyTheme(theme: themeManager.getCurrentTheme(for: windowUUID))
+#if TOTUS
+        // TOTUS: the reading list the window's profile uses.
+        let readingList = totusReadingList
+#else
+        let readingList = profile.readingList
+#endif
 
         if let url = self.tabManager.selectedTab?.url?.displayURL?.absoluteString,
-           let record = profile.readingList.getRecordWithURL(url).value.successValue {
+           let record = readingList.getRecordWithURL(url).value.successValue {
             readerModeBar.unread = record.unread
             readerModeBar.added = true
         } else {
@@ -196,6 +202,12 @@ extension BrowserViewController {
 
 extension BrowserViewController: ReaderModeBarViewDelegate {
     func readerModeBar(_ readerModeBar: ReaderModeBarView, didSelectButton buttonType: ReaderModeBarButtonType) {
+#if TOTUS
+        // TOTUS: the reading list the window's profile uses.
+        let readingList = totusReadingList
+#else
+        let readingList = profile.readingList
+#endif
         switch buttonType {
         case .settings:
             guard let readerMode = tabManager.selectedTab?.getContentScript(name: "ReaderMode") as? ReaderMode,
@@ -245,18 +257,18 @@ extension BrowserViewController: ReaderModeBarViewDelegate {
 
         case .markAsRead:
             guard let url = self.tabManager.selectedTab?.url?.displayURL?.absoluteString,
-                  let record = profile.readingList.getRecordWithURL(url).value.successValue
+                  let record = readingList.getRecordWithURL(url).value.successValue
             else { break }
 
-            profile.readingList.updateRecord(record, unread: false) // TODO Check result, can this fail?
+            readingList.updateRecord(record, unread: false) // TODO Check result, can this fail?
             readerModeBar.unread = false
 
         case .markAsUnread:
             guard let url = self.tabManager.selectedTab?.url?.displayURL?.absoluteString,
-                  let record = profile.readingList.getRecordWithURL(url).value.successValue
+                  let record = readingList.getRecordWithURL(url).value.successValue
             else { break }
 
-            profile.readingList.updateRecord(record, unread: true) // TODO Check result, can this fail?
+            readingList.updateRecord(record, unread: true) // TODO Check result, can this fail?
             readerModeBar.unread = true
 
         case .addToReadingList:
@@ -265,18 +277,18 @@ extension BrowserViewController: ReaderModeBarViewDelegate {
                   let url = rawURL.decodeReaderModeURL
             else { break }
 
-            profile.readingList.createRecordWithURL(url.absoluteString,
-                                                    title: tab.title ?? "",
-                                                    addedBy: UIDevice.current.name) // TODO Check result, can this fail?
+            readingList.createRecordWithURL(url.absoluteString,
+                                            title: tab.title ?? "",
+                                            addedBy: UIDevice.current.name) // TODO Check result, can this fail?
             readerModeBar.added = true
             readerModeBar.unread = true
 
         case .removeFromReadingList:
             guard let url = self.tabManager.selectedTab?.url?.displayURL?.absoluteString,
-                  let record = profile.readingList.getRecordWithURL(url).value.successValue
+                  let record = readingList.getRecordWithURL(url).value.successValue
             else { break }
 
-            profile.readingList.deleteRecord(record, completion: nil)
+            readingList.deleteRecord(record, completion: nil)
             readerModeBar.added = false
             readerModeBar.unread = false
         case .summarizer:

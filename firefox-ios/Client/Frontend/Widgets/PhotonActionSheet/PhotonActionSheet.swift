@@ -72,8 +72,9 @@ class PhotonActionSheet: UIViewController,
         self.notificationCenter = notificationCenter
         super.init(nibName: nil, bundle: nil)
 #if TOTUS
-        // TOTUS: the site header's favicon is that of the window's profile (D20).
-        viewModel.totusImageScope = TotusProfileManager.shared.imageScope(in: windowUUID)
+        // TOTUS: the site header's favicon is that of the window's profile, which may never have been to the
+        // site of a bookmark or pinned site (D20).
+        viewModel.totusImageScope = TotusProfileManager.shared.bookmarkImageScope(in: windowUUID)
 #endif
 
         title = viewModel.title

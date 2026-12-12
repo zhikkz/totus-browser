@@ -21,6 +21,9 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
     var proxy: TotusProxySettings?
     /// Whether the profile's pages warn before opening a site WebKit's safe browsing lists as fraudulent.
     var warnsOfFraudulentWebsites: Bool
+    /// Whether a profile other than the default uses the default profile's bookmarks, pinned sites and reading
+    /// list rather than its own. Its own stay in its directory while it shares, and show again when it stops.
+    var sharesBookmarks: Bool
     let createdAt: Date
 
     var isDefault: Bool { id == Self.defaultID }
@@ -41,6 +44,7 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
          note: String = "",
          proxy: TotusProxySettings? = nil,
          warnsOfFraudulentWebsites: Bool = true,
+         sharesBookmarks: Bool = false,
          createdAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -48,6 +52,7 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
         self.note = note
         self.proxy = proxy
         self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
+        self.sharesBookmarks = sharesBookmarks
         self.createdAt = createdAt
     }
 
@@ -59,10 +64,12 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
         note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
         proxy = try container.decodeIfPresent(TotusProxySettings.self, forKey: .proxy)
         warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites) ?? true
+        sharesBookmarks = try container.decodeIfPresent(Bool.self, forKey: .sharesBookmarks) ?? false
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
     }
 
-    /// A new profile with this one's settings and proxy, but none of its data.
+    /// A new profile with this one's settings and proxy, but none of its data: with its own bookmarks it starts
+    /// with none. A copy of the default profile shares no bookmarks, as the default profile has its own.
     func duplicate(named name: String, id: UUID = UUID(), createdAt: Date = Date()) -> TotusProfile {
         TotusProfile(id: id,
                      name: name,
@@ -70,6 +77,7 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
                      note: note,
                      proxy: proxy,
                      warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
+                     sharesBookmarks: !isDefault && sharesBookmarks,
                      createdAt: createdAt)
     }
 }
