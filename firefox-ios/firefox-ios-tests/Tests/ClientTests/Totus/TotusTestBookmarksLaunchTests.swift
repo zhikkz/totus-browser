@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Shared
 import XCTest
 
 @testable import Client
@@ -25,6 +26,14 @@ final class TotusTestBookmarksLaunchTests: XCTestCase {
         XCTAssertFalse(try TotusTestBookmarksLaunch.addProfiles(arguments: ["-Other"], store: store))
 
         XCTAssertEqual(store.list.profiles.map(\.id), [TotusProfile.defaultID])
+    }
+
+    func testShowBookmarksOnHomepage_turnsTheHomepageSectionOn() {
+        let prefs = MockProfilePrefs()
+
+        TotusTestBookmarksLaunch.showBookmarksOnHomepage(in: prefs)
+
+        XCTAssertEqual(prefs.boolForKey(PrefsKeys.HomepageSettings.BookmarksSection), true)
     }
 
     func testBookmark_isOfAHostOnlyTheTestNetworkKnows() throws {

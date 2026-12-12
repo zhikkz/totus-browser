@@ -285,9 +285,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
         app.terminate()
     }
 
-    /// Opens the homepage and the bookmarks panel in a profile that shares the default profile's bookmarks, then the
-    /// panel in one with its own. No profile has visited the bookmark's host, so neither may fetch its icon: CI checks
-    /// the app sent nothing in the `bookmarks` phases and never looked the host up.
+    /// Opens the homepage and the bookmarks panel in a profile that shares the default profile's bookmarks, then in
+    /// one with its own. No profile has visited the bookmark's host, so neither may fetch its icon: CI checks the app
+    /// sent nothing in the `bookmarks` phases and never looked the host up.
     func test8ProfilesBookmarks() {
         let app = Self.makeApp()
         app.launchArguments.append(LaunchArguments.TotusTestBookmarkProfiles)
@@ -298,8 +298,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("bookmarks/shared-homepage")
         shared.tap()
         XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
-        let onHomepage = app.staticTexts[Self.testBookmark].waitForExistence(timeout: 10)
-        print("Bookmarks: the homepage of the sharing profile \(onHomepage ? "shows" : "does not show") the bookmark")
+        XCTAssertTrue(homepageBookmark(app).waitForExistence(timeout: 10),
+                      "The homepage of the sharing profile does not show the default profile's bookmark")
         Self.idle(10, "on the homepage of a profile sharing the bookmarks")
 
         Self.mark("bookmarks/shared-panel")
@@ -316,12 +316,20 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("bookmarks/separate-panel")
         separate.tap()
         XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
+        XCTAssertFalse(homepageBookmark(app).waitForExistence(timeout: 5),
+                       "The homepage of a profile with its own bookmarks shows the default profile's")
         openBookmarksPanel(app, library: "This profile’s own bookmarks")
         XCTAssertFalse(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 5),
                        "A profile with its own bookmarks lists the default profile's")
         Self.idle(5, "on the bookmarks of a profile with its own")
         app.terminate()
         Self.mark("bookmarks-done")
+    }
+
+    /// The test bookmark in the homepage's bookmarks section, which the test launch turns on.
+    private func homepageBookmark(_ app: XCUIApplication) -> XCUIElement {
+        app.cells.matching(identifier: AccessibilityIdentifiers.FirefoxHomepage.Bookmarks.itemCell)
+            .matching(NSPredicate(format: "label == %@", Self.testBookmark)).firstMatch
     }
 
     /// Opens the bookmarks panel from the menu, as a person does, and checks the library it says it shows. When it
@@ -605,7 +613,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
     /// first row `top`. Gives up at once when Settings is no longer showing.
     private func open(_ key: String, top: String? = nil, in app: XCUIApplication) -> Bool {
         let cell = app.cells[key].firstMatch
+        var scrolled = false
         for attempt in 0..<20 {
+            if scrolled { waitUntilStill(cell) }
             if cell.exists && cell.isHittable {
                 cell.tap()
                 return true
@@ -613,6 +623,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
             let up = attempt < 8
             guard app.navigationBars.firstMatch.exists, up || !isShowing(top, in: app) else { break }
             scroll(app, up: up)
+            scrolled = true
         }
         print("Settings walk could not reach \(key): \(walkState(of: cell, in: app))")
         if !describedScreen {
@@ -622,6 +633,21 @@ final class TotusTrafficScenarioTests: XCTestCase {
             }
         }
         return false
+    }
+
+    /// Waits up to two seconds for `cell` to stop moving: a tap on a table that is still scrolling after a swipe
+    /// stops the scrolling instead of opening the row.
+    private func waitUntilStill(_ cell: XCUIElement) {
+        guard cell.exists else { return }
+        var frame = cell.frame
+        for _ in 0..<8 {
+            Self.idle(0.25, "for the page to stop scrolling")
+            guard cell.exists else { return }
+            let next = cell.frame
+            if next == frame { return }
+            frame = next
+        }
+        print("Settings walk: \(cell.identifier) still moved 2 s after the swipe")
     }
 
     /// What the walk sees when a row is out of reach, to tell a covered page from a closed one.
@@ -639,9 +665,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
     private func walkChildren(of row: String, top: String?, in app: XCUIApplication, deadline: Date) -> [String] {
         // A tap during the previous page's animation can leave the first Settings page showing: tap the row again.
         if !settingsRoot(app).waitForNonExistence(timeout: 5) {
-            print("Settings walk: \(row) did not open a page; tapping it again")
+            print("Settings walk: \(row) did not open a page; tapping it again. "
+                  + walkState(of: app.cells[row].firstMatch, in: app))
             guard open(row, top: top, in: app), settingsRoot(app).waitForNonExistence(timeout: 5) else {
-                print("Settings walk: \(row) did not open a page")
+                print("Settings walk: \(row) did not open a page. \(walkState(of: app.cells[row].firstMatch, in: app))")
                 return []
             }
         }

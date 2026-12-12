@@ -5,6 +5,7 @@
 import Common
 import Foundation
 import MozillaAppServices
+import Shared
 import Storage
 
 /// What the bookmark UI tests start with, with `LaunchArguments.TotusTestBookmarkProfiles`: a bookmark in the
@@ -32,6 +33,11 @@ enum TotusTestBookmarksLaunch {
         }
         try store.save(list)
         return true
+    }
+
+    /// Turns on the homepage's bookmarks section, which is off by default, so the homepage shows the bookmark.
+    static func showBookmarksOnHomepage(in prefs: Prefs) {
+        prefs.setBool(true, forKey: PrefsKeys.HomepageSettings.BookmarksSection)
     }
 
     /// Adds the bookmark to the mobile folder of `places`, unless it is there.

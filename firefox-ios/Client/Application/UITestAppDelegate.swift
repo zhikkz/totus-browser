@@ -134,6 +134,7 @@ class UITestAppDelegate: AppDelegate {
             if try TotusTestBookmarksLaunch.addProfiles(arguments: launchArguments,
                                                         store: TotusProfileFileStore(rootPath: profile.files.rootPath)) {
                 TotusTestBookmarksLaunch.addBookmark(to: profile.places)
+                TotusTestBookmarksLaunch.showBookmarksOnHomepage(in: profile.prefs)
             }
         } catch {
             fatalError("Could not add the test profiles: \(error)")
