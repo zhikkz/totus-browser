@@ -104,7 +104,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/AppName.swift` | 名称返回 Totus |
-| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务） |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务）；设备上没有可用的 AI 功能时不显示“AI 控制”（`AIControlsModel.hasAvailableFeatures`，在 `Totus/Sources/AIControlsModel+Totus.swift`） |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
@@ -254,7 +254,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `Coordinators/RouteTests.swift`、`Coordinators/URLScannerTests.swift` | `firefox://` 改为 `URL.mozPublicScheme` |
-| `Settings/AppSettingsTableViewControllerTests.swift` | `fennec://` 改为 `URL.mozInternalScheme` |
+| `Settings/AppSettingsTableViewControllerTests.swift` | `fennec://` 改为 `URL.mozInternalScheme`；`createSubject` 可以传入 `SummarizerNimbusUtils` |
 | `Nimbus/NimbusIntegrationTests.swift`、`OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 期望的 “Firefox” 改为 `AppName.shortName` |
 
 用 `#if !TOTUS` 跳过：
@@ -305,4 +305,4 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 `firefox-ios-tests/Tests/ClientTests/Info.plist` 加了 `NSPrincipalClass`（`TotusTestTimeline`，在 `ClientTests/Totus/` 里）：单元测试运行时记下每个测试的开始和结束，以及主线程半秒以上没有响应的时刻。CI 用 `scripts/totus/ci/timeline.py` 把新失败和重跑才通过的测试前后的主线程卡顿打印出来，用来查只等 1 秒左右的测试为什么超时。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 各加了一个 `#if TOTUS` 测试（账号路由不处理、调试菜单不出现）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截、在设置里新建配置文件并在其中打开新标签页、经过测试代理打开网页）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 加了 `#if TOTUS` 测试（账号路由不处理；调试菜单不出现；没有可用的 AI 功能时不显示“AI 控制”，有端侧摘要时显示）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截、在设置里新建配置文件并在其中打开新标签页、经过测试代理打开网页）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。

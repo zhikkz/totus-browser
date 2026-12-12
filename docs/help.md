@@ -13,6 +13,7 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
 - [开发者工具 / Developer tools](#developer-tools)
+- [AI 功能 / AI features](#ai-features)
 - [“连接不安全”提示 / “Connection not secure”](#connection-not-secure)
 - [已知限制 / Known limitations](#known-limitations)
 
@@ -152,6 +153,22 @@ Open the main menu on a web page and choose Developer Tools to see, for the curr
 Show Eruda in Page opens [Eruda](https://github.com/liriliri/eruda) inside the page, with console, elements, network, resources and sources panels, plus a Totus panel listing the main document's response and the timing of the page's resources. Once opened in a tab, Eruda starts on the next pages of that tab too, until you close it in the panel, close the tab or quit Totus. With a keyboard, ⌘⌥I shows or hides it. While Eruda runs in the current tab, the panel also has **Hide Eruda Panel**, which folds Eruda's panel away while it keeps running (use it when the floating button is off and there is no keyboard), and **Close Eruda**, which removes Eruda from the page, puts back the `console`, `fetch`, `XMLHttpRequest` and other functions it replaced, and stops the tab's next pages from starting it until you open it again. If something cannot be put back (for example the page wrapped `console` while Eruda ran), Totus lists it and reloads the page. With Start on Every Page on, closing applies to the current tab only, until the app restarts; other tabs keep starting Eruda. Settings → Developer Tools has three switches: **Start on Every Page** (off by default) starts Eruda as each page begins to load, so its console records the earliest output; **Show Floating Button** (on) shows Eruda's button on pages where it runs; **Allow Web Inspector** (off) lets Safari on a connected Mac inspect Totus's pages from its Develop menu.
 
 Limitations: Eruda runs inside the page, so **pages can detect it**; open it only when you need it. It is bundled with the app and loads nothing from the network. Its interface is in English and its settings last only for the current page. On sites with a Content Security Policy, Eruda's styles need special handling to show, and a site that collects CSP violation reports may receive reports caused by Eruda's inline styles. So when the main document's CSP (report-only included) has `report-uri` or `report-to`, Eruda does not start with the page, and opening it asks first ("This Site May Receive Violation Reports"); the answer holds for that page only. Only the CSP response headers are checked, so this does not guarantee that no report is sent. Pages cannot read response bodies or some status codes, so Eruda's network panel shows only what it can see, and the Totus panel's resource list comes from the browser's resource timing; cookie-setting headers of the main document are kept from Eruda and shown only in the native panel. Pages cannot call into Totus: only Totus calls Eruda, through a non-enumerable property with a random name for each launch, which closing Eruda deletes, and the native panel reads the DOM, storage and cookies from Totus's own script environment, which the page's scripts cannot change.
+
+<a id="ai-features"></a>
+## AI 功能 / AI features
+
+Totus 没有云端 AI：上游的云端页面摘要和快问快答，以及要从网上下载模型的翻译，都已关闭，网页内容不会发到任何服务器。
+
+唯一的 AI 功能是系统的端侧页面摘要：在网页的主菜单里选“生成页面摘要”（也可以左右摇动设备），iOS 自带的 Apple Intelligence 模型在本机生成摘要。需要：
+
+- 支持 Apple Intelligence 的设备和语言，并且在系统设置里打开了 Apple Intelligence；
+- 网页是英语、法语、德语、西班牙语、意大利语、葡萄牙语或日语的；其他语言（包括中文）的网页目前不能摘要。
+
+摘要只用网页上已经加载的文字，生成摘要的指令随 App 打包，Totus 不为摘要发出任何网络请求。模型本身由系统下载和更新，不经过 Totus。
+
+关掉它的方法：“设置 → 页面摘要”里可以关掉页面摘要或者只关掉摇动手势；“设置 → AI 控制”里打开“屏蔽 AI 增强功能”，页面摘要会关掉，入口也隐藏。设备上没有可用的 AI 功能时，设置里不显示“AI 控制”。
+
+Totus has no cloud AI: upstream's cloud page summaries and quick answers, and translation, which downloads its models from the network, are turned off, and page content is never sent to a server. The only AI feature is the system's on-device page summary: choose Summarize Page in a page's main menu (or shake the device), and the Apple Intelligence model built into iOS writes the summary on the device. It needs a device and language that support Apple Intelligence, with Apple Intelligence turned on in the system settings, and a page in English, French, German, Spanish, Italian, Portuguese or Japanese; pages in other languages, Chinese included, cannot be summarized yet. The summary uses only the text the page has loaded, its instructions are bundled with the app, and Totus makes no network request for it; the model itself is downloaded and updated by the system, not by Totus. To turn it off, use Settings → Page Summaries (for the summary or just the shake gesture), or turn on Block AI Enhancements in Settings → AI Controls, which turns the summary off and hides it. When the device has no AI feature available, Settings does not show AI Controls.
 
 <a id="connection-not-secure"></a>
 ## “连接不安全”提示 / “Connection not secure”

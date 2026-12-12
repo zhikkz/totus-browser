@@ -427,7 +427,17 @@ class AppSettingsTableViewController: SettingsTableViewController,
             generalSettings.append(TranslationSetting(settings: self, settingsDelegate: parentCoordinator))
         }
 
-        if featureFlagsProvider.isEnabled(.aiKillSwitch) {
+        #if TOTUS
+        // An AI controls page with nothing to manage is left out.
+        let showsAIControls = featureFlagsProvider.isEnabled(.aiKillSwitch)
+            && AIControlsModel.hasAvailableFeatures(
+                featureFlags: featureFlagsProvider,
+                summarizerConfiguration: summarizerNimbusUtils
+            )
+        #else
+        let showsAIControls = featureFlagsProvider.isEnabled(.aiKillSwitch)
+        #endif
+        if showsAIControls {
             generalSettings.append(AIControlsSetting(settings: self, settingsDelegate: parentCoordinator))
         }
 

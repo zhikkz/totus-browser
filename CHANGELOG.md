@@ -9,6 +9,8 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 引导页显示的是字符串的表名和键名（如 `Onboarding/Onboarding.Modern.BrandRefresh.Welcome.TitleV3.v149`）：关掉 Nimbus 后，功能默认值里的文字只在 App 主包里查找，而这些字符串在 Shared 的字符串包里。现在 `NimbusDisabled` 的变量和 Nimbus 一样在主包、Shared 包和英文包里查找，引导页、消息卡片等的文字都能正常显示。CI 的界面测试跳过引导页，所以之前没发现。
 - 引导页去掉“设为默认浏览器”卡片：Totus 没有 `web-browser` 权限，不能设为默认浏览器（D16），按钮只会打开系统设置。现在引导页只剩地址栏位置和主题两张卡片（iPad 上只有主题）。
 - 开发者工具：Eruda 在当前标签页运行时，原生面板多了“隐藏 Eruda 面板”和“关闭 Eruda”。隐藏只收起网页里的面板（关掉悬浮按钮又没接键盘时，以前收不起来）。关闭会调用 Eruda 的 `destroy`，删掉它加进网页的元素、样式、字体和入口属性（这个属性改为可删除），把它在启动时替换的 `console`、`fetch`、`XMLHttpRequest`、`WebSocket`、`history.pushState` 等恢复原样；有没能恢复的（比如网页在 Eruda 运行期间又包装了它们），面板列出来，然后重新加载网页。关闭后这个标签页之后的网页不再自动启动 Eruda，直到再次手动打开；打开了“在每个网页启动”时，关闭只对当前标签页有效，面板里写明这一点。帮助页同步更新。
+- “AI 控制”：设备上没有可用的 AI 功能时（Totus 里只剩系统的端侧页面摘要，需要支持 Apple Intelligence 的设备），设置里不再显示这一项，以前点进去什么都没有。它和页面摘要的两个“了解”链接改为指向帮助页新加的“AI 功能”一节，以前打开帮助页顶部。核实了端侧摘要不发网络请求：模型是 FoundationModels 的系统模型，摘要指令只用随包的默认值（Remote Settings 没有客户端），网页语言在本机判断；云端摘要和 App Attest 的开关固定关闭，没有 Apple Intelligence 时不会退回云端。README 里的“AI 摘要已关闭”改为关掉的是云端摘要，系统端侧摘要保留。
+- 方案：新增 M9“外部 Agent 控制（MCP）”，排在 v0.1.0 之后（D27）；D18 结束，真机上打开网页的速度和 Safari 一样，保留 AppSSO 的询问；记下真机测试结果（D24）。
 
 ### M3：多配置文件和代理（进行中）
 

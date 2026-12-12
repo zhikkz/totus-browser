@@ -15,6 +15,8 @@ final class TotusSupportUtilsTests: XCTestCase {
         XCTAssertEqual(SupportUtils.URLForTopic("private-browsing-ios", useMobilePath: false)?.absoluteString,
                        "\(helpPage)#private-browsing")
         XCTAssertEqual(SupportUtils.URLForTopic("set-passcode-and-touch-id-firefox")?.fragment, "passwords")
+        XCTAssertEqual(SupportUtils.URLForTopic("ios-ai-controls")?.fragment, "ai-features")
+        XCTAssertEqual(SupportUtils.URLForTopic("summarize-pages-ios")?.fragment, "ai-features")
     }
 
     func testURLForTopic_withoutSection_opensTopOfPage() {
