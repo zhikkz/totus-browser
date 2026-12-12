@@ -5,6 +5,7 @@
 import Foundation
 #if TOTUS
 import Common
+import Storage
 #endif
 import MozillaAppServices
 
