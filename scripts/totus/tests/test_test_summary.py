@@ -224,6 +224,25 @@ class TestSummaryTests(unittest.TestCase):
         self.assertIn("totalTestCount 3", output)
         self.assertEqual(flagged.read_text(), f"TrafficTests/test1Browse()\t{subject.RETRY_PASS}\n")
 
+    def test_run_counts_cover_tests_that_ran_more_than_once(self):
+        self.assertEqual(subject.run_counts(LOG), {"HistoryTests/testRetried": (1, 1), "RouteTests/testB": (0, 2),
+                                                   "TabManagerTests/testLazy": (1, 1)})
+
+    def test_main_prints_counts(self):
+        log = self.folder / "test.log"
+        log.write_text(LOG)
+
+        status, output = self.run_main(self.summary, "--log", log, "--counts")
+
+        self.assertEqual(status, 0)
+        self.assertIn("  RouteTests/testB(): 0 passed, 2 failed\n", output)
+        self.assertNotIn("OtherTests", output)
+
+    def test_counts_need_a_log_and_no_lists(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
+                unittest.mock.patch("sys.stderr", io.StringIO()):
+            subject.main(["test_summary.py", str(self.summary), "--counts"])
+
     def test_lists_require_each_other(self):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
                 unittest.mock.patch("sys.stderr", io.StringIO()):

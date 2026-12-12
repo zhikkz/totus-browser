@@ -16,6 +16,9 @@ on:
       tests:
         description: Space-separated ClientTests classes or Class/test names, or all
         required: true
+      iterations:
+        description: retry runs a failed test once more; a number from 3 to 100 runs every test that many times
+        default: retry
       classes:
         description: ClientTests classes whose time and main-thread stalls to sum, for commits with the test timeline
         default: SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests HistoryDeletionUtilityTests
@@ -103,6 +106,7 @@ jobs:
         working-directory: firefox-ios
         env:
           TESTS: ${{ inputs.tests }}
+          ITERATIONS: ${{ inputs.iterations }}
           CLASSES: ${{ inputs.classes }}
           SIGNING: ${{ inputs.signing }}
           ENTITLEMENTS: ${{ inputs.entitlements }}
@@ -136,6 +140,15 @@ jobs:
             ONLY=(-only-testing:ClientTests)
           fi
           [[ "$CLASSES" =~ ^[A-Za-z0-9_\ ]*$ ]] || { echo "Bad class names: $CLASSES"; exit 2; }
+          COUNTS=()
+          if [ "$ITERATIONS" = retry ]; then
+            REPEAT=(-retry-tests-on-failure -test-iterations 2)
+          elif [[ "$ITERATIONS" =~ ^[0-9]+$ ]] && [ "$ITERATIONS" -ge 3 ] && [ "$ITERATIONS" -le 100 ]; then
+            REPEAT=(-test-iterations "$ITERATIONS")
+            COUNTS=(--counts)
+          else
+            echo "Bad iterations: $ITERATIONS"; exit 2
+          fi
           xcodebuild test \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
@@ -148,14 +161,14 @@ jobs:
             "${SIGN[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
             -parallel-testing-enabled NO \
-            -retry-tests-on-failure -test-iterations 2 \
+            "${REPEAT[@]}" \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
           grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -50
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
           python3 ../totus-ci/scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
-            --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" || true
+            --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" "${COUNTS[@]}" || true
           echo "--- Probe output and AuthKit lines of the app ---"
           grep -E "TotusProbe:|authorized URLs" "$RUNNER_TEMP/test.log" | cut -c 1-400 | head -300 || true
           echo "--- The simulator's AuthKit and single sign-on log ---"

@@ -5,7 +5,7 @@
 """Print the failures in an xcresult test summary, crashes included.
 
 Usage:
-  test_summary.py SUMMARY.json [--log FILE --flagged FILE]
+  test_summary.py SUMMARY.json [--log FILE --flagged FILE] [--counts]
   test_summary.py SUMMARY.json --known FILE --flaky FILE [--log FILE] [--rerun FILE] [--flagged FILE] [--markdown FILE]
   test_summary.py SUMMARY.json --reran FILE --log FILE --flagged FILE
 
@@ -20,6 +20,8 @@ test failed.
               empty when there are none or too many
   --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry, with
               or without the lists
+  --counts    with --log and without the lists: how many times each test that ran more than once passed and
+              failed, for runs with xcodebuild's -test-iterations
   --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
   --reran     the tests in this file (`Class/test` per line) were run again on their own and --log is that run's
               output: each one that passed, or skipped itself, is added to --flagged; exits 1 when one failed or
@@ -84,6 +86,19 @@ def retried_passes(log):
         if result == "failed":
             failed.add(test)
     return sorted(f"{test}()" for test in failed if last[test] == "passed")
+
+
+def run_counts(log):
+    """`{Class/test: (passed, failed)}` for each test that ran more than once in xcodebuild's output."""
+    counts = {}
+    for test, result in log_results(log):
+        passed, failed, runs = counts.get(test, (0, 0, 0))
+        counts[test] = (passed + (result == "passed"), failed + (result == "failed"), runs + 1)
+    return {test: (passed, failed) for test, (passed, failed, runs) in sorted(counts.items()) if runs > 1}
+
+
+def count_lines(log):
+    return [f"{test}(): {passed} passed, {failed} failed" for test, (passed, failed) in run_counts(log).items()]
 
 
 def rerun_outcomes(log, tests):
@@ -160,7 +175,10 @@ def parse_args(argv):
     parser.add_argument("summary")
     for option in ("--known", "--flaky", "--log", "--rerun", "--flagged", "--markdown", "--reran"):
         parser.add_argument(option, type=Path)
+    parser.add_argument("--counts", action="store_true")
     args = parser.parse_args(argv)
+    if args.counts and (args.known or not args.log):
+        parser.error("--counts needs --log, and goes without the lists")
     if bool(args.known) != bool(args.flaky):
         parser.error("--known and --flaky go together")
     if args.reran and (args.known or not args.log or not args.flagged):
@@ -207,6 +225,10 @@ def main(argv):
         print(totals(summary))
         for line in failures(summary):
             print(line)
+        if args.counts:
+            print("Runs of each repeated test:")
+            for line in count_lines(read_text(args.log)):
+                print(f"  {line}")
         return 0
 
     lists = load_lists(args)
