@@ -56,7 +56,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         self.scheme = scheme
         addUIInterruptionMonitor(withDescription: "System alert") { (alert) -> Bool in
             for title in ["Don’t Allow", "Don't Allow", "Cancel", "OK"] where alert.buttons[title].exists {
-                alert.buttons[title].tap()
+                alert.buttons[title].firstMatch.tap()
                 return true
             }
             return false
@@ -103,7 +103,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         let rows = rowKeys(app)
         XCTAssertFalse(rows.isEmpty, "Settings shows no rows")
         var visited: [String] = []
-        for row in rows where Date() < deadline && open(row, in: app) {
+        for row in rows where Date() < deadline && openFromRoot(row, top: rows.first, in: app) {
             Self.mark("settings/\(row)")
             unlockIfAsked()
             visited.append(row)
@@ -114,7 +114,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         let settings = AccessibilityIdentifiers.Settings.self
         let autofill = settings.AutofillsPasswords.title
         let walkOrder = rows.filter { $0 == autofill } + rows.filter { $0 != autofill }
-        for row in walkOrder where !Self.leafPages.contains(row) && Date() < deadline && open(row, in: app) {
+        for row in walkOrder
+        where !Self.leafPages.contains(row) && Date() < deadline && openFromRoot(row, top: rows.first, in: app) {
             Self.mark("settings/\(row)")
             visited += walkChildren(of: row, in: app, deadline: deadline)
             guard returnToRoot(app) else { break }
@@ -417,7 +418,6 @@ final class TotusTrafficScenarioTests: XCTestCase {
         element("TotusDevTools.Done", in: app).waitAndTap()
     }
 
-    /// Dismisses the alert the system (Photos asks before the first image is saved) or the app shows, if any.
     /// Long-presses `element` and chooses `item` from its menu, pressing again once if the menu does not show it.
     /// The menu of a link previews the link's page, so it may take a while to settle.
     private func chooseFromMenu(of element: XCUIElement, _ item: String, in app: XCUIApplication) {
@@ -438,12 +438,14 @@ final class TotusTrafficScenarioTests: XCTestCase {
         XCTFail("The menu of \(element.label) has no \(item) item")
     }
 
+    /// Dismisses the alert the system (Photos asks before the first image is saved) or the app shows, if any.
+    /// The Photos alert of iOS 27 holds its buttons twice, so a title matches more than one element.
     private static func dismissSystemOrAppAlert(in app: XCUIApplication) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for alert in [springboard.alerts.firstMatch, app.alerts.firstMatch] where alert.waitForExistence(timeout: 3) {
             print("Proxy: dismissed the alert \(alert.label)")
             let title = ["Don’t Allow", "Don't Allow", "OK"].first { alert.buttons[$0].exists }
-            (title.map { alert.buttons[$0] } ?? alert.buttons.firstMatch).tap()
+            (title.map { alert.buttons[$0] } ?? alert.buttons.firstMatch).firstMatch.tap()
         }
     }
 
@@ -482,8 +484,16 @@ final class TotusTrafficScenarioTests: XCTestCase {
             unchanged = keys.count == count ? unchanged + 1 : 0
             scroll(app, up: true)
         }
-        for _ in 0..<8 { scroll(app, up: false) }
+        for _ in 0..<8 where !isShowing(keys.first, in: app) { scroll(app, up: false) }
         return keys
+    }
+
+    /// Whether the row `key` is on screen, or true without a row to look for. Scrolling back stops at the page's first
+    /// row: a swipe down at the top pulls the Settings sheet away.
+    private func isShowing(_ key: String?, in app: XCUIApplication) -> Bool {
+        guard let key else { return true }
+        let cell = app.cells[key].firstMatch
+        return cell.exists && cell.isHittable
     }
 
     /// Scrolls the page's table or collection view; does nothing on a page without one.
@@ -497,14 +507,18 @@ final class TotusTrafficScenarioTests: XCTestCase {
         }
     }
 
-    private func open(_ key: String, in app: XCUIApplication) -> Bool {
+    /// Taps the row `key`, scrolling to it: towards the end of the page first, then back, no further than the page's
+    /// first row `top`. Gives up at once when Settings is no longer showing.
+    private func open(_ key: String, top: String? = nil, in app: XCUIApplication) -> Bool {
         let cell = app.cells[key].firstMatch
         for attempt in 0..<20 {
             if cell.exists && cell.isHittable {
                 cell.tap()
                 return true
             }
-            scroll(app, up: attempt < 8)
+            let up = attempt < 8
+            guard app.navigationBars.firstMatch.exists, up || !isShowing(top, in: app) else { break }
+            scroll(app, up: up)
         }
         print("Settings walk could not reach \(key): \(walkState(of: cell, in: app))")
         if !describedScreen {
@@ -540,7 +554,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         print("Settings walk: \(row) has rows \(children.joined(separator: ", "))")
         var unreachable = 0
         for child in children where Date() < deadline && unreachable < 2 {
-            guard open(child, in: app) else {
+            guard open(child, top: children.first, in: app) else {
                 unreachable += 1
                 continue
             }
@@ -634,6 +648,13 @@ final class TotusTrafficScenarioTests: XCTestCase {
         } else if app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+    }
+
+    /// Opens the row `key` of the first Settings page, reopening Settings once if it has closed.
+    private func openFromRoot(_ key: String, top: String?, in app: XCUIApplication) -> Bool {
+        if open(key, top: top, in: app) { return true }
+        guard !settingsRoot(app).exists, returnToRoot(app) else { return false }
+        return open(key, top: top, in: app)
     }
 
     /// Returns to the first Settings page, reopening Settings if a row left it.
