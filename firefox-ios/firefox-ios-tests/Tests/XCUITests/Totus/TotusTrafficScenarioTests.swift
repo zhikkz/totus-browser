@@ -312,6 +312,12 @@ final class TotusTrafficScenarioTests: XCTestCase {
             Self.idle(1, "until the page opens again")
         }
         let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
+        if !link.exists || tryAgain.exists {
+            let screen = app.debugDescription.split(separator: "\n").filter { line in
+                ["Alert", "WebView", "Button", "StaticText"].contains { line.contains($0) }
+            }
+            screen.prefix(60).forEach { print("ProfileList: \($0)") }
+        }
         XCTAssertTrue(link.exists && !tryAgain.exists, "Resetting did not open the page again; the web views show \(shown)")
         XCTAssertFalse(retry.exists, "The app still says the profile list cannot be read")
         Self.idle(5, "on the page after resetting")

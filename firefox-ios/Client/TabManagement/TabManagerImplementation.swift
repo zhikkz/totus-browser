@@ -1701,12 +1701,23 @@ extension TabManagerImplementation: TotusProfileTabHosting {
             saveSessionData(forTab: tab)
             await tab.loadBlankPage()
             await tab.offloadWebView()
+            // A new web view first loads the tab's address, which must not be the blocked page: its address has
+            // lost the authorization internal pages need, so that load would be refused.
+            if let original = TotusProfileListBlockedPage.originalURL(ofPage: tab.url) {
+                tab.url = original
+            }
         }
     }
 
     func totusRestoreSelectedTab(ofProfile profileID: UUID?) {
-        guard selectedTab?.profileID == profileID else { return }
+        guard let selectedTab, selectedTab.profileID == profileID else { return }
         restoreSelectedTabForProxyChange()
+        // A session that comes back at the blocked page opens the page it stood in for.
+        let restored = selectedTab.webView?.backForwardList.currentItem?.url ?? selectedTab.webView?.url
+        if let original = TotusProfileListBlockedPage.originalURL(ofPage: restored) {
+            logger.log("Opening the page a restored tab showed blocked", level: .info, category: .tabs)
+            selectedTab.loadRequest(URLRequest(url: original))
+        }
     }
 
     func totusTabProfileIDs() -> Set<UUID> {

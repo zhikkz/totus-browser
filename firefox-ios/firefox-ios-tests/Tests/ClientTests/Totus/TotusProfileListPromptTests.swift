@@ -78,4 +78,28 @@ final class TotusProfileListPromptTests: XCTestCase {
         XCTAssertTrue(html.contains("<script>reloader()</script>"))
         XCTAssertFalse(html.contains(TotusProfileListBlockedPage.errorDomain), "The domain is not shown as text")
     }
+
+    func testOriginalURL_isTheAddressOfABlockedPageOnly() throws {
+        let original = try XCTUnwrap(URL(string: "https://example.com/page"))
+        let blocked = try errorPageURL(for: original, domain: TotusProfileListBlockedPage.errorDomain)
+        XCTAssertEqual(TotusProfileListBlockedPage.originalURL(ofPage: blocked), original)
+        let authorized = try XCTUnwrap(InternalURL.authorize(url: blocked))
+        XCTAssertEqual(TotusProfileListBlockedPage.originalURL(ofPage: authorized), original)
+
+        let networkError = try errorPageURL(for: original, domain: NSURLErrorDomain)
+        XCTAssertNil(TotusProfileListBlockedPage.originalURL(ofPage: networkError))
+        XCTAssertNil(TotusProfileListBlockedPage.originalURL(ofPage: original))
+        XCTAssertNil(TotusProfileListBlockedPage.originalURL(ofPage: nil))
+    }
+
+    private func errorPageURL(for url: URL, domain: String) throws -> URL {
+        var components = try XCTUnwrap(URLComponents(string: "\(InternalURL.baseUrl)/\(ErrorPageHandler.path)"))
+        components.queryItems = [
+            URLQueryItem(name: InternalURL.Param.url.rawValue, value: url.absoluteString),
+            URLQueryItem(name: "code", value: "1"),
+            URLQueryItem(name: "domain", value: domain),
+            URLQueryItem(name: "description", value: TotusStrings.ProfileList.pageTitle),
+        ]
+        return try XCTUnwrap(components.url)
+    }
 }

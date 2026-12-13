@@ -82,6 +82,16 @@ enum TotusProfileListBlockedPage {
         }
         return Content(title: TotusStrings.ProfileList.pageTitle, message: message, opensOriginalPage: false)
     }
+
+    /// The address `url` stood in for, when it is the page a tab showed while the list blocked every connection.
+    static func originalURL(ofPage url: URL?) -> URL? {
+        guard let internalURL = InternalURL(url),
+              internalURL.isErrorPage,
+              let components = URLComponents(url: internalURL.url, resolvingAgainstBaseURL: false),
+              components.queryItems?.first(where: { $0.name == "domain" })?.value == errorDomain
+        else { return nil }
+        return internalURL.originalURLFromErrorPage
+    }
 }
 
 /// Shows the prompt over the window in use, one at a time, whenever the list's state changes, a window comes to the

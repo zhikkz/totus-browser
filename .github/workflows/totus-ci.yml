@@ -323,7 +323,7 @@ jobs:
           set -e
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
-          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:|Bookmarks:" \
+          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:|Bookmarks:|ProfileList:" \
             "$RUNNER_TEMP/artifacts/ui-test.log" | cut -c 1-400 | head -400 || true
           echo "--- Test proxy ---"
           cat "$RUNNER_TEMP/artifacts/proxy.log" || true
@@ -348,6 +348,14 @@ jobs:
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
           echo "--- App log lines about the test pages ---"
           grep -i -E "example\.com|wikipedia" "$RUNNER_TEMP/artifacts/app.log" | tail -20 || true
+          # The app's own log covers the whole run, where the system log above covers the last 15 minutes.
+          APP_DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data 2> /dev/null || true)
+          if [ -n "$APP_DATA" ] && [ -d "$APP_DATA/Library/Caches/Logs" ]; then
+            cat "$APP_DATA/Library/Caches/Logs/"* > "$RUNNER_TEMP/artifacts/app-own.log" 2> /dev/null || true
+            echo "--- App's own log: profile list, tab web views, error pages ---"
+            grep -E "profile list|profiles could not|Tearing down|restored tab|Denying unprivileged|error page will show|Blank page|Webview (content|controller)" \
+              "$RUNNER_TEMP/artifacts/app-own.log" | cut -c 1-300 | tail -150 || true
+          fi
           # What the payment methods page waits for: the walk prints when it tapped and when the prompt came.
           echo "--- Device owner authentication log ---"
           xcrun simctl spawn "$UDID" log show --last 2h --style compact \
