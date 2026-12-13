@@ -410,8 +410,7 @@ jobs:
             if [ "$device" = iphone ]; then id="$UDID"; else id="$IPAD_UDID"; fi
             xcrun simctl boot "$id" || true
             xcrun simctl bootstatus "$id" -b
-            # The step takes about 25 minutes, most of it before Safari's first visit: these times show how much of
-            # that is xcodebuild's own start-up.
+            # The step takes about 30 minutes, most of it xcodebuild's own start-up before the test runs.
             echo "TotusUA: xcodebuild for $device started at $(date -u +%H:%M:%S)"
             (cd firefox-ios && TEST_RUNNER_TOTUS_UA_SERVER="http://localhost:8765" \
               TEST_RUNNER_TOTUS_UA_DEVICE="$device" TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
@@ -430,6 +429,9 @@ jobs:
             echo "TotusUA: xcodebuild for $device ended at $(date -u +%H:%M:%S)"
             grep -E "error:|\*\* TEST|TotusUA:|Test Suite 'Selected tests' [a-z]+ at" \
               "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
+            echo "--- What xcodebuild logged with a time before the test started ---"
+            awk "/Test Suite 'Selected tests' started/ { exit } /^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:.]+ /" \
+              "$RUNNER_TEMP/artifacts/ua-test-$device.log" | cut -c 1-220 | tail -25 || true
             xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" || true
             python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" \
