@@ -81,7 +81,11 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
     - 这个场景第一次点“重试”就失败：提示框里的同一个按钮在无障碍树里出现两次，测试找不到唯一的按钮。改为取第一个，上游的测试也这样点提示框按钮。
     - 它中途失败后列表一直是坏的，后面的配置文件和代理场景全部失败：App 卡在提示框上，或者测试用的启动步骤读不出列表就退出。现在这个场景失败时先重置列表再结束。
     - 说明页的单元测试没有注册依赖就生成错误页，测试进程崩溃。改为和上游 `ErrorPageHandlerTests` 一样先注册依赖。
-    - `HistoryPanelViewModelTests/testDeleteGroup_ForLastHour` 最近 10 次里被标出 3 次。上游原版的完整对照运行 48625727465 里它也是失败后重试才通过，所以列入 `upstream-flaky-tests.txt`。没有选配置文件时（这个测试就是），Totus 的历史面板读的是和上游一样的历史数据库。
+    - `HistoryPanelViewModelTests/testDeleteGroup_ForLastHour` 最近 10 次里被标出 3 次，列入 `upstream-flaky-tests.txt`：
+      - 上游原版的完整对照运行 48625727465 里，它也是失败后重试才通过。
+      - 这个测试类单独跑 25 遍，上游原版（运行 49152278343）和 Totus（运行 49152280300）都是失败 2 次。
+      - 每次失败都是测试结束时的内存泄漏检查发现历史面板的视图模型还没释放。没有选配置文件时（这个测试就是），Totus 的历史面板读的是和上游一样的历史数据库。
+      - 同类的 `testRemoveHistoryItems_ForSearchResultSite_RemovesEveryListRowForThatURL` 失败原因相同：上游 25 遍失败 1 次，Totus 失败 3 次。它在 Totus CI 里还没被标出过，不列入名单。
     - 浏览场景第一次出现“UI 查询超时”：抓包里 example.com 已经打开，是测试读界面时超时。以前没出现过，先观察。
 - CI 的界面测试设了执行时间上限（xcodebuild 的 `-test-timeouts-enabled`）：每个测试默认最多 10 分钟，设置页走查 25 分钟、代理场景 20 分钟、User-Agent 对比 25 分钟、Service Worker 网站 20 分钟（用 `executionTimeAllowance` 单独放宽，上限 30 分钟）。某一步卡住时测试很快失败，不会再出现一步跑 87 分钟的情况。
 - CI 抓包新增配置文件场景：在设置里新建配置文件，再在其中打开新标签页。设置页遍历只打开配置文件页，不点它的行（行会打开编辑页或新标签页）。
