@@ -25,17 +25,16 @@ enum TotusTestProxyLaunch {
         let prefix = LaunchArguments.TotusTestProxyPrefix
         guard let argument = arguments.first(where: { $0.hasPrefix(prefix) }) else { return }
         guard let proxy = proxy(from: String(argument.dropFirst(prefix.count))) else {
-            throw TotusTestProxyLaunchError.invalid(argument)
+            throw TotusTestProxyLaunchError.invalid
         }
-        var list = store.load()
+        var list = try store.load(recovering: credentials)
         var profile = list.defaultProfile
         profile.proxy = proxy.settings
         list.save(profile)
-        try credentials.setCredential(proxy.credential, for: profile.id)
-        try store.save(list)
+        _ = try store.save(list, setting: proxy.credential, for: profile.id, credentials: credentials)
     }
 }
 
 enum TotusTestProxyLaunchError: Error, Equatable {
-    case invalid(String)
+    case invalid
 }

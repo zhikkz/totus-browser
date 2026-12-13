@@ -66,7 +66,8 @@ final class TotusProfileTests: XCTestCase {
 
     func testList_decodesAFileWithOnlyTheFieldsItNeeds() throws {
         let json = """
-            {"profiles": [{"id": "6E2B5F57-7D0B-4D7C-9C55-2F5E2A1C4B10", "color": "magenta", "future": 1}]}
+            {"profiles": [{"id": "\(TotusProfile.defaultID.uuidString)"},
+                          {"id": "6E2B5F57-7D0B-4D7C-9C55-2F5E2A1C4B10", "color": "magenta", "future": 1}]}
             """
         let list = try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: Data(json.utf8))
         XCTAssertEqual(list.version, TotusProfileList.currentVersion)
@@ -123,9 +124,13 @@ final class TotusProfileTests: XCTestCase {
 
     // MARK: - File store
 
-    func testFileStore_withoutAFile_hasOnlyTheDefaultProfile() {
+    func testFileStore_withoutAFile_hasOnlyTheDefaultProfile() throws {
         let store = TotusProfileFileStore(directory: directory)
-        XCTAssertEqual(store.load(), .initial)
+        XCTAssertEqual(try store.load(), .initial)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        XCTAssertEqual(try store.load(), .initial)
+        try Data().write(to: directory.appendingPathComponent("profiles-unreadable-1.json"))
+        XCTAssertThrowsError(try store.load())
     }
 
     func testFileStore_savesAndLoads() throws {
@@ -134,19 +139,47 @@ final class TotusProfileTests: XCTestCase {
         let created = Date(timeIntervalSince1970: 1_800_000_000)
         let list = TotusProfileList(profiles: [TotusProfile(name: "Work", color: .teal, proxy: proxy, createdAt: created)])
         try store.save(list)
-        XCTAssertEqual(store.load(), list)
+        XCTAssertEqual(try store.load(), list)
     }
 
-    func testFileStore_movesAnUnreadableFileAsideInsteadOfOverwritingIt() throws {
+    func testFileStore_rejectsCorruptionAcrossLaunchesAndPreservesTheOriginal() throws {
         let store = TotusProfileFileStore(directory: directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: store.fileURL)
+        let home = #"{"id":"\#(TotusProfile.defaultID.uuidString)"}"#
+        for input in ["not json", "{}", #"{"profiles":[]}"#, #"{"profiles":[{"id":"\#(UUID())"}]}"#,
+                      #"{"profiles":[\#(home),\#(home)]}"#, #"{"version":99,"profiles":[\#(home)]}"#] {
+            let data = Data(input.utf8)
+            try data.write(to: store.fileURL)
+            XCTAssertThrowsError(try store.load())
+            XCTAssertThrowsError(try TotusProfileFileStore(directory: directory).load())
+            XCTAssertTrue(try Data(contentsOf: store.fileURL) == data)
+        }
+    }
 
-        XCTAssertEqual(store.load(), .initial)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
-        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-        let aside = try XCTUnwrap(files.first { $0.hasPrefix("profiles-unreadable-") })
-        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(aside)), Data("not json".utf8))
+    func testFileStore_committedCredentialSurvivesInterruptedCleanup() throws {
+        let store = TotusProfileFileStore(directory: directory)
+        let credentials = TotusMemoryProxyCredentialStore()
+        var home = TotusProfile.makeDefault()
+        home.proxy = TotusProxySettings(kind: .http, host: "proxy.example", port: 8080, hasCredential: true)
+        let original = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
+        let next = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
+        credentials.credentials[home.id] = original
+        credentials.failsToClearUndo = true
+        let list = TotusProfileList(profiles: [home])
+        try store.save(list)
+        let saved = try store.save(list, setting: next, for: home.id, credentials: credentials)
+        XCTAssertNotNil(saved.credentialChangeID)
+        XCTAssertEqual(credentials.undo?.transactionID, saved.credentialChangeID)
+        let json = String(decoding: try Data(contentsOf: store.fileURL), as: UTF8.self)
+        for field in [original.username, original.password, next.username, next.password] {
+            XCTAssertFalse(json.contains(field))
+        }
+
+        credentials.failsToClearUndo = false
+        let restarted = TotusProfileFileStore(directory: directory)
+        XCTAssertEqual(try restarted.load(recovering: credentials), saved)
+        XCTAssertTrue(credentials.credentials[home.id] == next)
+        XCTAssertTrue(credentials.undo == nil)
     }
 
     func testFileStore_keepsEachProfilesDataApart() throws {
@@ -164,6 +197,24 @@ final class TotusProfileTests: XCTestCase {
     }
 
     // MARK: - Keychain
+
+    func testKeychain_failedUpdateKeepsTheOriginalItem() throws {
+        var store = TotusKeychainProxyCredentialStore(service: "totus.test.\(UUID().uuidString)")
+        let id = UUID()
+        defer { try? store.setCredential(nil, for: id) }
+        let original = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
+        try store.setCredential(original, for: id)
+        store.updateItem = { _, _ in errSecInteractionNotAllowed }
+        let next = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
+        XCTAssertThrowsError(try store.setCredential(next, for: id)) { error in
+            XCTAssertEqual(error as? TotusProxyCredentialError, .keychain(errSecInteractionNotAllowed))
+        }
+        XCTAssertTrue(try store.credential(for: id) == original)
+        let missing = UUID()
+        defer { try? store.setCredential(nil, for: missing) }
+        XCTAssertThrowsError(try store.setCredential(next, for: missing))
+        XCTAssertTrue(try store.credential(for: missing) == nil)
+    }
 
     func testKeychain_savesReplacesAndDeletesACredential() throws {
         let store = TotusKeychainProxyCredentialStore(service: "totus.proxy-credential.test.\(UUID().uuidString)")
@@ -184,7 +235,7 @@ final class TotusProfileTests: XCTestCase {
     // MARK: - Proxy configurations
 
     func testRoute_followsTheProfilesProxyAndCredential() {
-        let credentials = MockProxyCredentialStore()
+        let credentials = TotusMemoryProxyCredentialStore()
         var profile = TotusProfile(name: "Work", color: .blue)
         XCTAssertEqual(TotusProxyConfigurations.route(for: profile, credentials: credentials), .direct)
 
@@ -245,19 +296,5 @@ final class TotusProfileTests: XCTestCase {
         let defaultConfiguration = URLSessionConfiguration.ephemeral
         XCTAssertNil(routes.configure(defaultConfiguration, forProfile: routes.profileID(inWindow: nil)).profileID)
         XCTAssertTrue(defaultConfiguration.proxyConfigurations.isEmpty)
-    }
-}
-
-private final class MockProxyCredentialStore: TotusProxyCredentialStoring, @unchecked Sendable {
-    var credentials: [UUID: TotusProxyCredential] = [:]
-    var failsToRead = false
-
-    func credential(for profileID: UUID) throws -> TotusProxyCredential? {
-        if failsToRead { throw TotusProxyCredentialError.keychain(errSecInteractionNotAllowed) }
-        return credentials[profileID]
-    }
-
-    func setCredential(_ credential: TotusProxyCredential?, for profileID: UUID) throws {
-        credentials[profileID] = credential
     }
 }

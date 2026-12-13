@@ -6,10 +6,62 @@ import Common
 import Foundation
 
 protocol TotusProfileStoring: Sendable {
-    func load() -> TotusProfileList
+    func load() throws -> TotusProfileList
     func save(_ list: TotusProfileList) throws
     /// Deletes the databases of a profile that is gone.
     func removeData(for profileID: UUID) throws
+}
+
+extension TotusProfileStoring {
+    /// The atomic list write commits the change. Recovery is idempotent even if clearing the record failed.
+    func load(recovering credentials: TotusProxyCredentialStoring) throws -> TotusProfileList {
+        let list = try load()
+        guard let undo = try credentials.undoRecord() else { return list }
+        if undo.transactionID != list.credentialChangeID {
+            try credentials.setCredential(undo.previous, for: undo.profileID)
+        }
+        try credentials.setUndoRecord(nil)
+        return list
+    }
+
+    /// One writer, with no suspension between recording the old value and committing the list.
+    func save(_ list: TotusProfileList,
+              setting value: TotusProxyCredential?,
+              for profileID: UUID,
+              credentials: TotusProxyCredentialStoring,
+              logger: Logger = DefaultLogger.shared) throws -> TotusProfileList {
+        let previous = try credentials.credential(for: profileID)
+        let undo = TotusCredentialUndo(transactionID: UUID(), profileID: profileID, previous: previous)
+        try credentials.setUndoRecord(undo)
+        var updated = list
+        updated.credentialChangeID = undo.transactionID
+        do {
+            try credentials.setCredential(value, for: profileID)
+        } catch {
+            do {
+                try credentials.setUndoRecord(nil)
+            } catch {
+                throw TotusProxyCredentialError.recoveryRequired
+            }
+            throw error
+        }
+        do {
+            try save(updated)
+        } catch {
+            // If the write reported an error after replacement, the new list already owns the credential.
+            guard let saved = try? load(recovering: credentials) else {
+                throw TotusProxyCredentialError.recoveryRequired
+            }
+            guard saved.credentialChangeID == undo.transactionID else { throw error }
+            return updated
+        }
+        do {
+            try credentials.setUndoRecord(nil)
+        } catch {
+            logger.log("Proxy credential cleanup deferred until next launch.", level: .warning, category: .storage)
+        }
+        return updated
+    }
 }
 
 /// Keeps the profile list in `profiles.json` inside the app's profile directory. Per-profile data lives next to
@@ -40,20 +92,24 @@ struct TotusProfileFileStore: TotusProfileStoring {
         return directory.appendingPathComponent(profileID.uuidString, isDirectory: true)
     }
 
-    /// The saved list, or one with only the default profile. A file that cannot be read is moved aside, not
-    /// overwritten, so its profiles can still be recovered.
-    func load() -> TotusProfileList {
-        guard let data = try? Data(contentsOf: fileURL) else { return .initial }
+    /// Only a new profile directory may start direct. Keep unreadable files in place across launches.
+    func load() throws -> TotusProfileList {
+        let data: Data
         do {
-            return try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: data)
-        } catch {
-            let aside = directory.appendingPathComponent("profiles-unreadable-\(Int(Date().timeIntervalSince1970)).json")
-            try? FileManager.default.moveItem(at: fileURL, to: aside)
-            logger.log("The profile list could not be read and was moved to \(aside.lastPathComponent): \(error)",
-                       level: .warning,
-                       category: .storage)
+            data = try Data(contentsOf: fileURL)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            do {
+                let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+                guard files.isEmpty else {
+                    logger.log("Missing profile list in an existing directory.", level: .warning, category: .storage)
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+            } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+                return .initial
+            }
             return .initial
         }
+        return try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: data)
     }
 
     func save(_ list: TotusProfileList) throws {

@@ -27,7 +27,7 @@ enum TotusTestBookmarksLaunch {
     @discardableResult
     static func addProfiles(arguments: [String], store: TotusProfileStoring) throws -> Bool {
         guard arguments.contains(LaunchArguments.TotusTestBookmarkProfiles) else { return false }
-        var list = store.load()
+        var list = try store.load()
         for profile in [sharedProfile, separateProfile] where list.profile(withID: profile.id) == nil {
             list.save(profile)
         }

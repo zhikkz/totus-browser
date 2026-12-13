@@ -482,6 +482,192 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(routes.configurations(forProfile: work.id).map(\.allowFailover), [false])
     }
 
+    func testSave_whenTheListCannotBeSaved_restoresEachCredentialChange() async throws {
+        var home = TotusProfile.makeDefault()
+        home.proxy = Self.socks
+        home.proxy?.hasCredential = true
+        var direct = home
+        direct.proxy = nil
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
+        let next = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
+        let original = TotusProfileList(profiles: [home])
+        store.list = original
+        credentials.credentials[home.id] = Self.credential
+        let manager = makeManager()
+        manager.start(store: store)
+        let route = routes.configure(.ephemeral, forProfile: nil)
+        let changed = expectation(forNotification: TotusProfileManager.didChangeNotification,
+                                  object: manager,
+                                  notificationCenter: notificationCenter)
+        changed.isInverted = true
+        store.failsToSave = true
+        let edits: [(TotusProfile, TotusProxyCredentialChange)] = [
+            (work, .set(next)), (home, .set(next)), (home, .remove), (direct, .keep), (direct, .remove),
+        ]
+        for (profile, change) in edits {
+            do {
+                try await manager.save(profile, credential: change)
+                XCTFail("Saving should fail")
+            } catch CocoaError.fileWriteUnknown {}
+            XCTAssertEqual(manager.list, original)
+            XCTAssertEqual(store.list, original)
+            XCTAssertTrue(credentials.credentials == [home.id: Self.credential])
+            XCTAssertTrue(credentials.undo == nil)
+            XCTAssertTrue(route.isCurrent)
+            XCTAssertEqual(defaultStore.proxyConfigurations.map(\.allowFailover), [false])
+            XCTAssertNil(dataStores.proxyConfigurations(forProfile: work.id))
+            XCTAssertEqual(host.events, [])
+        }
+        await fulfillment(of: [changed], timeout: 0.1)
+        let restarted = makeManager()
+        restarted.start(store: store)
+        XCTAssertTrue(restarted.credential(forProfile: home.id) == Self.credential)
+    }
+
+    func testSave_keychainFailuresDoNotPublishTheEdit() async throws {
+        var home = TotusProfile.makeDefault()
+        home.proxy = Self.socks
+        home.proxy?.hasCredential = true
+        store.list = TotusProfileList(profiles: [home])
+        credentials.credentials[home.id] = Self.credential
+        let manager = makeManager()
+        manager.start(store: store)
+        let route = routes.configure(.ephemeral, forProfile: nil)
+        var direct = home
+        direct.proxy = nil
+        credentials.failingWrites = [1]
+        for (read, record) in [(true, false), (false, true), (false, false)] {
+            credentials.failsToRead = read
+            credentials.failsToRecordUndo = record
+            do {
+                try await manager.save(direct)
+                XCTFail("The proxy must stay enabled")
+            } catch TotusProxyCredentialError.keychain {
+                XCTAssertEqual(credentials.writes, read || record ? 0 : 1)
+            }
+            XCTAssertTrue(credentials.credentials[home.id] == Self.credential)
+            XCTAssertTrue(credentials.undo == nil)
+            XCTAssertEqual(store.list.defaultProfile, home)
+            XCTAssertEqual(manager.list, store.list)
+            XCTAssertTrue(route.isCurrent)
+            XCTAssertEqual(host.events, [])
+        }
+    }
+
+    func testSave_failedRollbackBlocksUntilRestartCanRecover() async throws {
+        var home = TotusProfile.makeDefault()
+        home.proxy = Self.socks
+        home.proxy?.hasCredential = true
+        store.list = TotusProfileList(profiles: [home])
+        credentials.credentials[home.id] = Self.credential
+        let manager = makeManager()
+        manager.start(store: store)
+        store.failsToSave = true
+        credentials.failingWrites = [2, 3]
+        let next = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
+        do {
+            try await manager.save(home, credential: .set(next))
+            XCTFail("Both the list write and the rollback should fail")
+        } catch TotusProxyCredentialError.recoveryRequired {}
+        XCTAssertTrue(credentials.undo?.previous == Self.credential)
+        XCTAssertTrue(credentials.credentials[home.id] == next)
+        XCTAssertTrue(manager.credential(forProfile: home.id) == nil)
+        XCTAssertEqual(routes.activeConfigurations.map(\.allowFailover), [false])
+        store.failsToSave = false
+        let restarted = makeManager()
+        restarted.start(store: store)
+        XCTAssertTrue(restarted.credential(forProfile: home.id) == nil)
+        XCTAssertEqual(defaultStore.proxyConfigurations.map(\.allowFailover), [false])
+        do {
+            try await restarted.save(.makeDefault())
+            XCTFail("A pending rollback must not be overwritten")
+        } catch TotusProfileError.unavailable {}
+        XCTAssertTrue(credentials.undo?.previous == Self.credential)
+        await restarted.reloadCredentials()
+        XCTAssertTrue(restarted.credential(forProfile: home.id) == Self.credential)
+        XCTAssertTrue(credentials.undo == nil)
+        XCTAssertEqual(store.list.defaultProfile, home)
+        XCTAssertEqual(credentials.writes, 4)
+    }
+
+    func testSave_errorAfterReplacementKeepsTheCommittedPair() async throws {
+        let manager = makeManager()
+        manager.start(store: store)
+        store.failsAfterSave = true
+        var home = TotusProfile.makeDefault()
+        home.proxy = Self.socks
+        try await manager.save(home, credential: .set(Self.credential))
+        XCTAssertEqual(manager.list, store.list)
+        XCTAssertTrue(credentials.undo == nil)
+        let restarted = makeManager()
+        restarted.start(store: store)
+        XCTAssertTrue(restarted.credential(forProfile: home.id) == Self.credential)
+        XCTAssertEqual(routes.activeConfigurations.map(\.allowFailover), [false])
+    }
+
+    func testStart_interruptedFirstCredentialWriteDoesNotLeaveAnOrphan() {
+        let id = UUID()
+        credentials.undo = TotusCredentialUndo(transactionID: UUID(), profileID: id, previous: nil)
+        credentials.credentials[id] = Self.credential
+        let manager = makeManager()
+        manager.start(store: store)
+        XCTAssertTrue(credentials.credentials.isEmpty)
+        XCTAssertTrue(credentials.undo == nil)
+        XCTAssertEqual(routes.configurations(forProfile: id).map(\.allowFailover), [false])
+        XCTAssertTrue(routes.activeConfigurations.isEmpty)
+    }
+
+    func testStart_corruptFileNeverBecomesAFreshInstall() async throws {
+        let file = TotusProfileFileStore(directory: historyRoot)
+        try FileManager.default.createDirectory(at: historyRoot, withIntermediateDirectories: true)
+        let broken = Data("{".utf8)
+        try broken.write(to: file.fileURL)
+        for _ in 0..<2 {
+            let manager = makeManager()
+            manager.start(store: file)
+            XCTAssertEqual(routes.activeConfigurations.map(\.allowFailover), [false])
+            XCTAssertEqual(defaultStore.proxyConfigurations.map(\.allowFailover), [false])
+            do {
+                try await manager.save(.makeDefault())
+                XCTFail("An edit must not replace the corrupt file")
+            } catch TotusProfileError.unavailable {}
+            XCTAssertTrue(try Data(contentsOf: file.fileURL) == broken)
+        }
+    }
+
+    func testStart_unreadableListBlocksBothStacksAndEditsUntilUnlock() async throws {
+        var home = TotusProfile.makeDefault()
+        home.proxy = Self.socks
+        let work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [home, work])
+        store.failsToLoad = true
+        let manager = makeManager()
+        let privateStore = dataStores.store(forProfile: nil, isPrivate: true)
+        manager.start(store: store)
+        await manager.reloadCredentials()
+        XCTAssertEqual(routes.activeConfigurations.map(\.allowFailover), [false])
+        XCTAssertEqual(routes.configurations(forProfile: work.id).map(\.allowFailover), [false])
+        XCTAssertEqual(defaultStore.proxyConfigurations.map(\.allowFailover), [false])
+        XCTAssertEqual(privateStore.proxyConfigurations.map(\.allowFailover), [false])
+        do {
+            try await manager.save(.makeDefault())
+            XCTFail("Do not overwrite the unreadable list")
+        } catch TotusProfileError.unavailable {}
+        do {
+            try await manager.remove(work.id)
+            XCTFail("Do not edit the unreadable list")
+        } catch TotusProfileError.unavailable {}
+        XCTAssertEqual(store.list.defaultProfile, home)
+        XCTAssertTrue(host.events.isEmpty)
+        store.failsToLoad = false
+        await manager.reloadCredentials()
+        XCTAssertEqual(manager.list, store.list)
+        XCTAssertEqual(routes.activeConfigurations.map(\.allowFailover), [false])
+        XCTAssertTrue(routes.configurations(forProfile: work.id).isEmpty)
+        XCTAssertEqual(host.events, [.tearDown(nil, proxies: 1), .restore(nil, proxies: 1),
+                                     .tearDown(work.id, proxies: 1), .restore(work.id, proxies: 0)])
+    }
+
     func testCredential_isReadOnlyForAProfileWhoseProxyHasOne() {
         var proxy = Self.socks
         proxy.hasCredential = true
@@ -711,20 +897,24 @@ final class TotusProfileManagerTests: XCTestCase {
 /// A profile list kept in memory.
 final class TotusMemoryProfileStore: TotusProfileStoring, @unchecked Sendable {
     var list: TotusProfileList
+    var failsToLoad = false
     var failsToSave = false
+    var failsAfterSave = false
     private(set) var removedData: [UUID] = []
 
     init(list: TotusProfileList = .initial) {
         self.list = list
     }
 
-    func load() -> TotusProfileList {
-        list
+    func load() throws -> TotusProfileList {
+        if failsToLoad { throw CocoaError(.fileReadNoPermission) }
+        return list
     }
 
     func save(_ list: TotusProfileList) throws {
         if failsToSave { throw CocoaError(.fileWriteUnknown) }
         self.list = list
+        if failsAfterSave { throw CocoaError(.fileWriteUnknown) }
     }
 
     func removeData(for profileID: UUID) throws {
@@ -736,6 +926,11 @@ final class TotusMemoryProfileStore: TotusProfileStoring, @unchecked Sendable {
 final class TotusMemoryProxyCredentialStore: TotusProxyCredentialStoring, @unchecked Sendable {
     var credentials: [UUID: TotusProxyCredential] = [:]
     var failsToRead = false
+    var failingWrites: Set<Int> = []
+    private(set) var writes = 0
+    var undo: TotusCredentialUndo?
+    var failsToClearUndo = false
+    var failsToRecordUndo = false
 
     func credential(for profileID: UUID) throws -> TotusProxyCredential? {
         if failsToRead { throw TotusProxyCredentialError.keychain(errSecInteractionNotAllowed) }
@@ -743,7 +938,18 @@ final class TotusMemoryProxyCredentialStore: TotusProxyCredentialStoring, @unche
     }
 
     func setCredential(_ credential: TotusProxyCredential?, for profileID: UUID) throws {
+        writes += 1
+        if failingWrites.contains(writes) { throw TotusProxyCredentialError.keychain(errSecNotAvailable) }
         credentials[profileID] = credential
+    }
+
+    func undoRecord() throws -> TotusCredentialUndo? { undo }
+
+    func setUndoRecord(_ record: TotusCredentialUndo?) throws {
+        if (record == nil && failsToClearUndo) || (record != nil && failsToRecordUndo) {
+            throw TotusProxyCredentialError.keychain(errSecNotAvailable)
+        }
+        undo = record
     }
 }
 
