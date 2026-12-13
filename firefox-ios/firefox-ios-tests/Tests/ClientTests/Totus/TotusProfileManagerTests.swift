@@ -293,6 +293,56 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertNil(routes.profileID(inWindow: window), "A closed window falls back to the active profile")
     }
 
+    func testDidSelectTab_ofAnotherProfile_makesTheHomepageFetchItsBookmarksAndTopSites() {
+        let work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let window = WindowUUID()
+        let refreshes = HomepageRefreshRecorder(notificationCenter: notificationCenter)
+
+        manager.didSelectTab(ofProfile: nil, in: window)
+        XCTAssertEqual(refreshes.names, [], "A window starts in the default profile")
+        manager.didSelectTab(ofProfile: work.id, in: window)
+        XCTAssertEqual(refreshes.names, [.BookmarksUpdated, .TopSitesUpdated])
+        manager.didSelectTab(ofProfile: work.id, in: window)
+        XCTAssertEqual(refreshes.names.count, 2, "Another tab of the same profile changes nothing")
+        manager.didSelectTab(ofProfile: TotusProfile.defaultID, in: window)
+        XCTAssertEqual(refreshes.names.count, 4)
+    }
+
+    func testSave_whetherAProfileSharesBookmarks_makesTheHomepageFetchThemAgain() async throws {
+        var work = TotusProfile(name: "Work", color: .blue)
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let refreshes = HomepageRefreshRecorder(notificationCenter: notificationCenter)
+
+        work.name = "Office"
+        try await manager.save(work)
+        XCTAssertEqual(refreshes.names, [])
+
+        work.sharesBookmarks.toggle()
+        try await manager.save(work)
+        XCTAssertEqual(refreshes.names, [.BookmarksUpdated, .TopSitesUpdated])
+    }
+
+    func testRemove_theWindowsProfile_makesTheHomepageFetchTheDefaultProfilesBookmarks() async throws {
+        let work = TotusProfile(name: "Work", color: .blue)
+        let home = TotusProfile(name: "Home", color: .green)
+        store.list = TotusProfileList(profiles: [work, home])
+        let manager = makeManager()
+        manager.start(store: store)
+        manager.didSelectTab(ofProfile: work.id, in: WindowUUID())
+        let refreshes = HomepageRefreshRecorder(notificationCenter: notificationCenter)
+
+        try await manager.remove(home.id)
+        XCTAssertEqual(refreshes.names, [], "No window was in the removed profile")
+
+        try await manager.remove(work.id)
+        XCTAssertEqual(refreshes.names, [.BookmarksUpdated, .TopSitesUpdated])
+    }
+
     func testImageScope_isTheWindowsCurrentProfile() {
         let work = TotusProfile(name: "Work", color: .blue)
         store.list = TotusProfileList(profiles: [work])
@@ -731,5 +781,29 @@ private final class RecordingTabHost: TotusProfileTabHosting {
     private func record(_ event: Event) {
         events.append(event)
         onEvent?(event)
+    }
+}
+
+/// The notifications that make the homepage fetch its bookmarks and top sites, in the order they were posted.
+private final class HomepageRefreshRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [Notification.Name] = []
+    private var observers: [NSObjectProtocol] = []
+    private let notificationCenter: NotificationCenter
+
+    var names: [Notification.Name] { lock.withLock { recorded } }
+
+    init(notificationCenter: NotificationCenter) {
+        self.notificationCenter = notificationCenter
+        observers = [Notification.Name.BookmarksUpdated, .TopSitesUpdated].map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] notification in
+                guard let self else { return }
+                lock.withLock { recorded.append(notification.name) }
+            }
+        }
+    }
+
+    deinit {
+        for observer in observers { notificationCenter.removeObserver(observer) }
     }
 }

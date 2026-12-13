@@ -124,11 +124,21 @@ final class TotusProfileManager {
     }
 
     /// Called when a window selects a tab: its profile becomes the window's current profile and, as the window
-    /// in use, the profile of requests not made for a particular tab.
+    /// in use, the profile of requests not made for a particular tab. When that is another profile, the homepage
+    /// fetches its bookmarks and top sites again.
     func didSelectTab(ofProfile profileID: UUID?, in window: WindowUUID) {
         let profileID = list.profile(withID: profileID ?? TotusProfile.defaultID)?.tabProfileID
+        let changed = currentProfileIDs[window] != profileID
         currentProfileIDs[window] = profileID
         routes.setProfileID(profileID, inWindow: window)
+        if changed { refreshHomepages() }
+    }
+
+    /// The homepage, which each window keeps for all its tabs, shows the bookmarks and top sites of the window's
+    /// profile: it fetches them again.
+    private func refreshHomepages() {
+        notificationCenter.post(name: .BookmarksUpdated, object: self)
+        notificationCenter.post(name: .TopSitesUpdated, object: self)
     }
 
     /// The window's profile becomes the active one, for requests and data no window can be found for.
@@ -210,6 +220,7 @@ final class TotusProfileManager {
         } else if previous?.warnsOfFraudulentWebsites != profile.warnsOfFraudulentWebsites {
             await reloadWebViews(of: profile)
         }
+        if let previous, previous.sharesBookmarks != profile.sharesBookmarks { refreshHomepages() }
         notificationCenter.post(name: Self.didChangeNotification, object: self)
     }
 
@@ -240,10 +251,12 @@ final class TotusProfileManager {
         list = updated
         libraries.update(with: list.profiles)
         // A tab opened while its tabs close belongs to the default profile.
-        for (window, id) in currentProfileIDs where id == profileID {
+        let windowsInProfile = currentProfileIDs.filter { $0.value == profileID }.keys
+        for window in windowsInProfile {
             currentProfileIDs[window] = nil
             routes.setProfileID(nil, inWindow: window)
         }
+        if !windowsInProfile.isEmpty { refreshHomepages() }
         if routes.activeProfileID == profileID {
             routes.activeProfileID = nil
         }

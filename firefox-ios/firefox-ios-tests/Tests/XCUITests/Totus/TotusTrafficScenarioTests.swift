@@ -304,7 +304,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
         Self.mark("bookmarks/shared-panel")
         openBookmarksPanel(app, library: "Bookmarks shared with the default profile")
-        XCTAssertTrue(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 10),
+        XCTAssertTrue(panelBookmark(app).waitForExistence(timeout: 10),
                       "The sharing profile does not list the default profile's bookmark")
         Self.idle(10, "on the bookmarks of a profile sharing them")
         closeLibrary(app)
@@ -316,10 +316,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("bookmarks/separate-panel")
         separate.tap()
         XCTAssertTrue(settingsRoot(app).waitForNonExistence(timeout: 10), "Opening a tab did not close Settings")
-        XCTAssertFalse(homepageBookmark(app).waitForExistence(timeout: 5),
-                       "The homepage of a profile with its own bookmarks shows the default profile's")
+        XCTAssertTrue(homepageBookmark(app).waitForNonExistence(timeout: 10),
+                      "The homepage of a profile with its own bookmarks shows the default profile's")
         openBookmarksPanel(app, library: "This profile’s own bookmarks")
-        XCTAssertFalse(app.cells.staticTexts[Self.testBookmark].waitForExistence(timeout: 5),
+        XCTAssertFalse(panelBookmark(app).waitForExistence(timeout: 5),
                        "A profile with its own bookmarks lists the default profile's")
         Self.idle(5, "on the bookmarks of a profile with its own")
         app.terminate()
@@ -332,9 +332,19 @@ final class TotusTrafficScenarioTests: XCTestCase {
             .matching(NSPredicate(format: "label == %@", Self.testBookmark)).firstMatch
     }
 
+    /// The test bookmark in the bookmarks panel, not in the homepage under it.
+    private func panelBookmark(_ app: XCUIApplication) -> XCUIElement {
+        app.tables[AccessibilityIdentifiers.LibraryPanels.BookmarksPanel.tableView].cells.staticTexts[Self.testBookmark]
+    }
+
     /// Opens the bookmarks panel from the menu, as a person does, and checks the library it says it shows. When it
     /// is another, prints the profile the tab tray says the window uses.
     private func openBookmarksPanel(_ app: XCUIApplication, library: String) {
+        let menu = app.buttons[AccessibilityIdentifiers.Toolbar.settingsMenuButton]
+        if !menu.waitForExistence(timeout: 10) {
+            print("Bookmarks: no menu button; \(walkState(of: homepageBookmark(app), in: app)), "
+                  + "\(app.keyboards.count) keyboards, library \(element("TotusBookmarks.Library", in: app).exists)")
+        }
         ToolbarScreen(app: app).tapSettingsMenuButton()
         MainMenuScreen(app: app).tapBookmarks()
         let banner = element("TotusBookmarks.Library", in: app)
