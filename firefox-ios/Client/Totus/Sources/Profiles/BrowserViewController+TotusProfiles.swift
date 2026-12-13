@@ -5,6 +5,7 @@
 import Common
 import Foundation
 import Storage
+import WebKit
 
 extension BrowserViewController {
     /// Says which profile the window switched to, after a tab of another profile was chosen in the tab tray.
@@ -12,6 +13,17 @@ extension BrowserViewController {
         guard notificationWindowUUID == windowUUID else { return }
         let name = TotusProfileManager.shared.currentProfileName(in: windowUUID)
         showPlainToast(message: String(format: TotusStrings.Profiles.traySwitched, name))
+    }
+
+    /// While the profile list blocks every connection, a page that could not load says why instead of showing the
+    /// network error. Returns whether it did.
+    func totusShowBlockedPage(in webView: WKWebView, for url: URL) -> Bool {
+        guard let error = TotusProfileListBlockedPage.error(for: TotusProfileManager.shared.listState) else {
+            return false
+        }
+        ErrorPageHelper(certStore: profile.certStore).loadPage(error, forUrl: url, inWebView: webView)
+        TotusProfileListPrompter.shared.showIfNeeded()
+        return true
     }
 
     /// The bookmarks the window's profile uses.

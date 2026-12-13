@@ -138,12 +138,13 @@ struct TotusProfileList: Codable, Equatable, Sendable {
         self.profiles = Self.withDefaultFirst(profiles)
     }
 
+    /// Reads a list in the current format: `TotusProfileFileStore` brings older ones up to date first.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
         credentialChangeID = try container.decodeIfPresent(UUID.self, forKey: .credentialChangeID)
         let saved = try container.decode([TotusProfile].self, forKey: .profiles)
-        guard version == Self.currentVersion, saved.contains(where: \.isDefault),
+        guard saved.contains(where: \.isDefault),
               Set(saved.map(\.id)).count == saved.count else { throw CocoaError(.fileReadCorruptFile) }
         profiles = Self.withDefaultFirst(saved)
     }

@@ -6,10 +6,55 @@ import Common
 import Foundation
 
 protocol TotusProfileStoring: Sendable {
+    /// Throws `TotusProfileListError.newerVersion` for a list a newer version of the app wrote.
     func load() throws -> TotusProfileList
     func save(_ list: TotusProfileList) throws
     /// Deletes the databases of a profile that is gone.
     func removeData(for profileID: UUID) throws
+    /// The profiles that have databases, whether or not the list names them.
+    func profileIDsWithData() throws -> [UUID]
+    /// Renames the saved list, so that a new one can be written and the old one examined.
+    func moveListAside() throws
+}
+
+enum TotusProfileListError: Error, Equatable {
+    /// The list was written by a newer version of the app, in a format this one does not know.
+    case newerVersion(Int)
+    /// The list's format is older than this version knows how to bring up to date.
+    case unknownVersion(Int)
+}
+
+/// Brings a profile list written by an older version up to the current format, one version at a time.
+struct TotusProfileListMigrator: Sendable {
+    typealias Step = @Sendable (Data) throws -> Data
+
+    let currentVersion: Int
+    /// The step that turns a list of version `key` into one of version `key + 1`.
+    let steps: [Int: Step]
+
+    static let app = TotusProfileListMigrator(currentVersion: TotusProfileList.currentVersion, steps: [:])
+
+    private struct Header: Decodable {
+        let version: Int?
+    }
+
+    /// The version of a saved list. Lists saved before it was recorded have the current version.
+    func version(of data: Data) throws -> Int {
+        try JSONDecoder.totusProfiles.decode(Header.self, from: data).version ?? currentVersion
+    }
+
+    func migrate(_ data: Data, from version: Int) throws -> Data {
+        guard version <= currentVersion else { throw TotusProfileListError.newerVersion(version) }
+        var migrated = data
+        for step in version..<currentVersion {
+            guard let migration = steps[step] else { throw TotusProfileListError.unknownVersion(version) }
+            migrated = try migration(migrated)
+        }
+        guard try self.version(of: migrated) == currentVersion else {
+            throw TotusProfileListError.unknownVersion(version)
+        }
+        return migrated
+    }
 }
 
 extension TotusProfileStoring {
@@ -71,7 +116,9 @@ struct TotusProfileFileStore: TotusProfileStoring {
     static let fileName = "profiles.json"
 
     let directory: URL
+    private let migrator: TotusProfileListMigrator
     private let logger: Logger
+    private let now: @Sendable () -> Date
 
     var fileURL: URL { directory.appendingPathComponent(Self.fileName) }
 
@@ -81,9 +128,14 @@ struct TotusProfileFileStore: TotusProfileStoring {
                   logger: logger)
     }
 
-    init(directory: URL, logger: Logger = DefaultLogger.shared) {
+    init(directory: URL,
+         migrator: TotusProfileListMigrator = .app,
+         logger: Logger = DefaultLogger.shared,
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.directory = directory
+        self.migrator = migrator
         self.logger = logger
+        self.now = now
     }
 
     /// The directory for a profile's own databases. The default profile has none: it uses the original ones.
@@ -109,13 +161,54 @@ struct TotusProfileFileStore: TotusProfileStoring {
             }
             return .initial
         }
-        return try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: data)
+        let version = try migrator.version(of: data)
+        if version > migrator.currentVersion { throw TotusProfileListError.newerVersion(version) }
+        guard version < migrator.currentVersion else {
+            return try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: data)
+        }
+        let list = try JSONDecoder.totusProfiles.decode(TotusProfileList.self,
+                                                        from: migrator.migrate(data, from: version))
+        // The original stays next to the list before the list is replaced, as the version that wrote it saved it.
+        try write(data, to: aside("v\(version)"), replacing: false)
+        try save(list)
+        logger.log("The profile list was brought from version \(version) to \(migrator.currentVersion).",
+                   level: .info,
+                   category: .storage)
+        return list
     }
 
     func save(_ list: TotusProfileList) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let data = try JSONEncoder.totusProfiles.encode(list)
-        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try write(try JSONEncoder.totusProfiles.encode(list), to: fileURL, replacing: true)
+    }
+
+    func moveListAside() throws {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        try FileManager.default.moveItem(at: fileURL, to: aside("unreadable"))
+    }
+
+    func profileIDsWithData() throws -> [UUID] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .compactMap(UUID.init(uuidString:))
+            .filter { $0 != TotusProfile.defaultID }
+    }
+
+    /// A new file next to the list, `profiles-<label>-<time>.json`.
+    private func aside(_ label: String) -> URL {
+        let stamp = Int(now().timeIntervalSince1970)
+        var url = directory.appendingPathComponent("profiles-\(label)-\(stamp).json")
+        var copy = 1
+        while FileManager.default.fileExists(atPath: url.path) {
+            copy += 1
+            url = directory.appendingPathComponent("profiles-\(label)-\(stamp)-\(copy).json")
+        }
+        return url
+    }
+
+    private func write(_ data: Data, to url: URL, replacing: Bool) throws {
+        let options: Data.WritingOptions = replacing ? .atomic : .withoutOverwriting
+        try data.write(to: url, options: [options, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     /// Deletes a profile's databases.

@@ -760,5 +760,69 @@ enum TotusStrings {
             value: "Profile: %@",
             comment: "Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name.")
     }
+
+    /// What the app says while the profile list cannot be read.
+    enum ProfileList {
+        static let title = NSLocalizedString(
+            "ProfileList.Title",
+            tableName: TotusStrings.table,
+            value: "Profiles Can’t Be Read",
+            comment: "Alert shown while the profile list cannot be read: title.")
+        static let newerVersion = NSLocalizedString(
+            "ProfileList.NewerVersion",
+            tableName: TotusStrings.table,
+            value: "The profile list comes from a newer version of Totus. Please install the new version. Until then, pages don’t load, so that none connects without its profile’s proxy.",
+            comment: "Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list.")
+        static let damaged = NSLocalizedString(
+            "ProfileList.Damaged",
+            tableName: TotusStrings.table,
+            value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. You can try again or reset the profiles.",
+            comment: "Alert shown while the profile list cannot be read: message when the list is damaged.")
+        static let retry = NSLocalizedString(
+            "ProfileList.Retry",
+            tableName: TotusStrings.table,
+            value: "Try Again",
+            comment: "Alert shown while the profile list cannot be read: button that reads the list again.")
+        static let reset = NSLocalizedString(
+            "ProfileList.Reset",
+            tableName: TotusStrings.table,
+            value: "Reset Profiles…",
+            comment: "Alert shown while the profile list cannot be read: button that asks before resetting the profiles.")
+        static let resetTitle = NSLocalizedString(
+            "ProfileList.Reset.Title",
+            tableName: TotusStrings.table,
+            value: "Reset Profiles?",
+            comment: "Confirmation before the profiles are reset because their list cannot be read: title.")
+        static let resetMessage = NSLocalizedString(
+            "ProfileList.Reset.Message",
+            tableName: TotusStrings.table,
+            value: "Only the default profile will remain. It uses no proxy, so pages will connect directly. All other profiles are deleted with their data: cookies, history, bookmarks and proxy passwords. The unreadable list is kept in a separate file for troubleshooting.",
+            comment: "Confirmation before the profiles are reset because their list cannot be read: message.")
+        static let resetConfirm = NSLocalizedString(
+            "ProfileList.Reset.Confirm",
+            tableName: TotusStrings.table,
+            value: "Reset",
+            comment: "Confirmation before the profiles are reset: the button that resets them.")
+        static let resetFailed = NSLocalizedString(
+            "ProfileList.Reset.Failed",
+            tableName: TotusStrings.table,
+            value: "The profiles could not be reset.",
+            comment: "Alert when resetting the profiles failed.")
+        static let pageTitle = NSLocalizedString(
+            "ProfileList.Page.Title",
+            tableName: TotusStrings.table,
+            value: "Pages Are Paused",
+            comment: "Page shown instead of a web page while the profile list cannot be read: title.")
+        static let pageWaiting = NSLocalizedString(
+            "ProfileList.Page.Waiting",
+            tableName: TotusStrings.table,
+            value: "Totus can read its profiles once this device has been unlocked. Pages load again then.",
+            comment: "Page shown instead of a web page before the device's first unlock, while the profile list cannot be read yet.")
+        static let pageDamaged = NSLocalizedString(
+            "ProfileList.Page.Damaged",
+            tableName: TotusStrings.table,
+            value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. Try again or reset the profiles in the message Totus shows.",
+            comment: "Page shown instead of a web page while the profile list is damaged.")
+    }
 }
 // swiftlint:enable line_length

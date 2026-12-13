@@ -64,5 +64,7 @@ private struct UnitTestProfileStore: TotusProfileStoring {
     func load() -> TotusProfileList { .initial }
     func save(_ list: TotusProfileList) throws {}
     func removeData(for profileID: UUID) throws {}
+    func profileIDsWithData() throws -> [UUID] { [] }
+    func moveListAside() throws {}
 }
 #endif

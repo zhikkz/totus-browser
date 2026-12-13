@@ -156,6 +156,88 @@ final class TotusProfileTests: XCTestCase {
         }
     }
 
+    func testFileStore_aListFromANewerVersion_isReportedAndKeptAsItIs() throws {
+        let store = TotusProfileFileStore(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let newer = TotusProfileList.currentVersion + 1
+        let data = Data(#"{"version":\#(newer),"profiles":[{"id":"\#(TotusProfile.defaultID.uuidString)"}]}"#.utf8)
+        try data.write(to: store.fileURL)
+        XCTAssertThrowsError(try store.load()) { error in
+            XCTAssertEqual(error as? TotusProfileListError, .newerVersion(newer))
+        }
+        XCTAssertTrue(try Data(contentsOf: store.fileURL) == data)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(files, [store.fileURL.lastPathComponent])
+    }
+
+    func testFileStore_bringsAnOlderListUpToDateAfterKeepingTheOriginal() throws {
+        let toVersion2: TotusProfileListMigrator.Step = { data in
+            try Self.rewrite(data) { list in
+                list["version"] = 2
+                list["profiles"] = (list["profiles"] as? [[String: Any]])?.map { profile in
+                    profile.merging(["note": "from version 1"]) { _, new in new }
+                }
+            }
+        }
+        let toVersion3: TotusProfileListMigrator.Step = { data in try Self.rewrite(data) { $0["version"] = 3 } }
+        let migrator = TotusProfileListMigrator(currentVersion: 3, steps: [1: toVersion2, 2: toVersion3])
+        let store = TotusProfileFileStore(directory: directory,
+                                          migrator: migrator,
+                                          now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let original = Data(#"{"version":1,"profiles":[{"id":"\#(TotusProfile.defaultID.uuidString)"}]}"#.utf8)
+        try original.write(to: store.fileURL)
+
+        let list = try store.load()
+        XCTAssertEqual(list.version, 3)
+        XCTAssertEqual(list.defaultProfile.note, "from version 1")
+        let backup = directory.appendingPathComponent("profiles-v1-1800000000.json")
+        XCTAssertTrue(try Data(contentsOf: backup) == original)
+        XCTAssertEqual(try store.load(), list, "The list was saved in the new format")
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(files.count, 2, "An up-to-date list is not backed up again")
+    }
+
+    func testFileStore_anOlderListItCannotBringUpToDate_isUnreadableAndUntouched() throws {
+        let store = TotusProfileFileStore(directory: directory,
+                                          migrator: TotusProfileListMigrator(currentVersion: 3, steps: [2: { $0 }]))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let original = Data(#"{"version":1,"profiles":[{"id":"\#(TotusProfile.defaultID.uuidString)"}]}"#.utf8)
+        try original.write(to: store.fileURL)
+        XCTAssertThrowsError(try store.load()) { error in
+            XCTAssertEqual(error as? TotusProfileListError, .unknownVersion(1))
+        }
+        XCTAssertTrue(try Data(contentsOf: store.fileURL) == original)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).count, 1)
+    }
+
+    func testMigrator_withoutSteps_keepsTheCurrentVersionAndRejectsOthers() throws {
+        let migrator = TotusProfileListMigrator.app
+        XCTAssertEqual(migrator.currentVersion, TotusProfileList.currentVersion)
+        XCTAssertEqual(try migrator.version(of: Data(#"{"profiles":[]}"#.utf8)), TotusProfileList.currentVersion)
+        XCTAssertThrowsError(try migrator.version(of: Data("[]".utf8)))
+        XCTAssertThrowsError(try migrator.migrate(Data(#"{"version":0}"#.utf8), from: 0))
+    }
+
+    func testFileStore_movesAnUnreadableListAsideAndFindsTheProfilesWithData() throws {
+        let store = TotusProfileFileStore(directory: directory, now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        XCTAssertEqual(try store.profileIDsWithData(), [])
+        let profileID = UUID()
+        try FileManager.default.createDirectory(at: try XCTUnwrap(store.dataDirectory(for: profileID)),
+                                                withIntermediateDirectories: true)
+        let broken = Data("{".utf8)
+        try broken.write(to: store.fileURL)
+        XCTAssertEqual(try store.profileIDsWithData(), [profileID])
+
+        try store.moveListAside()
+        try store.moveListAside()
+        let aside = directory.appendingPathComponent("profiles-unreadable-1800000000.json")
+        XCTAssertTrue(try Data(contentsOf: aside) == broken)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
+        try store.save(.initial)
+        XCTAssertEqual(try store.load(), .initial)
+    }
+
     func testFileStore_committedCredentialSurvivesInterruptedCleanup() throws {
         let store = TotusProfileFileStore(directory: directory)
         let credentials = TotusMemoryProxyCredentialStore()
@@ -232,6 +314,22 @@ final class TotusProfileTests: XCTestCase {
         XCTAssertNil(try store.credential(for: id))
     }
 
+    func testKeychain_removeAll_deletesEveryCredentialAndThePendingChange() throws {
+        let store = TotusKeychainProxyCredentialStore(service: "totus.proxy-credential.test.\(UUID().uuidString)")
+        let first = UUID()
+        let second = UUID()
+        defer { try? store.removeAll() }
+        try store.setCredential(TotusProxyCredential(username: "a", password: "1"), for: first)
+        try store.setCredential(TotusProxyCredential(username: "b", password: "2"), for: second)
+        try store.setUndoRecord(TotusCredentialUndo(transactionID: UUID(), profileID: first, previous: nil))
+
+        try store.removeAll()
+        XCTAssertNil(try store.credential(for: first))
+        XCTAssertNil(try store.credential(for: second))
+        XCTAssertNil(try store.undoRecord())
+        XCTAssertNoThrow(try store.removeAll())
+    }
+
     // MARK: - Proxy configurations
 
     func testRoute_followsTheProfilesProxyAndCredential() {
@@ -296,5 +394,12 @@ final class TotusProfileTests: XCTestCase {
         let defaultConfiguration = URLSessionConfiguration.ephemeral
         XCTAssertNil(routes.configure(defaultConfiguration, forProfile: routes.profileID(inWindow: nil)).profileID)
         XCTAssertTrue(defaultConfiguration.proxyConfigurations.isEmpty)
+    }
+
+    /// Rewrites a saved list as a JSON object, as a migration step would.
+    private static func rewrite(_ data: Data, _ change: (inout [String: Any]) -> Void) throws -> Data {
+        var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        change(&object)
+        return try JSONSerialization.data(withJSONObject: object)
     }
 }

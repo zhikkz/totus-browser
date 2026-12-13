@@ -427,3 +427,39 @@
 
 /* Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name. */
 "DataManagement.WebsiteData.Profile" = "配置文件：%@";
+
+/* Alert shown while the profile list cannot be read: title. */
+"ProfileList.Title" = "无法读取配置文件列表";
+
+/* Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list. */
+"ProfileList.NewerVersion" = "配置文件列表来自更新版本的 Totus，请安装新版本。在此之前网页都不会加载，以免不经代理直接连网。";
+
+/* Alert shown while the profile list cannot be read: message when the list is damaged. */
+"ProfileList.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。可以重试，也可以重置配置文件。";
+
+/* Alert shown while the profile list cannot be read: button that reads the list again. */
+"ProfileList.Retry" = "重试";
+
+/* Alert shown while the profile list cannot be read: button that asks before resetting the profiles. */
+"ProfileList.Reset" = "重置配置文件…";
+
+/* Confirmation before the profiles are reset because their list cannot be read: title. */
+"ProfileList.Reset.Title" = "重置配置文件？";
+
+/* Confirmation before the profiles are reset because their list cannot be read: message. */
+"ProfileList.Reset.Message" = "重置后只剩默认配置文件，它不使用代理，网页会直接连网。其他配置文件连同它们的数据（Cookie、历史、书签、代理密码）都会删除。读不出来的列表文件会改名保留一份，便于排查。";
+
+/* Confirmation before the profiles are reset: the button that resets them. */
+"ProfileList.Reset.Confirm" = "重置";
+
+/* Alert when resetting the profiles failed. */
+"ProfileList.Reset.Failed" = "未能重置配置文件。";
+
+/* Page shown instead of a web page while the profile list cannot be read: title. */
+"ProfileList.Page.Title" = "网页已暂停加载";
+
+/* Page shown instead of a web page before the device's first unlock, while the profile list cannot be read yet. */
+"ProfileList.Page.Waiting" = "设备解锁后 Totus 才能读取配置文件，之后网页会恢复加载。";
+
+/* Page shown instead of a web page while the profile list is damaged. */
+"ProfileList.Page.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。请在 Totus 显示的提示里重试或重置配置文件。";

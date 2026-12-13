@@ -23,12 +23,18 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
    上游新加了在网页视图之外发请求的地方时，脚本测试里的 `scripts/totus/ci/request_sites.py` 会失败：看过以后记进 `scripts/totus/ci/request-sites.txt`。替用户发的请求要改成经过 `TotusNetwork`（`prepare(_:route:)` 或 `totusDataTask`），会话从 `TotusProxyRoutes.configure` 或 `TotusSessionSlot` 拿（用对应配置文件的代理），依赖 Mozilla 服务的在源头关掉，并写明关在哪里。
 4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。
-5. 重新核对测试名单：在新的上游基线上运行 `totus-baseline.yml`，`tests` 填 `python3 scripts/totus/ci/test_lists.py names` 的输出，`ref` 填合并进来的上游提交。上游已经通过的条目删掉，其余条目更新基线提交、对照运行链接和日期。
-6. 发版前运行 “Totus update block lists” 工作流更新拦截列表（合并时 Disconnect 列表的冲突取了上游版本）。
+5. 把 `totus-ci.yml` 的 `UPSTREAM_BASE` 和 `totus-baseline.yml` 默认的 `ref` 改成合并进来的上游提交。
+6. 重新核对测试名单，每次同步上游后都要做，免得名单越积越长，把 Totus 自己的问题盖住。改了 `UPSTREAM_BASE` 以后，名单里每一条都还记着旧的基线提交，CI 的 “Check the test lists against the upstream base” 一步（`test_lists.py check --base`）会失败，直到每一条都在新基线上核对过：
+   - 在新的上游基线上运行 `totus-baseline.yml`，`tests` 填 `python3 scripts/totus/ci/test_lists.py names` 的输出，`ref` 填合并进来的上游提交。
+   - `known-test-failures.txt`：上游已经通过的条目删掉。
+   - `upstream-flaky-tests.txt`：一次通过不能说明稳定，`iterations` 填 25 再跑一次。上游已经稳定通过的条目移出名单；之后它在 Totus CI 里再不稳定，就按 Totus 自己的问题查。
+   - 留下的条目更新基线提交、对照运行链接和日期。
+   - 再看一遍 `PLAN.md` 的“已知问题”里写明同步上游时再看的条目。
+7. 发版前运行 “Totus update block lists” 工作流更新拦截列表（合并时 Disconnect 列表的冲突取了上游版本）。
 
 ### 测试名单
 
-三份名单都在 `scripts/totus/ci/`，格式由 `test_lists.py check` 检查（脚本测试里也会跑）：
+三份名单都在 `scripts/totus/ci/`，格式由 `test_lists.py check` 检查（脚本测试里也会跑）；CI 还用 `--base "$UPSTREAM_BASE"` 检查前两份的每一条都是在当前上游基线上核对的：
 
 - `known-test-failures.txt`：在未修改的上游代码上每次对照运行都失败的测试。照常运行和列出，不让 CI 失败；CI 会提示这次没有失败的条目。
 - `upstream-flaky-tests.txt`：上游也偶发失败的测试（“上游偶发”）。照常运行，失败只给警告。
@@ -242,6 +248,11 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/SiteImageView/Entities/SiteImageScope.swift` | 新增 `onlyVisitedHosts` 和 `forSitesNotVisited`；进行中请求的键分开这两种 |
 | `BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageCache/TotusSiteImageStores.swift`（Totus 新文件） | `TotusVisitedHosts` 由 App 设置；这类图标先用缓存，缓存里没有时只在配置文件访问过同一主机后请求网站根地址；字母图不写进缓存；头图只用缓存 |
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 启动时把查历史的 `TotusProfileVisitedHosts` 交给网站图片的存储 |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 启动 `TotusProfileListPrompter`：配置文件列表读不出来时提示，提供重试，列表损坏时还提供重置 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 网页加载失败时（`didFailProvisionalNavigation` 和 `showErrorPage`），如果配置文件列表正拦着所有连接，改为显示 Totus 的说明页（`totusShowBlockedPage`） |
+| `firefox-ios/Client/Frontend/InternalSchemeHandler/ErrorPageHelper.swift` | 错误域是 `TotusProfileList` 的错误页换成说明页的标题和说明；列表已经能读出来时，页面直接打开原来的网址 |
+| `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 新增 `totusTabProfileIDs()`：标签页里记着的配置文件，重置配置文件时一起清掉 |
+| `firefox-ios/Client/Application/UnitTestAppDelegate.swift` | 单元测试宿主的列表存储补上 `profileIDsWithData()` 和 `moveListAside()` |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试，D21 后改用 `TotusTabRequestContext`。
 
@@ -319,8 +330,8 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 | 文件 | 改动 |
 | --- | --- |
-| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestProxyPrefix`（默认配置文件的代理，给抓包的代理场景用）；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用） |
-| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestProxyPrefix` 启动时，在读配置文件列表之前给默认配置文件设上这个代理（密码存钥匙串）；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`） |
+| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestProxyPrefix`（默认配置文件的代理，给抓包的代理场景用）；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用）；新增 `TotusTestDamagedProfileList`（配置文件列表读不出来的抓包场景用） |
+| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestProxyPrefix` 启动时，在读配置文件列表之前给默认配置文件设上这个代理（密码存钥匙串）；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）。这几步放在 `prepareTotusProfiles` 里 |
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 

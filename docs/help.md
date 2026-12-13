@@ -90,6 +90,15 @@ Totus 替某个标签页发的请求（下载、打开链接里的文档和 PDF�
 
 **导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注、代理服务器、“欺诈网站警告”和“书签和固定网站”两项设置，不含书签内容）。代理的用户名和密码从不导出，导入后需要重新填写；只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
 
+<a id="profile-list"></a>
+**配置文件列表读不出来时**：配置文件列表记着每个配置文件用哪个代理。Totus 读不出这个列表时，就不知道网页该走哪个代理，所以所有网页都暂停加载，不会不经代理直接连网。这期间打开的网页显示 Totus 自己的说明页，不显示普通的网络错误；列表能读出来以后，说明页会自动打开原来的网页。Totus 每次回到前台时都会再读一次列表。分三种情况：
+
+- **设备重启后还没解锁过**：设备第一次解锁前读不到列表。Totus 不弹提示，网页保持暂停，解锁后自动恢复。
+- **列表来自更新版本的 Totus**（比如装回了旧版本）：提示“配置文件列表来自更新版本的 Totus，请安装新版本”，只有“重试”，不能重置，以免删掉新版本的数据。装回新版本后一切照旧。
+- **列表确实损坏**：提示说明为了避免不经代理直接连网，所有网页都已暂停加载，可以“重试”或“重置配置文件…”。重置前会再确认一次：重置后只剩默认配置文件，它不使用代理，网页会直接连网；其他配置文件连同它们的数据（Cookie、历史、书签、代理密码）都会删除。读不出来的列表文件改名为 `profiles-unreadable-<时间>.json` 留在 Totus 的数据里，便于排查。
+
+Totus 更新后如果列表的格式变了，旧格式的列表会自动转换，转换前原文件另存为 `profiles-v<版本>-<时间>.json`。
+
 需要知道的限制：
 
 - **WebRTC 目前仍可能向网页暴露你的真实 IP 地址**：WebRTC 的 STUN 请求不经过代理。这个问题修好之前，不会发布带配置文件和代理功能的版本。
@@ -111,6 +120,14 @@ In Settings → Profiles you can add, edit, duplicate and delete profiles, or op
 **Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles, and clearing history also clears the profile's site icons; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
 
 **Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note, proxy server, and the Fraudulent Website Warning and Bookmarks and Pinned Sites choices, but no bookmarks). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
+
+**When the profile list can't be read**: the profile list records which proxy each profile uses. While Totus cannot read it, it cannot tell which proxy a page must use, so every page is paused rather than loaded without a proxy. A page opened meanwhile shows a Totus page that says why, not an ordinary network error, and opens the page it stands for once the list can be read again. Totus reads the list again each time it comes back to the foreground. There are three cases:
+
+- **The device has not been unlocked since it restarted**: the list cannot be read before the first unlock. Totus shows no prompt, keeps pages paused and carries on by itself after the unlock.
+- **The list comes from a newer version of Totus** (for example after going back to an older version): Totus says “The profile list comes from a newer version of Totus. Please install the new version.” and offers only Try Again, never a reset, so the newer version's data is not deleted. Everything works again once the newer version is installed.
+- **The list is damaged**: Totus says that every page is paused so that nothing connects without a proxy, and offers Try Again and Reset Profiles…. Resetting asks first: afterwards only the default profile is left, it uses no proxy and pages connect directly; every other profile is deleted with its data (cookies, history, bookmarks, proxy passwords). The unreadable list is kept in Totus's data as `profiles-unreadable-<time>.json`, to help find out what happened.
+
+When an update changes the list's format, Totus converts the older list by itself, after saving the original as `profiles-v<version>-<time>.json`.
 
 Limitations: **WebRTC may still reveal your real IP address to pages**, because its STUN requests do not go through the proxy; no version with profiles and proxies will be published until this is fixed. **The Fraudulent Website Warning does not use the proxy**: the checks are made by the system's Safe Browsing service, as in Safari, so turn the warning off in the profile if they must not leave from your own network. Calendar files (.ics) and configuration profiles (.mobileconfig) must be opened by Safari, which does not use Totus's proxies, so profiles with a proxy do not hand them to Safari and say “Can’t Open in Safari” instead. To install a configuration profile, open its link in a profile that doesn't use a proxy. A later version will handle calendar files in Totus itself, downloading them through the profile's proxy. Help and other pages opened from Settings keep no data and use the proxy of the window's profile. Profiles separate site data and proxies but do not change the device itself: sites can still link profiles through the screen size, system version, fonts and similar details.
 

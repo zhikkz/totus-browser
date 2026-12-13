@@ -46,6 +46,8 @@ public enum LaunchArguments {
     public static let TotusTestProxyPrefix = "TOTUS_TEST_PROXY:"
     // TOTUS: a bookmark in the default profile's library, and profiles that share that library or have their own.
     public static let TotusTestBookmarkProfiles = "TOTUS_TEST_BOOKMARK_PROFILES"
+    // TOTUS: a profile list that cannot be read, for the scenario that tries it again and resets it.
+    public static let TotusTestDamagedProfileList = "TOTUS_TEST_DAMAGED_PROFILE_LIST"
 
     // After the colon, put the name of the file to load from test bundle
     public static let LoadDatabasePrefix = "FIREFOX_LOAD_DB_NAMED:"

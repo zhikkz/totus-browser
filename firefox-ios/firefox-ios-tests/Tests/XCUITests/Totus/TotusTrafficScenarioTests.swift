@@ -263,6 +263,56 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(10, "on the tracker page")
     }
 
+    /// Opens a page, then starts with a profile list that cannot be read: the app says so, still cannot read it when
+    /// asked to try again, and loads nothing until the list is reset, which opens the page again. CI checks the app
+    /// sent nothing in the `profile-list` phases.
+    func test8ProfileListDamaged() throws {
+        let app = Self.makeApp()
+        app.launch()
+        Self.mark("profile-list-setup")
+        app.open(try Self.openURL(scheme: scheme, page: Self.pages[0]))
+        XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(Self.pages[0]) showed no link")
+        // The tab is restored at the next launch, once it is saved.
+        Self.idle(10, "on \(Self.pages[0])")
+        app.terminate()
+        Self.idle(5, "after closing the app")
+
+        Self.mark("profile-list/blocked")
+        app.launchArguments.append(LaunchArguments.TotusTestDamagedProfileList)
+        app.launch()
+        let retry = app.buttons["TotusProfileList.Retry"]
+        guard retry.waitForExistence(timeout: 30) else {
+            XCTFail("The app did not say the profile list cannot be read")
+            return
+        }
+        Self.idle(15, "while the profile list blocks every page")
+
+        Self.mark("profile-list/retry")
+        retry.tap()
+        Self.idle(3, "trying the profile list again")
+        XCTAssertTrue(retry.waitForExistence(timeout: 10), "Trying again did not say the list still cannot be read")
+        app.buttons["TotusProfileList.Reset"].tap()
+        let confirm = app.buttons["TotusProfileList.ResetConfirm"]
+        guard confirm.waitForExistence(timeout: 10) else {
+            XCTFail("Resetting did not ask first")
+            return
+        }
+
+        Self.mark("profile-list-reset")
+        confirm.tap()
+        let tryAgain = app.webViews.buttons[String.ErrorPageTryAgain]
+        let link = app.webViews.links.firstMatch
+        let start = Date()
+        while (tryAgain.exists || !link.exists) && Date().timeIntervalSince(start) < 60 {
+            Self.idle(1, "until the page opens again")
+        }
+        let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
+        XCTAssertTrue(link.exists && !tryAgain.exists, "Resetting did not open the page again; the web views show \(shown)")
+        XCTAssertFalse(retry.exists, "The app still says the profile list cannot be read")
+        Self.idle(5, "on the page after resetting")
+        app.terminate()
+    }
+
     /// Adds a profile in Settings and opens a new tab in it, which closes Settings.
     func test8Profiles() {
         let app = Self.makeApp()

@@ -1709,6 +1709,10 @@ extension TabManagerImplementation: TotusProfileTabHosting {
         restoreSelectedTabForProxyChange()
     }
 
+    func totusTabProfileIDs() -> Set<UUID> {
+        Set(tabs.compactMap(\.profileID))
+    }
+
     func totusRemoveTabs(ofProfile profileID: UUID) async {
         let profileTabs = tabs.filter { $0.profileID == profileID }
         // Its web views go first, so that its website data can be deleted next.

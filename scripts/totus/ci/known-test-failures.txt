@@ -9,7 +9,7 @@
 # Add a test only with a control run that shows it failing on the upstream base. After every upstream merge,
 # run the baseline workflow on the new base for every test in this list and in upstream-flaky-tests.txt
 # (python3 scripts/totus/ci/test_lists.py names), update the commit, runs and date, and remove the tests that
-# now pass upstream.
+# now pass upstream. Until then, CI fails on every entry checked on another commit than its UPSTREAM_BASE.
 #
 # Format (scripts/totus/ci/test_lists.py checks it):
 #   Class/test() | upstream base commit | control runs | date checked | reason

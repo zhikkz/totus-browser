@@ -29,6 +29,8 @@ protocol TotusProxyCredentialStoring: Sendable {
     func setCredential(_ credential: TotusProxyCredential?, for profileID: UUID) throws
     func undoRecord() throws -> TotusCredentialUndo?
     func setUndoRecord(_ record: TotusCredentialUndo?) throws
+    /// Deletes every profile's credential and the pending change.
+    func removeAll() throws
 }
 
 /// Keeps proxy usernames and passwords in the keychain, one item per profile. Items stay on this device: they are
@@ -70,6 +72,18 @@ struct TotusKeychainProxyCredentialStore: TotusProxyCredentialStoring {
 
     func setUndoRecord(_ record: TotusCredentialUndo?) throws {
         try write(record, account: Self.undoAccount)
+    }
+
+    func removeAll() throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrSynchronizable as String: false,
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw TotusProxyCredentialError.keychain(status)
+        }
     }
 
     private func read(account: String) throws -> Data? {

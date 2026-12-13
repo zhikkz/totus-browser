@@ -34,6 +34,8 @@ final class TotusProfileManagerTests: XCTestCase {
     private var siteImagesRoot: URL!
     private var requestCaches: TotusRequestCaches!
     private var removedStores: [UUID] = []
+    private var websiteDataIDs: [UUID] = []
+    private var protectedDataAvailable = true
 
     override func setUp() async throws {
         try await super.setUp()
@@ -44,6 +46,8 @@ final class TotusProfileManagerTests: XCTestCase {
         notificationCenter = NotificationCenter()
         defaultStore = .nonPersistent()
         removedStores = []
+        websiteDataIDs = []
+        protectedDataAvailable = true
         dataStores = makeDataStores()
         historyDatabases = TotusProfilePlaces(notificationCenter: NotificationCenter())
         historyRoot = FileManager.default.temporaryDirectory.appendingPathComponent("totus-\(UUID().uuidString)")
@@ -563,7 +567,7 @@ final class TotusProfileManagerTests: XCTestCase {
         let manager = makeManager()
         manager.start(store: store)
         store.failsToSave = true
-        credentials.failingWrites = [2, 3]
+        credentials.failingWrites = [2, 3, 4]
         let next = TotusProxyCredential(username: UUID().uuidString, password: UUID().uuidString)
         do {
             try await manager.save(home, credential: .set(next))
@@ -587,7 +591,7 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertTrue(restarted.credential(forProfile: home.id) == Self.credential)
         XCTAssertTrue(credentials.undo == nil)
         XCTAssertEqual(store.list.defaultProfile, home)
-        XCTAssertEqual(credentials.writes, 4)
+        XCTAssertEqual(credentials.writes, 5, "The edit tried the rollback again before giving up")
     }
 
     func testSave_errorAfterReplacementKeepsTheCommittedPair() async throws {
@@ -666,6 +670,114 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertTrue(routes.configurations(forProfile: work.id).isEmpty)
         XCTAssertEqual(host.events, [.tearDown(nil, proxies: 1), .restore(nil, proxies: 1),
                                      .tearDown(work.id, proxies: 1), .restore(work.id, proxies: 0)])
+    }
+
+    func testListState_saysWhyTheListCannotBeRead() {
+        store.loadError = TotusProfileListError.newerVersion(TotusProfileList.currentVersion + 1)
+        let newer = makeManager()
+        newer.start(store: store)
+        XCTAssertEqual(newer.listState, .newerVersion)
+
+        store.loadError = CocoaError(.fileReadCorruptFile)
+        let damaged = makeManager()
+        damaged.start(store: store)
+        XCTAssertEqual(damaged.listState, .damaged)
+
+        protectedDataAvailable = false
+        let locked = makeManager()
+        locked.start(store: store)
+        XCTAssertEqual(locked.listState, .waitingForUnlock)
+        XCTAssertEqual(routes.activeConfigurations.map(\.allowFailover), [false])
+    }
+
+    func testRetryLoading_onceTheListCanBeRead_bringsBackThePagesAndTheWindowsProfile() async {
+        let work = TotusProfile(name: "Work", color: .blue)
+        let window = WindowUUID()
+        store.list = TotusProfileList(profiles: [work])
+        store.failsToLoad = true
+        let manager = makeManager()
+        manager.start(store: store)
+        manager.didSelectTab(ofProfile: UUID(), in: window)
+        let blocked = await manager.retryLoading()
+        XCTAssertFalse(blocked)
+        XCTAssertEqual(manager.listState, .damaged)
+        XCTAssertTrue(host.events.isEmpty)
+
+        let homepage = HomepageRefreshRecorder(notificationCenter: notificationCenter)
+        store.failsToLoad = false
+        let recovered = await manager.retryLoading()
+        XCTAssertTrue(recovered)
+        XCTAssertEqual(manager.listState, .ready)
+        XCTAssertEqual(manager.list, store.list)
+        XCTAssertNil(manager.currentProfileID(in: window), "A profile the list does not name is no window's")
+        XCTAssertEqual(homepage.names, [.BookmarksUpdated, .TopSitesUpdated])
+        XCTAssertEqual(host.events, [.tearDown(nil, proxies: 1), .restore(nil, proxies: 0),
+                                     .tearDown(work.id, proxies: 1), .restore(work.id, proxies: 0)])
+    }
+
+    func testForeground_readsTheListAgain() async {
+        store.failsToLoad = true
+        let manager = makeManager()
+        manager.start(store: store)
+        let ready = expectation(description: "The list is read when the app comes to the foreground")
+        let observer = notificationCenter.addObserver(forName: TotusProfileManager.listStateDidChangeNotification,
+                                                      object: nil,
+                                                      queue: .main) { _ in ready.fulfill() }
+        store.failsToLoad = false
+        notificationCenter.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        await fulfillment(of: [ready], timeout: 2)
+        notificationCenter.removeObserver(observer)
+        XCTAssertEqual(manager.listState, .ready)
+    }
+
+    func testResetProfiles_leavesTheDefaultProfileWithoutAProxyAndDeletesEveryOtherProfilesData() async throws {
+        let withDatabases = UUID()
+        let withWebsiteData = UUID()
+        let withTabs = UUID()
+        store.loadError = CocoaError(.fileReadCorruptFile)
+        store.dataProfileIDs = [withDatabases]
+        websiteDataIDs = [withWebsiteData, TotusProfile.defaultID]
+        host.tabProfileIDs = [withTabs]
+        credentials.credentials[withDatabases] = Self.credential
+        credentials.credentials[TotusProfile.defaultID] = Self.credential
+        credentials.undo = TotusCredentialUndo(transactionID: UUID(), profileID: withDatabases, previous: nil)
+        let manager = makeManager()
+        manager.start(store: store)
+        XCTAssertEqual(manager.listState, .damaged)
+
+        try await manager.resetProfiles()
+
+        XCTAssertEqual(manager.listState, .ready)
+        XCTAssertEqual(manager.list, .initial)
+        XCTAssertEqual(store.list, .initial)
+        XCTAssertEqual(store.listsMovedAside, 1)
+        let removedTabs = host.events.filter { if case .remove = $0 { true } else { false } }
+        XCTAssertEqual(Set(removedTabs), [.remove(withDatabases), .remove(withWebsiteData), .remove(withTabs)])
+        // Every other profile is gone before the default profile may connect directly.
+        XCTAssertEqual(store.removedDataBeforeLastSave, 3)
+        XCTAssertEqual(Set(store.removedData), [withDatabases, withWebsiteData, withTabs])
+        XCTAssertEqual(Set(removedStores), [withDatabases, withWebsiteData, withTabs])
+        XCTAssertTrue(credentials.credentials.isEmpty)
+        XCTAssertTrue(credentials.undo == nil)
+        XCTAssertTrue(routes.activeConfigurations.isEmpty, "The default profile connects directly")
+    }
+
+    func testResetProfiles_isOnlyForADamagedList() async {
+        let other = UUID()
+        store.loadError = TotusProfileListError.newerVersion(TotusProfileList.currentVersion + 1)
+        store.dataProfileIDs = [other]
+        let manager = makeManager()
+        manager.start(store: store)
+        do {
+            try await manager.resetProfiles()
+            XCTFail("Only the newer version can read its list")
+        } catch TotusProfileError.unavailable {
+        } catch {
+            XCTFail("Unexpected error \(error)")
+        }
+        XCTAssertEqual(store.listsMovedAside, 0)
+        XCTAssertTrue(store.removedData.isEmpty)
+        XCTAssertEqual(manager.listState, .newerVersion)
     }
 
     func testCredential_isReadOnlyForAProfileWhoseProxyHasOne() {
@@ -862,7 +974,8 @@ final class TotusProfileManagerTests: XCTestCase {
         return TotusWebsiteDataStores(
             makePersistentStore: { _ in .nonPersistent() },
             makeDefaultStore: { defaultStore },
-            removePersistentStore: { [weak self] id in self?.removedStores.append(id) }
+            removePersistentStore: { [weak self] id in self?.removedStores.append(id) },
+            persistentStoreIDs: { [weak self] in self?.websiteDataIDs ?? [] }
         )
     }
 
@@ -878,6 +991,7 @@ final class TotusProfileManagerTests: XCTestCase {
                                    requestCaches: requestCaches,
                                    notificationCenter: notificationCenter,
                                    logger: MockLogger(),
+                                   isProtectedDataAvailable: { [weak self] in self?.protectedDataAvailable ?? true },
                                    tabHosts: { [host] in [host] })
     }
 
@@ -898,27 +1012,45 @@ final class TotusProfileManagerTests: XCTestCase {
 final class TotusMemoryProfileStore: TotusProfileStoring, @unchecked Sendable {
     var list: TotusProfileList
     var failsToLoad = false
+    /// Thrown by `load()` instead of the generic read error, until the list is moved aside.
+    var loadError: Error?
     var failsToSave = false
     var failsAfterSave = false
+    var dataProfileIDs: [UUID] = []
     private(set) var removedData: [UUID] = []
+    private(set) var removedDataBeforeLastSave = 0
+    private(set) var listsMovedAside = 0
 
     init(list: TotusProfileList = .initial) {
         self.list = list
     }
 
     func load() throws -> TotusProfileList {
+        if let loadError { throw loadError }
         if failsToLoad { throw CocoaError(.fileReadNoPermission) }
         return list
     }
 
     func save(_ list: TotusProfileList) throws {
         if failsToSave { throw CocoaError(.fileWriteUnknown) }
+        removedDataBeforeLastSave = removedData.count
         self.list = list
         if failsAfterSave { throw CocoaError(.fileWriteUnknown) }
     }
 
     func removeData(for profileID: UUID) throws {
         removedData.append(profileID)
+    }
+
+    func profileIDsWithData() throws -> [UUID] {
+        dataProfileIDs
+    }
+
+    func moveListAside() throws {
+        listsMovedAside += 1
+        failsToLoad = false
+        loadError = nil
+        list = .initial
     }
 }
 
@@ -951,12 +1083,17 @@ final class TotusMemoryProxyCredentialStore: TotusProxyCredentialStoring, @unche
         }
         undo = record
     }
+
+    func removeAll() throws {
+        credentials = [:]
+        undo = nil
+    }
 }
 
 /// Records what the manager asks of a window's tabs, with the number of proxy configurations the profile had then.
 @MainActor
 private final class RecordingTabHost: TotusProfileTabHosting {
-    enum Event: Equatable {
+    enum Event: Hashable {
         case tearDown(UUID?, proxies: Int)
         case restore(UUID?, proxies: Int)
         case remove(UUID)
@@ -983,6 +1120,12 @@ private final class RecordingTabHost: TotusProfileTabHosting {
     }
 
     func totusClearTabsHistory(ofProfile profileID: UUID?) {}
+
+    var tabProfileIDs: Set<UUID> = []
+
+    func totusTabProfileIDs() -> Set<UUID> {
+        tabProfileIDs
+    }
 
     private func record(_ event: Event) {
         events.append(event)

@@ -72,6 +72,8 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
         // TOTUS: every profile's proxy is set before tabs are restored or anything is sent.
         TotusProfileManager.shared.start(store: TotusProfileFileStore(rootPath: profile.files.rootPath),
                                          closedTabs: profile.recentlyClosedTabs)
+        // TOTUS: says so, and offers to try again or reset, while the profile list cannot be read.
+        TotusProfileListPrompter.shared.start()
         // TOTUS: the favicons of bookmarks and pinned sites are fetched only for hosts in the profile's history.
         TotusProfileVisitedHosts.register(for: profile)
 

@@ -88,6 +88,10 @@ jobs:
       - name: Check help links
         run: python3 scripts/totus/ci/help_links.py
 
+      # After an upstream merge, every known or upstream-flaky entry has to be checked again on the new base.
+      - name: Check the test lists against the upstream base
+        run: python3 scripts/totus/ci/test_lists.py check --base "$UPSTREAM_BASE"
+
       - name: Check requests outside the web views
         run: python3 scripts/totus/ci/request_sites.py
 
@@ -367,8 +371,8 @@ jobs:
           # Hosts the app and its web views reached, by process and scenario; any host outside the
           # scenario's pages is a warning, a blocked host from any process an error. While a summary is
           # made, and on the tracker page, any other host is an error, and so is any lookup of or
-          # connection to a tracker the page loads. In the proxy scenarios, and while a profile shows bookmarks of
-          # hosts it never visited, the app must send nothing at all.
+          # connection to a tracker the page loads. In the proxy scenarios, while a profile shows bookmarks of
+          # hosts it never visited, and while the profile list cannot be read, the app must send nothing at all.
           A="$RUNNER_TEMP/artifacts"
           forbid=()
           while read -r host category; do
@@ -379,7 +383,7 @@ jobs:
             --app-path "/$APP_NAME/" --simulator /CoreSimulator/ \
             --allow example.com --allow wikipedia.org --allow wikimedia.org \
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
-            --silent-phase proxy --silent-phase bookmarks \
+            --silent-phase proxy --silent-phase bookmarks --silent-phase profile-list \
             --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,

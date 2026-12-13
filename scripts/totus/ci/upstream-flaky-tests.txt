@@ -6,7 +6,9 @@
 # fails, the job only warns. A test lands here when Totus CI flagged it as flaky 3 or more times in 10 runs and
 # control runs of the "Totus baseline tests" workflow show it failing on the upstream base as well. If the
 # upstream base passes reliably instead, the flakiness is a Totus bug: fix it and list it in
-# fixed-flaky-tests.txt. Re-check this list after every upstream merge, like known-test-failures.txt.
+# fixed-flaky-tests.txt. Re-check this list after every upstream merge, like known-test-failures.txt, with 25
+# iterations, and take out the tests that now pass upstream reliably, so the list does not grow and hide
+# Totus's own problems.
 #
 # Format (scripts/totus/ci/test_lists.py checks it):
 #   Class/test() | upstream base commit | control runs | date checked | reason

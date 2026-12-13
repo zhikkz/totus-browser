@@ -1338,6 +1338,10 @@ extension BrowserViewController: WKNavigationDelegate {
 
     private func showErrorPage(webView: WKWebView, error: Error) {
         guard let url = webView.url else { return }
+#if TOTUS
+        // TOTUS: while the profile list blocks every connection, the page says so.
+        if totusShowBlockedPage(in: webView, for: url) { return }
+#endif
         let nsError = error as NSError
         if featureFlagsProvider.isEnabled(.nativeErrorPage),
            let errorPage = nativeErrorPage(for: nsError, url: url) {
@@ -1455,6 +1459,10 @@ extension BrowserViewController: WKNavigationDelegate {
         }
 
         guard let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL else { return }
+#if TOTUS
+        // TOTUS: while the profile list blocks every connection, the page says so.
+        if totusShowBlockedPage(in: webView, for: url) { return }
+#endif
 
         if featureFlagsProvider.isEnabled(.nativeErrorPage),
            let errorPage = nativeErrorPage(for: error, url: url) {

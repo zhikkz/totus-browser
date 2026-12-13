@@ -18,6 +18,7 @@ final class TotusWebsiteDataStores {
     private let makePersistentStore: @MainActor (UUID) -> WKWebsiteDataStore
     private let makeDefaultStore: @MainActor () -> WKWebsiteDataStore
     private let removePersistentStore: @MainActor (UUID) async throws -> Void
+    private let persistentStoreIDs: @MainActor () async -> [UUID]
     private var persistentStores: [UUID: WKWebsiteDataStore] = [:]
     private var privateStores: [UUID: WKWebsiteDataStore] = [:]
     private var proxies: [UUID: [ProxyConfiguration]] = [:]
@@ -26,10 +27,14 @@ final class TotusWebsiteDataStores {
          makeDefaultStore: @escaping @MainActor () -> WKWebsiteDataStore = { WKWebsiteDataStore.default() },
          removePersistentStore: @escaping @MainActor (UUID) async throws -> Void = {
              try await WKWebsiteDataStore.remove(forIdentifier: $0)
+         },
+         persistentStoreIDs: @escaping @MainActor () async -> [UUID] = {
+             await WKWebsiteDataStore.allDataStoreIdentifiers
          }) {
         self.makePersistentStore = makePersistentStore
         self.makeDefaultStore = makeDefaultStore
         self.removePersistentStore = removePersistentStore
+        self.persistentStoreIDs = persistentStoreIDs
     }
 
     /// The store for a profile's tabs (nil is the default profile).
@@ -86,6 +91,11 @@ final class TotusWebsiteDataStores {
         privateStores[profileID] = nil
         proxies[profileID] = nil
         try await removePersistentStore(profileID)
+    }
+
+    /// The profiles whose website data WebKit keeps, whether or not the profile list names them.
+    func profileIDsWithWebsiteData() async -> [UUID] {
+        await persistentStoreIDs().filter { $0 != TotusProfile.defaultID }
     }
 
     private func persistentStore(for key: UUID) -> WKWebsiteDataStore {
