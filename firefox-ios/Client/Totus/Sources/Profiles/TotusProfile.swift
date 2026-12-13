@@ -130,6 +130,7 @@ struct TotusProfileList: Codable, Equatable, Sendable {
     static let currentVersion = 1
 
     var version: Int
+    var credentialChangeID: UUID?
     private(set) var profiles: [TotusProfile]
 
     init(profiles: [TotusProfile]) {
@@ -140,7 +141,11 @@ struct TotusProfileList: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
-        profiles = Self.withDefaultFirst(try container.decodeIfPresent([TotusProfile].self, forKey: .profiles) ?? [])
+        credentialChangeID = try container.decodeIfPresent(UUID.self, forKey: .credentialChangeID)
+        let saved = try container.decode([TotusProfile].self, forKey: .profiles)
+        guard version == Self.currentVersion, saved.contains(where: \.isDefault),
+              Set(saved.map(\.id)).count == saved.count else { throw CocoaError(.fileReadCorruptFile) }
+        profiles = Self.withDefaultFirst(saved)
     }
 
     static let initial = TotusProfileList(profiles: [])

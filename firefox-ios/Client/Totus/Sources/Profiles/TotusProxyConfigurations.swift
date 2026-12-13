@@ -18,11 +18,14 @@ enum TotusProxyRoute: Equatable, Sendable {
 /// Builds the `ProxyConfiguration`s a profile's web views and URL sessions use.
 enum TotusProxyConfigurations {
     static func route(for profile: TotusProfile, credentials: TotusProxyCredentialStoring) -> TotusProxyRoute {
+        let credential = profile.proxy?.hasCredential == true ? try? credentials.credential(for: profile.id) : nil
+        return route(for: profile, credential: credential)
+    }
+
+    static func route(for profile: TotusProfile, credential: TotusProxyCredential?) -> TotusProxyRoute {
         guard let proxy = profile.proxy else { return .direct }
         guard proxy.isValid else { return .blocked }
-        if proxy.hasCredential {
-            guard (try? credentials.credential(for: profile.id)) != nil else { return .blocked }
-        }
+        if proxy.hasCredential && credential == nil { return .blocked }
         return .proxy(proxy)
     }
 
@@ -59,8 +62,7 @@ enum TotusProxyConfigurations {
     /// The configurations for a profile, reading its password from `credentials`.
     static func configurations(for profile: TotusProfile,
                                credentials: TotusProxyCredentialStoring) -> [ProxyConfiguration] {
-        let route = route(for: profile, credentials: credentials)
         let credential = profile.proxy?.hasCredential == true ? try? credentials.credential(for: profile.id) : nil
-        return configurations(for: route, credential: credential)
+        return configurations(for: route(for: profile, credential: credential), credential: credential)
     }
 }
