@@ -620,15 +620,23 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     /// Taps the row `key`, scrolling to it: towards the end of the page first, then back, no further than the page's
-    /// first row `top`. Gives up at once when Settings is no longer showing.
+    /// first row `top`. Gives up at once when Settings is no longer showing. A row under the navigation bar is dragged
+    /// clear of it first, twice at most.
     private func open(_ key: String, top: String? = nil, in app: XCUIApplication) -> Bool {
         let cell = app.cells[key].firstMatch
         var scrolled = false
+        var uncovered = 0
         for attempt in 0..<20 {
             if scrolled { waitUntilStill(cell) }
             if cell.exists && cell.isHittable {
-                cell.tap()
-                return true
+                guard uncovered < 2, isUnderBar(cell, in: app) else {
+                    cell.tap()
+                    return true
+                }
+                uncover(cell, in: app)
+                uncovered += 1
+                scrolled = true
+                continue
             }
             let up = attempt < 8
             guard app.navigationBars.firstMatch.exists, up || !isShowing(top, in: app) else { break }
@@ -643,6 +651,25 @@ final class TotusTrafficScenarioTests: XCTestCase {
             }
         }
         return false
+    }
+
+    /// Whether the navigation bar covers the top of `cell`. A row the page has scrolled under the bar counts as
+    /// hittable, but a tap on it lands on the bar.
+    private func isUnderBar(_ cell: XCUIElement, in app: XCUIApplication) -> Bool {
+        let bar = app.navigationBars.firstMatch
+        return bar.exists && cell.frame.minY < bar.frame.maxY
+    }
+
+    /// Drags the page slowly down until `cell` sits a row below the navigation bar, without flinging it to the top,
+    /// where a swipe down pulls the Settings sheet away.
+    private func uncover(_ cell: XCUIElement, in app: XCUIApplication) {
+        let bar = app.navigationBars.firstMatch.frame
+        let row = cell.frame
+        print("Settings walk: \(cell.identifier) at \(row) is under the navigation bar at \(bar); dragging it down")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: row.midX, dy: bar.maxY + 2 * row.height))
+        let end = start.withOffset(CGVector(dx: 0, dy: bar.maxY - row.minY + row.height))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
     }
 
     /// Waits up to two seconds for `cell` to stop moving: a tap on a table that is still scrolling after a swipe
@@ -664,7 +691,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
     private func walkState(of cell: XCUIElement, in app: XCUIApplication) -> String {
         let bar = app.navigationBars.firstMatch
         let row = cell.exists ? "at \(cell.frame), hittable \(cell.isHittable)" : "missing"
-        return "app state \(app.state.rawValue), page \(bar.exists ? bar.identifier : "none"), "
+        return "app state \(app.state.rawValue), page \(bar.exists ? "\(bar.identifier) at \(bar.frame)" : "none"), "
             + "Settings \(settingsRoot(app).exists ? "open" : "closed"), \(app.tables.count) tables, "
             + "\(app.collectionViews.count) collection views, \(app.cells.count) cells, row \(row), "
             + "\(app.alerts.count) alerts, \(app.sheets.count) sheets"
