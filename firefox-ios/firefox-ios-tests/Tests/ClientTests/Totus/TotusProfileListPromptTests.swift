@@ -9,6 +9,16 @@ import XCTest
 @testable import Client
 
 final class TotusProfileListPromptTests: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        await DependencyHelperMock().bootstrapDependencies()
+    }
+
+    override func tearDown() async throws {
+        DependencyHelperMock().reset()
+        try await super.tearDown()
+    }
+
     func testState_afterAFailedLoad_followsTheErrorAndWhetherTheDeviceWasUnlocked() {
         let newer = TotusProfileListError.newerVersion(TotusProfileList.currentVersion + 1)
         XCTAssertEqual(TotusProfileListState.failed(with: newer, protectedDataAvailable: true), .newerVersion)

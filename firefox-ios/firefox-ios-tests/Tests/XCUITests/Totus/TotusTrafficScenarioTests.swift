@@ -267,6 +267,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
     /// asked to try again, and loads nothing until the list is reset, which opens the page again. CI checks the app
     /// sent nothing in the `profile-list` phases.
     func test8ProfileListDamaged() throws {
+        addTeardownBlock { @MainActor [self] in
+            guard testRun?.hasSucceeded == false else { return }
+            Self.resetUnreadableProfileList()
+        }
         let app = Self.makeApp()
         app.launch()
         Self.mark("profile-list-setup")
@@ -280,7 +284,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("profile-list/blocked")
         app.launchArguments.append(LaunchArguments.TotusTestDamagedProfileList)
         app.launch()
-        let retry = app.buttons["TotusProfileList.Retry"]
+        // A button of an alert can match twice in the accessibility tree.
+        let retry = app.buttons["TotusProfileList.Retry"].firstMatch
         guard retry.waitForExistence(timeout: 30) else {
             XCTFail("The app did not say the profile list cannot be read")
             return
@@ -291,8 +296,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         retry.tap()
         Self.idle(3, "trying the profile list again")
         XCTAssertTrue(retry.waitForExistence(timeout: 10), "Trying again did not say the list still cannot be read")
-        app.buttons["TotusProfileList.Reset"].tap()
-        let confirm = app.buttons["TotusProfileList.ResetConfirm"]
+        app.buttons["TotusProfileList.Reset"].firstMatch.tap()
+        let confirm = app.buttons["TotusProfileList.ResetConfirm"].firstMatch
         guard confirm.waitForExistence(timeout: 10) else {
             XCTFail("Resetting did not ask first")
             return
@@ -900,6 +905,24 @@ final class TotusTrafficScenarioTests: XCTestCase {
             app.launchArguments.append(LaunchArguments.TotusTestProxyPrefix + proxy)
         }
         return app
+    }
+
+    /// Resets the profile list test8ProfileListDamaged leaves unreadable when it stops early: the scenarios after it
+    /// could not start the app.
+    private static func resetUnreadableProfileList() {
+        mark("profile-list-recovery")
+        let app = makeApp()
+        app.terminate()
+        app.launch()
+        let reset = app.buttons["TotusProfileList.Reset"].firstMatch
+        guard reset.waitForExistence(timeout: 30) else { return }
+        reset.tap()
+        let confirm = app.buttons["TotusProfileList.ResetConfirm"].firstMatch
+        if confirm.waitForExistence(timeout: 10) {
+            confirm.tap()
+            idle(5, "after resetting the profile list")
+        }
+        app.terminate()
     }
 
     private static func isShown(_ element: XCUIElement) -> Bool {
