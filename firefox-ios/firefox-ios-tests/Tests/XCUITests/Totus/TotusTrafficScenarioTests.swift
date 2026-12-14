@@ -73,6 +73,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
     func test1BrowsePublicPages() throws {
         let app = Self.makeApp()
         Self.mark("browsing")
+        // Started by the link itself, the app twice did not answer the first query in time; the scenarios that
+        // launch it first never had this.
+        app.launch()
         for page in Self.pages {
             let link = try Self.openURL(scheme: scheme, page: page)
             // Hands the link to the app directly, without the confirmation iOS shows for `simctl openurl`.
@@ -276,13 +279,16 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("profile-list-setup")
         app.open(try Self.openURL(scheme: scheme, page: Self.pages[0]))
         XCTAssertTrue(app.webViews.links.firstMatch.waitForExistence(timeout: 60), "\(Self.pages[0]) showed no link")
-        // The tab is restored at the next launch, once it is saved.
         Self.idle(10, "on \(Self.pages[0])")
+        // The app saves its tabs when it goes to the background; UI tests restore them only with EnableSessionRestore.
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 30) || app.state == .runningBackground)
+        Self.idle(5, "while the tabs are saved")
         app.terminate()
         Self.idle(5, "after closing the app")
 
         Self.mark("profile-list/blocked")
-        app.launchArguments.append(LaunchArguments.TotusTestDamagedProfileList)
+        app.launchArguments += [LaunchArguments.EnableSessionRestore, LaunchArguments.TotusTestDamagedProfileList]
         app.launch()
         // A button of an alert can match twice in the accessibility tree.
         let retry = app.buttons["TotusProfileList.Retry"].firstMatch
@@ -291,6 +297,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
             return
         }
         Self.idle(15, "while the profile list blocks every page")
+        Self.printProfileListScreen(app, "while the list blocks every page")
 
         Self.mark("profile-list/retry")
         retry.tap()
@@ -313,10 +320,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         }
         let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
         if !link.exists || tryAgain.exists {
-            let screen = app.debugDescription.split(separator: "\n").filter { line in
-                ["Alert", "WebView", "Button", "StaticText"].contains { line.contains($0) }
-            }
-            screen.prefix(60).forEach { print("ProfileList: \($0)") }
+            Self.printProfileListScreen(app, "after resetting")
         }
         XCTAssertTrue(link.exists && !tryAgain.exists, "Resetting did not open the page again; the web views show \(shown)")
         XCTAssertFalse(retry.exists, "The app still says the profile list cannot be read")
@@ -937,6 +941,15 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     private static func mark(_ phase: String) {
         print("TOTUS-PHASE \(Date().timeIntervalSince1970) \(phase)")
+    }
+
+    /// Prints the alerts, web views, buttons and texts on screen in the profile list scenario.
+    private static func printProfileListScreen(_ app: XCUIApplication, _ moment: String) {
+        print("ProfileList: the screen \(moment):")
+        let screen = app.debugDescription.split(separator: "\n").filter { line in
+            ["Alert", "WebView", "Button", "StaticText"].contains { line.contains($0) }
+        }
+        screen.prefix(60).forEach { print("ProfileList: \($0)") }
     }
 
     /// Waits until the address bar shows `host` and the web view shows text that is neither the error page's nor,
