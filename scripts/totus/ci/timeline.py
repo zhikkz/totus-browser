@@ -7,10 +7,10 @@
 
 The ClientTests bundle (firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimeline.swift) prints a line when each
 test starts and ends, one for each time the main thread took half a second or more to answer, and one (a task stall)
-for each time a detached Swift task took that long to start. For each test in the given files, this prints every
-stall that began from WINDOW seconds before one of its runs to that run's end, with the test that was running when
-the stall began. Then it prints the longest stalls of the whole run, and
-the test that was running at each crash of the test process. With --classes, it also prints how long the tests of
+for each time a detached Swift task took that long to start. For each test in the given files, this prints the
+failures xcodebuild reported for it, and every stall that began from WINDOW seconds before one of its runs to that
+run's end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run,
+the longest test runs and gaps between them, and the test that was running at each crash of the test process. With --classes, it also prints how long the tests of
 each named class took and how much of that the main thread spent stalled, to compare runs of different commits, and
 before that the class's results as xcodebuild printed them, which logs without a timeline (upstream's) have too.
 The tests run one at a time, so a run whose end is missing from the log (the line was cut off) is taken to have
@@ -35,6 +35,8 @@ STALL = re.compile(r"(\d+)ms")
 FATAL = re.compile(r"(Fatal error: .*)$")
 SUITE = re.compile(r"Test Suite '(\w+)' (passed|failed) at")
 EXECUTED = re.compile(r"Executed (\d+) tests?, with (\d+) failures? \(\d+ unexpected\) in (\d+(?:\.\d+)?) ")
+FAILURE = re.compile(r"(\w+\.swift:\d+): error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)$")
+MAX_FAILURES = 5
 
 
 def test_id(name):
@@ -104,6 +106,30 @@ def crashes(log):
     return found
 
 
+def failures(log, test):
+    """Each different failure xcodebuild reported for `test`, after the file and line it was reported at."""
+    found = []
+    for match in map(FAILURE.search, log.splitlines()):
+        if match and f"{match.group(2)}/{match.group(3)}" == test:
+            failure = f"{match.group(1)}: {match.group(4)}"
+            if failure not in found:
+                found.append(failure)
+    return found
+
+
+def longest_spans(runs, count):
+    """The `count` longest test runs and gaps between runs, as `(seconds, what, start)`."""
+    spans = []
+    for index, (test, start, end) in enumerate(runs):
+        following = runs[index + 1] if index + 1 < len(runs) else None
+        if end is None:
+            end = following[1] if following else start
+        spans.append((end - start, test, start))
+        if following and following[1] > end:
+            spans.append((following[1] - end, f"between {test} and {following[0]}", end))
+    return sorted(spans, key=lambda span: -span[0])[:count]
+
+
 def read_tests(paths):
     tests = []
     for path in paths:
@@ -168,6 +194,7 @@ def report(log, tests, window=5.0, longest=15, classes=()):
     for test in tests:
         attempts = [(start, end) for name, start, end in runs if name == test]
         lines.append(test)
+        lines.extend(f"  failed: {failure}" for failure in failures(log, test)[:MAX_FAILURES])
         if not attempts:
             lines.append("  never started")
         for number, (start, end) in enumerate(attempts, 1):
@@ -190,6 +217,10 @@ def report(log, tests, window=5.0, longest=15, classes=()):
         lines.append(f"Longest task stalls ({len(task_stalls)} in all, {total:.1f} s in total):")
         for time, ms in sorted(task_stalls, key=lambda stall: -stall[1])[:longest]:
             lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+    if longest:
+        lines.append(f"Longest test runs and gaps between them ({len(runs)} runs):")
+        for seconds, what, start in longest_spans(runs, longest):
+            lines.append(f"  {seconds:.1f} s from {clock(start)}, {what}")
     for test, message in crashes(log):
         lines.append(f"Crash in {test or 'no running test'}: {message}")
     return lines
