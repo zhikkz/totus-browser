@@ -5,13 +5,13 @@
 
 """Prints the lines a log got in a window of time.
 
-Usage: log_window.py LOG START SECONDS [--grep REGEX] [--max N]
+Usage: log_window.py LOG START SECONDS [--lead SECONDS] [--grep REGEX] [--max N]
 
 Each entry of the log starts with its date and time, `YYYY-MM-DD HH:MM:SS.mmm`, as the app's own log and
 `log show --style compact` write them; a line without one belongs to the entry before it. START has the same form
-(the fraction of a second can be left out) and the same time zone, and the window runs from START for SECONDS.
-With --grep only the lines matching REGEX are printed, with --max at most N of them, and a last line says how many
-were left out.
+(the fraction of a second can be left out) and the same time zone, and the window runs from START for SECONDS, or
+from --lead seconds before START. With --grep only the lines matching REGEX are printed, with --max at most N of
+them, and a last line says how many were left out.
 """
 
 import argparse
@@ -52,6 +52,7 @@ def main(argv):
     parser.add_argument("log")
     parser.add_argument("start")
     parser.add_argument("seconds", type=float)
+    parser.add_argument("--lead", type=float, default=0)
     parser.add_argument("--grep")
     parser.add_argument("--max", type=int)
     args = parser.parse_args(argv)
@@ -61,7 +62,7 @@ def main(argv):
         return 2
     pattern = re.compile(args.grep) if args.grep else None
     with open(args.log, encoding="utf-8", errors="replace") as file:
-        lines = list(window(file, start, args.seconds, pattern))
+        lines = list(window(file, start - timedelta(seconds=args.lead), args.lead + args.seconds, pattern))
     shown = lines if args.max is None else lines[:args.max]
     for line in shown:
         print(line)

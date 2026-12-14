@@ -256,6 +256,12 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试，D21 后改用 `TotusTabRequestContext`。
 
+### 诊断
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 页面加载的几步（导航决定、开始、收到主文档响应、提交、完成）在 App 自己的日志里各记一行调试信息（`TotusNavigationLog`），只记网页视图的编号，不记网址 |
+
 ## 3. 删除的上游文件
 
 `scripts/totus/upstream-removed.txt` 列出有意删除的上游文件和原因，只删会误导用户或会在本仓库实际运行的配置：上游的 GitHub 工作流（35 个）、`CODEOWNERS`、问题模板和 PR 模板、指向 Mozilla 的 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`，以及换成 Totus 图片的引导页插图。Totus 自己的模板和安全说明在 `.github/` 下（文件名和上游不同，不会和上游冲突）。不起作用的上游配置（`taskcluster/`、`bitrise.yml`、`.mergify.yml`、`.github/l10n/` 等）保留，减少合并冲突。

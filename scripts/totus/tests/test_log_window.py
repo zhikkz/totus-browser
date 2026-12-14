@@ -78,6 +78,19 @@ class LogWindowTests(unittest.TestCase):
         self.assertTrue(printed[0].endswith("WebPageProxy::constructor:"))
         self.assertEqual(printed[2], "... 2 more line(s) in the window")
 
+    def test_main_starts_the_window_lead_seconds_before_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "webkit.log"
+            path.write_text(COMPACT_LOG, encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = subject.main([str(path), "2026-12-14 03:17:01.000", "29", "--lead", "1"])
+
+        self.assertEqual(status, 0)
+        printed = output.getvalue().splitlines()
+        self.assertEqual([line.split(" ")[1] for line in printed if line[0].isdigit()],
+                         ["03:17:00.100", "03:17:01.500", "03:17:30.000"])
+
     def test_main_rejects_a_start_without_a_date(self):
         errors = io.StringIO()
         with redirect_stderr(errors):

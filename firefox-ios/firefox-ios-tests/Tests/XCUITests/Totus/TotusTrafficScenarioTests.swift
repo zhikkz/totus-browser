@@ -953,9 +953,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     /// Waits until the address bar shows `host` and the web view shows text that is neither the error page's nor,
-    /// when `previousText` is given, the previous page's, and prints how long that took or what the web views
-    /// showed instead. Other sites' pages are checked this way rather than by their wording or links, which change.
-    /// Stops early at the error page.
+    /// when `previousText` is given, the previous page's, and prints how long that took and what the web views
+    /// showed. Other sites' pages are checked this way rather than by their wording or links, which change.
+    /// Stops early at the error page. Each look reads the web views from one snapshot, and a load counts only when
+    /// a second look a few seconds later agrees: the error page's texts can appear one at a time while it renders.
     /// - Parameter previousText: the start of a text of the page shown before, in case the new page opens in its tab.
     private static func waitForLoad(_ app: XCUIApplication,
                                     host: String,
@@ -964,30 +965,53 @@ final class TotusTrafficScenarioTests: XCTestCase {
                                     _ description: String) -> Bool {
         let start = Date()
         let bar = app.textFields[AccessibilityIdentifiers.Browser.AddressToolbar.searchTextField]
-        let texts = app.webViews.staticTexts
-        let tryAgain = app.webViews.buttons[String.ErrorPageTryAgain]
-        let errorDomain = texts.matching(NSPredicate(format: "label CONTAINS 'ErrorDomain'")).firstMatch
-        let previous = previousText.map { texts.matching(NSPredicate(format: "label BEGINSWITH %@", $0)).firstMatch }
         var outcome: String?
         while outcome == nil && Date().timeIntervalSince(start) < timeout {
             if (bar.value as? String)?.contains(host) ?? false {
-                if tryAgain.exists || errorDomain.exists {
-                    outcome = "showed the error page"
-                } else if texts.firstMatch.exists && !(previous?.exists ?? false) {
-                    outcome = "loaded"
+                outcome = webViewContent(app).outcome(replacing: previousText)
+                if outcome == "loaded" {
+                    idle(3, description)
+                    outcome = webViewContent(app).outcome(replacing: previousText)
                 }
             }
             if outcome == nil { idle(1, description) }
         }
         let seconds = Int(Date().timeIntervalSince(start))
-        if outcome == "loaded" {
-            print("Proxy: \(description) loaded after \(seconds) s")
-            return true
-        }
-        let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
+        let shown = webViewContent(app).texts.prefix(10)
         print("Proxy: \(description) \(outcome ?? "not loaded") after \(seconds) s; the address bar holds "
               + "\(bar.value ?? "nothing"), the web views show \(shown)")
-        return false
+        return outcome == "loaded"
+    }
+
+    /// The texts of the web views on screen, and whether one of them shows the error page.
+    private struct WebViewContent {
+        var texts: [String] = []
+        var showsErrorPage = false
+
+        /// "showed the error page", "loaded" when the web views show a text that is not the previous page's, or nil.
+        func outcome(replacing previousText: String?) -> String? {
+            if showsErrorPage { return "showed the error page" }
+            guard !texts.isEmpty else { return nil }
+            if let previousText, texts.contains(where: { $0.hasPrefix(previousText) }) { return nil }
+            return "loaded"
+        }
+    }
+
+    private static func webViewContent(_ app: XCUIApplication) -> WebViewContent {
+        var content = WebViewContent()
+        guard let snapshot = try? app.snapshot() else { return content }
+        func visit(_ element: XCUIElementSnapshot, inWebView: Bool) {
+            let inside = inWebView || element.elementType == .webView
+            if inside && element.elementType == .staticText {
+                content.texts.append(element.label)
+                if element.label.contains("ErrorDomain") { content.showsErrorPage = true }
+            } else if inside && element.elementType == .button && element.label == String.ErrorPageTryAgain {
+                content.showsErrorPage = true
+            }
+            element.children.forEach { visit($0, inWebView: inside) }
+        }
+        visit(snapshot, inWebView: false)
+        return content
     }
 
     /// Waits for a web view text that starts with `text`, and prints how long that took or what the web views

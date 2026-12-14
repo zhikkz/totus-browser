@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Reports the ClientTests that passed only when run again, in this CI run and the ones before it.
+"""Reports the tests that passed, or skipped themselves, only when run again, in this CI run and the ones before it.
 
 Each test in FLAGGED (`Class/test()<TAB>what happened`, from test_summary.py and the rerun on its own) gets a
 warning annotation: "Flaky test", or "Upstream flaky test" when test_lists.py lists it. Earlier runs are read

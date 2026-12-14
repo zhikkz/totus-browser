@@ -459,16 +459,34 @@ jobs:
               cat "$APP_DATA/Library/Caches/Logs/"* > "$RUNNER_TEMP/artifacts/ua-app-own-$device.log" 2> /dev/null || true
             fi
             if [ -n "$OPENED" ]; then
-              xcrun simctl spawn "$id" log show --start "${OPENED%.*}" --style compact \
-                --predicate 'subsystem == "com.apple.WebKit" AND (process == "Client" OR process BEGINSWITH "com.apple.WebKit")' \
-                > "$RUNNER_TEMP/artifacts/ua-webkit-$device.log" 2> /dev/null || true
-              echo "--- App's own log on $device from $OPENED: launch, tabs, web views, content blockers ---"
+              echo "--- App's own log on $device from $OPENED: launch, tabs, web views, page loads, content blockers ---"
               python3 scripts/totus/ci/log_window.py "$RUNNER_TEMP/artifacts/ua-app-own-$device.log" "$OPENED" 150 \
-                --grep "\[(setup|lifecycle|tabs|webview|adblock|coordinator|storage)\]" --max 150 | cut -c 1-260 || true
+                --grep "\[(setup|lifecycle|tabs|webview|adblock|coordinator|storage)\]" --max 200 | cut -c 1-260 || true
+              # The app's WebKit lines, its web content, networking and GPU processes, and what RunningBoard did with
+              # them. With --start, log show printed nothing here, so it reads the last 45 minutes.
+              WEBKIT="$RUNNER_TEMP/artifacts/ua-webkit-$device.log"
+              xcrun simctl spawn "$id" log show --last 45m --style compact \
+                --predicate '(process == "Client" AND subsystem BEGINSWITH "com.apple.WebKit") OR process BEGINSWITH "com.apple.WebKit" OR (process == "runningboardd" AND eventMessage CONTAINS "com.apple.WebKit")' \
+                > "$WEBKIT" 2> "$WEBKIT.err"
+              shown=$?
+              echo "--- WebKit's log on $device: log show exited $shown, $(wc -l < "$WEBKIT") lines from" \
+                "$(grep -m 1 -o '^20[0-9-]* [0-9:.]*' "$WEBKIT") to $(grep -o '^20[0-9-]* [0-9:.]*' "$WEBKIT" | tail -1) ---"
+              head -5 "$WEBKIT.err" || true
               echo "--- WebKit on $device from $OPENED: page loads, policy decisions, processes ---"
-              python3 scripts/totus/ci/log_window.py "$RUNNER_TEMP/artifacts/ua-webkit-$device.log" "$OPENED" 150 \
-                --grep "(WebPageProxy|ProvisionalPageProxy|WebProcessProxy|WebProcessPool|NavigationState|WebPage|WebProcess|WebFrameLoaderClient|WebLocalFrameLoaderClient|FrameLoader|DocumentLoader|NetworkResourceLoader|NetworkConnectionToWebProcess)::|[Tt]erminat|[Cc]rash" \
+              python3 scripts/totus/ci/log_window.py "$WEBKIT" "$OPENED" 150 \
+                --grep "^(?!.* runningboardd\[).*(loadRequest|decidePolicy|[Pp]rovisional|didCommit|didFinish|didFail|[Rr]eload|didReceiveResponse|[Ll]aunch|[Tt]erminat|[Cc]rash|[Uu]nresponsive|[Tt]hrottl|ProcessAssertion)" \
                 --max 300 | cut -c 1-260 || true
+              echo "--- RunningBoard on $device from $OPENED: states of WebKit's processes ---"
+              python3 scripts/totus/ci/log_window.py "$WEBKIT" "$OPENED" 150 \
+                --grep " runningboardd\[.*(Calculated state|[Ss]uspend|[Tt]erminat)" --max 100 | cut -c 1-260 || true
+              # Everything WebKit logged around Totus's first request for the page, which the server got (in UTC).
+              REQUESTED=$(grep -m 1 -o "^[0-9:.]* [0-9.]* \"GET /page/$device-totus " \
+                "$RUNNER_TEMP/artifacts/ua-server.log" | cut -d" " -f1 || true)
+              if [ -n "$REQUESTED" ]; then
+                echo "--- All of WebKit's log on $device from 5 s before the page was requested at $REQUESTED ---"
+                python3 scripts/totus/ci/log_window.py "$WEBKIT" "${OPENED%% *} $REQUESTED" 40 --lead 5 \
+                  --grep "^(?!.* runningboardd\[)" --max 500 | cut -c 1-260 || true
+              fi
             fi
             xcrun simctl io "$id" screenshot "$RUNNER_TEMP/artifacts/ua-$device.png" || true
             xcrun simctl shutdown "$id" || true

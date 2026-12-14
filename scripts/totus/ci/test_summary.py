@@ -15,11 +15,13 @@ Without lists it only prints, and exits 0 once the summary is read. With them (k
 upstream-flaky-tests.txt, see test_lists.py) it sorts failures into known upstream failures, upstream-flaky
 tests and new failures, and exits 0 when nothing failed, 3 when only listed tests failed, and 1 when another
 test failed.
-  --log       xcodebuild's output: tests that failed and then passed on xcodebuild's retry go to --flagged
+  --log       xcodebuild's output: tests that failed and then passed, or skipped themselves, on xcodebuild's retry
+              go to --flagged
   --rerun     write the new failures to run again on their own, one `Class/test` per line; the file is left
               empty when there are none or too many
-  --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry, with
-              or without the lists
+  --flagged   write `Class/test()<TAB>what happened` for each test that passed, or skipped itself, only on
+              xcodebuild's retry, with or without the lists. xcodebuild counts a retry that skips itself as a
+              success, so its exit status hides the failure
   --counts    with --log and without the lists: how many times each test that ran more than once passed and
               failed, for runs with xcodebuild's -test-iterations
   --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
@@ -45,6 +47,7 @@ TEST_ID = re.compile(r"^([A-Za-z0-9_]+/[A-Za-z0-9_]+)\(\)$")
 LOG_RESULT = re.compile(
     r"Test [Cc]ase '(?:-\[(?:\w+\.)*(\w+) (\w+)\]|(?:\w+\.)*?(\w+)\.(\w+)\(\))' (passed|failed|skipped)")
 RETRY_PASS = "failed, then passed on xcodebuild's retry"
+RETRY_SKIP = "failed, then skipped itself on xcodebuild's retry"
 RERAN = "failed in the full run, {} when run on its own"
 
 
@@ -78,14 +81,30 @@ def log_results(log):
         yield f"{cls}/{name}", match.group(5)
 
 
-def retried_passes(log):
-    """Tests that failed at least once in xcodebuild's output and passed the last time they ran."""
+def retried(log, outcome):
+    """Tests that failed at least once in xcodebuild's output and ended with `outcome` the last time they ran."""
     last, failed = {}, set()
     for test, result in log_results(log):
         last[test] = result
         if result == "failed":
             failed.add(test)
-    return sorted(f"{test}()" for test in failed if last[test] == "passed")
+    return sorted(f"{test}()" for test in failed if last[test] == outcome)
+
+
+def retried_passes(log):
+    """Tests that failed at least once in xcodebuild's output and passed the last time they ran."""
+    return retried(log, "passed")
+
+
+def retried_skips(log):
+    """Tests that failed at least once in xcodebuild's output and skipped themselves the last time they ran."""
+    return retried(log, "skipped")
+
+
+def flagged_lines(log):
+    """`Class/test()<TAB>what happened` for each test that passed, or skipped itself, only on xcodebuild's retry."""
+    return sorted([f"{test}\t{RETRY_PASS}\n" for test in retried_passes(log)]
+                  + [f"{test}\t{RETRY_SKIP}\n" for test in retried_skips(log)])
 
 
 def run_counts(log):
@@ -219,8 +238,7 @@ def main(argv):
     if summary is None:
         return 1
     if args.flagged:
-        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(read_text(args.log))),
-                                encoding="utf-8")
+        args.flagged.write_text("".join(flagged_lines(read_text(args.log))), encoding="utf-8")
     if not args.known:
         print(totals(summary))
         for line in failures(summary):

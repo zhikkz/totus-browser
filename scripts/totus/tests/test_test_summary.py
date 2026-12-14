@@ -157,6 +157,22 @@ class TestSummaryTests(unittest.TestCase):
                "Test Case '-[ClientTests.TestHistory testRandomThreading]' skipped (0.001 seconds).\n")
         self.assertEqual(subject.retried_passes(log), [])
 
+    def test_a_retry_that_skips_itself_is_a_retried_skip(self):
+        log = ("Test Case '-[ClientTests.TestHistory testRandomThreading]' failed (0.2 seconds).\n"
+               "Test Case '-[ClientTests.TestHistory testRandomThreading]' skipped (0.001 seconds).\n"
+               "Test Case '-[ClientTests.TestHistory testSkipped]' skipped (0.001 seconds).\n")
+        self.assertEqual(subject.retried_skips(log), ["TestHistory/testRandomThreading()"])
+        self.assertEqual(subject.retried_skips(LOG), [])
+
+    def test_flagged_lines_name_what_the_retry_did(self):
+        log = LOG + ("Test Case '-[XCUITests.TotusTrafficScenarioTests test9Proxy]' failed (130.0 seconds).\n"
+                     "Test Case '-[XCUITests.TotusTrafficScenarioTests test9Proxy]' skipped (0.5 seconds).\n")
+        self.assertEqual(subject.flagged_lines(log), [
+            f"HistoryTests/testRetried()\t{subject.RETRY_PASS}\n",
+            f"TabManagerTests/testLazy()\t{subject.RETRY_PASS}\n",
+            f"TotusTrafficScenarioTests/test9Proxy()\t{subject.RETRY_SKIP}\n",
+        ])
+
     def test_rerun_outcomes_are_the_last_result_of_each_test(self):
         log = LOG + "Test Case '-[ClientTests.TestHistory testRandomThreading]' skipped (0.001 seconds).\n"
         self.assertEqual(
@@ -223,6 +239,18 @@ class TestSummaryTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("totalTestCount 3", output)
         self.assertEqual(flagged.read_text(), f"TrafficTests/test1Browse()\t{subject.RETRY_PASS}\n")
+
+    def test_main_without_lists_flags_a_retry_that_skipped_itself(self):
+        log = self.folder / "ui-test.log"
+        log.write_text("Test Case '-[XCUITests.TotusTrafficScenarioTests test9Proxy]' failed (130.0 seconds).\n"
+                       "Test Case '-[XCUITests.TotusTrafficScenarioTests test9Proxy]' skipped (0.5 seconds).\n"
+                       "** TEST EXECUTE SUCCEEDED **\n")
+        flagged = self.folder / "flagged-ui.txt"
+
+        status, _ = self.run_main(self.summary, "--log", log, "--flagged", flagged)
+
+        self.assertEqual(status, 0)
+        self.assertEqual(flagged.read_text(), f"TotusTrafficScenarioTests/test9Proxy()\t{subject.RETRY_SKIP}\n")
 
     def test_run_counts_cover_tests_that_ran_more_than_once(self):
         self.assertEqual(subject.run_counts(LOG), {"HistoryTests/testRetried": (1, 1), "RouteTests/testB": (0, 2),

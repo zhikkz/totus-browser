@@ -606,6 +606,9 @@ extension BrowserViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+#if TOTUS
+        TotusNavigationLog.record("started", in: webView, logger: logger)
+#endif
         if tabManager.selectedTab?.webView !== webView { return }
 
         // Note the main frame JSContext (i.e. document, window) is not available yet.
@@ -761,7 +764,12 @@ extension BrowserViewController: WKNavigationDelegate {
                ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
                !InternalURL.isValid(url: url),
                let tab = self.tabManager[webView] {
-                preferences.preferredContentMode = self.wantsDesktopSite(tab) ? .desktop : .mobile
+                let desktop = self.wantsDesktopSite(tab)
+                preferences.preferredContentMode = desktop ? .desktop : .mobile
+                let site = desktop ? "desktop" : "mobile"
+                TotusNavigationLog.record("action decided, policy \(policy.rawValue), \(site) site",
+                                          in: webView,
+                                          logger: self.logger)
             }
             decisionHandler(policy, preferences)
         }
@@ -1031,6 +1039,10 @@ extension BrowserViewController: WKNavigationDelegate {
             tabManager[webView]?.mimeType = response.mimeType
             notificationCenter.post(name: .TabMimeTypeDidSet, withUserInfo: windowUUID.userInfo)
             #if TOTUS
+            TotusNavigationLog.record("main frame response \((response as? HTTPURLResponse)?.statusCode ?? 0), "
+                                      + (response.mimeType ?? "no MIME type"),
+                                      in: webView,
+                                      logger: logger)
             // TOTUS: the developer tools show the main document's status and headers, and hold Eruda back on a
             // page that asks for violation reports.
             TotusDevTools.shared.record(response, for: webView) {
@@ -1545,6 +1557,9 @@ extension BrowserViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
+#if TOTUS
+        TotusNavigationLog.record("committed", in: webView, logger: logger)
+#endif
         guard let tab = tabManager[webView] else { return }
 
         // The main frame JSContext is available, and DOM parsing has begun.
@@ -1607,6 +1622,7 @@ extension BrowserViewController: WKNavigationDelegate {
         webviewTelemetry.stop()
         recordGoogleLensSearchCompletedIfNeeded(for: tabManager[webView], succeeded: true)
         #if TOTUS
+        TotusNavigationLog.record("finished", in: webView, logger: logger)
         TotusDevTools.shared.didFinishNavigation(in: webView)
         #endif
 
