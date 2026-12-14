@@ -691,12 +691,43 @@ jobs:
           fi
           exit 0
 
-      # xcodebuild runs nothing for a name that matches no test, and passes.
       # xcodebuild only says the test host crashed and starts it again; the crash report shows where.
       - name: Print the app's crash reports
         if: ${{ !cancelled() && (steps.clienttests.outcome != 'skipped' || steps.plan.outputs.ui_run == 'true') }}
         run: python3 scripts/totus/ci/crash_reports.py ~/Library/Logs/DiagnosticReports --process Client
 
+      # A ClientTest that took 2 minutes or more (the cookie test of TotusDataScopeTests once took 16) mostly waited
+      # on WebKit's processes. The runners' time zone is UTC, like the timeline's times.
+      - name: Print WebKit's log during the longest ClientTest
+        if: ${{ !cancelled() && steps.clienttests.outcome != 'skipped' }}
+        run: |
+          set +e
+          LONG=$(python3 scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" --long-run 120)
+          if [ -z "$LONG" ]; then
+            echo "No ClientTest took 120 s or more."
+            exit 0
+          fi
+          read -r epoch start end seconds test <<< "$LONG"
+          minutes=$(( ($(date +%s) - ${epoch%.*}) / 60 + 2 ))
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          WEBKIT="$RUNNER_TEMP/artifacts/clienttests-webkit.log"
+          xcrun simctl spawn "$UDID" log show --last "${minutes}m" --style compact \
+            --predicate '(process == "Client" AND subsystem BEGINSWITH "com.apple.WebKit") OR process BEGINSWITH "com.apple.WebKit" OR (process == "runningboardd" AND eventMessage CONTAINS "com.apple.WebKit")' \
+            > "$WEBKIT" 2> "$WEBKIT.err"
+          shown=$?
+          echo "--- $test took $seconds s from $start to $end; log show exited $shown, $(wc -l < "$WEBKIT") lines ---"
+          head -5 "$WEBKIT.err"
+          echo "--- WebKit in the first 30 s of the test ---"
+          python3 scripts/totus/ci/log_window.py "$WEBKIT" "$start" 30 --lead 2 --max 300 | cut -c 1-260
+          echo "--- WebKit's processes during the test: launches, exits, assertions, throttling, website data ---"
+          python3 scripts/totus/ci/log_window.py "$WEBKIT" "$start" "$seconds" \
+            --grep "([Ll]aunch|[Tt]erminat|[Cc]rash|[Ee]xit|[Uu]nresponsive|[Tt]hrottl|ProcessAssertion|[Ss]uspend|[Tt]ime[d ]*out|WebsiteData|[Cc]ookie|Calculated state)" \
+            --max 300 | cut -c 1-260
+          echo "--- WebKit in the last 10 s of the test ---"
+          python3 scripts/totus/ci/log_window.py "$WEBKIT" "$end" 1 --lead 10 --max 300 | cut -c 1-260
+          exit 0
+
+      # xcodebuild runs nothing for a name that matches no test, and passes.
       - name: Check each chosen ClientTests name ran a test
         if: ${{ !cancelled() && steps.clienttests.outcome != 'skipped' && steps.plan.outputs.client_tests != '' }}
         env:

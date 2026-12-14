@@ -11,13 +11,18 @@ for each time a detached Swift task took that long to start. For each test in th
 failures xcodebuild reported for it, and every stall that began from WINDOW seconds before one of its runs to that
 run's end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run,
 the longest test runs and gaps between them, and the test that was running at each crash of the test process.
+Under each run of those tests and each of the longest runs, it gives how long each step the test marked took
+(`TotusTestTimeline.step`), from the step before it or from the start of the run.
 With --classes, it also prints how long the tests of each named class took and how much of that the main thread
 spent stalled, to compare runs of different commits, and before that the class's results as xcodebuild printed
 them, which logs without a timeline (upstream's) have too.
+With --long-run SECONDS, it prints only `EPOCH START END SECONDS TEST` for the longest test run of SECONDS or more,
+or nothing if no run took that long: START and END are in UTC, as `YYYY-MM-DDTHH:MM:SS.mmm`, which log_window.py
+reads.
 The tests run one at a time, so a run whose end is missing from the log (the line was cut off) is taken to have
 ended when the next one started.
 
-Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15] [--classes CLASS ...]
+Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15] [--classes CLASS ...] [--long-run SECONDS]
 TESTS files hold one `Class/test` or `Class/test()` per line, optionally followed by a tab and a note
 (rerun.txt and flagged.txt from test_summary.py).
 """
@@ -31,6 +36,7 @@ from pathlib import Path
 PREFIX = "TotusTimeline:"
 LINE = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) (start|end|stall) ?(.*)$")
 TASK_STALL = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) taskstall (\d+)ms")
+STEP = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) step (.*)$")
 TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)")
 STALL = re.compile(r"(\d+)ms")
 FATAL = re.compile(r"(Fatal error: .*)$")
@@ -75,6 +81,22 @@ def read_task_stalls(log):
     """`(start, milliseconds)` of each task stall, in order."""
     return sorted((float(match.group(1)), int(match.group(2))) for match in map(TASK_STALL.search, log.splitlines())
                   if match)
+
+
+def read_steps(log):
+    """`(time, name)` of each step a test marked, in order."""
+    return sorted((float(match.group(1)), match.group(2).strip()) for match in map(STEP.search, log.splitlines())
+                  if match)
+
+
+def step_lines(steps, start, end):
+    """A line for each step from `start` to `end`: how long it took from the step before it, or from `start`."""
+    lines, previous = [], start
+    for time, name in steps:
+        if start <= time <= end:
+            lines.append(f"    step after {time - previous:.1f} s: {name}")
+            previous = time
+    return lines
 
 
 def running_at(runs, time):
@@ -131,6 +153,20 @@ def longest_spans(runs, count):
     return sorted(spans, key=lambda span: -span[0])[:count]
 
 
+def long_run(runs, seconds):
+    """`EPOCH START END SECONDS TEST` for the longest test run of `seconds` or more, or None."""
+    longest = None
+    for index, (test, start, end) in enumerate(runs):
+        if end is None:
+            end = runs[index + 1][1] if index + 1 < len(runs) else start
+        if end - start >= seconds and (longest is None or end - start > longest[2] - longest[1]):
+            longest = (test, start, end)
+    if longest is None:
+        return None
+    test, start, end = longest
+    return f"{start:.3f} {utc_stamp(start)} {utc_stamp(end)} {end - start:.1f} {test}"
+
+
 def read_tests(paths):
     tests = []
     for path in paths:
@@ -145,6 +181,10 @@ def read_tests(paths):
 
 def clock(time):
     return datetime.fromtimestamp(time, tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+
+
+def utc_stamp(time):
+    return datetime.fromtimestamp(time, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
 
 
 def class_summary(runs, stalls, name, task_stalls=()):
@@ -190,18 +230,21 @@ def report(log, tests, window=5.0, longest=15, classes=()):
     lines = [line for name in classes for line in suite_results(log, name)]
     runs, stalls = read_events(log)
     task_stalls = read_task_stalls(log)
+    steps = read_steps(log)
     if not runs:
         return lines + ["No timeline in the log."]
     for test in tests:
-        attempts = [(start, end) for name, start, end in runs if name == test]
+        attempts = [(start, end, runs[index + 1][1] if index + 1 < len(runs) else float("inf"))
+                    for index, (name, start, end) in enumerate(runs) if name == test]
         lines.append(test)
         lines.extend(f"  failed: {failure}" for failure in failures(log, test)[:MAX_FAILURES])
         if not attempts:
             lines.append("  never started")
-        for number, (start, end) in enumerate(attempts, 1):
+        for number, (start, end, following) in enumerate(attempts, 1):
             last = end if end is not None else float("inf")
             length = f"{end - start:.2f} s" if end is not None else "did not end"
             lines.append(f"  run {number}: {clock(start)}, {length}")
+            lines.extend(step_lines(steps, start, end if end is not None else following))
             near = sorted([(time, ms, "stall") for time, ms in stalls if start - window <= time <= last]
                           + [(time, ms, "task stall") for time, ms in task_stalls if start - window <= time <= last])
             for time, ms, kind in near:
@@ -220,8 +263,11 @@ def report(log, tests, window=5.0, longest=15, classes=()):
             lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
     if longest:
         lines.append(f"Longest test runs and gaps between them ({len(runs)} runs):")
+        names = {test for test, _, _ in runs}
         for seconds, what, start in longest_spans(runs, longest):
             lines.append(f"  {seconds:.1f} s from {clock(start)}, {what}")
+            if what in names:
+                lines.extend(step_lines(steps, start, start + seconds))
     for test, message in crashes(log):
         lines.append(f"Crash in {test or 'no running test'}: {message}")
     return lines
@@ -234,8 +280,14 @@ def main(argv):
     parser.add_argument("--window", type=float, default=5.0)
     parser.add_argument("--longest", type=int, default=15)
     parser.add_argument("--classes", nargs="*", default=[])
+    parser.add_argument("--long-run", type=float)
     args = parser.parse_args(argv)
     log = args.log.read_text(encoding="utf-8", errors="replace") if args.log.exists() else ""
+    if args.long_run is not None:
+        found = long_run(read_events(log)[0], args.long_run)
+        if found:
+            print(found)
+        return 0
     print("\n".join(report(log, read_tests(args.tests), args.window, args.longest, args.classes)))
     return 0
 

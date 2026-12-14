@@ -87,7 +87,9 @@ final class TotusDataScopeTests: XCTestCase {
                                                 removePersistentStore: { _ in })
         let cookie = HTTPCookie(properties: [.domain: "example.com", .path: "/", .name: "a", .value: "1"])!
         await workStore.httpCookieStore.setCookie(cookie)
+        TotusTestTimeline.step("set the cookie in the work store")
         await defaultStore.httpCookieStore.setCookie(cookie)
+        TotusTestTimeline.step("set the cookie in the default store")
 
         let cookiesClearable = TotusScopedClearables.clearables(doing: CookiesClearable(),
                                                                 forProfiles: [work.id],
@@ -95,9 +97,12 @@ final class TotusDataScopeTests: XCTestCase {
                                                                 tabManager: MockTabManager(),
                                                                 dataStores: dataStores)
         await cookiesClearable.first?.clear(forDomain: "example.com")
+        TotusTestTimeline.step("cleared the work profile's cookies")
 
         let workCookies = await workStore.httpCookieStore.allCookies()
+        TotusTestTimeline.step("read the work store's cookies")
         let defaultCookies = await defaultStore.httpCookieStore.allCookies()
+        TotusTestTimeline.step("read the default store's cookies")
         XCTAssertEqual(workCookies.count, 0)
         XCTAssertEqual(defaultCookies.map(\.name), ["a"])
     }

@@ -5,10 +5,10 @@
 import Foundation
 import XCTest
 
-/// The principal class of the ClientTests bundle, named in its Info.plist. It prints when each test starts and ends,
-/// each time the main thread takes `stallThreshold` or longer to answer, and each time a detached task takes that long
-/// to start (a task stall: Swift's shared threads were all busy), so CI can show what held up a test that missed a
-/// short wait (scripts/totus/ci/timeline.py).
+/// Started by `TotusTestBundle`; the baseline workflow makes it the principal class of upstream's ClientTests. It prints
+/// when each test starts and ends, each time the main thread takes `stallThreshold` or longer to answer, and each time
+/// a detached task takes that long to start (a task stall: Swift's shared threads were all busy), so CI can show what
+/// held up a test that missed a short wait (scripts/totus/ci/timeline.py).
 @objc(TotusTestTimeline)
 final class TotusTestTimeline: NSObject {
     static let prefix = "TotusTimeline:"
@@ -29,6 +29,11 @@ final class TotusTestTimeline: NSObject {
         Self.startWatchdog(named: "TotusTestTimeline.tasks", event: "taskstall") { answered in
             Task.detached(priority: .userInitiated) { answered.signal() }
         }
+    }
+
+    /// Marks the end of a step of the running test: timeline.py shows the steps of the longest tests.
+    static func step(_ name: String) {
+        log("step \(name)")
     }
 
     /// Writes each line with one unbuffered write, so the system log lines on the same output cannot split it.
