@@ -692,6 +692,11 @@ jobs:
           exit 0
 
       # xcodebuild runs nothing for a name that matches no test, and passes.
+      # xcodebuild only says the test host crashed and starts it again; the crash report shows where.
+      - name: Print the app's crash reports
+        if: ${{ !cancelled() && (steps.clienttests.outcome != 'skipped' || steps.plan.outputs.ui_run == 'true') }}
+        run: python3 scripts/totus/ci/crash_reports.py ~/Library/Logs/DiagnosticReports --process Client
+
       - name: Check each chosen ClientTests name ran a test
         if: ${{ !cancelled() && steps.clienttests.outcome != 'skipped' && steps.plan.outputs.client_tests != '' }}
         env:
