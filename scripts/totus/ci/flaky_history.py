@@ -11,7 +11,8 @@ back from those annotations. A "Flaky test" flagged in THRESHOLD or more of the 
 included, counting only runs that ran all the ClientTests: runs of some of them name their step differently)
 needs a control run on the upstream base:
 until it moves to upstream-flaky-tests.txt, or its fix is listed in fixed-flaky-tests.txt, this script
-exits 1. With --partial, for a run of some of the ClientTests, earlier runs are not read.
+exits 1. With --partial, for a run of some of the ClientTests, only the tests it flagged are counted (with the
+earlier runs of all of them), so a test it did not run cannot fail it.
 
 Totus's own tests get no such allowance: one flagged in this run fails the script at once, and the cause must
 be found in the current milestone. They are the tests of classes named Totus..., and the tests Totus added to
@@ -38,6 +39,8 @@ import test_lists  # noqa: E402
 
 WORKFLOW = "totus-ci.yml"
 TEST_STEP = "Run ClientTests"
+RUNS_PAGE = 100
+MAX_RUNS_READ = 300
 FLAKY_TITLE = "Flaky test"
 UPSTREAM_FLAKY_TITLE = "Upstream flaky test"
 ANNOTATED_TEST = re.compile(r"^([A-Za-z0-9_]+/[A-Za-z0-9_]+)(\(\))?\b")
@@ -104,11 +107,24 @@ def annotated_test(message):
     return f"{match.group(1)}()" if match else None
 
 
-def earlier_runs(get, repo, branch, run_id, count):
-    """`(run, flagged tests)` for up to `count` earlier runs on the branch that ran all the ClientTests."""
-    runs = get(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?branch={branch}&status=completed&per_page=50")
+def completed_runs(get, repo, branch, limit):
+    """The branch's completed runs, newest first, up to `limit`."""
+    page = 1
+    while limit > 0:
+        runs = get(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?branch={branch}&status=completed"
+                   f"&per_page={RUNS_PAGE}&page={page}").get("workflow_runs", [])
+        yield from runs[:limit]
+        limit -= len(runs)
+        if len(runs) < RUNS_PAGE:
+            return
+        page += 1
+
+
+def earlier_runs(get, repo, branch, run_id, count, limit=MAX_RUNS_READ):
+    """`(run, flagged tests)` for up to `count` earlier runs on the branch that ran all the ClientTests, among its
+    last `limit` runs: most runs run only some of them."""
     found = []
-    for run in runs.get("workflow_runs", []):
+    for run in completed_runs(get, repo, branch, limit):
         if len(found) == count:
             break
         if str(run["id"]) == str(run_id):
@@ -143,7 +159,7 @@ def counts(current, earlier, listed, fixed_since):
     return counter
 
 
-def markdown(flagged, listed, counter, total_runs, threshold, needs_control, totus_flagged=()):
+def markdown(flagged, listed, counter, total_runs, threshold, needs_control, totus_flagged=(), partial=False):
     text = "### Tests that passed only when run again\n\n"
     if flagged:
         text += "| Test | This run | Lists |\n| --- | --- | --- |\n"
@@ -151,14 +167,13 @@ def markdown(flagged, listed, counter, total_runs, threshold, needs_control, tot
             text += f"| `{test}` | {what} | {'upstream' if test in listed else ''} |\n"
     else:
         text += "None in this run.\n"
-    if counter is None:
-        text += "\nOnly some of the ClientTests ran: earlier runs are not counted.\n"
-    elif counter:
-        text += f"\n**Flagged in the last {total_runs} runs** (upstream-listed tests not counted):\n\n"
+    scope = ", for the tests this run of some of the ClientTests flagged" if partial else ""
+    text += f"\n**Flagged in the last {total_runs} runs**{scope} (upstream-listed tests not counted):\n\n"
+    if counter:
         text += "| Test | Runs |\n| --- | --- |\n"
         text += "".join(f"| `{test}` | {n} |\n" for test, n in counter.most_common())
     else:
-        text += f"\n**Flagged in the last {total_runs} runs** (upstream-listed tests not counted):\n\nNone.\n"
+        text += "None.\n"
     for test in needs_control:
         text += (f"\n:x: `{test}` was flagged in {counter[test]} of {total_runs} runs (limit {threshold}): run the "
                  "Totus baseline tests workflow for it, then list it in upstream-flaky-tests.txt if it is flaky "
@@ -197,11 +212,12 @@ def main(argv=None, get=gh):
         title = UPSTREAM_FLAKY_TITLE if test in listed else FLAKY_TITLE
         print(f"::warning title={title}::{test}: {what}")
 
-    if args.partial:
-        print("Only some of the ClientTests ran: earlier runs are not counted")
+    others = {test: what for test, what in flagged.items() if test not in totus_flagged}
+    if args.partial and not set(others) - listed:
+        print("Only some of the ClientTests ran, and none of the tests to count needed a retry")
         if args.markdown:
             with args.markdown.open("a", encoding="utf-8") as handle:
-                handle.write(markdown(flagged, listed, None, 1, args.threshold, [], totus_flagged))
+                handle.write(markdown(flagged, listed, {}, 1, args.threshold, [], totus_flagged, partial=True))
         return 1 if totus_flagged else 0
     try:
         earlier = earlier_runs(get, args.repo, args.branch, args.run_id, args.runs - 1)
@@ -209,12 +225,13 @@ def main(argv=None, get=gh):
     except (subprocess.CalledProcessError, OSError, KeyError, ValueError) as error:
         print(f"::warning title=Flaky test history::Could not read earlier runs: {error}")
         return 1 if totus_flagged else 0
-    counter = counts({test: what for test, what in flagged.items() if test not in totus_flagged},
-                     earlier, listed, fixed_since)
+    counter = counts(others, earlier, listed, fixed_since)
+    if args.partial:
+        counter = Counter({test: n for test, n in counter.items() if test in others})
     total_runs = len(earlier) + 1
     needs_control = sorted(test for test, n in counter.items() if n >= args.threshold)
 
-    print(f"Flagged in the last {total_runs} runs:")
+    print(f"Flagged in the last {total_runs} runs{' (the tests this run flagged)' if args.partial else ''}:")
     for test, n in counter.most_common():
         print(f"  {n}  {test}")
     for test in needs_control:
@@ -223,7 +240,7 @@ def main(argv=None, get=gh):
     if args.markdown:
         with args.markdown.open("a", encoding="utf-8") as handle:
             handle.write(markdown(flagged, listed, counter, total_runs, args.threshold, needs_control,
-                                  totus_flagged))
+                                  totus_flagged, args.partial))
     return 1 if needs_control or totus_flagged else 0
 
 

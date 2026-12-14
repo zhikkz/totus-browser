@@ -30,7 +30,7 @@ on:
           - full
         default: targeted
       client_tests:
-        description: "Targeted: ClientTests to run: totus (Totus's own), all, none, or classes and tests (TotusProfileManagerTests TabManagerTests/testRestoreTabs)"
+        description: "Targeted: ClientTests to run: all, none, or totus (Totus's own) and classes and tests (totus TabManagerTests/testRestoreTabs)"
         type: string
         default: totus
       ui_tests:
@@ -51,10 +51,10 @@ on:
         type: boolean
         default: false
 
-# A push to a branch other than main stops that branch's quick run in progress. Runs started by hand or by the
-# schedule are never stopped: start one by hand to see a run through.
+# A push to a branch other than main stops that branch's quick run in progress, or waiting. Runs on main, and runs
+# started by hand or by the schedule, are never stopped: start one by hand to see a run through.
 concurrency:
-  group: ${{ github.event_name == 'push' && format('totus-ci-push-{0}', github.ref) || format('totus-ci-run-{0}', github.run_id) }}
+  group: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && format('totus-ci-push-{0}', github.ref) || format('totus-ci-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -428,16 +428,18 @@ jobs:
       - name: Check captured traffic
         if: ${{ !cancelled() && steps.uibuild.outcome == 'success' && steps.plan.outputs.ui_run == 'true' }}
         env:
-          UI_FULL: ${{ steps.plan.outputs.ui_full }}
+          UI_EXPECT: ${{ steps.plan.outputs.ui_expect }}
           UI_PROXY: ${{ steps.plan.outputs.ui_proxy }}
         run: |
           set +e
           dropped=$(awk '/packets dropped by kernel/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
           captured=$(awk '/packets captured/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
           echo "tcpdump captured ${captured:-?} packets, dropped ${dropped:-?}"
-          # Only a run of every scenario is sure to have opened both pages.
+          # The hosts the scenarios that ran look up: without them in the capture, they did not really run.
           expect=()
-          [ "$UI_FULL" = true ] && expect=(--expect example.com --expect www.wikipedia.org)
+          for host in $UI_EXPECT; do
+            expect+=(--expect "$host")
+          done
           python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" "${expect[@]}"
           status=$?
           # Hosts the app and its web views reached, by process and scenario; any host outside the
@@ -600,6 +602,7 @@ jobs:
 
       # flaky_history.py counts a run only when this step has its usual name: when all the ClientTests ran.
       - name: ${{ steps.plan.outputs.client_step }}
+        id: clienttests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.plan.outputs.client_tests != '' }}
         working-directory: firefox-ios
         env:
@@ -630,6 +633,11 @@ jobs:
           grep -oE "Test [Cc]ase '(-\[ClientTests\.Totus[[:alnum:]_]+ [[:alnum:]_]+\]|(ClientTests\.)?Totus[[:alnum:]_]+\.[[:alnum:]_]+\(\))' (passed|failed)" \
             "$RUNNER_TEMP/test.log" | sort | uniq -c || true
           grep -oE "TOTUS-[A-Z-]+ .*" "$RUNNER_TEMP/test.log" | sort -u || true
+          echo "--- The slowest test classes, in seconds ---"
+          awk "/^Test Suite '[^']+' (passed|failed) at/ { suite = \$3 }
+            /^[[:space:]]+Executed [0-9]+ tests?,/ && suite != \"\" {
+              if (match(\$0, /in [0-9.]+ \(/)) print substr(\$0, RSTART + 3, RLENGTH - 5), suite; suite = \"\" }" \
+            "$RUNNER_TEMP/test.log" | sort -rn | head -25 || true
           echo "--- Failures, crashes included ---"
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
@@ -682,6 +690,13 @@ jobs:
             exit 1
           fi
           exit 0
+
+      # xcodebuild runs nothing for a name that matches no test, and passes.
+      - name: Check each chosen ClientTests name ran a test
+        if: ${{ !cancelled() && steps.clienttests.outcome != 'skipped' && steps.plan.outputs.client_tests != '' }}
+        env:
+          CLIENT_ONLY: ${{ steps.plan.outputs.client_tests }}
+        run: python3 scripts/totus/ci/ci_selection.py --ran "$RUNNER_TEMP/test.log" --selected="$CLIENT_ONLY"
 
       # Every test that passed only when run again is listed in the run summary and warned about. A test
       # flagged in 3 of the last 10 runs fails this step until a control run on the upstream base sorts it

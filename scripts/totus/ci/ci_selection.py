@@ -7,17 +7,19 @@
 
 Usage: ci_selection.py --tier quick|targeted|full [--client-tests WHAT] [--ui-tests WHAT] [--user-agent WHAT]
                        [--site-checks true|false] --scenarios CLASS --onboarding CLASS
+       ci_selection.py --ran LOG --selected=ARGUMENTS
 
 Tiers (docs/totus/PLAN.md, section 3):
   quick     Totus's own ClientTests: its Totus... test classes and the tests it added to upstream classes
   targeted  what the other options name; an empty option runs Totus's own ClientTests and nothing else
   full      all the ClientTests, the traffic capture with every scenario and the User-Agent comparison
-Options of a targeted run (names separated by spaces or commas; all, none and totus stand alone):
-  --client-tests  totus, all, none, or ClientTests classes and tests as -only-testing takes them after
-                  `ClientTests/` (TotusProfileManagerTests TabManagerTests/testRestoreTabs); a trailing `()` is
-                  dropped, so names can be copied from the flaky test report
+Options of a targeted run (names separated by spaces or commas; all and none stand alone):
+  --client-tests  all, none, or totus and ClientTests classes and tests as -only-testing takes them after
+                  `ClientTests/` (totus TabManagerTests/testRestoreTabs); a trailing `()` is dropped, so names can
+                  be copied from the flaky test report. Each class and test must be declared in the ClientTests.
   --ui-tests      none, all, or any of: launch (the first and second launch the capture starts with), onboarding
-                  (the onboarding test) and the scenarios' tests (test9Proxy)
+                  (the onboarding test) and the scenarios' tests (test9Proxy), which must be declared in the
+                  scenarios' class
   --user-agent    none, all, iphone or ipad
   --site-checks   whether the sites that use Service Workers are opened too (any tier)
   --scenarios     the traffic scenarios' class as -only-testing takes it (XCUITests/TotusTrafficScenarioTests)
@@ -31,10 +33,14 @@ Prints `name=value` lines for $GITHUB_OUTPUT:
   ui_run        true when the traffic capture runs
   ui_launch     true when the capture starts with the first and second launch
   ui_tests      the -only-testing arguments of the UI tests in the capture, empty when none run
-  ui_full       true when the capture runs everything
+  ui_expect     the hosts the capture must show looked up, which proves the scenarios that look them up ran
   ui_proxy      true when the proxy scenario runs
   ua_devices    the simulators the User-Agent is compared on, empty when none
 Exits 2 on a name it does not take.
+
+With --ran, checks instead that each -only-testing name in ARGUMENTS ran a test in LOG, the log of the xcodebuild
+run that was given them: a name that matches no test makes xcodebuild run nothing for it, and pass. Exits 1 if one
+did not.
 """
 
 import argparse
@@ -47,13 +53,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flaky_history  # noqa: E402
 
 CLIENT_TARGET = "ClientTests"
-CLIENT_SOURCES = Path(__file__).resolve().parents[3] / "firefox-ios" / "firefox-ios-tests" / "Tests" / CLIENT_TARGET
+TESTS = Path(__file__).resolve().parents[3] / "firefox-ios" / "firefox-ios-tests" / "Tests"
+CLIENT_SOURCES = TESTS / CLIENT_TARGET
+UI_SOURCES = TESTS / "XCUITests"
 PROXY_SCENARIO = "test9Proxy"
+# The public hosts a scenario looks up. The capture must show them, or the scenario did not really run.
+SCENARIO_HOSTS = {
+    "test1BrowsePublicPages": ("example.com", "www.wikipedia.org"),
+    "test7TrackerBlocking": ("www.wikipedia.org",),
+    "test8ProfileListDamaged": ("example.com",),
+}
 DEVICES = ("iphone", "ipad")
 TIERS = ("quick", "targeted", "full")
 CLIENT_NAME = re.compile(r"^[A-Za-z_]\w*(/[A-Za-z_]\w*)?$")
 SCENARIO_NAME = re.compile(r"^test\w*$")
-ALONE = {"all", "none", "totus"}
+DECLARED_CLASS = re.compile(r"^[ \t]*(?:@[\w.]+(?:\([^)\n]*\))?\s+)*(?:(?:final|open|public|internal|private|fileprivate|"
+                            r"nonisolated)\s+)*class\s+(\w+)", re.MULTILINE)
+DECLARED_TEST = re.compile(r"\bfunc\s+(test\w*)\s*\(")
+RAN_CASE = re.compile(r"Test [Cc]ase '(?:-\[\w+\.(\w+) (\w+)\]|(?:\w+\.)?(\w+)\.(\w+)\(\))' (?:passed|failed|skipped)")
+ALONE = {"all", "none"}
 
 
 class SelectionError(ValueError):
@@ -84,6 +102,16 @@ def totus_client_tests(root=CLIENT_SOURCES):
     return sorted(classes) + sorted(test for test in added if test.split("/")[0] not in classes)
 
 
+def declarations(root):
+    """`(classes, test functions)` the Swift files under `root` declare."""
+    classes, tests = set(), set()
+    for path in sorted(root.rglob("*.swift")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        classes |= set(DECLARED_CLASS.findall(text))
+        tests |= set(DECLARED_TEST.findall(text))
+    return classes, tests
+
+
 def client_tests(text, default, root=CLIENT_SOURCES):
     """`(-only-testing arguments, step name)` for the ClientTests."""
     found = names(text, default)
@@ -91,39 +119,67 @@ def client_tests(text, default, root=CLIENT_SOURCES):
         return [f"-only-testing:{CLIENT_TARGET}"], "Run ClientTests"
     if found == ["none"]:
         return [], ""
-    if found == ["totus"]:
+    arguments = []
+    if "totus" in found:
         tests = totus_client_tests(root)
         if not tests:
             raise SelectionError(f"no Totus tests in {root}")
-        return [f"-only-testing:{CLIENT_TARGET}/{test}" for test in tests], "Run Totus ClientTests"
-    arguments = []
-    for name in found:
-        name = name.removeprefix(f"{CLIENT_TARGET}/").removesuffix("()")
+        arguments += [f"-only-testing:{CLIENT_TARGET}/{test}" for test in tests]
+    named = [name.removeprefix(f"{CLIENT_TARGET}/").removesuffix("()") for name in found if name != "totus"]
+    if not named:
+        return arguments, "Run Totus ClientTests"
+    classes, functions = declarations(root)
+    for name in named:
         if not CLIENT_NAME.match(name):
             raise SelectionError(f"not a ClientTests class or test: {name!r}")
-        arguments.append(f"-only-testing:{CLIENT_TARGET}/{name}")
+        declared, _, test = name.partition("/")
+        if declared not in classes:
+            raise SelectionError(f"no class {declared} in the ClientTests")
+        if test and test not in functions:
+            raise SelectionError(f"no test {test} in the ClientTests")
+        if f"-only-testing:{CLIENT_TARGET}/{name}" not in arguments:
+            arguments.append(f"-only-testing:{CLIENT_TARGET}/{name}")
     return arguments, "Run selected ClientTests"
 
 
-def ui_tests(text, default, scenarios, onboarding):
-    """`(launch, -only-testing arguments, everything, proxy scenario)` for the traffic capture."""
+def scenario_tests(scenarios, root=UI_SOURCES):
+    """The tests the scenarios' class declares."""
+    name = scenarios.split("/")[-1]
+    files = sorted(root.rglob(f"{name}.swift"))
+    if not files:
+        raise SelectionError(f"no {name}.swift in {root}")
+    return set(DECLARED_TEST.findall(files[0].read_text(encoding="utf-8", errors="replace")))
+
+
+def hosts_of(tests):
+    """The hosts the scenarios `tests` look up, each once."""
+    return list(dict.fromkeys(host for test in tests for host in SCENARIO_HOSTS.get(test, ())))
+
+
+def ui_tests(text, default, scenarios, onboarding, root=UI_SOURCES):
+    """`(launch, -only-testing arguments, hosts to expect, proxy scenario)` for the traffic capture."""
     found = names(text, default)
     if found == ["all"]:
-        return True, [f"-only-testing:{onboarding}", f"-only-testing:{scenarios}"], True, True
+        everything = [f"-only-testing:{onboarding}", f"-only-testing:{scenarios}"]
+        return True, everything, hosts_of(SCENARIO_HOSTS), True
     if found == ["none"]:
-        return False, [], False, False
-    launch, arguments, proxy = False, [], False
+        return False, [], [], False
+    launch, arguments, chosen = False, [], []
+    declared = None
     for name in found:
         if name == "launch":
             launch = True
         elif name == "onboarding":
             arguments.append(f"-only-testing:{onboarding}")
         elif SCENARIO_NAME.match(name):
+            declared = declared if declared is not None else scenario_tests(scenarios, root)
+            if name not in declared:
+                raise SelectionError(f"no test {name} in {scenarios}")
             arguments.append(f"-only-testing:{scenarios}/{name}")
-            proxy = proxy or name == PROXY_SCENARIO
+            chosen.append(name)
         else:
             raise SelectionError(f"not launch, onboarding or a scenario test: {name!r}")
-    return launch, arguments, False, proxy
+    return launch, arguments, hosts_of(chosen), PROXY_SCENARIO in chosen
 
 
 def user_agent(text, default):
@@ -139,7 +195,7 @@ def user_agent(text, default):
     return [device for device in DEVICES if device in found]
 
 
-def outputs(args, root=CLIENT_SOURCES):
+def outputs(args, root=CLIENT_SOURCES, ui_root=UI_SOURCES):
     if args.tier == "targeted":
         options = (args.client_tests, args.ui_tests, args.user_agent)
         defaults = ("totus", "none", "none")
@@ -147,7 +203,7 @@ def outputs(args, root=CLIENT_SOURCES):
         options = ("", "", "")
         defaults = ("totus", "none", "none") if args.tier == "quick" else ("all", "all", "all")
     client, client_step = client_tests(options[0], defaults[0], root)
-    launch, ui, ui_full, proxy = ui_tests(options[1], defaults[1], args.scenarios, args.onboarding)
+    launch, ui, expect, proxy = ui_tests(options[1], defaults[1], args.scenarios, args.onboarding, ui_root)
     devices = user_agent(options[2], defaults[2])
     site_checks = args.site_checks == "true"
 
@@ -161,24 +217,57 @@ def outputs(args, root=CLIENT_SOURCES):
         f"ui_run={flag(launch or ui)}",
         f"ui_launch={flag(launch)}",
         f"ui_tests={' '.join(ui)}",
-        f"ui_full={flag(ui_full)}",
+        f"ui_expect={' '.join(expect)}",
         f"ui_proxy={flag(proxy)}",
         f"ua_devices={' '.join(devices)}",
     ]
 
 
-def main(argv=None, root=CLIENT_SOURCES):
+def not_run(arguments, log):
+    """The -only-testing names in `arguments` that ran no test in the xcodebuild log `log`."""
+    ran = {(match.group(1) or match.group(3), match.group(2) or match.group(4)) for match in RAN_CASE.finditer(log)}
+    classes = {declared for declared, _ in ran}
+    missing = []
+    for argument in arguments:
+        name = argument.removeprefix("-only-testing:")
+        parts = name.split("/")[1:]
+        if (not parts and not ran) or (len(parts) == 1 and parts[0] not in classes) or \
+                (len(parts) == 2 and tuple(parts) not in ran):
+            missing.append(name)
+    return missing
+
+
+def check_ran(log, selected):
+    if not log.exists():
+        print(f"::error title=Test selection::no xcodebuild log at {log}")
+        return 1
+    missing = not_run(selected.split(), log.read_text(encoding="utf-8", errors="replace"))
+    for name in missing:
+        print(f"::error title=Test selection::{name} ran no test: check the name, and that the test plan does not "
+              "skip it")
+    if not missing:
+        print(f"Each of the {len(selected.split())} names chosen ran a test")
+    return 1 if missing else 0
+
+
+def main(argv=None, root=CLIENT_SOURCES, ui_root=UI_SOURCES):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--tier", required=True, choices=TIERS)
+    parser.add_argument("--tier", choices=TIERS)
     parser.add_argument("--client-tests", default="")
     parser.add_argument("--ui-tests", default="")
     parser.add_argument("--user-agent", default="")
     parser.add_argument("--site-checks", default="false", choices=("true", "false"))
-    parser.add_argument("--scenarios", required=True)
-    parser.add_argument("--onboarding", required=True)
+    parser.add_argument("--scenarios")
+    parser.add_argument("--onboarding")
+    parser.add_argument("--ran", type=Path, metavar="LOG")
+    parser.add_argument("--selected", default="")
     args = parser.parse_args(argv)
+    if args.ran:
+        return check_ran(args.ran, args.selected)
+    if not (args.tier and args.scenarios and args.onboarding):
+        parser.error("--tier, --scenarios and --onboarding are needed")
     try:
-        lines = outputs(args, root)
+        lines = outputs(args, root, ui_root)
     except SelectionError as error:
         print(f"::error title=Test selection::{error}", file=sys.stderr)
         return 2

@@ -58,7 +58,7 @@ jobs:
         if: steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        # Totus's own unit tests and the tracker page scenario: the lists only change what is blocked.
+        # Totus's own unit tests, the upstream ones that read the lists, and the tracker page scenario.
         run: |
-          gh workflow run totus-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
-            -f tier=targeted -f client_tests=totus -f ui_tests=test7TrackerBlocking
+          gh workflow run totus-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f tier=targeted \
+            -f client_tests="totus TPStatsBlocklistsTests RemoteDataTypeTests" -f ui_tests=test7TrackerBlocking
