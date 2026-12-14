@@ -28,14 +28,18 @@ final class TotusProfilesModel: ObservableObject {
     private let transfer: TotusProfileTransfer
     private let openTab: @MainActor (TotusProfile) -> Void
     private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
+    /// The device whose models a new profile's fingerprint template is picked from.
+    private let device: TotusDeviceDescription
     private var subscription: AnyCancellable?
 
     init(manager: TotusProfileManager = .shared,
          transfer: TotusProfileTransfer? = nil,
          notificationCenter: NotificationCenter = .default,
          libraryContents: @escaping @MainActor (UUID) async -> TotusLibraryContents = { _ in TotusLibraryContents() },
+         device: TotusDeviceDescription? = nil,
          openTab: @escaping @MainActor (TotusProfile) -> Void) {
         self.manager = manager
+        self.device = device ?? .current()
         self.transfer = transfer ?? TotusProfileTransfer(manager: manager)
         self.openTab = openTab
         self.libraryContents = libraryContents
@@ -64,7 +68,10 @@ final class TotusProfilesModel: ObservableObject {
     }
 
     func add() {
-        editing = TotusProfileDraft(profile: nil, credential: nil, newColor: newProfileColor)
+        editing = TotusProfileDraft(profile: nil,
+                                    credential: nil,
+                                    newColor: newProfileColor,
+                                    newFingerprint: TotusFingerprintSettings.random(for: device))
     }
 
     func edit(_ profile: TotusProfile) {

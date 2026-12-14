@@ -29,10 +29,16 @@ struct TotusProfileDraft: Equatable, Identifiable {
     var password: String
     var warnsOfFraudulentWebsites: Bool
     var sharesBookmarks: Bool
+    var fingerprint: TotusFingerprintSettings?
+    var webRTC: TotusWebRTCMode
     let original: TotusProfile?
     private let originalCredential: TotusProxyCredential?
 
-    init(profile: TotusProfile?, credential: TotusProxyCredential?, newColor: TotusProfileColor = .blue) {
+    /// A new profile gets `newFingerprint`.
+    init(profile: TotusProfile?,
+         credential: TotusProxyCredential?,
+         newColor: TotusProfileColor = .blue,
+         newFingerprint: TotusFingerprintSettings? = nil) {
         id = profile?.id ?? UUID()
         name = profile?.name ?? ""
         color = profile?.color ?? newColor
@@ -45,6 +51,8 @@ struct TotusProfileDraft: Equatable, Identifiable {
         password = credential?.password ?? ""
         warnsOfFraudulentWebsites = profile?.warnsOfFraudulentWebsites ?? true
         sharesBookmarks = profile?.sharesBookmarks ?? false
+        fingerprint = profile == nil ? newFingerprint : profile?.fingerprint
+        webRTC = profile?.webRTC ?? .offWhenProxied
         original = profile
         originalCredential = credential
     }
@@ -98,6 +106,8 @@ struct TotusProfileDraft: Equatable, Identifiable {
                      proxy: proxy,
                      warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
                      sharesBookmarks: !isDefault && sharesBookmarks,
+                     fingerprint: fingerprint,
+                     webRTC: webRTC,
                      createdAt: original?.createdAt ?? createdAt)
     }
 

@@ -8,10 +8,12 @@ import UniformTypeIdentifiers
 import WebKit
 
 /// Exported profiles: their settings and proxies, never a proxy's username or password, and cookies only when
-/// the user asks for them.
+/// the user asks for them. The fingerprint settings keep their seed, so an imported profile reads the same noisy
+/// canvas, WebGL and audio data.
 struct TotusProfileExportFile: Codable, Equatable, Sendable {
     static let formatName = "totus.profiles"
-    static let currentVersion = 1
+    /// 2 added the fingerprint settings and WebRTC mode, which an older version would drop on import.
+    static let currentVersion = 2
 
     struct Entry: Codable, Equatable, Sendable {
         var name: String
@@ -21,6 +23,8 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
         var warnsOfFraudulentWebsites: Bool
         /// The setting only: an export holds no bookmarks.
         var sharesBookmarks: Bool
+        var fingerprint: TotusFingerprintSettings?
+        var webRTC: TotusWebRTCMode
         /// Nil when the export left cookies out.
         var cookies: [TotusExportedCookie]?
 
@@ -30,6 +34,8 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
              proxy: Proxy?,
              warnsOfFraudulentWebsites: Bool = true,
              sharesBookmarks: Bool = false,
+             fingerprint: TotusFingerprintSettings? = nil,
+             webRTC: TotusWebRTCMode = .offWhenProxied,
              cookies: [TotusExportedCookie]?) {
             self.name = name
             self.color = color
@@ -37,6 +43,8 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
             self.proxy = proxy
             self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
             self.sharesBookmarks = sharesBookmarks
+            self.fingerprint = fingerprint
+            self.webRTC = webRTC
             self.cookies = cookies
         }
 
@@ -49,6 +57,8 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
             warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites)
                 ?? true
             sharesBookmarks = try container.decodeIfPresent(Bool.self, forKey: .sharesBookmarks) ?? false
+            fingerprint = try container.decodeIfPresent(TotusFingerprintSettings.self, forKey: .fingerprint)
+            webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .offWhenProxied
             cookies = try container.decodeIfPresent([TotusExportedCookie].self, forKey: .cookies)
         }
     }
@@ -183,6 +193,8 @@ struct TotusProfileTransfer {
                                                         proxy: proxy,
                                                         warnsOfFraudulentWebsites: profile.warnsOfFraudulentWebsites,
                                                         sharesBookmarks: !profile.isDefault && profile.sharesBookmarks,
+                                                        fingerprint: profile.fingerprint,
+                                                        webRTC: profile.webRTC,
                                                         cookies: exportedCookies))
         }
         return TotusProfileExportFile(exportedAt: exportedAt, profiles: entries)
@@ -212,6 +224,8 @@ struct TotusProfileTransfer {
                                        proxy: proxy,
                                        warnsOfFraudulentWebsites: entry.warnsOfFraudulentWebsites,
                                        sharesBookmarks: entry.sharesBookmarks,
+                                       fingerprint: entry.fingerprint,
+                                       webRTC: entry.webRTC,
                                        createdAt: now)
             try await manager.save(profile)
             let imported = (entry.cookies ?? []).compactMap(\.httpCookie)

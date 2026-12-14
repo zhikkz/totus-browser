@@ -24,9 +24,18 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
     /// Whether a profile other than the default uses the default profile's bookmarks, pinned sites and reading
     /// list rather than its own. Its own stay in its directory while it shares, and show again when it stops.
     var sharesBookmarks: Bool
+    /// Nil until the user first turns fingerprinting on for a profile that never had it: its pages read the real
+    /// values.
+    var fingerprint: TotusFingerprintSettings?
+    var webRTC: TotusWebRTCMode
     let createdAt: Date
 
     var isDefault: Bool { id == Self.defaultID }
+
+    /// Whether the profile's pages read the template's values and noisy canvas, WebGL and audio data.
+    var usesFingerprint: Bool { fingerprint?.isEnabled == true }
+
+    var blocksWebRTC: Bool { webRTC.isOff(withProxy: proxy != nil) }
 
     /// What tabs store as their profile: nil for the default profile, so tabs saved before profiles existed
     /// belong to it.
@@ -45,6 +54,8 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
          proxy: TotusProxySettings? = nil,
          warnsOfFraudulentWebsites: Bool = true,
          sharesBookmarks: Bool = false,
+         fingerprint: TotusFingerprintSettings? = nil,
+         webRTC: TotusWebRTCMode = .offWhenProxied,
          createdAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -53,6 +64,8 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
         self.proxy = proxy
         self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
         self.sharesBookmarks = sharesBookmarks
+        self.fingerprint = fingerprint
+        self.webRTC = webRTC
         self.createdAt = createdAt
     }
 
@@ -65,12 +78,18 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
         proxy = try container.decodeIfPresent(TotusProxySettings.self, forKey: .proxy)
         warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites) ?? true
         sharesBookmarks = try container.decodeIfPresent(Bool.self, forKey: .sharesBookmarks) ?? false
+        fingerprint = try container.decodeIfPresent(TotusFingerprintSettings.self, forKey: .fingerprint)
+        webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .offWhenProxied
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
     }
 
     /// A new profile with this one's settings and proxy, but none of its data: with its own bookmarks it starts
-    /// with none. A copy of the default profile shares no bookmarks, as the default profile has its own.
-    func duplicate(named name: String, id: UUID = UUID(), createdAt: Date = Date()) -> TotusProfile {
+    /// with none. A copy of the default profile shares no bookmarks, as the default profile has its own. The copy's
+    /// fingerprint has another seed, so pages cannot tell the two apart by their canvas, WebGL or audio data.
+    func duplicate<Generator: RandomNumberGenerator>(named name: String,
+                                                     id: UUID = UUID(),
+                                                     createdAt: Date = Date(),
+                                                     using generator: inout Generator) -> TotusProfile {
         TotusProfile(id: id,
                      name: name,
                      color: color,
@@ -78,7 +97,14 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
                      proxy: proxy,
                      warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
                      sharesBookmarks: !isDefault && sharesBookmarks,
+                     fingerprint: fingerprint?.reseeded(using: &generator),
+                     webRTC: webRTC,
                      createdAt: createdAt)
+    }
+
+    func duplicate(named name: String, id: UUID = UUID(), createdAt: Date = Date()) -> TotusProfile {
+        var generator = SystemRandomNumberGenerator()
+        return duplicate(named: name, id: id, createdAt: createdAt, using: &generator)
     }
 }
 
@@ -127,7 +153,8 @@ struct TotusProxySettings: Codable, Equatable, Sendable {
 
 /// The file listing the profiles. The default profile is always the first entry.
 struct TotusProfileList: Codable, Equatable, Sendable {
-    static let currentVersion = 1
+    /// 2 added each profile's fingerprint settings and WebRTC mode.
+    static let currentVersion = 2
 
     var version: Int
     var credentialChangeID: UUID?

@@ -32,7 +32,18 @@ struct TotusProfileListMigrator: Sendable {
     /// The step that turns a list of version `key` into one of version `key + 1`.
     let steps: [Int: Step]
 
-    static let app = TotusProfileListMigrator(currentVersion: TotusProfileList.currentVersion, steps: [:])
+    static let app = TotusProfileListMigrator(currentVersion: TotusProfileList.currentVersion,
+                                              steps: [1: addFingerprintSettings])
+
+    /// Version 2 added each profile's fingerprint settings and WebRTC mode. A profile without them keeps the real
+    /// values and has WebRTC off while it uses a proxy, so the step only records the new version.
+    static let addFingerprintSettings: Step = { data in
+        guard var list = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw TotusProfileListError.unknownVersion(1)
+        }
+        list["version"] = 2
+        return try JSONSerialization.data(withJSONObject: list, options: [.sortedKeys])
+    }
 
     private struct Header: Decodable {
         let version: Int?

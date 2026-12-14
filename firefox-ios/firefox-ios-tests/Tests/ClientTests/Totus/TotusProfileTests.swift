@@ -211,7 +211,7 @@ final class TotusProfileTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).count, 1)
     }
 
-    func testMigrator_withoutSteps_keepsTheCurrentVersionAndRejectsOthers() throws {
+    func testAppMigrator_readsAVersionlessListAsCurrentAndRejectsUnknownVersions() throws {
         let migrator = TotusProfileListMigrator.app
         XCTAssertEqual(migrator.currentVersion, TotusProfileList.currentVersion)
         XCTAssertEqual(try migrator.version(of: Data(#"{"profiles":[]}"#.utf8)), TotusProfileList.currentVersion)
