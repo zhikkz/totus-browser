@@ -697,7 +697,8 @@ jobs:
         run: python3 scripts/totus/ci/crash_reports.py ~/Library/Logs/DiagnosticReports --process Client
 
       # A ClientTest that took 2 minutes or more (the cookie test of TotusDataScopeTests once took 16) mostly waited
-      # on WebKit's processes. The runners' time zone is UTC, like the timeline's times.
+      # on WebKit's processes. The runners' time zone is UTC, like the timeline's times. xcodebuild shuts down a
+      # simulator it booted; the log entries it kept on disk can be read once it is booted again.
       - name: Print WebKit's log during the longest ClientTest
         if: ${{ !cancelled() && steps.clienttests.outcome != 'skipped' }}
         run: |
@@ -709,10 +710,14 @@ jobs:
           fi
           read -r epoch start end seconds test <<< "$LONG"
           minutes=$(( ($(date +%s) - ${epoch%.*}) / 60 + 2 ))
+          python3 scripts/totus/ci/crash_reports.py ~/Library/Logs/DiagnosticReports --process com.apple.WebKit.Networking \
+            --frames 15
+          xcrun simctl boot "$UDID" 2> /dev/null
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
           mkdir -p "$RUNNER_TEMP/artifacts"
           WEBKIT="$RUNNER_TEMP/artifacts/clienttests-webkit.log"
           xcrun simctl spawn "$UDID" log show --last "${minutes}m" --style compact \
-            --predicate '(process == "Client" AND subsystem BEGINSWITH "com.apple.WebKit") OR process BEGINSWITH "com.apple.WebKit" OR (process == "runningboardd" AND eventMessage CONTAINS "com.apple.WebKit")' \
+            --predicate '(process == "Client" AND subsystem BEGINSWITH "com.apple.WebKit") OR process BEGINSWITH "com.apple.WebKit" OR (process == "runningboardd" AND (eventMessage CONTAINS "com.apple.WebKit" OR eventMessage CONTAINS "Client"))' \
             > "$WEBKIT" 2> "$WEBKIT.err"
           shown=$?
           echo "--- $test took $seconds s from $start to $end; log show exited $shown, $(wc -l < "$WEBKIT") lines ---"
