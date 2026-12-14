@@ -446,9 +446,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, makes the requests the
-    /// app makes for a tab, lists the WebRTC candidates a page gets with the proxy on, and stops the proxy: the next
-    /// page must not load. The proxy runs on loopback, so CI checks the app sent nothing the capture sees and never
-    /// looked the target up.
+    /// app makes for a tab, checks a page has no WebRTC with the proxy on, not even in a blank frame no user script
+    /// runs in, and stops the proxy: the next page must not load. The proxy runs on loopback, so CI checks the app
+    /// sent nothing the capture sees, never looked the target up and never reached the page's STUN server.
     func test9Proxy() throws {
         executionTimeAllowance = 20 * 60
         let environment = ProcessInfo.processInfo.environment
@@ -486,16 +486,22 @@ final class TotusTrafficScenarioTests: XCTestCase {
             try makeTabRequests(app, target: target)
         }
 
-        Self.mark("proxy-webrtc")
+        Self.mark("proxy/webrtc")
         app.open(try Self.openURL(scheme: scheme, page: "http://webrtc.totus.test/"))
         let finished = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
             .firstMatch
         if finished.waitForExistence(timeout: 120) {
+            let available = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Available:'"))
+                .firstMatch.label
+            print("WebRTC: \(available)")
             print("WebRTC: \(finished.label)")
             let candidates = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Candidate:'"))
             for candidate in candidates.allElementsBoundByIndex {
                 print("WebRTC: \(candidate.label)")
             }
+            let expected = "Available: page false, blank frame false"
+            XCTAssertEqual(available, expected, "A page of a profile with a proxy has WebRTC")
+            XCTAssertEqual(candidates.count, 0, "A page of a profile with a proxy got WebRTC candidates")
         } else {
             XCTFail("The WebRTC page did not finish")
         }

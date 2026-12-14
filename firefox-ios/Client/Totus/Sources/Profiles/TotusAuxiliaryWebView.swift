@@ -8,7 +8,7 @@ import WebKit
 
 /// Web views outside the tabs (help and settings pages, the privacy policy, terms of use): they keep nothing, and
 /// go through the proxy of their window's profile. A profile without a proxy set up gets one that cannot connect,
-/// so they fail rather than connect directly.
+/// so they fail rather than connect directly. Their pages never need WebRTC, which would connect directly.
 enum TotusAuxiliaryWebView {
     @MainActor
     static func prepare(_ configuration: WKWebViewConfiguration,
@@ -17,6 +17,7 @@ enum TotusAuxiliaryWebView {
         let store = WKWebsiteDataStore.nonPersistent()
         store.proxyConfigurations = routes.configurations(forProfile: routes.profileID(inWindow: window))
         configuration.websiteDataStore = store
+        TotusWebRTCSwitch.setEnabled(false, in: configuration.preferences)
     }
 }
 

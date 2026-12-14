@@ -147,6 +147,10 @@ class ContentBlocker: Notifiable {
     let ruleStore = WKContentRuleListStore.default()
     var blockImagesRule: WKContentRuleList?
     var proxyLeakGuardRule: WKContentRuleList?
+#if TOTUS
+    // TOTUS: tabs set up while the rule was being compiled at launch, which get it once it is ready.
+    private var tabsAwaitingProxyLeakGuardRule: [TotusWeakContentBlockerTab] = []
+#endif
     var setupCompleted = false
     let logger: Logger
 #if TOTUS
@@ -253,6 +257,13 @@ class ContentBlocker: Notifiable {
     }
 
     private func removeTrackingProtection(forTab tab: ContentBlockerTab, isProxyEnabled: Bool) {
+#if TOTUS
+        // TOTUS: the pages of a profile with a proxy get the leak guard rule too.
+        let isProxyEnabled = isProxyEnabled || tab.currentWebView().map { TotusPagePolicy.of($0).usesProxy } == true
+        if isProxyEnabled, proxyLeakGuardRule == nil {
+            tabsAwaitingProxyLeakGuardRule.append(TotusWeakContentBlockerTab(tab: tab))
+        }
+#endif
         tab.currentWebView()?.configuration.userContentController.removeAllContentRuleLists()
 
         // Add back the block images rule (if needed) after having removed all rules.
@@ -303,6 +314,16 @@ class ContentBlocker: Notifiable {
                     assertionFailure()
                 }
                 self.proxyLeakGuardRule = rule
+#if TOTUS
+                // TOTUS: the rule for the tabs set up before it was ready.
+                if let rule {
+                    for waiting in self.tabsAwaitingProxyLeakGuardRule {
+                        guard let tab = waiting.tab else { continue }
+                        self.add(contentRuleList: rule, toTab: tab)
+                    }
+                }
+                self.tabsAwaitingProxyLeakGuardRule = []
+#endif
                 completion?()
         }
     }

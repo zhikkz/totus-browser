@@ -301,9 +301,13 @@ final class TotusProfileManager {
         list.profile(withID: profileID ?? TotusProfile.defaultID)?.warnsOfFraudulentWebsites ?? true
     }
 
+    func pagePolicy(inProfile profileID: UUID?) -> TotusPagePolicy {
+        list.profile(withID: profileID ?? TotusProfile.defaultID).map(TotusPagePolicy.init) ?? .unknownProfile
+    }
+
     /// Adds or replaces a profile. When its proxy or password changes, its web views are closed, the proxy is
-    /// set with its old connections dropped, and the selected tabs come back. When its fraudulent website warning
-    /// changes, its web views are closed and come back with the new setting.
+    /// set with its old connections dropped, and the selected tabs come back. When what its pages may do changes
+    /// (the fraudulent website warning, WebRTC), its web views are closed and come back with the new setting.
     func save(_ profile: TotusProfile, credential: TotusProxyCredentialChange = .keep) async throws {
         guard let store, await retryLoading() else { throw TotusProfileError.unavailable }
         let previous = list.profile(withID: profile.id)
@@ -347,7 +351,7 @@ final class TotusProfileManager {
             applyProxy(of: profile, forcingSessionReset: false)
         } else if previous?.proxy != profile.proxy || credential != .keep {
             await changeProxy(of: profile)
-        } else if previous?.warnsOfFraudulentWebsites != profile.warnsOfFraudulentWebsites {
+        } else if let previous, TotusPagePolicy(previous) != TotusPagePolicy(profile) {
             await reloadWebViews(of: profile)
         }
         if let previous, previous.sharesBookmarks != profile.sharesBookmarks { refreshHomepages() }

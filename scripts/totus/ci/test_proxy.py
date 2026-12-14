@@ -10,7 +10,8 @@ up before the capture starts; it refuses any other name. Names under .test are p
 query for the target during the capture can only come from the app.
 
 http://control.totus.test/stop closes both ports and every tunnel and ends the proxy, so the app's next requests
-fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that lists the WebRTC ICE candidates.
+fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that says whether it and a blank frame
+it adds have WebRTC, and lists the ICE candidates it gets.
 http://requests.totus.test/ is a page with an image, a file to download and a Wallet pass, for the requests the app
 makes for a tab; each of its responses sets a cookie named after the file and how many times it was asked for
 (totus-image-2 on the second request of the image), so tab_requests.py can tell which request set a cookie.
@@ -38,10 +39,14 @@ CONTROL_HOST = "control.totus.test"
 STOPPED_TEXT = "Totus test proxy stopped"
 WEBRTC_PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WebRTC</title></head>
-<body><p id="status">Gathering</p><ul id="list"></ul>
+<body><p id="available"></p><p id="status">Gathering</p><ul id="list"></ul>
 <script>
 const list = document.getElementById("list");
 const status = document.getElementById("status");
+const frame = document.createElement("iframe");
+document.body.appendChild(frame);
+document.getElementById("available").textContent = "Available: page " + ("RTCPeerConnection" in window) +
+  ", blank frame " + ("RTCPeerConnection" in frame.contentWindow);
 const found = [];
 function finish(reason) {
   if (status.dataset.done) { return; }

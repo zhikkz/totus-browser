@@ -458,7 +458,7 @@ jobs:
             --allow example.com --allow wikipedia.org --allow wikimedia.org \
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
             --silent-phase proxy --silent-phase bookmarks --silent-phase profile-list \
-            --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
+            --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test --forbid-lookup stun.l.google.com \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,
           # and the cookies set in reply went back to the tab.

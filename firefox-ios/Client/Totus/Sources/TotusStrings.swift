@@ -528,7 +528,7 @@ enum TotusStrings {
         static let proxyFooter = NSLocalizedString(
             "Profiles.Proxy.Footer",
             tableName: TotusStrings.table,
-            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.",
+            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. WebRTC, which would connect directly and reveal your real IP address, is off in this profile’s pages while it uses a proxy. The username and password stay in this device’s keychain and are never exported.",
             comment: "Settings > Profiles > profile editor: note under the proxy fields.")
         static let fraudWarning = NSLocalizedString(
             "Profiles.FraudWarning",

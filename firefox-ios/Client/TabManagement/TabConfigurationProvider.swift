@@ -42,6 +42,10 @@ class TabConfigurationProvider {
     func updateAllowsPopups(_ allowsPopups: Bool) {
         configuration.webViewConfiguration.preferences.javaScriptCanOpenWindowsAutomatically = allowsPopups
         privateConfiguration.webViewConfiguration.preferences.javaScriptCanOpenWindowsAutomatically = allowsPopups
+#if TOTUS
+        // TOTUS: each profile's tabs have their own preferences.
+        TotusWebPreferences.shared.forEach { $0.javaScriptCanOpenWindowsAutomatically = allowsPopups }
+#endif
     }
 
     func updateMediaTypesRequiringUserActionForPlayback(_ mediaType: WKAudiovisualMediaTypes) {
@@ -60,13 +64,22 @@ class TabConfigurationProvider {
 
 #if TOTUS
     // TOTUS: each profile has its own website data and proxy, in a store for normal and one for private tabs, and
-    // its own fraudulent website warning setting.
-    func configuration(for tab: Tab, profiles: TotusProfileManager = .shared) -> WKEngineConfiguration {
-        let engineConfiguration = configuration(isPrivate: tab.isPrivate)
-        engineConfiguration.webViewConfiguration.websiteDataStore =
+    // its own preferences: the fraudulent website warning and WebRTC. WebKit shares a configuration's preferences
+    // with every web view made from it, so the tab gets a copy of the configuration with its profile's preferences,
+    // and the configuration every tab starts from keeps its own.
+    func configuration(for tab: Tab,
+                       profiles: TotusProfileManager = .shared,
+                       preferences: TotusWebPreferences = .shared) -> WKEngineConfiguration {
+        var engineConfiguration = configuration(isPrivate: tab.isPrivate)
+        let shared = engineConfiguration.webViewConfiguration
+        let base = shared.preferences
+        let webViewConfiguration = shared.copy() as? WKWebViewConfiguration ?? shared
+        webViewConfiguration.websiteDataStore =
             TotusWebsiteDataStores.shared.store(forProfile: tab.profileID, isPrivate: tab.isPrivate)
-        engineConfiguration.webViewConfiguration.preferences.isFraudulentWebsiteWarningEnabled =
-            profiles.warnsOfFraudulentWebsites(inProfile: tab.profileID)
+        webViewConfiguration.preferences = preferences.preferences(forProfile: tab.profileID,
+                                                                   policy: profiles.pagePolicy(inProfile: tab.profileID),
+                                                                   base: base)
+        engineConfiguration.webViewConfiguration = webViewConfiguration
         return engineConfiguration
     }
 #endif

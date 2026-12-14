@@ -294,7 +294,7 @@
 "Profiles.Proxy.Password" = "密码（可选）";
 
 /* Settings > Profiles > profile editor: note under the proxy fields. */
-"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。欺诈网站警告的检查不经过代理。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。目前 WebRTC 仍可能向网页暴露你的真实 IP 地址。";
+"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。欺诈网站警告的检查不经过代理。WebRTC 会绕过代理直连、暴露你的真实 IP 地址，所以用代理时这个配置文件的网页里关闭 WebRTC。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。";
 
 /* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
 "Profiles.FraudWarning" = "欺诈网站警告";
