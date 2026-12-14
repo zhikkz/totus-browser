@@ -10,9 +10,10 @@ test starts and ends, one for each time the main thread took half a second or mo
 for each time a detached Swift task took that long to start. For each test in the given files, this prints the
 failures xcodebuild reported for it, and every stall that began from WINDOW seconds before one of its runs to that
 run's end, with the test that was running when the stall began. Then it prints the longest stalls of the whole run,
-the longest test runs and gaps between them, and the test that was running at each crash of the test process. With --classes, it also prints how long the tests of
-each named class took and how much of that the main thread spent stalled, to compare runs of different commits, and
-before that the class's results as xcodebuild printed them, which logs without a timeline (upstream's) have too.
+the longest test runs and gaps between them, and the test that was running at each crash of the test process.
+With --classes, it also prints how long the tests of each named class took and how much of that the main thread
+spent stalled, to compare runs of different commits, and before that the class's results as xcodebuild printed
+them, which logs without a timeline (upstream's) have too.
 The tests run one at a time, so a run whose end is missing from the log (the line was cut off) is taken to have
 ended when the next one started.
 

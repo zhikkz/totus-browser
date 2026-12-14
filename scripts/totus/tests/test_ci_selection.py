@@ -42,9 +42,20 @@ final class BaseCoordinatorTests: XCTestCase {
 }
 """
 
+SWIFT_TESTING_TESTS = """
+import Testing
+
+@Suite("CookiesClearable")
+struct CookiesClearableTests {
+    @Test
+    func clearsOnlyCookies() async {}
+}
+"""
+
 SCENARIO_TESTS = """
 final class TotusTrafficScenarioTests: XCTestCase {
     func test1BrowsePublicPages() throws {}
+    func test5DeveloperTools() throws {}
     func test7TrackerBlocking() throws {}
     func test9Proxy() throws {}
 }
@@ -66,6 +77,7 @@ class CISelectionTests(unittest.TestCase):
         (self.root / "Totus").mkdir(parents=True)
         (self.root / "Totus" / "TotusProfileTests.swift").write_text(TOTUS_TESTS)
         (self.root / "BaseCoordinatorTests.swift").write_text(UPSTREAM_TESTS)
+        (self.root / "ClearablesTests.swift").write_text(SWIFT_TESTING_TESTS)
         self.ui_root = Path(self.directory.name) / "XCUITests"
         (self.ui_root / "Totus").mkdir(parents=True)
         (self.ui_root / "Totus" / "TotusTrafficScenarioTests.swift").write_text(SCENARIO_TESTS)
@@ -148,6 +160,14 @@ class CISelectionTests(unittest.TestCase):
         self.assertEqual(outputs["client_tests"], f"{TOTUS_ONLY} -only-testing:ClientTests/BaseCoordinatorTests")
         self.assertEqual(outputs["client_step"], "Run selected ClientTests")
 
+    def test_swift_testing_suites_and_tests(self):
+        _, outputs, _ = self.run_main("--tier", "targeted", "--client-tests",
+                                      "CookiesClearableTests CookiesClearableTests/clearsOnlyCookies()")
+
+        self.assertEqual(outputs["client_tests"],
+                         "-only-testing:ClientTests/CookiesClearableTests "
+                         "-only-testing:ClientTests/CookiesClearableTests/clearsOnlyCookies()")
+
     def test_one_scenario_without_the_launches(self):
         _, outputs, _ = self.run_main("--tier", "targeted", "--client-tests", "none", "--ui-tests", "test9Proxy")
 
@@ -164,6 +184,9 @@ class CISelectionTests(unittest.TestCase):
 
         _, outputs, _ = self.run_main("--tier", "targeted", "--ui-tests", "test7TrackerBlocking test1BrowsePublicPages")
         self.assertEqual(outputs["ui_expect"], "www.wikipedia.org example.com")
+
+        _, outputs, _ = self.run_main("--tier", "targeted", "--ui-tests", "test5DeveloperTools")
+        self.assertEqual(outputs["ui_expect"], "example.com")
 
     def test_launches_and_onboarding_without_the_proxy(self):
         _, outputs, _ = self.run_main("--tier", "targeted", "--ui-tests", "launch onboarding test1BrowsePublicPages")
@@ -199,6 +222,7 @@ class CISelectionTests(unittest.TestCase):
                 self.assertEqual(status, 2)
                 self.assertEqual(outputs, {})
                 self.assertIn("::error title=Test selection::", errors)
+        self.assertIn("all and none stand alone", self.run_main("--tier", "targeted", "--client-tests", "all totus")[2])
 
     def test_names_that_ran_no_test(self):
         selected = ["-only-testing:ClientTests/TotusProfileTests", "-only-testing:ClientTests/TotusProxyTests",
@@ -210,6 +234,16 @@ class CISelectionTests(unittest.TestCase):
                          ["ClientTests/BaseCoordinatorTests/testUpstream", "ClientTests/TotusMissingTests"])
         self.assertEqual(subject.not_run(["-only-testing:ClientTests"], LOG), [])
         self.assertEqual(subject.not_run(["-only-testing:ClientTests"], "** TEST SUCCEEDED **"), ["ClientTests"])
+
+    def test_names_that_ran_a_swift_testing_test_or_started_one(self):
+        log = ("Test case 'CookiesClearableTests/clearsOnlyCookies()' passed on 'iPhone' (0.001 seconds)\n"
+               "Test Case '-[ClientTests.TabTests testCrash]' started.\n"
+               "Restarting after unexpected exit, crash, or test timeout in TabTests.testCrash()\n")
+        selected = ["-only-testing:ClientTests/CookiesClearableTests",
+                    "-only-testing:ClientTests/CookiesClearableTests/clearsOnlyCookies()",
+                    "-only-testing:ClientTests/TabTests/testCrash", "-only-testing:ClientTests/TabTests/testOther"]
+
+        self.assertEqual(subject.not_run(selected, log), ["ClientTests/TabTests/testOther"])
 
     def test_main_checks_the_names_ran(self):
         log = self.root / "test.log"

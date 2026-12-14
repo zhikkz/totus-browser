@@ -15,8 +15,10 @@ Tiers (docs/totus/PLAN.md, section 3):
   full      all the ClientTests, the traffic capture with every scenario and the User-Agent comparison
 Options of a targeted run (names separated by spaces or commas; all and none stand alone):
   --client-tests  all, none, or totus and ClientTests classes and tests as -only-testing takes them after
-                  `ClientTests/` (totus TabManagerTests/testRestoreTabs); a trailing `()` is dropped, so names can
-                  be copied from the flaky test report. Each class and test must be declared in the ClientTests.
+                  `ClientTests/` (totus TabManagerRestoreTabsTests/testRestoreTabs); a trailing `()` is dropped, so
+                  names can be copied from the flaky test report. Each class and test must be declared in the
+                  ClientTests. Swift Testing suites and their tests can be named too; a test gets its `()` back, as
+                  xcodebuild needs it there.
   --ui-tests      none, all, or any of: launch (the first and second launch the capture starts with), onboarding
                   (the onboarding test) and the scenarios' tests (test9Proxy), which must be declared in the
                   scenarios' class
@@ -39,8 +41,8 @@ Prints `name=value` lines for $GITHUB_OUTPUT:
 Exits 2 on a name it does not take.
 
 With --ran, checks instead that each -only-testing name in ARGUMENTS ran a test in LOG, the log of the xcodebuild
-run that was given them: a name that matches no test makes xcodebuild run nothing for it, and pass. Exits 1 if one
-did not.
+run that was given them: a name that matches no test makes xcodebuild run nothing for it, and pass. A test that
+started counts, even if it then crashed. Exits 1 if one did not.
 """
 
 import argparse
@@ -60,6 +62,7 @@ PROXY_SCENARIO = "test9Proxy"
 # The public hosts a scenario looks up. The capture must show them, or the scenario did not really run.
 SCENARIO_HOSTS = {
     "test1BrowsePublicPages": ("example.com", "www.wikipedia.org"),
+    "test5DeveloperTools": ("example.com",),
     "test7TrackerBlocking": ("www.wikipedia.org",),
     "test8ProfileListDamaged": ("example.com",),
 }
@@ -67,10 +70,14 @@ DEVICES = ("iphone", "ipad")
 TIERS = ("quick", "targeted", "full")
 CLIENT_NAME = re.compile(r"^[A-Za-z_]\w*(/[A-Za-z_]\w*)?$")
 SCENARIO_NAME = re.compile(r"^test\w*$")
-DECLARED_CLASS = re.compile(r"^[ \t]*(?:@[\w.]+(?:\([^)\n]*\))?\s+)*(?:(?:final|open|public|internal|private|fileprivate|"
-                            r"nonisolated)\s+)*class\s+(\w+)", re.MULTILINE)
+DECLARED_TYPE = re.compile(r"^[ \t]*(?:@[\w.]+(?:\([^)\n]*\))?\s+)*(?:(?:final|open|public|internal|private|fileprivate|"
+                           r"nonisolated)\s+)*(?:class|struct|actor)\s+(\w+)", re.MULTILINE)
 DECLARED_TEST = re.compile(r"\bfunc\s+(test\w*)\s*\(")
-RAN_CASE = re.compile(r"Test [Cc]ase '(?:-\[\w+\.(\w+) (\w+)\]|(?:\w+\.)?(\w+)\.(\w+)\(\))' (?:passed|failed|skipped)")
+DECLARED_FUNCTION = re.compile(r"\bfunc\s+(\w+)\s*\(")
+SWIFT_TESTING = re.compile(r"^import Testing\b", re.MULTILINE)
+# XCTest's two forms (-[Module.Class test] and Class.test()) and Swift Testing's (Suite/test()).
+RAN_CASE = re.compile(r"Test [Cc]ase '(?:-\[\w+\.(\w+) (\w+)\]|(?:\w+[./])?(\w+)[./](\w+)\(\))' "
+                      r"(?:started|passed|failed|skipped)")
 ALONE = {"all", "none"}
 
 
@@ -84,7 +91,7 @@ def names(text, default):
     if not found:
         return [default]
     if len(found) > 1 and ALONE & set(found):
-        raise SelectionError(f"all, none and totus stand alone: {text!r}")
+        raise SelectionError(f"all and none stand alone: {text!r}")
     return found
 
 
@@ -103,13 +110,16 @@ def totus_client_tests(root=CLIENT_SOURCES):
 
 
 def declarations(root):
-    """`(classes, test functions)` the Swift files under `root` declare."""
-    classes, tests = set(), set()
+    """`(classes and structs, XCTest test functions, functions of Swift Testing files)` the Swift files under `root`
+    declare."""
+    types, tests, swift_testing = set(), set(), set()
     for path in sorted(root.rglob("*.swift")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        classes |= set(DECLARED_CLASS.findall(text))
+        types |= set(DECLARED_TYPE.findall(text))
         tests |= set(DECLARED_TEST.findall(text))
-    return classes, tests
+        if SWIFT_TESTING.search(text):
+            swift_testing |= set(DECLARED_FUNCTION.findall(text))
+    return types, tests, swift_testing
 
 
 def client_tests(text, default, root=CLIENT_SOURCES):
@@ -128,15 +138,17 @@ def client_tests(text, default, root=CLIENT_SOURCES):
     named = [name.removeprefix(f"{CLIENT_TARGET}/").removesuffix("()") for name in found if name != "totus"]
     if not named:
         return arguments, "Run Totus ClientTests"
-    classes, functions = declarations(root)
+    types, functions, swift_testing = declarations(root)
     for name in named:
         if not CLIENT_NAME.match(name):
             raise SelectionError(f"not a ClientTests class or test: {name!r}")
         declared, _, test = name.partition("/")
-        if declared not in classes:
-            raise SelectionError(f"no class {declared} in the ClientTests")
-        if test and test not in functions:
+        if declared not in types:
+            raise SelectionError(f"no class or struct {declared} in the ClientTests")
+        if test and test not in functions | swift_testing:
             raise SelectionError(f"no test {test} in the ClientTests")
+        if test and test not in functions:
+            name += "()"
         if f"-only-testing:{CLIENT_TARGET}/{name}" not in arguments:
             arguments.append(f"-only-testing:{CLIENT_TARGET}/{name}")
     return arguments, "Run selected ClientTests"
@@ -230,7 +242,7 @@ def not_run(arguments, log):
     missing = []
     for argument in arguments:
         name = argument.removeprefix("-only-testing:")
-        parts = name.split("/")[1:]
+        parts = [part.removesuffix("()") for part in name.split("/")[1:]]
         if (not parts and not ran) or (len(parts) == 1 and parts[0] not in classes) or \
                 (len(parts) == 2 and tuple(parts) not in ran):
             missing.append(name)

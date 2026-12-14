@@ -122,13 +122,15 @@ def completed_runs(get, repo, branch, limit):
 
 def earlier_runs(get, repo, branch, run_id, count, limit=MAX_RUNS_READ):
     """`(run, flagged tests)` for up to `count` earlier runs on the branch that ran all the ClientTests, among its
-    last `limit` runs: most runs run only some of them."""
-    found = []
+    last `limit` runs: most runs run only some of them. A run that ends while the pages are read moves the later
+    runs one place down, so a run can come back on the next page; it is counted once."""
+    found, seen = [], {str(run_id)}
     for run in completed_runs(get, repo, branch, limit):
         if len(found) == count:
             break
-        if str(run["id"]) == str(run_id):
+        if str(run["id"]) in seen:
             continue
+        seen.add(str(run["id"]))
         tests, ran = set(), False
         for job in get(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100").get("jobs", []):
             steps = {step["name"]: step.get("conclusion") for step in job.get("steps", [])}

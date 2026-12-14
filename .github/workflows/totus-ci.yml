@@ -30,7 +30,7 @@ on:
           - full
         default: targeted
       client_tests:
-        description: "Targeted: ClientTests to run: all, none, or totus (Totus's own) and classes and tests (totus TabManagerTests/testRestoreTabs)"
+        description: "Targeted: ClientTests to run: all, none, or totus (Totus's own) and classes and tests (totus TabManagerRestoreTabsTests/testRestoreTabs)"
         type: string
         default: totus
       ui_tests:
@@ -634,7 +634,7 @@ jobs:
             "$RUNNER_TEMP/test.log" | sort | uniq -c || true
           grep -oE "TOTUS-[A-Z-]+ .*" "$RUNNER_TEMP/test.log" | sort -u || true
           echo "--- The slowest test classes, in seconds ---"
-          awk "/^Test Suite '[^']+' (passed|failed) at/ { suite = \$3 }
+          awk "/^Test Suite '[^' .]+' (passed|failed) at/ { suite = \$3 }
             /^[[:space:]]+Executed [0-9]+ tests?,/ && suite != \"\" {
               if (match(\$0, /in [0-9.]+ \(/)) print substr(\$0, RSTART + 3, RLENGTH - 5), suite; suite = \"\" }" \
             "$RUNNER_TEMP/test.log" | sort -rn | head -25 || true

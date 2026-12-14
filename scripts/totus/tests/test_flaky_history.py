@@ -134,6 +134,17 @@ class FlakyHistoryTests(unittest.TestCase):
         self.assertEqual([run["id"] for run, _ in subject.earlier_runs(github.get, REPO, "main", 1, 9)], [98, 97])
         self.assertEqual(subject.earlier_runs(github.get, REPO, "main", 1, 9, limit=200), [])
 
+    def test_earlier_runs_counts_a_run_once_when_the_pages_shift(self):
+        runs = [(n, "2026-12-10T00:00:00Z", "success", [flaky("A/testB(): x")]) for n in range(300, 200, -1)]
+        github = FakeGitHub(runs + [(n, "2026-12-09T00:00:00Z", "success", []) for n in (150, 149)])
+        page = (f"repos/{REPO}/actions/workflows/totus-ci.yml/runs?branch=main&status=completed"
+                f"&per_page={subject.RUNS_PAGE}&page=2")
+        github.responses[page]["workflow_runs"].insert(0, {"id": 201, "created_at": "2026-12-10T00:00:00Z"})
+
+        found = [run["id"] for run, _ in subject.earlier_runs(github.get, REPO, "main", 1, 200)]
+
+        self.assertEqual(found, list(range(300, 200, -1)) + [150, 149])
+
     def test_a_partial_run_counts_the_tests_it_flagged_with_the_earlier_runs(self):
         self.flagged.write_text("A/testB()\tpassed when run on its own\n")
         github = FakeGitHub([(n, f"2026-12-09T0{n - 90}:00:00Z", "success",
