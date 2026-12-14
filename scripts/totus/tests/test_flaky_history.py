@@ -21,7 +21,7 @@ RUN_LINK = "https://github.com/owner/repo/actions/runs/1"
 class FakeGitHub:
     """Runs newest first; each run is (id, created_at, test step conclusion, flagged annotations)."""
 
-    def __init__(self, runs, fixes=None):
+    def __init__(self, runs, fixes=None, test_step=subject.TEST_STEP):
         self.responses = {
             f"repos/{REPO}/actions/workflows/totus-ci.yml/runs?branch=main&status=completed&per_page=50":
                 {"workflow_runs": [{"id": run_id, "created_at": created} for run_id, created, _, _ in runs]},
@@ -29,7 +29,7 @@ class FakeGitHub:
         for run_id, _, conclusion, annotations in runs:
             steps = [{"name": "Build", "conclusion": "success"}]
             if conclusion:
-                steps.append({"name": subject.TEST_STEP, "conclusion": conclusion})
+                steps.append({"name": test_step, "conclusion": conclusion})
             self.responses[f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"] = {
                 "jobs": [{"id": run_id * 10, "steps": steps}]}
             self.responses[f"repos/{REPO}/check-runs/{run_id * 10}/annotations?per_page=100"] = annotations
@@ -101,6 +101,37 @@ class FlakyHistoryTests(unittest.TestCase):
         self.assertIn("Flagged in the last 3 runs:", output)
         self.assertIn("::error title=Flaky test needs a control run::A/testB() was flagged in 3 of 3 runs", output)
         self.assertIn(":x: `A/testB()` was flagged in 3 of 3 runs", markdown)
+
+    def test_runs_of_some_of_the_client_tests_do_not_count(self):
+        self.flagged.write_text("A/testB()\tpassed when run on its own\n")
+        github = FakeGitHub([(n, f"2026-12-09T0{n - 90}:00:00Z", "success", [flaky("A/testB(): x")])
+                             for n in (98, 97, 96)], test_step="Run Totus ClientTests")
+
+        status, output, _ = self.run_main(github)
+
+        self.assertEqual(status, 0)
+        self.assertIn("Flagged in the last 1 runs:", output)
+
+    def test_a_partial_run_reads_no_earlier_runs(self):
+        self.flagged.write_text("A/testB()\tpassed when run on its own\n")
+        github = FakeGitHub([(n, f"2026-12-09T0{n - 90}:00:00Z", "success", [flaky("A/testB(): x")])
+                             for n in (98, 97, 96)])
+
+        status, output, markdown = self.run_main(github, "--partial")
+
+        self.assertEqual(status, 0)
+        self.assertIn("::warning title=Flaky test::A/testB(): passed when run on its own", output)
+        self.assertNotIn("needs a control run", output)
+        self.assertIn("earlier runs are not counted", markdown)
+
+    def test_a_partial_run_fails_a_retried_totus_test(self):
+        self.flagged.write_text("TotusUserAgentTests/testLearner()\tfailed, then passed on xcodebuild's retry\n")
+
+        status, output, markdown = self.run_main(FakeGitHub([]), "--partial")
+
+        self.assertEqual(status, 1)
+        self.assertIn(f"::error title={subject.TOTUS_TITLE}::TotusUserAgentTests/testLearner()", output)
+        self.assertIn(":x: `TotusUserAgentTests/testLearner()` is a Totus test", markdown)
 
     def test_window_holds_the_last_ten_runs(self):
         runs = [(i, f"2026-12-08T{i:02d}:00:00Z", "success", [flaky("A/testB(): x")] if i < 5 else [])

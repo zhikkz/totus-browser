@@ -117,6 +117,12 @@ class TestSummaryTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertTrue(lines[-1].endswith(": RouteTests/testB()"))
 
+    def test_report_of_a_partial_run_does_not_name_known_failures_that_did_not_fail(self):
+        summary = {"result": "Passed", "testFailures": []}
+        lines, status = subject.report(summary, {"RouteTests/testB()": None}, {}, partial=True)
+        self.assertEqual(status, 0)
+        self.assertFalse([line for line in lines if "RouteTests/testB()" in line])
+
     def test_main_with_lists(self):
         status, output = self.run_main(self.summary, "--known", self.known, "--flaky", self.flaky)
         self.assertEqual(status, 1)

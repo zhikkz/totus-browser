@@ -158,6 +158,28 @@ class CompareTests(unittest.TestCase):
                 self.assertEqual(subject.main(["ua_compare.py", str(path)]), 1)
 
 
+    def test_only_the_named_devices_are_checked(self):
+        results = matching_results()
+        del results["ipad-safari"], results["ipad-totus"]
+        self.assertEqual(subject.compare(results, ("iphone",))[1], [])
+        self.assertTrue(subject.compare(results)[1])
+
+    def test_main_checks_the_devices_it_is_given(self):
+        results = matching_results()
+        del results["iphone-safari"], results["iphone-totus"]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "results.json"
+            path.write_text(json.dumps(results))
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(subject.main(["ua_compare.py", "--devices", "ipad", str(path)]), 0)
+            self.assertNotIn("iPhone", output.getvalue())
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(subject.main(["ua_compare.py", str(path), "--devices", "iphone ipad"]), 1)
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(subject.main(["ua_compare.py", str(path), "--devices", "ipod"]), 2)
+                self.assertEqual(subject.main(["ua_compare.py", str(path), "--devices", ""]), 2)
+
+
 class EchoServerLogTests(unittest.TestCase):
     def log(self, path):
         request = types.SimpleNamespace(path=path, address_string=lambda: "127.0.0.1")

@@ -8,9 +8,10 @@
 Each test in FLAGGED (`Class/test()<TAB>what happened`, from test_summary.py and the rerun on its own) gets a
 warning annotation: "Flaky test", or "Upstream flaky test" when test_lists.py lists it. Earlier runs are read
 back from those annotations. A "Flaky test" flagged in THRESHOLD or more of the last RUNS runs (this one
-included, counting only runs that got as far as the ClientTests) needs a control run on the upstream base:
+included, counting only runs that ran all the ClientTests: runs of some of them name their step differently)
+needs a control run on the upstream base:
 until it moves to upstream-flaky-tests.txt, or its fix is listed in fixed-flaky-tests.txt, this script
-exits 1.
+exits 1. With --partial, for a run of some of the ClientTests, earlier runs are not read.
 
 Totus's own tests get no such allowance: one flagged in this run fails the script at once, and the cause must
 be found in the current milestone. They are the tests of classes named Totus..., and the tests Totus added to
@@ -104,7 +105,7 @@ def annotated_test(message):
 
 
 def earlier_runs(get, repo, branch, run_id, count):
-    """`(run, flagged tests)` for up to `count` earlier runs on the branch that ran the ClientTests."""
+    """`(run, flagged tests)` for up to `count` earlier runs on the branch that ran all the ClientTests."""
     runs = get(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?branch={branch}&status=completed&per_page=50")
     found = []
     for run in runs.get("workflow_runs", []):
@@ -150,12 +151,14 @@ def markdown(flagged, listed, counter, total_runs, threshold, needs_control, tot
             text += f"| `{test}` | {what} | {'upstream' if test in listed else ''} |\n"
     else:
         text += "None in this run.\n"
-    text += f"\n**Flagged in the last {total_runs} runs** (upstream-listed tests not counted):\n\n"
-    if counter:
+    if counter is None:
+        text += "\nOnly some of the ClientTests ran: earlier runs are not counted.\n"
+    elif counter:
+        text += f"\n**Flagged in the last {total_runs} runs** (upstream-listed tests not counted):\n\n"
         text += "| Test | Runs |\n| --- | --- |\n"
         text += "".join(f"| `{test}` | {n} |\n" for test, n in counter.most_common())
     else:
-        text += "None.\n"
+        text += f"\n**Flagged in the last {total_runs} runs** (upstream-listed tests not counted):\n\nNone.\n"
     for test in needs_control:
         text += (f"\n:x: `{test}` was flagged in {counter[test]} of {total_runs} runs (limit {threshold}): run the "
                  "Totus baseline tests workflow for it, then list it in upstream-flaky-tests.txt if it is flaky "
@@ -179,6 +182,7 @@ def main(argv=None, get=gh):
     parser.add_argument("--upstream-flaky", type=Path, default=test_lists.FLAKY)
     parser.add_argument("--fixed", type=Path, default=test_lists.FIXED)
     parser.add_argument("--tests", type=Path, default=TESTS, help="test sources, to find Totus's own tests")
+    parser.add_argument("--partial", action="store_true", help="only some of the ClientTests ran")
     args = parser.parse_args(argv)
 
     flagged = read_flagged(args.flagged)
@@ -193,6 +197,12 @@ def main(argv=None, get=gh):
         title = UPSTREAM_FLAKY_TITLE if test in listed else FLAKY_TITLE
         print(f"::warning title={title}::{test}: {what}")
 
+    if args.partial:
+        print("Only some of the ClientTests ran: earlier runs are not counted")
+        if args.markdown:
+            with args.markdown.open("a", encoding="utf-8") as handle:
+                handle.write(markdown(flagged, listed, None, 1, args.threshold, [], totus_flagged))
+        return 1 if totus_flagged else 0
     try:
         earlier = earlier_runs(get, args.repo, args.branch, args.run_id, args.runs - 1)
         fixed_since = fix_dates(get, args.repo, test_lists.load(args.fixed, fixed=True)[0])

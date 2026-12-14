@@ -4,6 +4,11 @@
 
 name: Totus CI
 
+# Three tiers (docs/totus/PLAN.md, section 3). Every run has the script checks; the simulator job runs:
+#   quick     on every push: a build and Totus's own unit tests;
+#   targeted  started by hand: the tests named below, to check a change to tests or CI on its own;
+#   full      started by hand, and daily on the default branch: all the unit tests, the traffic capture and the
+#             User-Agent comparison, for daily regression, milestone acceptance and before merging into main.
 on:
   push:
     branches:
@@ -12,12 +17,45 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
+  schedule:
+    - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
+      tier:
+        description: "quick: Totus's own unit tests; targeted: the tests named below; full: everything"
+        type: choice
+        options:
+          - targeted
+          - quick
+          - full
+        default: targeted
+      client_tests:
+        description: "Targeted: ClientTests to run: totus (Totus's own), all, none, or classes and tests (TotusProfileManagerTests TabManagerTests/testRestoreTabs)"
+        type: string
+        default: totus
+      ui_tests:
+        description: "Targeted: traffic capture: none, all, or any of launch, onboarding and scenario tests (test9Proxy)"
+        type: string
+        default: none
+      user_agent:
+        description: "Targeted: compare the User-Agent with Safari on"
+        type: choice
+        options:
+          - none
+          - iphone
+          - ipad
+          - all
+        default: none
       site_checks:
         description: Also open sites that use Service Workers in Safari and Totus, and print what each shows
         type: boolean
         default: false
+
+# A push to a branch other than main stops that branch's quick run in progress. Runs started by hand or by the
+# schedule are never stopped: start one by hand to see a run through.
+concurrency:
+  group: ${{ github.event_name == 'push' && format('totus-ci-push-{0}', github.ref) || format('totus-ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -98,15 +136,11 @@ jobs:
       - name: Check the text of the onboarding and messages in English and Chinese
         run: python3 scripts/totus/ci/nimbus_strings.py
 
-  # One job on one runner: macOS runners are scarce, and the unit tests reuse the app it builds.
+  # One job on one runner: macOS runners are scarce, and the tests reuse the app it builds.
   simulator:
-    name: Build, scan, capture traffic and test (simulator)
+    name: Simulator (${{ inputs.tier || (github.event_name == 'schedule' && 'full') || 'quick' }})
     runs-on: xcode-27
     timeout-minutes: 240
-    # Only this job queues behind the branch's running one, so script tests and the lint report at once.
-    concurrency:
-      group: totus-ci-${{ github.ref }}
-      cancel-in-progress: false
     steps:
       - name: Check out
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -159,6 +193,22 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           echo "IPAD_UDID=$IPAD_UDID" >> "$GITHUB_ENV"
 
+      - name: Choose the tests
+        id: plan
+        env:
+          TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'full') || 'quick' }}
+          CLIENT_TESTS: ${{ inputs.client_tests }}
+          UI_TESTS: ${{ inputs.ui_tests }}
+          USER_AGENT: ${{ inputs.user_agent }}
+          SITE_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.site_checks }}
+        run: |
+          set -euo pipefail
+          python3 scripts/totus/ci/ci_selection.py --tier "$TIER" --client-tests "$CLIENT_TESTS" \
+            --ui-tests "$UI_TESTS" --user-agent "$USER_AGENT" --site-checks "$SITE_CHECKS" \
+            --scenarios "$UI_TEST" --onboarding "$ONBOARDING_TEST" > "$RUNNER_TEMP/plan.txt"
+          cut -c 1-300 "$RUNNER_TEMP/plan.txt"
+          cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+
       - name: Build app and tests
         id: build
         working-directory: firefox-ios
@@ -193,7 +243,7 @@ jobs:
 
       - name: Build the browsing UI test
         id: uibuild
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.plan.outputs.ui_build == 'true' }}
         working-directory: firefox-ios
         run: |
           set +e
@@ -227,7 +277,10 @@ jobs:
       # It can drop packets the main capture keeps; process_traffic.py lists those connections apart.
       # phases.txt marks when each scenario started.
       - name: Launch in simulator and capture traffic
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.uibuild.outcome == 'success' && steps.plan.outputs.ui_run == 'true' }}
+        env:
+          UI_LAUNCH: ${{ steps.plan.outputs.ui_launch }}
+          UI_ONLY: ${{ steps.plan.outputs.ui_tests }}
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
@@ -261,25 +314,28 @@ jobs:
           phase() { echo "$(date +%s) $*" >> "$PHASES"; }
           sleep 5
 
-          # 1. First launch as a user sees it: onboarding is shown, nothing is tapped.
           xcrun simctl install "$UDID" "$APP"
-          phase "first launch"
-          xcrun simctl launch "$UDID" "$BUNDLE_ID"
-          sleep 45
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch.png"
-          xcrun simctl spawn "$UDID" launchctl list | grep -i "$BUNDLE_ID" || (echo "App is not running" && exit 1)
-          # Idle so that background fetches scheduled after launch get a chance to run.
-          sleep 75
-          xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+          # A targeted run can leave out the launches, or the UI tests.
+          if [ "$UI_LAUNCH" = true ]; then
+            # 1. First launch as a user sees it: onboarding is shown, nothing is tapped.
+            phase "first launch"
+            xcrun simctl launch "$UDID" "$BUNDLE_ID"
+            sleep 45
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch.png"
+            xcrun simctl spawn "$UDID" launchctl list | grep -i "$BUNDLE_ID" || (echo "App is not running" && exit 1)
+            # Idle so that background fetches scheduled after launch get a chance to run.
+            sleep 75
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
-          # 2. Second launch: what a returning user's launch sends, once first-run work is done.
-          sleep 5
-          phase "second launch"
-          xcrun simctl launch "$UDID" "$BUNDLE_ID"
-          sleep 30
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch2.png"
-          sleep 30
-          xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+            # 2. Second launch: what a returning user's launch sends, once first-run work is done.
+            sleep 5
+            phase "second launch"
+            xcrun simctl launch "$UDID" "$BUNDLE_ID"
+            sleep 30
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/artifacts/launch2.png"
+            sleep 30
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+          fi
 
           # 3. UI tests: first the onboarding of a fresh install in English and Chinese, whose texts must not be
           # string keys. Then the scenarios, which mark their own phases: browsing, background and back, every
@@ -301,25 +357,28 @@ jobs:
           # Saving an image in the proxy scenario needs Photos access: granted here, iOS asks nothing.
           xcrun simctl privacy "$UDID" grant photos-add "$BUNDLE_ID" || echo "Could not grant Photos access"
           phase "UI tests"
+          ui_status=0
           set +e
-          (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
-            TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" \
-            TEST_RUNNER_TOTUS_HTTP_PROXY="http://127.0.0.1:8767" \
-            TEST_RUNNER_TOTUS_SOCKS_PROXY="socks5://totus:$PROXY_PASSWORD@127.0.0.1:8768" \
-            TEST_RUNNER_TOTUS_PROXY_TARGET="$PROXY_TARGET" xcodebuild test-without-building \
-            -project Client.xcodeproj \
-            -scheme "$SCHEME" \
-            -testPlan Smoketest \
-            -only-testing:"$ONBOARDING_TEST" \
-            -only-testing:"$UI_TEST" \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
-            -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
-            -resultBundlePath "$RUNNER_TEMP/UITest.xcresult" \
-            > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
-          ui_status=$?
+          if [ -n "$UI_ONLY" ]; then
+            read -r -a ONLY <<< "$UI_ONLY"
+            (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
+              TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" \
+              TEST_RUNNER_TOTUS_HTTP_PROXY="http://127.0.0.1:8767" \
+              TEST_RUNNER_TOTUS_SOCKS_PROXY="socks5://totus:$PROXY_PASSWORD@127.0.0.1:8768" \
+              TEST_RUNNER_TOTUS_PROXY_TARGET="$PROXY_TARGET" xcodebuild test-without-building \
+              -project Client.xcodeproj \
+              -scheme "$SCHEME" \
+              -testPlan Smoketest \
+              "${ONLY[@]}" \
+              -destination "platform=iOS Simulator,id=$UDID" \
+              -derivedDataPath "$RUNNER_TEMP/dd" \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+              -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
+              -resultBundlePath "$RUNNER_TEMP/UITest.xcresult" \
+              > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
+            ui_status=$?
+          fi
           set -e
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
@@ -367,14 +426,19 @@ jobs:
           exit $ui_status
 
       - name: Check captured traffic
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.uibuild.outcome == 'success' && steps.plan.outputs.ui_run == 'true' }}
+        env:
+          UI_FULL: ${{ steps.plan.outputs.ui_full }}
+          UI_PROXY: ${{ steps.plan.outputs.ui_proxy }}
         run: |
           set +e
           dropped=$(awk '/packets dropped by kernel/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
           captured=$(awk '/packets captured/ { print $1 }' "$RUNNER_TEMP/artifacts/tcpdump.log")
           echo "tcpdump captured ${captured:-?} packets, dropped ${dropped:-?}"
-          python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" \
-            --expect example.com --expect www.wikipedia.org
+          # Only a run of every scenario is sure to have opened both pages.
+          expect=()
+          [ "$UI_FULL" = true ] && expect=(--expect example.com --expect www.wikipedia.org)
+          python3 scripts/totus/ci/network_hosts.py "$RUNNER_TEMP/artifacts/capture.pcap" "${expect[@]}"
           status=$?
           # Hosts the app and its web views reached, by process and scenario; any host outside the
           # scenario's pages is a warning, a blocked host from any process an error. While a summary is
@@ -396,7 +460,9 @@ jobs:
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,
           # and the cookies set in reply went back to the tab.
-          python3 scripts/totus/ci/tab_requests.py "$A/proxy.log" || status=1
+          if [ "$UI_PROXY" = true ]; then
+            python3 scripts/totus/ci/tab_requests.py "$A/proxy.log" || status=1
+          fi
           if [ "${dropped:-unknown}" != 0 ]; then
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
             status=1
@@ -407,7 +473,9 @@ jobs:
       # in the other one (desktop on iPhone, mobile on iPad). A local server records the User-Agent header and
       # what the page's script sees; ua_compare.py checks each form of Totus matches Safari's exactly.
       - name: Compare the User-Agent with Safari
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.uibuild.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.uibuild.outcome == 'success' && steps.plan.outputs.ua_devices != '' }}
+        env:
+          UA_DEVICES: ${{ steps.plan.outputs.ua_devices }}
         run: |
           set -uo pipefail
           APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
@@ -419,7 +487,7 @@ jobs:
           SERVER_PID=$!
           sleep 2
           status=0
-          for device in iphone ipad; do
+          for device in $UA_DEVICES; do
             if [ "$device" = iphone ]; then id="$UDID"; else id="$IPAD_UDID"; fi
             xcrun simctl boot "$id" || true
             xcrun simctl bootstatus "$id" -b
@@ -495,7 +563,8 @@ jobs:
           kill "$SERVER_PID" || true
           echo "--- User-Agent server requests ---"
           cat "$RUNNER_TEMP/artifacts/ua-server.log" || true
-          python3 scripts/totus/ci/ua_compare.py "$RESULTS" --summary "$GITHUB_STEP_SUMMARY" || status=1
+          python3 scripts/totus/ci/ua_compare.py "$RESULTS" --summary "$GITHUB_STEP_SUMMARY" \
+            --devices "$UA_DEVICES" || status=1
           exit $status
 
       # Only when started by hand with site_checks: opens sites that use Service Workers, which Totus's web views
@@ -529,16 +598,23 @@ jobs:
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl erase "$UDID" || true
 
-      - name: Run ClientTests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      # flaky_history.py counts a run only when this step has its usual name: when all the ClientTests ran.
+      - name: ${{ steps.plan.outputs.client_step }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.plan.outputs.client_tests != '' }}
         working-directory: firefox-ios
+        env:
+          CLIENT_ONLY: ${{ steps.plan.outputs.client_tests }}
+          CLIENT_STEP: ${{ steps.plan.outputs.client_step }}
         run: |
           set +e
+          read -r -a ONLY <<< "$CLIENT_ONLY"
+          partial=()
+          [ "$CLIENT_STEP" = "Run ClientTests" ] || partial=(--partial)
           xcodebuild test-without-building \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
             -testPlan UnitTest \
-            -only-testing:ClientTests \
+            "${ONLY[@]}" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
@@ -561,7 +637,7 @@ jobs:
           python3 ../scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
             --known ../scripts/totus/ci/known-test-failures.txt --flaky ../scripts/totus/ci/upstream-flaky-tests.txt \
             --log "$RUNNER_TEMP/test.log" --rerun "$RUNNER_TEMP/rerun.txt" --flagged "$RUNNER_TEMP/flagged.txt" \
-            --markdown "$GITHUB_STEP_SUMMARY"
+            --markdown "$GITHUB_STEP_SUMMARY" "${partial[@]}"
           verdict=$?
           echo "--- Main-thread and task stalls around new failures and retried tests ---"
           # The classes also summed in Totus baseline runs, to compare with a run on a fresh runner.
@@ -615,12 +691,16 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          CLIENT_STEP: ${{ steps.plan.outputs.client_step }}
         run: |
           # The UI tests' retries count too (the Smoketest plan retries a failed test once).
           cat "$RUNNER_TEMP"/flagged-*.txt >> "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
+          # Earlier runs count only for a run of all the ClientTests; Totus's own tests fail on any retry.
+          partial=()
+          [ "$CLIENT_STEP" = "Run ClientTests" ] || partial=(--partial)
           python3 scripts/totus/ci/flaky_history.py "$RUNNER_TEMP/flagged.txt" \
             --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME" --run-id "$GITHUB_RUN_ID" \
-            --markdown "$GITHUB_STEP_SUMMARY"
+            --markdown "$GITHUB_STEP_SUMMARY" "${partial[@]}"
 
       - name: Upload logs and screenshot
         if: always()

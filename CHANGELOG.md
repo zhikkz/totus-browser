@@ -122,6 +122,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - CI：Totus 基线工作流以前在模拟器列表里取第一台 iPhone，在现在的运行器上是一台可折叠 iPhone，上游原版的 6 个标签页工具栏测试和 1 个阅读模式工具栏测试因此失败（运行 48748989981、48748993216 里上游和 Totus 都一样失败）。现在和 Totus CI 一样跳过折叠屏机型，并打印用的是哪台。基线工作流还会给没有测试时间线的提交（上游原版）加上 `TotusTestTimeline`，这样上游和 Totus 能逐个测试对比主线程卡顿。
 - 测试：页面加载探针测试不再读取测试进程自己的系统日志。这一步在主线程上跑了 4 到 6 分钟（两次基线运行里各卡住主线程 221 秒和 352 秒），读到的还是从进程启动开始的日志，而且消息全都无法解析；AuthKit 日志改由 CI 用 `log show` 读取模拟器的日志（以前就有）。测试改名为 `testNavigationSteps_areTimed`。
 - 发布前检查：`scripts/totus/release-blockers.txt` 列出发布前必须解决的问题，Release 工作流在标签上遇到未解决的条目就失败，不打包也不发布（手动运行只给警告）。现在的条目是开着代理时 WebRTC 可能暴露真实 IP，M4 修好后删除。
+- CI 分三层（D31）：每次推送只跑快速检查（编译加 Totus 自己的单元测试，目标 30 分钟内出结果）；手动运行可以选针对性测试（指定单元测试、抓包场景和做 UA 对照的设备）或完整回归；完整回归每天在默认分支上自动跑一次，也在里程碑验收和合并 main 前手动跑。新增 `ci_selection.py`，把层级和选项换成要跑的测试。只跑一部分单元测试时，这一步换个名字（“Run Totus ClientTests”或“Run selected ClientTests”）：`flaky_history.py` 只数名为“Run ClientTests”的完整运行，这次运行用 `--partial`，不读以前的运行，Totus 自己的测试需要重试照样失败；`test_summary.py --partial` 不再提示没跑到的已知失败；`ua_compare.py --devices` 只核对跑过的设备。同一分支的新推送会取消正在跑的快速检查，手动和定时的运行不会被取消。屏蔽列表的更新工作流改为触发针对性测试（Totus 单元测试和 `test7TrackerBlocking`）。内部测试包不再等完整 CI 通过。
 
 ### M2 汇报后的调整
 
