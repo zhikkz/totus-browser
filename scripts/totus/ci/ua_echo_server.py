@@ -11,11 +11,14 @@ GET /page/<label>    records the User-Agent request header under <label> as a ne
 GET /report/<label>  records what the page saw, on the visit it names (the latest visit if it names none). A
                      request the app makes for the page outside its web views (to find the site's icon) is a
                      visit the page never reports on.
+GET /attempt/<device> marks where a run of the test on <device> (iphone or ipad) starts. xcodebuild runs a failed
+                     test again, and the earlier runs' visits stay in the results.
 GET /results         returns every visit as JSON: {label: [{"header", "js", "platform"}, ...]}
 
 Usage: ua_echo_server.py PORT RESULTS.json
-Every change is also written to RESULTS.json. Every request but /results, which the UI test polls, is logged to
-stderr with its UTC time.
+Every change is also written to RESULTS.json, which also has the marks under ATTEMPTS:
+{device: {"runs": N, "starts": {label: number of visits before the last run}}}. Every request but /results, which
+the UI test polls, is logged to stderr with its UTC time.
 """
 
 import html
@@ -28,6 +31,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 LABEL = re.compile(r"^[a-z0-9-]{1,40}$")
+DEVICE = re.compile(r"^[a-z0-9]{1,20}$")
+# Not a valid label, so it cannot clash with one.
+ATTEMPTS = "_attempts"
 
 PAGE = """<!DOCTYPE html>
 <html>
@@ -54,6 +60,15 @@ class Results:
         self.path = path
         self.lock = threading.Lock()
         self.visits = {}
+        self.attempts = {}
+
+    def start_attempt(self, device):
+        """Marks the start of a run of the test on `device`: its Safari and Totus visits so far belong to earlier runs."""
+        with self.lock:
+            runs = self.attempts.get(device, {}).get("runs", 0) + 1
+            starts = {label: len(self.visits.get(label, [])) for label in (f"{device}-safari", f"{device}-totus")}
+            self.attempts[device] = {"runs": runs, "starts": starts}
+            self._save()
 
     def visit(self, label, header):
         """Records a visit and returns its number, counted from 1 for each label."""
@@ -80,8 +95,11 @@ class Results:
             return json.dumps(self.visits, indent=2, sort_keys=True)
 
     def _save(self):
+        saved = dict(self.visits)
+        if self.attempts:
+            saved[ATTEMPTS] = self.attempts
         with open(self.path, "w", encoding="utf-8") as file:
-            file.write(json.dumps(self.visits, indent=2, sort_keys=True))
+            file.write(json.dumps(saved, indent=2, sort_keys=True))
 
 
 def make_handler(results):
@@ -99,6 +117,9 @@ def make_handler(results):
                 number = query.get("visit", [""])[0]
                 results.report(parts[1], query.get("ua", [""])[0], query.get("platform", [""])[0],
                                int(number) if number.isdigit() else None)
+                self._send(204, "text/plain", "")
+            elif len(parts) == 2 and parts[0] == "attempt" and DEVICE.match(parts[1]):
+                results.start_attempt(parts[1])
                 self._send(204, "text/plain", "")
             else:
                 self._send(404, "text/plain", "not found")

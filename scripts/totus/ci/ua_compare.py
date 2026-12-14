@@ -22,6 +22,9 @@ and the loads after it `Version/... Safari/605.1.15`.
 Totus also fetches the page outside its web views (to find the site's icon); those requests have no script report
 and are left out of the visits above.
 
+When xcodebuild ran the test on a device more than once, only the visits of its last run count: the server marks
+where each run starts (`_attempts` in RESULTS.json).
+
 Checks, on each simulator:
   - every visit's header matches navigator.userAgent, and no Totus visit mentions Firefox;
   - each Totus request without a script report sends a User-Agent Safari sent on the same simulator;
@@ -39,6 +42,23 @@ DEVICES = {
     "ipad": ("iPad", "desktop", "mobile"),
 }
 
+ATTEMPTS = "_attempts"
+
+
+def last_runs(results):
+    """Returns (visits, runs): each label's visits from the last run of the test on its device, and how many times
+    the test ran on each device that marked its runs."""
+    attempts = results.get(ATTEMPTS, {})
+    visits = {}
+    for label, entries in results.items():
+        if label == ATTEMPTS:
+            continue
+        device = label.split("-", 1)[0]
+        start = attempts.get(device, {}).get("starts", {}).get(label, 0)
+        visits[label] = entries[start:]
+    runs = {device: marks.get("runs", 1) for device, marks in attempts.items()}
+    return visits, runs
+
 
 def complete_visits(results, label):
     return [visit for visit in results.get(label, []) if visit.get("header") and visit.get("js")]
@@ -50,7 +70,9 @@ def site_form(visit):
 
 def compare(results):
     """Returns (rows, failures): rows of (check, outcome, detail) for the summary."""
-    rows = []
+    results, runs = last_runs(results)
+    rows = [(f"{device} test runs", "note", f"{count} runs; the visits of the last are checked")
+            for device, count in sorted(runs.items()) if count > 1]
     failures = []
 
     def check(name, ok, detail=""):

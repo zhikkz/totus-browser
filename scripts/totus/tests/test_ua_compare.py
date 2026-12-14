@@ -120,6 +120,31 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(self.failures(results),
                          ["ipad-totus request #1 without a page report sends one of Safari's User-Agents"])
 
+    def test_only_the_last_run_of_the_test_counts(self):
+        # Run 49192412040 on iPad: the first run's Totus page loaded only once the test asked for the mobile site,
+        # the second found Safari still on the mobile site, the third passed.
+        results = matching_results()
+        results["ipad-safari"] = [visit(DESKTOP, "MacIntel"), visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad"),
+                                  visit(IPAD, "iPad"), visit(IPAD, "iPad"),
+                                  visit(FIRST_IPAD_SAFARI_LOAD, "MacIntel"), visit(DESKTOP, "MacIntel"),
+                                  {"header": DESKTOP}, visit(IPAD, "iPad")]
+        results["ipad-totus"] = [{"header": DESKTOP}, {"header": DESKTOP}, visit(IPAD, "iPad"),
+                                 visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad"),
+                                 visit(DESKTOP, "MacIntel"), visit(IPAD, "iPad")]
+        self.assertEqual(self.failures(results), ["iPad: Totus = Safari"])
+
+        results[subject.ATTEMPTS] = {"ipad": {"runs": 3, "starts": {"ipad-safari": 5, "ipad-totus": 5}}}
+        rows, failures = subject.compare(results)
+        self.assertEqual(failures, [])
+        self.assertIn(("ipad test runs", "note", "3 runs; the visits of the last are checked"), rows)
+
+    def test_a_single_run_adds_no_note(self):
+        results = matching_results()
+        results[subject.ATTEMPTS] = {"iphone": {"runs": 1, "starts": {"iphone-safari": 0, "iphone-totus": 0}}}
+        rows, failures = subject.compare(results)
+        self.assertEqual(failures, [])
+        self.assertFalse([row for row in rows if row[1] == "note"])
+
     def test_main_writes_summary_and_exit_code(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "results.json"
@@ -195,8 +220,20 @@ class EchoServerTests(unittest.TestCase):
         visits = json.loads(self.get("/results"))["ipad-totus"]
         self.assertEqual(visits, [visit(DESKTOP, "MacIntel"), {"header": IPAD}])
 
+    def test_attempt_marks_where_the_runs_visits_start(self):
+        self.get("/page/ipad-safari", DESKTOP)
+        self.get("/page/ipad-safari", DESKTOP)
+        self.get("/attempt/ipad")
+        self.get("/page/ipad-totus", DESKTOP)
+        self.get("/attempt/ipad")
+
+        saved = json.loads(self.path.read_text())
+        self.assertEqual(saved[server.ATTEMPTS],
+                         {"ipad": {"runs": 2, "starts": {"ipad-safari": 2, "ipad-totus": 1}}})
+        self.assertNotIn(server.ATTEMPTS, json.loads(self.get("/results")))
+
     def test_unknown_paths_and_labels_are_not_found(self):
-        for path in ("/favicon.ico", "/page/Bad_Label", "/page/a/b"):
+        for path in ("/favicon.ico", "/page/Bad_Label", "/page/a/b", "/attempt/Bad_Device"):
             with self.assertRaises(urllib.error.HTTPError) as context:
                 self.get(path)
             self.assertEqual(context.exception.code, 404)

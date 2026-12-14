@@ -7,9 +7,10 @@ import XCTest
 
 /// Opens the page of CI's User-Agent echo server in Safari twice (a freshly erased iPad's Safari can send another
 /// string on its first load), asks Safari for the other site form (desktop on iPhone, mobile on iPad), then does the
-/// same in Totus once the page has stopped reloading. Visits are counted from the ones the server already had, so
-/// a retry of the test waits for visits of its own. The server records every visit; `ua_compare.py` checks that
-/// each form of Totus matches Safari's on the same simulator.
+/// same in Totus once the page has stopped reloading. Totus is started by the page's link, as from another app.
+/// Visits are counted from the ones the server already had, so a retry of the test waits for visits of its own, and
+/// each run marks where it starts. The server records every visit; `ua_compare.py` checks that each form of Totus in
+/// the last run matches Safari's on the same simulator.
 /// CI passes the server in `TOTUS_UA_SERVER`, the device kind (`iphone` or `ipad`) in `TOTUS_UA_DEVICE` and the
 /// app's URL scheme in `TOTUS_URL_SCHEME`; without them the test is skipped.
 @MainActor
@@ -26,6 +27,7 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         }
         executionTimeAllowance = 25 * 60
         self.server = server
+        try startRun(on: device)
 
         let safariLabel = "\(device)-safari"
         let totusLabel = "\(device)-totus"
@@ -48,8 +50,15 @@ final class TotusUserAgentComparisonTests: XCTestCase {
             LaunchArguments.SkipTermsOfUse,
             LaunchArguments.SkipDefaultBrowserOnboarding,
         ]
+        print("TotusUA: \(totusLabel): opening Totus by its link at \(Self.clock())")
         app.open(try openURL(scheme: scheme, page: page(totusLabel)))
-        try waitForVisits(totusLabel, count: totusBefore + 1)
+        print("TotusUA: \(totusLabel): Totus is open at \(Self.clock())")
+        guard try reported(totusLabel, count: totusBefore + 1, within: 90) else {
+            printScreen(of: app, "without the page")
+            try failVisits(totusLabel, count: totusBefore + 1, within: 90)
+            return
+        }
+        print("TotusUA: \(totusLabel): the page reported its first visit by \(Self.clock())")
         let loaded = try settledVisits(totusLabel)
 
         toggleDesktopSite(app)
@@ -199,5 +208,30 @@ final class TotusUserAgentComparisonTests: XCTestCase {
 
     private func pause(_ seconds: TimeInterval, _ label: String) {
         _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Waiting for \(label)")], timeout: seconds)
+    }
+
+    /// Tells the server that a run of the test starts: xcodebuild runs a failed test again, and `ua_compare.py`
+    /// checks only the last run's visits.
+    private func startRun(on device: String) throws {
+        _ = try? Data(contentsOf: try XCTUnwrap(URL(string: "\(server)/attempt/\(device)")))
+    }
+
+    /// Prints the web views, buttons and texts on Totus's screen.
+    private func printScreen(of app: XCUIApplication, _ moment: String) {
+        print("TotusUA: Totus's screen \(moment) at \(Self.clock()):")
+        let lines = app.debugDescription.split(separator: "\n").filter { line in
+            ["WebView", "Button", "StaticText", "TextField"].contains { line.contains($0) }
+        }
+        lines.prefix(40).forEach { print("TotusUA: \($0)") }
+    }
+
+    /// The date and time in UTC, the time zone of CI's runners, as the app's own log and the system log write it.
+    /// CI reads the time Totus was first opened from it.
+    private static func clock() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+        return formatter.string(from: Date())
     }
 }
