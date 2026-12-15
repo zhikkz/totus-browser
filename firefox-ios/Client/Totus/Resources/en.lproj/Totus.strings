@@ -649,3 +649,60 @@
 
 /* Alerts about calendar files: button that closes the alert. */
 "Calendar.OK" = "OK";
+
+/* Video list: title. */
+"Media.List.Title" = "Videos";
+
+/* Video list: button that closes the list. */
+"Media.List.Done" = "Done";
+
+/* Video list: shown instead of the videos when the page uses DRM. */
+"Media.List.Protected" = "Protected content, downloading is not supported";
+
+/* Video list: explanation under the protected content notice. */
+"Media.List.Protected.Detail" = "This page uses DRM. Totus doesn’t read or download its videos.";
+
+/* Video list: shown when the page has no videos yet. */
+"Media.List.Empty" = "No videos found on this page yet. Start playing one, then look again.";
+
+/* Video list: kind of a video that is an HLS playlist. */
+"Media.List.Kind.HLS" = "HLS stream";
+
+/* Video list: kind of a video that is a DASH manifest. */
+"Media.List.Kind.DASH" = "DASH stream";
+
+/* Video list: kind of a video that is one whole file. */
+"Media.List.Kind.File" = "Video file";
+
+/* Video list: shown for a video found in a frame inside the page. */
+"Media.List.Embedded" = "In an embedded frame";
+
+/* Video list: button that reads a stream's playlist to show its versions. */
+"Media.List.Read" = "Read Versions";
+
+/* Video list: button that downloads a video file. */
+"Media.List.Download" = "Download";
+
+/* Video list: action that copies the address of a video. */
+"Media.List.CopyLink" = "Copy Link";
+
+/* Video list: shown for a stream that is live. */
+"Media.List.Live" = "Live stream, downloading is not supported";
+
+/* Video list: shown when a stream's playlist couldn't be read or isn't supported. */
+"Media.List.Unreadable" = "Couldn’t read this playlist";
+
+/* Video list: shown for a stream whose audio is a separate playlist. */
+"Media.List.SeparateAudio" = "Picture and sound come separately";
+
+/* Video list: note under a stream's versions, which can't be downloaded yet. */
+"Media.List.StreamsLater" = "Downloading streams isn’t available yet.";
+
+/* Video list: note at the bottom of the list. */
+"Media.List.Footer" = "Nothing is requested until you tap Read Versions or Download. Requests go through this tab’s profile: its proxy, cookies and User-Agent.";
+
+/* Accessibility label of the button that opens the video list. %ld is the number of videos. */
+"Media.Button.Accessibility" = "Videos on this page: %ld";
+
+/* Accessibility label of the button that opens the video list when the page uses DRM. */
+"Media.Button.Accessibility.Protected" = "This page’s videos are protected";

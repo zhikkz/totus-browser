@@ -1141,5 +1141,103 @@ enum TotusStrings {
             value: "OK",
             comment: "Alerts about calendar files: button that closes the alert.")
     }
+
+    enum Media {
+        static let title = NSLocalizedString(
+            "Media.List.Title",
+            tableName: TotusStrings.table,
+            value: "Videos",
+            comment: "Video list: title.")
+        static let done = NSLocalizedString(
+            "Media.List.Done",
+            tableName: TotusStrings.table,
+            value: "Done",
+            comment: "Video list: button that closes the list.")
+        static let protected = NSLocalizedString(
+            "Media.List.Protected",
+            tableName: TotusStrings.table,
+            value: "Protected content, downloading is not supported",
+            comment: "Video list: shown instead of the videos when the page uses DRM.")
+        static let protectedDetail = NSLocalizedString(
+            "Media.List.Protected.Detail",
+            tableName: TotusStrings.table,
+            value: "This page uses DRM. Totus doesn’t read or download its videos.",
+            comment: "Video list: explanation under the protected content notice.")
+        static let empty = NSLocalizedString(
+            "Media.List.Empty",
+            tableName: TotusStrings.table,
+            value: "No videos found on this page yet. Start playing one, then look again.",
+            comment: "Video list: shown when the page has no videos yet.")
+        static let hls = NSLocalizedString(
+            "Media.List.Kind.HLS",
+            tableName: TotusStrings.table,
+            value: "HLS stream",
+            comment: "Video list: kind of a video that is an HLS playlist.")
+        static let dash = NSLocalizedString(
+            "Media.List.Kind.DASH",
+            tableName: TotusStrings.table,
+            value: "DASH stream",
+            comment: "Video list: kind of a video that is a DASH manifest.")
+        static let file = NSLocalizedString(
+            "Media.List.Kind.File",
+            tableName: TotusStrings.table,
+            value: "Video file",
+            comment: "Video list: kind of a video that is one whole file.")
+        static let embedded = NSLocalizedString(
+            "Media.List.Embedded",
+            tableName: TotusStrings.table,
+            value: "In an embedded frame",
+            comment: "Video list: shown for a video found in a frame inside the page.")
+        static let read = NSLocalizedString(
+            "Media.List.Read",
+            tableName: TotusStrings.table,
+            value: "Read Versions",
+            comment: "Video list: button that reads a stream's playlist to show its versions.")
+        static let download = NSLocalizedString(
+            "Media.List.Download",
+            tableName: TotusStrings.table,
+            value: "Download",
+            comment: "Video list: button that downloads a video file.")
+        static let copyLink = NSLocalizedString(
+            "Media.List.CopyLink",
+            tableName: TotusStrings.table,
+            value: "Copy Link",
+            comment: "Video list: action that copies the address of a video.")
+        static let live = NSLocalizedString(
+            "Media.List.Live",
+            tableName: TotusStrings.table,
+            value: "Live stream, downloading is not supported",
+            comment: "Video list: shown for a stream that is live.")
+        static let unreadable = NSLocalizedString(
+            "Media.List.Unreadable",
+            tableName: TotusStrings.table,
+            value: "Couldn’t read this playlist",
+            comment: "Video list: shown when a stream's playlist couldn't be read or isn't supported.")
+        static let separateAudio = NSLocalizedString(
+            "Media.List.SeparateAudio",
+            tableName: TotusStrings.table,
+            value: "Picture and sound come separately",
+            comment: "Video list: shown for a stream whose audio is a separate playlist.")
+        static let streamsLater = NSLocalizedString(
+            "Media.List.StreamsLater",
+            tableName: TotusStrings.table,
+            value: "Downloading streams isn’t available yet.",
+            comment: "Video list: note under a stream's versions, which can't be downloaded yet.")
+        static let footer = NSLocalizedString(
+            "Media.List.Footer",
+            tableName: TotusStrings.table,
+            value: "Nothing is requested until you tap Read Versions or Download. Requests go through this tab’s profile: its proxy, cookies and User-Agent.",
+            comment: "Video list: note at the bottom of the list.")
+        static let accessibilityCount = NSLocalizedString(
+            "Media.Button.Accessibility",
+            tableName: TotusStrings.table,
+            value: "Videos on this page: %ld",
+            comment: "Accessibility label of the button that opens the video list. %ld is the number of videos.")
+        static let accessibilityProtected = NSLocalizedString(
+            "Media.Button.Accessibility.Protected",
+            tableName: TotusStrings.table,
+            value: "This page’s videos are protected",
+            comment: "Accessibility label of the button that opens the video list when the page uses DRM.")
+    }
 }
 // swiftlint:enable line_length

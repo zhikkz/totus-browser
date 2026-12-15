@@ -649,3 +649,60 @@
 
 /* Alerts about calendar files: button that closes the alert. */
 "Calendar.OK" = "好";
+
+/* Video list: title. */
+"Media.List.Title" = "视频";
+
+/* Video list: button that closes the list. */
+"Media.List.Done" = "完成";
+
+/* Video list: shown instead of the videos when the page uses DRM. */
+"Media.List.Protected" = "受保护内容，不支持下载";
+
+/* Video list: explanation under the protected content notice. */
+"Media.List.Protected.Detail" = "这个页面使用了 DRM（数字版权管理），Totus 不读取也不下载它的视频。";
+
+/* Video list: shown when the page has no videos yet. */
+"Media.List.Empty" = "这个页面还没有找到视频。开始播放后再来看看。";
+
+/* Video list: kind of a video that is an HLS playlist. */
+"Media.List.Kind.HLS" = "HLS 视频流";
+
+/* Video list: kind of a video that is a DASH manifest. */
+"Media.List.Kind.DASH" = "DASH 视频流";
+
+/* Video list: kind of a video that is one whole file. */
+"Media.List.Kind.File" = "视频文件";
+
+/* Video list: shown for a video found in a frame inside the page. */
+"Media.List.Embedded" = "来自内嵌框架";
+
+/* Video list: button that reads a stream's playlist to show its versions. */
+"Media.List.Read" = "读取清晰度";
+
+/* Video list: button that downloads a video file. */
+"Media.List.Download" = "下载";
+
+/* Video list: action that copies the address of a video. */
+"Media.List.CopyLink" = "复制链接";
+
+/* Video list: shown for a stream that is live. */
+"Media.List.Live" = "直播，不支持下载";
+
+/* Video list: shown when a stream's playlist couldn't be read or isn't supported. */
+"Media.List.Unreadable" = "无法读取这个播放列表";
+
+/* Video list: shown for a stream whose audio is a separate playlist. */
+"Media.List.SeparateAudio" = "画面和声音分开提供";
+
+/* Video list: note under a stream's versions, which can't be downloaded yet. */
+"Media.List.StreamsLater" = "暂时还不能下载视频流。";
+
+/* Video list: note at the bottom of the list. */
+"Media.List.Footer" = "点“读取清晰度”或“下载”之前不会发出任何请求。请求经过这个标签页的配置文件：它的代理、Cookie 和 UA。";
+
+/* Accessibility label of the button that opens the video list. %ld is the number of videos. */
+"Media.Button.Accessibility" = "这个页面的视频：%ld 个";
+
+/* Accessibility label of the button that opens the video list when the page uses DRM. */
+"Media.Button.Accessibility.Protected" = "这个页面的视频受保护";
