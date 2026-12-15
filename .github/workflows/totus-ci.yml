@@ -83,6 +83,9 @@ env:
   # Seconds a UI test may run before XCTest stops it, and the most a test may ask for with executionTimeAllowance.
   UI_TEST_ALLOWANCE: 600
   UI_TEST_MAX_ALLOWANCE: 1800
+  # The same for ClientTests, so a unit test that hangs fails instead of holding the job until its time limit.
+  UNIT_TEST_ALLOWANCE: 600
+  UNIT_TEST_MAX_ALLOWANCE: 1200
 
 jobs:
   scripts:
@@ -656,6 +659,9 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance "$UNIT_TEST_ALLOWANCE" \
+            -maximum-test-execution-time-allowance "$UNIT_TEST_MAX_ALLOWANCE" \
             -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
             > "$RUNNER_TEMP/test.log" 2>&1
@@ -710,6 +716,9 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             -resultBundlePath "$RUNNER_TEMP/Rerun.xcresult" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance "$UNIT_TEST_ALLOWANCE" \
+            -maximum-test-execution-time-allowance "$UNIT_TEST_MAX_ALLOWANCE" \
             > "$RUNNER_TEMP/rerun.log" 2>&1
           rerun_status=$?
           grep -E "error:|\*\* TEST" "$RUNNER_TEMP/rerun.log" | tail -20

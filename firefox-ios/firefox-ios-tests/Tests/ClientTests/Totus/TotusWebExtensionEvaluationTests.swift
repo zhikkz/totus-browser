@@ -105,11 +105,15 @@ final class TotusWebExtensionEvaluationTests: XCTestCase {
         """
     }
 
+    /// Loads the extension in a new controller and waits up to a minute for its background's message. The
+    /// background is loaded without awaiting it, so a load that never finishes is reported instead of hanging.
     private func run(_ webExtension: WKWebExtension, controller identifier: UUID) async throws -> TotusExtensionRun {
         let configuration = WKWebExtensionController.Configuration(identifier: identifier)
         let controller = WKWebExtensionController(configuration: configuration)
         let messageArrived = XCTestExpectation(description: "The background sends what it read")
-        let collector = TotusExtensionMessageCollector(expectation: messageArrived)
+        messageArrived.assertForOverFulfill = false
+        let backgroundLoaded = XCTestExpectation(description: "The background finishes loading")
+        let collector = TotusExtensionMessageCollector(message: messageArrived, background: backgroundLoaded)
         controller.delegate = collector
 
         let context = WKWebExtensionContext(for: webExtension)
@@ -117,17 +121,22 @@ final class TotusWebExtensionEvaluationTests: XCTestCase {
         context.setPermissionStatus(.grantedExplicitly, for: .storage)
         context.setPermissionStatus(.grantedExplicitly, for: .nativeMessaging)
         try controller.load(context)
+        print("TOTUS-EXTENSION-STEP loaded in controller \(identifier)")
 
-        var backgroundError: String?
-        do {
-            try await context.loadBackgroundContent()
-        } catch {
-            backgroundError = String(describing: error)
+        Task { @MainActor in
+            do {
+                try await context.loadBackgroundContent()
+                collector.backgroundDidLoad(error: nil)
+            } catch {
+                collector.backgroundDidLoad(error: error)
+            }
         }
-        let result = await XCTWaiter().fulfillment(of: [messageArrived], timeout: 60)
+        let messageResult = await XCTWaiter().fulfillment(of: [messageArrived], timeout: 60)
+        let backgroundResult = await XCTWaiter().fulfillment(of: [backgroundLoaded], timeout: 5)
+        print("TOTUS-EXTENSION-STEP waited: message \(messageResult.rawValue), background \(backgroundResult.rawValue)")
         let outcome = TotusExtensionRun(
-            message: result == .completed ? collector.messages.first : nil,
-            backgroundError: backgroundError,
+            message: messageResult == .completed ? collector.messages.first : nil,
+            backgroundError: backgroundResult == .completed ? collector.backgroundError : "the load did not finish",
             errors: (webExtension.errors + context.errors).map { String(describing: $0) }
         )
         try controller.unload(context)
@@ -148,11 +157,19 @@ private struct TotusExtensionRun {
 
 @MainActor
 private final class TotusExtensionMessageCollector: NSObject, WKWebExtensionControllerDelegate {
-    private let expectation: XCTestExpectation
+    private let messageExpectation: XCTestExpectation
+    private let backgroundExpectation: XCTestExpectation
     private(set) var messages: [[String: Any]] = []
+    private(set) var backgroundError: String?
 
-    init(expectation: XCTestExpectation) {
-        self.expectation = expectation
+    init(message: XCTestExpectation, background: XCTestExpectation) {
+        messageExpectation = message
+        backgroundExpectation = background
+    }
+
+    func backgroundDidLoad(error: (any Error)?) {
+        backgroundError = error.map { String(describing: $0) }
+        backgroundExpectation.fulfill()
     }
 
     func webExtensionController(
@@ -164,6 +181,6 @@ private final class TotusExtensionMessageCollector: NSObject, WKWebExtensionCont
     ) {
         messages.append(message as? [String: Any] ?? ["unexpected": String(describing: message)])
         replyHandler(nil, nil)
-        expectation.fulfill()
+        messageExpectation.fulfill()
     }
 }
