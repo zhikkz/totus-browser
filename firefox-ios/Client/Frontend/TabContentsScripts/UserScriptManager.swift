@@ -182,10 +182,11 @@ class UserScriptManager {
         }
         #if TOTUS
         // TOTUS: the pages of a profile with a fingerprint read its values, and Eruda starts with the page when the
-        // developer tools run on every page or in this tab.
+        // developer tools run on every page or in this tab. With media sniffing on, pages report the videos they play.
         if let webView {
             TotusFingerprint.shared.injectIfNeeded(into: webView)
             TotusDevTools.shared.injectIfNeeded(into: webView)
+            TotusMediaScripts.shared.injectIfNeeded(into: webView)
         }
         #endif
     }

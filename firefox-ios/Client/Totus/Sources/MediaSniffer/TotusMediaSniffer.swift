@@ -1,0 +1,129 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Foundation
+import WebKit
+
+/// What `TotusMediaCollector.js` tells the app.
+enum TotusMediaMessage: Equatable, Sendable {
+    /// A playlist, a manifest or a whole file, by its http or https URL without the fragment.
+    case media(url: URL, mimeType: String?, source: String)
+    /// The page feeds a player through MediaSource.
+    case mediaSource(mimeType: String?, source: String)
+    /// The page uses DRM.
+    case protected(keySystem: String?, source: String)
+}
+
+/// Keeps the media the current page of a tab plays, from the messages of `TotusMediaCollector.js` in its isolated
+/// content world. A message from another world, without the native token, or with a field that is not a short string
+/// is ignored. A page that uses DRM is marked protected and offers nothing until the tab commits another page.
+@MainActor
+final class TotusMediaSniffer: TabContentScript {
+    /// The message handler's name and the name of the collector's content world.
+    nonisolated static let handlerName = "totusMedia"
+    nonisolated static let maxURLLength = 4096
+    nonisolated static let maxTextLength = 255
+    nonisolated static let maxSourceLength = 32
+
+    private let nativeToken: String
+    private(set) var page = TotusPageMedia()
+    /// The main-frame URL of the page `page` is for.
+    private(set) var pageURL: URL?
+    /// Called with the page's media after they change.
+    var onChange: (@MainActor (TotusPageMedia) -> Void)?
+
+    init(nativeToken: String) {
+        self.nativeToken = nativeToken
+    }
+
+    static func name() -> String {
+        return "TotusMediaSniffer"
+    }
+
+    func scriptMessageHandlerNames() -> [String]? {
+        return [Self.handlerName]
+    }
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceiveScriptMessage message: WKScriptMessage
+    ) {
+        guard message.world.name == Self.handlerName,
+              let parsed = Self.message(from: message.body, token: nativeToken)
+        else { return }
+        receive(parsed, isFromMainFrame: message.frameInfo.isMainFrame)
+    }
+
+    /// Returns whether the page's media changed.
+    @discardableResult
+    func receive(_ message: TotusMediaMessage, isFromMainFrame: Bool) -> Bool {
+        let changed: Bool
+        switch message {
+        case let .media(url, mimeType, _):
+            guard let kind = TotusMediaClassifier.kind(url: url, mimeType: mimeType) else { return false }
+            changed = page.add(TotusMediaCandidate(url: url,
+                                                   kind: kind,
+                                                   mimeType: mimeType,
+                                                   isFromMainFrame: isFromMainFrame))
+        case .mediaSource:
+            changed = page.noteMediaSource()
+        case let .protected(keySystem, source):
+            changed = page.markProtected(keySystem ?? source)
+        }
+        if changed {
+            onChange?(page)
+        }
+        return changed
+    }
+
+    /// Starts over for the page the tab's main frame committed.
+    func pageDidChange(to url: URL?) {
+        pageURL = url
+        guard page != TotusPageMedia() else { return }
+        page = TotusPageMedia()
+        onChange?(page)
+    }
+
+    /// The message in a body from the collector, or nil unless it carries `token` and every field is a string of a
+    /// sane length.
+    nonisolated static func message(from body: Any, token: String) -> TotusMediaMessage? {
+        guard !token.isEmpty,
+              let body = body as? [String: Any],
+              let sentToken = body["token"] as? String,
+              sentToken == token,
+              let type = body["type"] as? String,
+              let source = field(body, "source", limit: maxSourceLength),
+              let address = field(body, "url", limit: maxURLLength),
+              let mimeType = field(body, "mimeType", limit: maxTextLength),
+              let keySystem = field(body, "keySystem", limit: maxTextLength)
+        else { return nil }
+        switch type {
+        case "media":
+            guard let url = mediaURL(address) else { return nil }
+            return .media(url: url, mimeType: mimeType.isEmpty ? nil : mimeType, source: source)
+        case "mse":
+            return .mediaSource(mimeType: mimeType.isEmpty ? nil : mimeType, source: source)
+        case "protected":
+            return .protected(keySystem: keySystem.isEmpty ? nil : keySystem, source: source)
+        default:
+            return nil
+        }
+    }
+
+    /// The string at `key`, "" when there is none; nil when it is not a string or is longer than `limit`.
+    nonisolated private static func field(_ body: [String: Any], _ key: String, limit: Int) -> String? {
+        guard let value = body[key] else { return "" }
+        guard let string = value as? String, string.utf16.count <= limit else { return nil }
+        return string
+    }
+
+    nonisolated private static func mediaURL(_ address: String) -> URL? {
+        guard let url = URL(string: address), TotusMediaURL.isFetchable(url) else { return nil }
+        guard url.fragment != nil, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
+        components.fragment = nil
+        return components.url
+    }
+}

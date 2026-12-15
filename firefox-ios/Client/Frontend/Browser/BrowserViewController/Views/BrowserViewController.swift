@@ -4632,6 +4632,14 @@ extension BrowserViewController: LegacyTabDelegate {
         let nightModeHelper = NightModeHelper()
         tab.addContentScriptToCustomWorld(nightModeHelper, name: NightModeHelper.name())
 
+#if TOTUS
+        // TOTUS: with media sniffing on, the tab keeps the videos its pages play, from the media collector's world.
+        if TotusMediaScripts.shared.isEnabled {
+            tab.addContentScriptToCustomWorld(TotusMediaSniffer(nativeToken: TotusMediaScripts.shared.nativeToken),
+                                              name: TotusMediaSniffer.name())
+        }
+#endif
+
         // XXX: Bug 1390200 - Disable NSUserActivity/CoreSpotlight temporarily
         // let spotlightHelper = SpotlightHelper(tab: tab)
         // tab.addHelper(spotlightHelper, name: SpotlightHelper.name())

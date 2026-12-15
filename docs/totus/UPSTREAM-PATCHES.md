@@ -263,6 +263,17 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 带 `WKWebpagePreferences` 的导航决定回调一开始，如果标签页的配置文件用代理、而这版 WebKit 关不掉 WebRTC 或 WebTransport，或者配置文件设了时区、而网页视图没拿到这个时区的进程池，就取消导航（内部页面和 `about:blank` 除外），主框架的导航弹窗说明原因（`TotusPageRefusal`） |
 | `firefox-ios/Client/Application/WebServerUtil.swift` | 注册隐私自检页 `internal://local/totus/self-check`（`TotusSelfCheckHandler`） |
 
+### M6：视频嗅探
+
+新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认关闭，关着时下面几处什么都不做。
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusMediaScripts`（功能开关存在这里） |
+| `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，功能开关打开时加上嗅探的两个脚本（页面世界的 `TotusMediaPage.js` 和独立内容世界 `totusMedia` 里的 `TotusMediaCollector.js`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`，它的消息处理只在 `totusMedia` 内容世界里注册 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记 |
+
 ### 诊断
 
 | 文件 | 改动 |

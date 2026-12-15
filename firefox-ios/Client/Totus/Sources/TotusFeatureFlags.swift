@@ -19,11 +19,14 @@ enum TotusFeature: String, CaseIterable, Sendable {
     /// the system's event editor (D19). Turned off, they go to Safari as upstream does, which a profile with a proxy
     /// refuses.
     case calendarFiles
+    /// Pages report the videos they play to the app, which keeps them for each page load and offers none on a page
+    /// that uses DRM (M6). Off until there is a way to show and download them.
+    case mediaSniffing
 
     var isEnabledByDefault: Bool {
         switch self {
         case .developerTools, .profiles, .calendarFiles: return true
-        case .fingerprint: return false
+        case .fingerprint, .mediaSniffing: return false
         }
     }
 }

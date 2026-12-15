@@ -11,6 +11,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - M5 的第一批评估测试（在真的 WebKit 里）：扩展的 `storage.local` 是否按控制器标识分开、重新加载后是否保留，以及后台用 Service Worker 时能不能启动。后台加载不再等待完成，最多等一分钟后台发来的消息，加载一直不结束时报告出来，不会卡住测试。结果（快速检查 49534856120）：`storage.local` 按控制器标识分开并且持久；只有 Service Worker 后台时加载一直不结束，同一个脚本写成 `background.scripts` 能运行。
 - M7 的准备：`TotusMedia` 模块。HLS 解析（主播放列表和媒体播放列表、分片、字节范围、`EXT-X-MAP`、标准 AES-128 密钥；加密的初始化段用它前面的密钥解密），DASH 解析（静态清单的 SegmentTemplate（带或不带时间线）、SegmentList、SegmentBase），AES-128-CBC 解密，以及分片下载器（经过标签页配置文件的代理、Cookie 和 UA，每个密钥只取一次，失败重试，限制并发，已下载的分片不重下，按顺序拼接）。DRM 和标准 AES-128 以外的加密一律判为受保护内容、不读取：SAMPLE-AES、identity 以外的 KEYFORMAT、`skd:` 密钥、任何位置的 ContentProtection 以及 cenc、pssh、PlayReady 元素。只接受 http 和 https 地址，不解析 XML 实体，限制分片数量。只有代码和单元测试，还没有界面。
 - CI：ClientTests 和单独重跑的失败测试加上单个测试的时间上限（默认 600 秒，最多 1800 秒），测试卡住时判为失败，不再占着运行器直到整个任务超时。已知会等 WebKit 很久的 `TotusDataScopeTests` cookie 测试单独放宽到 1800 秒，断言不变。
+- M6 的第一步：视频嗅探。网页的内容世界里的脚本记下网页用 `fetch`、`XMLHttpRequest`、视频和音频元素、MediaSource 加载的播放列表（HLS、DASH）和整段视频文件（不记分片），交给独立内容世界里的收集脚本；收集脚本自己也看 DOM 和加载的资源，只有它能把结果发给 App。两边的消息都带每次启动随机生成的令牌，网页伪造不了，也碰不到 App 的消息处理。App 按页面记下这些视频，只收 http 和 https 地址，换页面时清空。网页一用 DRM（EME、WebKit 旧版 EME 或 `encrypted` 事件），这一页立刻停止收集，标为受保护内容，不提供任何视频。不发任何请求。功能开关 `mediaSniffing` 默认关闭，还没有界面；有单元测试和在真的 WebKit 里的测试。
 
 ### M4：指纹配置（进行中）
 

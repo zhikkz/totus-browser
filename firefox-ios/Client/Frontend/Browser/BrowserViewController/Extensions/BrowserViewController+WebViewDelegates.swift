@@ -1593,6 +1593,10 @@ extension BrowserViewController: WKNavigationDelegate {
         if let contextHelper = tab.getContentScript(name: ContextMenuHelper.name()) as? ContextMenuHelper {
             contextHelper.reset()
         }
+#if TOTUS
+        // TOTUS: the videos found on the tab's last page are not this page's.
+        (tab.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer)?.pageDidChange(to: webView.url)
+#endif
         if let handler = tab.onNextCommit {
             tab.onNextCommit = nil
             handler()
