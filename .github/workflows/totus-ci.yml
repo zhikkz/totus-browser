@@ -326,7 +326,7 @@ jobs:
           # What keeps the runner busy: XCUITest reads the screen far slower on a loaded runner.
           (while true; do
             echo "== $(date -u +%H:%M:%S) load $(sysctl -n vm.loadavg)"
-            ps -Ao pcpu=,pid=,ucomm= -r | head -6
+            ps -Ao pcpu=,pid=,ucomm= -r | head -6 || true
             sleep 60
           done) > "$RUNNER_TEMP/artifacts/load.txt" &
           LOAD_LOOP=$!

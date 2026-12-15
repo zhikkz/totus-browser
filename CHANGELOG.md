@@ -24,6 +24,8 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 修复指纹收窄带出的问题：音频噪声还在调用收窄时删掉的辅助函数，开了指纹的网页读 `AudioBuffer` 会出错（功能开关默认关闭，没有发布出去）。指纹的单元测试里，测试脚本出错时直接报出 JS 的错误信息。
 - 隐私自检页在“页面和 Worker 读到的值”下面写明 Totus 改不了的地方：TLS 和 HTTP/2 的握手特征、IP 地址和 DNS 由系统和网络决定，网页里没有 Service Worker，网站很容易察觉。
 - CI：手动运行的 `site_checks` 改为选项：`service-workers`（原来的 Service Worker 网站）、`fingerprint` 或 `all`。`fingerprint` 在 Safari、Totus 默认配置文件和一个带指纹（固定种子，时区 America/New_York）的配置文件里各打开一次 CreepJS，打印页面上的全部文字并截图；两个配置文件都从配置文件页打开隐私自检，先打印页面和 Worker 读到的值，再点自检页上的 CreepJS 链接。启动参数 `TOTUS_TEST_FINGERPRINT:<时区>` 只在界面测试里用，打开指纹功能并加上这个配置文件。
+- WebRTC 部分单独验收通过（CI 运行 49508752485）：开着代理时所有 frame 都没有 WebRTC 和 WebTransport、没有候选地址，HTTP/3 网站的请求都经过代理，自检页结论为全部关闭，抓包里 App 和网页视图没有任何直连（包括 UDP）。删掉 `release-blockers.txt` 里的 WebRTC 条目，README 和内部测试包的说明不再写“含已知 WebRTC 泄露”。
+- CI：代理场景每分钟记录一次运行器的负载和最忙的进程，下载提示和整段的等待放宽到 90 秒；代理场景关掉链接预览（`TOTUS_TEST_NO_LINK_PREVIEWS`），长按图片只出菜单。
 
 ### 内部测试包的真机反馈
 
