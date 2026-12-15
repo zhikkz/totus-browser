@@ -32,6 +32,8 @@ final class TotusMediaSniffer: TabContentScript {
     private(set) var pageURL: URL?
     /// Called with the page's media after they change.
     var onChange: (@MainActor (TotusPageMedia) -> Void)?
+    /// The video list on screen for this tab, kept up to date.
+    weak var list: TotusMediaListModel?
     /// The main frame's document when its response said it is a video, until its page commits.
     private var expectedDocument: TotusMediaMessage?
 
@@ -74,7 +76,7 @@ final class TotusMediaSniffer: TabContentScript {
             changed = page.markProtected(keySystem ?? source)
         }
         if changed {
-            onChange?(page)
+            notifyChange()
         }
         return changed
     }
@@ -86,11 +88,17 @@ final class TotusMediaSniffer: TabContentScript {
         expectedDocument = nil
         if page != TotusPageMedia() {
             page = TotusPageMedia()
-            onChange?(page)
+            notifyChange()
         }
         if let document, case let .media(documentURL, _, _) = document, documentURL == url.map(Self.withoutFragment) {
             receive(document, isFromMainFrame: true)
         }
+    }
+
+    /// Marks the page protected because what it plays turned out to use DRM, and returns its media then.
+    func markProtected(_ reason: String) -> TotusPageMedia {
+        receive(.protected(keySystem: reason, source: "playlist"), isFromMainFrame: true)
+        return page
     }
 
     /// A frame's document, by the MIME type of its response: a video, a playlist or a manifest is media of the page.
@@ -103,6 +111,11 @@ final class TotusMediaSniffer: TabContentScript {
         } else if isMedia {
             receive(message, isFromMainFrame: false)
         }
+    }
+
+    private func notifyChange() {
+        onChange?(page)
+        list?.update(page)
     }
 
     /// The message in a body from the collector, or nil unless it carries `token` and every field is a string of a

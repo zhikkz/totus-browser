@@ -37,6 +37,7 @@ firefox-ios/Client/GeneralizedImageFetcher.swift | gated | icons for menus and t
 firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page; set up by TotusTabRequests for the selected tab, else a proxy that cannot connect
 firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | the page's original HTML for the developer tools
 firefox-ios/Client/Totus/Sources/Downloads/BrowserViewController+TotusCalendar.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | calendar files (.ics) a page offers, read in the app (D19)
+firefox-ios/Client/Totus/Sources/MediaSniffer/BrowserViewController+TotusMedia.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | playlists and manifests of a page's videos, read only when the person asks in the video list (M6)
 firefox-ios/Client/Totus/Sources/Media/TotusSegmentDownloader.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | video segments, keys and initialization sections (M7), in a session TotusTabRequests set up for the tab; joins the downloaded files
 
 # Off in Totus

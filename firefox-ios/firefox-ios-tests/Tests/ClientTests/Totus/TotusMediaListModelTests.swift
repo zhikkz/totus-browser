@@ -110,6 +110,44 @@ final class TotusMediaListModelTests: XCTestCase {
         XCTAssertEqual(TotusMediaListFormat.clock(-3), "0:00")
     }
 
+    // MARK: - The tab's sniffer and downloads
+
+    func testSniffer_keepsTheListOnScreenUpToDateAndMarksThePageProtectedForIt() async throws {
+        let sniffer = TotusMediaSniffer(nativeToken: "token")
+        let stream = try candidate("https://cdn.totus.test/movie.m3u8", .hls)
+        let model = TotusMediaListModel(media: sniffer.page,
+                                        inspect: { _ in .protected("SAMPLE-AES") },
+                                        markProtected: { sniffer.markProtected($0) })
+        sniffer.list = model
+
+        sniffer.receive(.media(url: stream.url, mimeType: nil, source: "fetch"), isFromMainFrame: true)
+        let listed = model.media.candidates
+        await model.read(stream)
+
+        XCTAssertEqual(listed, [stream])
+        XCTAssertEqual(sniffer.page.protection, "SAMPLE-AES")
+        XCTAssertEqual(model.media, sniffer.page)
+    }
+
+    func testDownloadRequest_carriesTheRefererAndTheTypeTheFileNameComesWith() throws {
+        let movie = TotusMediaCandidate(url: try XCTUnwrap(URL(string: "https://cdn.totus.test/v/movie.mp4")),
+                                        kind: .file,
+                                        mimeType: "Video/MP4; codecs=\"avc1\"",
+                                        isFromMainFrame: true)
+        let untyped = try candidate("https://cdn.totus.test/v/clip.webm", .file)
+        let page = URL(string: "https://watch.totus.test/videos/42")
+
+        let (request, response) = TotusMediaDownload.request(for: movie, page: page)
+        let (_, untypedResponse) = TotusMediaDownload.request(for: untyped, page: nil)
+
+        XCTAssertEqual(request.url, movie.url)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Referer"), "https://watch.totus.test/")
+        XCTAssertEqual(response.mimeType, "video/mp4")
+        XCTAssertEqual(response.suggestedFilename, "movie.mp4")
+        XCTAssertEqual(untypedResponse.mimeType, "application/octet-stream")
+        XCTAssertTrue(TotusMediaDownload.protectedPage("drm").isProtected)
+    }
+
     // MARK: - Helpers
 
     private func makeModel(_ candidates: [TotusMediaCandidate],
