@@ -1072,5 +1072,74 @@ enum TotusStrings {
             value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. Try again or reset the profiles in the message Totus shows.",
             comment: "Page shown instead of a web page while the profile list is damaged.")
     }
+
+    enum Calendar {
+        static let title = NSLocalizedString(
+            "Calendar.Events.Title",
+            tableName: TotusStrings.table,
+            value: "Add to Calendar",
+            comment: "Calendar file events list: title.")
+        /// Takes the site and the number of events.
+        static let message = NSLocalizedString(
+            "Calendar.Events.Message",
+            tableName: TotusStrings.table,
+            value: "%1$@ offers %2$ld events. Choose the ones to add; each opens in the calendar editor before it is saved.",
+            comment: "Calendar file events list: note above the events. %1$@ is the site, %2$ld the number of events.")
+        static let next = NSLocalizedString(
+            "Calendar.Events.Next",
+            tableName: TotusStrings.table,
+            value: "Next",
+            comment: "Calendar file events list: button that opens the chosen events in the calendar editor, one after another.")
+        static let cancel = NSLocalizedString(
+            "Calendar.Events.Cancel",
+            tableName: TotusStrings.table,
+            value: "Cancel",
+            comment: "Calendar file events list: button that closes the list without adding anything.")
+        static let allDay = NSLocalizedString(
+            "Calendar.Events.AllDay",
+            tableName: TotusStrings.table,
+            value: "All day",
+            comment: "Calendar file events list: shown after the date of an all-day event.")
+        static let untitled = NSLocalizedString(
+            "Calendar.Events.Untitled",
+            tableName: TotusStrings.table,
+            value: "Untitled Event",
+            comment: "Calendar file events list: title of an event that has none.")
+        static let repeatNotAdded = NSLocalizedString(
+            "Calendar.Events.RepeatNotAdded",
+            tableName: TotusStrings.table,
+            value: "This event repeats, but its repeat rule can’t be added. It is added once.",
+            comment: "Calendar file events list: note under an event whose repeat rule the calendar can't take.")
+        static let unreadableTitle = NSLocalizedString(
+            "Calendar.Unreadable.Title",
+            tableName: TotusStrings.table,
+            value: "Can’t Read the Calendar File",
+            comment: "Alert when a calendar file has no event the app can add: title.")
+        static let unreadableMessage = NSLocalizedString(
+            "Calendar.Unreadable.Message",
+            tableName: TotusStrings.table,
+            value: "Totus found no event it can add in this file. You can save the file to Files and open it with another app.",
+            comment: "Alert when a calendar file has no event the app can add: message.")
+        static let saveToFiles = NSLocalizedString(
+            "Calendar.SaveToFiles",
+            tableName: TotusStrings.table,
+            value: "Save to Files",
+            comment: "Alert when a calendar file can't be read: button that saves the file in the Files app.")
+        static let downloadFailedTitle = NSLocalizedString(
+            "Calendar.DownloadFailed.Title",
+            tableName: TotusStrings.table,
+            value: "Can’t Download the Calendar File",
+            comment: "Alert when a calendar file can't be downloaded: title.")
+        static let downloadFailedMessage = NSLocalizedString(
+            "Calendar.DownloadFailed.Message",
+            tableName: TotusStrings.table,
+            value: "The file couldn’t be downloaded through this tab’s profile. Check its proxy and try again.",
+            comment: "Alert when a calendar file can't be downloaded: message.")
+        static let ok = NSLocalizedString(
+            "Calendar.OK",
+            tableName: TotusStrings.table,
+            value: "OK",
+            comment: "Alerts about calendar files: button that closes the alert.")
+    }
 }
 // swiftlint:enable line_length

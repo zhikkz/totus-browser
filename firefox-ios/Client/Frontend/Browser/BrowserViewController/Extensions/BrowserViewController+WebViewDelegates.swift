@@ -1132,6 +1132,11 @@ extension BrowserViewController: WKNavigationDelegate {
            ["http", "https"].contains(url.scheme),
            response.mimeType == MIMEType.Calendar {
 #if TOTUS
+            // TOTUS: calendar files are read in the app through the tab's profile (D19).
+            if TotusFeatureFlags(prefs: profile.prefs).isEnabled(.calendarFiles) {
+                totusOfferCalendar(url, from: webView)
+                return .cancel
+            }
             // TOTUS: calendars open in Safari, which does not use the profile's proxy.
             guard TotusAuxiliaryWebView.mayOpenInSafari(from: webView) else {
                 present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar), animated: true)

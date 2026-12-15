@@ -218,7 +218,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/SceneDelegate.swift`、`Coordinators/Browser/BrowserCoordinator.swift` | 窗口切到前台时它的配置文件成为正在用的配置文件；关窗口时清掉它的记录 |
 | `firefox-ios/Client/Frontend/Browser/Search/SearchViewModel.swift`、`SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift`、`SearchLoader.swift`、`BrowserViewController/Views/BrowserViewController.swift` | 搜索建议、热门搜索、最近搜索和地址栏的历史建议用搜索所在窗口的配置文件 |
 | `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift`、`Onboarding/Views/PrivacyPolicyViewController.swift`、`Browser/TermsOfUse/View/TermsOfUseLinkViewController.swift` | 标签页外的网页用临时存储，走窗口配置文件的代理（`TotusAuxiliaryWebView`） |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 用代理的配置文件不把日历和描述文件交给 Safari 视图打开 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 用代理的配置文件不把日历和描述文件交给 Safari 视图打开；功能开关 `calendarFiles` 打开时（默认），日历文件改由 Totus 自己处理（`totusOfferCalendar`，D19），不再走后面的 Safari 视图 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Middleware/TabManagerMiddleware.swift`、`Tabs/Models/TabModel.swift` | 标签页列表只列窗口当前配置文件的标签页，选“全部”时列出所有配置文件的并带上配置文件（`TabModel.totusProfileMark`）；数量、关闭最后一个、拖动排序（换算成全局位置）、关闭全部都按列出的标签页算；点开别的配置文件的标签页后通知浏览器提示已切换；新增 `TotusTabPanelActionType.profileChoiceChanged` 刷新列表 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabDisplayPanelViewController.swift`、`TabCell.swift`、`ExperimentTabCell.swift` | 列表顶部加配置文件菜单（`TotusTabTrayProfileHeader`，只有一个配置文件时不显示）；“全部”时标签页角上显示配置文件的颜色和名字，读屏也读出配置文件 |
 | `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 关掉选中的标签页后选同一个配置文件的标签页，这个配置文件没有标签页了就在它里面新开一个；“关闭较早的标签页”和关闭全部（`TotusTabTrayHosting`）只关标签页列表列出的 |

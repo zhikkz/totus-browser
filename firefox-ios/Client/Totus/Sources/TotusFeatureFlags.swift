@@ -15,10 +15,14 @@ enum TotusFeature: String, CaseIterable, Sendable {
     /// profiles get none, but profiles keep theirs. Off until the settings are narrowed to what pages, workers and
     /// request headers can agree on.
     case fingerprint
+    /// Calendar files (`.ics`) a page offers are downloaded through the tab's profile and their events added with
+    /// the system's event editor (D19). Turned off, they go to Safari as upstream does, which a profile with a proxy
+    /// refuses.
+    case calendarFiles
 
     var isEnabledByDefault: Bool {
         switch self {
-        case .developerTools, .profiles: return true
+        case .developerTools, .profiles, .calendarFiles: return true
         case .fingerprint: return false
         }
     }

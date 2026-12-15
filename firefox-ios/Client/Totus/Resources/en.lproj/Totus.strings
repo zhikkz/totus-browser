@@ -610,3 +610,42 @@
 
 /* Settings > Profiles: context menu item that opens the privacy self-check page in a new tab of the profile. */
 "Profiles.OpenSelfCheck" = "Open Privacy Self-Check";
+
+/* Calendar file events list: title. */
+"Calendar.Events.Title" = "Add to Calendar";
+
+/* Calendar file events list: note above the events. %1$@ is the site, %2$ld the number of events. */
+"Calendar.Events.Message" = "%1$@ offers %2$ld events. Choose the ones to add; each opens in the calendar editor before it is saved.";
+
+/* Calendar file events list: button that opens the chosen events in the calendar editor, one after another. */
+"Calendar.Events.Next" = "Next";
+
+/* Calendar file events list: button that closes the list without adding anything. */
+"Calendar.Events.Cancel" = "Cancel";
+
+/* Calendar file events list: shown after the date of an all-day event. */
+"Calendar.Events.AllDay" = "All day";
+
+/* Calendar file events list: title of an event that has none. */
+"Calendar.Events.Untitled" = "Untitled Event";
+
+/* Calendar file events list: note under an event whose repeat rule the calendar can't take. */
+"Calendar.Events.RepeatNotAdded" = "This event repeats, but its repeat rule can’t be added. It is added once.";
+
+/* Alert when a calendar file has no event the app can add: title. */
+"Calendar.Unreadable.Title" = "Can’t Read the Calendar File";
+
+/* Alert when a calendar file has no event the app can add: message. */
+"Calendar.Unreadable.Message" = "Totus found no event it can add in this file. You can save the file to Files and open it with another app.";
+
+/* Alert when a calendar file can't be read: button that saves the file in the Files app. */
+"Calendar.SaveToFiles" = "Save to Files";
+
+/* Alert when a calendar file can't be downloaded: title. */
+"Calendar.DownloadFailed.Title" = "Can’t Download the Calendar File";
+
+/* Alert when a calendar file can't be downloaded: message. */
+"Calendar.DownloadFailed.Message" = "The file couldn’t be downloaded through this tab’s profile. Check its proxy and try again.";
+
+/* Alerts about calendar files: button that closes the alert. */
+"Calendar.OK" = "OK";

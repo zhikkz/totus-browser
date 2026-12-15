@@ -610,3 +610,42 @@
 
 /* Settings > Profiles: context menu item that opens the privacy self-check page in a new tab of the profile. */
 "Profiles.OpenSelfCheck" = "打开隐私自检";
+
+/* Calendar file events list: title. */
+"Calendar.Events.Title" = "添加到日历";
+
+/* Calendar file events list: note above the events. %1$@ is the site, %2$ld the number of events. */
+"Calendar.Events.Message" = "%1$@ 提供了 %2$ld 个日程。选择要添加的，每个日程保存前都会在日历编辑器里打开。";
+
+/* Calendar file events list: button that opens the chosen events in the calendar editor, one after another. */
+"Calendar.Events.Next" = "下一步";
+
+/* Calendar file events list: button that closes the list without adding anything. */
+"Calendar.Events.Cancel" = "取消";
+
+/* Calendar file events list: shown after the date of an all-day event. */
+"Calendar.Events.AllDay" = "全天";
+
+/* Calendar file events list: title of an event that has none. */
+"Calendar.Events.Untitled" = "无标题日程";
+
+/* Calendar file events list: note under an event whose repeat rule the calendar can't take. */
+"Calendar.Events.RepeatNotAdded" = "这个日程会重复，但它的重复规则无法导入，只会添加一次。";
+
+/* Alert when a calendar file has no event the app can add: title. */
+"Calendar.Unreadable.Title" = "无法读取日历文件";
+
+/* Alert when a calendar file has no event the app can add: message. */
+"Calendar.Unreadable.Message" = "Totus 在这个文件里没有找到可以添加的日程。你可以把文件存储到“文件”，再用其他 App 打开。";
+
+/* Alert when a calendar file can't be read: button that saves the file in the Files app. */
+"Calendar.SaveToFiles" = "存储到“文件”";
+
+/* Alert when a calendar file can't be downloaded: title. */
+"Calendar.DownloadFailed.Title" = "无法下载日历文件";
+
+/* Alert when a calendar file can't be downloaded: message. */
+"Calendar.DownloadFailed.Message" = "无法通过这个标签页的配置文件下载这个文件。请检查它的代理后再试。";
+
+/* Alerts about calendar files: button that closes the alert. */
+"Calendar.OK" = "好";
