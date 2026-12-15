@@ -150,37 +150,59 @@ final class TotusExtensionRuntimeTests: XCTestCase {
     }
 
     func testRemoveTabs_deletesWhatTheExtensionsStoredAndTakesTheProfileOut() async throws {
-        try save([installed(in: [profile, otherProfile], background: Self.storingBackground)])
+        let storing = installed(in: [profile, otherProfile], background: Self.storingBackground)
+        try save([storing])
         let runtime = makeRuntime()
         await runtime.start().value
         XCTAssertEqual(runtime.totusTabProfileIDs(), [profile, otherProfile])
         let controller = try XCTUnwrap(runtime.controller(forProfile: profile))
-        let context = try XCTUnwrap(controller.extensionContexts.first)
-        let stored = expectation(description: "The background stores a value")
-        let collector = TotusRuntimeMessageCollector(expectation: stored)
-        controller.delegate = collector
-        Task { @MainActor in try? await context.loadBackgroundContent() }
-        await fulfillment(of: [stored], timeout: 30)
-        let before = await controller.dataRecords(ofTypes: [.local])
-        print("TOTUS-EXTENSION-RUNTIME records before removal: \(before.map(\.uniqueIdentifier))")
-        XCTAssertFalse(before.isEmpty)
+        let firstRead = try await readBack(in: controller, context: XCTUnwrap(controller.extensionContexts.first))
+        XCTAssertEqual(firstRead, "(empty)")
+        await printRecords(of: profile, label: "before removal")
 
         await runtime.totusRemoveTabs(ofProfile: profile)
 
+        await printRecords(of: profile, label: "after removal")
         let check = WKWebExtensionController(configuration: .init(identifier: profile))
-        let after = await check.dataRecords(ofTypes: TotusExtensionRuntime.dataTypes)
-        XCTAssertEqual(after.map(\.uniqueIdentifier), [])
+        let webExtension = try await WKWebExtension(resourceBaseURL: registry.folder(of: storing.id))
+        let context = TotusExtensionRuntime.context(for: storing, webExtension: webExtension)
+        try check.load(context)
+        let secondRead = await readBack(in: check, context: context)
+        XCTAssertEqual(secondRead, "(empty)", "What the extension stored for the deleted profile is gone")
+        try check.unload(context)
         XCTAssertEqual(runtime.list.extensions.map(\.profileIDs), [[otherProfile]])
         XCTAssertEqual(try registry.load().extensions.map(\.profileIDs), [[otherProfile]])
         XCTAssertEqual(runtime.totusTabProfileIDs(), [otherProfile])
+    }
+
+    /// Starts the background, which reads `value` from `storage.local`, stores its own and sends what it read.
+    private func readBack(in controller: WKWebExtensionController, context: WKWebExtensionContext) async -> String? {
+        let arrived = expectation(description: "The background sends what it read")
+        let collector = TotusRuntimeMessageCollector(expectation: arrived)
+        controller.delegate = collector
+        Task { @MainActor in try? await context.loadBackgroundContent() }
+        await fulfillment(of: [arrived], timeout: 30)
+        controller.delegate = nil
+        return collector.messages.first?["read"] as? String
+    }
+
+    private func printRecords(of profileID: UUID, label: String) async {
+        let controller = WKWebExtensionController(configuration: .init(identifier: profileID))
+        let records = await controller.dataRecords(ofTypes: TotusExtensionRuntime.dataTypes)
+        let sizes = records.map { "\($0.uniqueIdentifier) \($0.totalSizeInBytes) bytes" }
+        print("TOTUS-EXTENSION-RUNTIME records \(label): \(sizes)")
     }
 
     // MARK: - Helpers
 
     private static let proxied = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: true, usesProxy: true)
     private static let storingBackground = """
-        browser.storage.local.set({ value: "stored" })
-          .then(() => browser.runtime.sendNativeMessage("totus.tests", { stored: true }));
+        (async () => {
+          const stored = await browser.storage.local.get("value");
+          await browser.storage.local.set({ value: "stored" });
+          const read = typeof stored.value === "string" ? stored.value : "(empty)";
+          await browser.runtime.sendNativeMessage("totus.tests", { read });
+        })();
         """
 
     private func makeRuntime() -> TotusExtensionRuntime {
@@ -238,6 +260,7 @@ private extension TotusInstalledExtension {
 @MainActor
 private final class TotusRuntimeMessageCollector: NSObject, WKWebExtensionControllerDelegate {
     private let expectation: XCTestExpectation
+    private(set) var messages: [[String: Any]] = []
 
     init(expectation: XCTestExpectation) {
         self.expectation = expectation
@@ -251,6 +274,7 @@ private final class TotusRuntimeMessageCollector: NSObject, WKWebExtensionContro
         for extensionContext: WKWebExtensionContext,
         replyHandler: @escaping (Any?, (any Error)?) -> Void
     ) {
+        messages.append(message as? [String: Any] ?? ["unexpected": String(describing: message)])
         replyHandler(nil, nil)
         expectation.fulfill()
     }
