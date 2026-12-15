@@ -50,6 +50,8 @@ public enum LaunchArguments {
     public static let TotusTestDamagedProfileList = "TOTUS_TEST_DAMAGED_PROFILE_LIST"
     // TOTUS: after the prefix, a time zone: the fingerprint feature on and a profile whose fingerprint has that zone.
     public static let TotusTestFingerprintPrefix = "TOTUS_TEST_FINGERPRINT:"
+    // TOTUS: link previews off, so a long press on a link shows its menu without loading the link in a preview.
+    public static let TotusTestNoLinkPreviews = "TOTUS_TEST_NO_LINK_PREVIEWS"
 
     // After the colon, put the name of the file to load from test bundle
     public static let LoadDatabasePrefix = "FIREFOX_LOAD_DB_NAMED:"

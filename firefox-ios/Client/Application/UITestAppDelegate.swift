@@ -120,6 +120,9 @@ class UITestAppDelegate: AppDelegate {
         if launchArguments.contains(LaunchArguments.TotusAddTestCreditCard) {
             addTestCreditCard(to: profile)
         }
+        if launchArguments.contains(LaunchArguments.TotusTestNoLinkPreviews) {
+            profile.prefs.setBool(false, forKey: PrefsKeys.ContextMenuShowLinkPreviews)
+        }
         prepareTotusProfiles(arguments: launchArguments, profile: profile)
 #endif
 

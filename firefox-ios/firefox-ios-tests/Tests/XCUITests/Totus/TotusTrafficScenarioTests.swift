@@ -477,6 +477,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
         app.terminate()
 
         app = Self.makeApp(proxy: socks)
+        // XCUITest takes about two minutes to read the screen while a link preview's web view is up, which on a
+        // slow runner runs past its limit. The preview's web view has the tab's configuration, and so its proxy.
+        app.launchArguments.append(LaunchArguments.TotusTestNoLinkPreviews)
         Self.mark("proxy/socks")
         app.launch()
         app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))

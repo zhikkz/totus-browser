@@ -343,8 +343,8 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 | 文件 | 改动 |
 | --- | --- |
-| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestProxyPrefix`（默认配置文件的代理，给抓包的代理场景用）；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用）；新增 `TotusTestDamagedProfileList`（配置文件列表读不出来的抓包场景用）；新增 `TotusTestFingerprintPrefix`（指纹的网站检查用：打开指纹功能、加一个带指纹和指定时区的配置文件） |
-| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestProxyPrefix` 启动时，在读配置文件列表之前给默认配置文件设上这个代理（密码存钥匙串）；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）；带 `TotusTestFingerprintPrefix` 启动时，打开指纹功能，在读列表之前加一个带固定种子和这个时区的指纹的配置文件（`TotusTestFingerprintLaunch`）。这几步放在 `prepareTotusProfiles` 里 |
+| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestProxyPrefix`（默认配置文件的代理，给抓包的代理场景用）；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用）；新增 `TotusTestDamagedProfileList`（配置文件列表读不出来的抓包场景用）；新增 `TotusTestFingerprintPrefix`（指纹的网站检查用：打开指纹功能、加一个带指纹和指定时区的配置文件）；新增 `TotusTestNoLinkPreviews`（关掉链接预览，代理场景长按图片时用） |
+| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestProxyPrefix` 启动时，在读配置文件列表之前给默认配置文件设上这个代理（密码存钥匙串）；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）；带 `TotusTestFingerprintPrefix` 启动时，打开指纹功能，在读列表之前加一个带固定种子和这个时区的指纹的配置文件（`TotusTestFingerprintLaunch`）。这几步放在 `prepareTotusProfiles` 里；带 `TotusTestNoLinkPreviews` 启动时关掉“显示链接预览”：链接预览的网页视图在屏幕上时，XCUITest 读一次界面要两分钟左右，慢的 CI 机器上会超时 |
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
