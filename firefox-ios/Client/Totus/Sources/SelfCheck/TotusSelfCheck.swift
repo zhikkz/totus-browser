@@ -36,10 +36,12 @@ final class TotusSelfCheckHandler: InternalSchemeResponse {
     }
 
     /// The template with the page's strings in place of the placeholder, which must be there once.
-    static func page(from template: String, strings: [String: String] = TotusSelfCheckHandler.strings) -> String? {
+    static func page(from template: String,
+                     strings: [String: String] = TotusSelfCheckHandler.strings) -> String? {
         let parts = template.components(separatedBy: stringsPlaceholder)
+        let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
         guard parts.count == 2,
-              let json = try? JSONSerialization.data(withJSONObject: strings, options: [.sortedKeys, .withoutEscapingSlashes]),
+              let json = try? JSONSerialization.data(withJSONObject: strings, options: options),
               let object = String(data: json, encoding: .utf8)?.replacingOccurrences(of: "</", with: "<\\/")
         else { return nil }
         return parts[0] + object + parts[1]

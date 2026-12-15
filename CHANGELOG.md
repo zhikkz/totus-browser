@@ -14,6 +14,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 修复 M3 的问题：所有标签页共用同一份 WebKit 偏好设置（`WKPreferences`），WebKit 把对它的修改立刻用到所有网页视图上，所以“欺诈网站警告”实际是最后新建的标签页的配置文件说了算，会影响别的配置文件已经打开的网页。现在每个配置文件有自己的一份偏好设置（从共用的那份复制），标签页拿到的是共用配置的副本；同一配置文件的普通和无痕标签页共用一份。WebKit 会把偏好设置不同的网页分到不同的网页进程，加上每个配置文件本来就有自己的数据存储，一个配置文件的设置不会影响另一个。
 - 隐私自检页 `internal://local/totus/self-check`：在“设置 → 配置文件”里长按一个配置文件，选“打开隐私自检”，在这个配置文件的新标签页里列出主页面、空白 iframe、`srcdoc` iframe、用 HTML 写的 iframe、嵌套 iframe 和 Worker 里能不能用 WebRTC 和 WebTransport，并给出结论；能用 WebRTC 时不用任何服务器收集本机候选地址数。页面不连任何网站（CSP 是 `default-src 'none'`），附 BrowserLeaks 和 CreepJS 的链接。
 - 帮助页写明开了代理的配置文件里网页视频通话用不了，以及 WebTransport、HTTP/3 和自检页。
+- 配置文件列表第 2 版的测试：按 M3 实际写出的格式（带和不带 `credentialChangeID`）迁移，每个配置文件的原有值都不变、迁移后没有指纹、原文件原样备份；迁移后 M3 已经提交的代理密码修改不会被撤回，没提交的照旧撤回。用 M3 的读取逻辑（版本 1、没有迁移步骤）读第 2 版列表，得到“来自更新的版本”，提示“请安装新版本”、只给“重试”，列表文件不动。
 - 指纹功能的开关改为默认关闭，关着时新建的配置文件也不带指纹；默认配置文件即使列表里带着指纹设置也一律用真实值（D36、D37）。
 - CI：代理场景的 WebRTC 页面报告主页面、空白 iframe、`srcdoc` iframe、用 HTML 写的 iframe、嵌套 iframe 和 Worker 里有没有 WebRTC 和 WebTransport 的接口，再试着连一个 WebTransport 地址，用代理时全都必须没有、也不能拿到候选地址；新加 `proxy/http3`：打开一个支持 HTTP/3 的网站（cloudflare-quic.com）发 6 个请求，响应协议里不能有 h3；新加 `proxy/self-check`：从配置文件页打开隐私自检，结论必须是全部关闭。抓包在代理阶段把 App 和 WebKit 进程发出的任何 UDP（不只是 STUN 端口）都算作错误，进来的包不算。这一段改名为 `proxy/webrtc`，归进“除了代理不许有任何网络活动”的检查（以前的 `proxy-webrtc` 不在其中，所以网页视图进程直连 STUN 服务器时 CI 没有失败），任何进程都不能查询 `stun.l.google.com`。单元测试在真的网页视图里检查同样两处。
 

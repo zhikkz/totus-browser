@@ -66,8 +66,8 @@ final class TotusFingerprintTests: XCTestCase {
         let source = try script.source(config: config(TotusFingerprintSettings(templateID: "iphone-16", seed: 9)))
 
         XCTAssertEqual(source, #"const CONFIG = {"hardwareConcurrency":4,"languages":[],"seed":9,"token":"token"};"#)
-        XCTAssertThrowsError(try TotusFingerprintScript(template: "none").source(config: config(.init(templateID: "",
-                                                                                                    seed: 0)))) {
+        let empty = config(TotusFingerprintSettings(templateID: "", seed: 0))
+        XCTAssertThrowsError(try TotusFingerprintScript(template: "none").source(config: empty)) {
             XCTAssertEqual($0 as? TotusFingerprintScript.BuildError,
                            .missingPlaceholder(TotusFingerprintScript.configPlaceholder))
         }
@@ -404,7 +404,9 @@ final class TotusFingerprintTests: XCTestCase {
             }
         }
         const blobSize = await new Promise(resolve => canvas.toBlob(blob => resolve(blob ? blob.size : 0)));
-        return { image: canvas.toDataURL(), pixels: Array.from(whole).join(), partMatchesWhole, plainAreaIsAsDrawn, blobSize };
+        return {
+            image: canvas.toDataURL(), pixels: Array.from(whole).join(), partMatchesWhole, plainAreaIsAsDrawn, blobSize
+        };
         """
 
     private static let webGLProbe = """
@@ -453,7 +455,11 @@ final class TotusFingerprintTests: XCTestCase {
         compressor.connect(context.destination);
         oscillator.start(0);
         const buffer = await context.startRendering();
-        const total = data => { let sum = 0; for (let index = 4500; index < 5000; index++) { sum += Math.abs(data[index]); } return sum; };
+        const total = data => {
+            let sum = 0;
+            for (let index = 4500; index < 5000; index++) { sum += Math.abs(data[index]); }
+            return sum;
+        };
         const sum = total(buffer.getChannelData(0));
         const copy = new Float32Array(5000);
         buffer.copyFromChannel(copy, 0, 0);
@@ -476,7 +482,8 @@ final class TotusFingerprintTests: XCTestCase {
         blank.contentDocument.body.appendChild(inner);
         const nested = blank.contentWindow[0].navigator.hardwareConcurrency;
         const getter = Object.getOwnPropertyDescriptor(blank.contentWindow.Navigator.prototype, "hardwareConcurrency").get;
-        for (let attempt = 0; attempt < 100 && !(source.contentDocument && source.contentDocument.querySelector("p")); attempt++) {
+        const sourceLoaded = () => source.contentDocument && source.contentDocument.querySelector("p");
+        for (let attempt = 0; attempt < 100 && !sourceLoaded(); attempt++) {
             await sleep(20);
         }
         const worker = await Promise.race([
