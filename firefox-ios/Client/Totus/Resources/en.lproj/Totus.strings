@@ -706,3 +706,18 @@
 
 /* Accessibility label of the button that opens the video list when the page uses DRM. */
 "Media.Button.Accessibility.Protected" = "This page’s videos are protected";
+
+/* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
+"Extensions.Compat.BlockingWebRequest" = "It can’t block or change requests with webRequest. Ad blockers that depend on it won’t work; ones built on declarativeNetRequest do.";
+
+/* Extension install confirmation: note listing the permissions WebKit doesn't support. %@ is the list. */
+"Extensions.Compat.UnsupportedPermissions" = "These permissions aren’t supported, so what needs them won’t work: %@";
+
+/* Extension install confirmation: separator between permission names in a list. */
+"Extensions.Compat.ListSeparator" = ", ";
+
+/* Extension install confirmation: note when the extension's service worker background is run as a background page. */
+"Extensions.Compat.BackgroundAsPage" = "Its background runs as a background page instead of a service worker. Most extensions work the same; some may not.";
+
+/* Extension install confirmation: note when the extension's background can't be made to run. */
+"Extensions.Compat.BackgroundCannotRun" = "Its background can’t run in Totus, so it can’t be installed.";

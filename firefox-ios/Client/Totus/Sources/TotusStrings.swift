@@ -1239,5 +1239,33 @@ enum TotusStrings {
             value: "This page’s videos are protected",
             comment: "Accessibility label of the button that opens the video list when the page uses DRM.")
     }
+
+    enum Extensions {
+        static let blockingWebRequest = NSLocalizedString(
+            "Extensions.Compat.BlockingWebRequest",
+            tableName: TotusStrings.table,
+            value: "It can’t block or change requests with webRequest. Ad blockers that depend on it won’t work; ones built on declarativeNetRequest do.",
+            comment: "Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have.")
+        static let unsupportedPermissions = NSLocalizedString(
+            "Extensions.Compat.UnsupportedPermissions",
+            tableName: TotusStrings.table,
+            value: "These permissions aren’t supported, so what needs them won’t work: %@",
+            comment: "Extension install confirmation: note listing the permissions WebKit doesn't support. %@ is the list.")
+        static let listSeparator = NSLocalizedString(
+            "Extensions.Compat.ListSeparator",
+            tableName: TotusStrings.table,
+            value: ", ",
+            comment: "Extension install confirmation: separator between permission names in a list.")
+        static let backgroundAsPage = NSLocalizedString(
+            "Extensions.Compat.BackgroundAsPage",
+            tableName: TotusStrings.table,
+            value: "Its background runs as a background page instead of a service worker. Most extensions work the same; some may not.",
+            comment: "Extension install confirmation: note when the extension's service worker background is run as a background page.")
+        static let backgroundCannotRun = NSLocalizedString(
+            "Extensions.Compat.BackgroundCannotRun",
+            tableName: TotusStrings.table,
+            value: "Its background can’t run in Totus, so it can’t be installed.",
+            comment: "Extension install confirmation: note when the extension's background can't be made to run.")
+    }
 }
 // swiftlint:enable line_length
