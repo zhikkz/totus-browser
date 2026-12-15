@@ -11,6 +11,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
         case invalidServer
         case passwordWithoutUsername
         case credentialTooLong
+        case invalidLocation
     }
 
     /// SOCKS5 sends each of the username and password with a one-byte length.
@@ -59,11 +60,35 @@ struct TotusProfileDraft: Equatable, Identifiable {
 
     var isNew: Bool { original == nil }
     var isDefault: Bool { id == TotusProfile.defaultID }
+    var usesFingerprint: Bool { fingerprint?.isEnabled == true }
+
+    /// Turns the fingerprint on or off. A profile that never had one gets `new` the first time; one that had keeps its
+    /// seed and time zone, so turning it back on gives its pages the same values as before.
+    mutating func setUsesFingerprint(_ isOn: Bool, new: TotusFingerprintSettings) {
+        if fingerprint == nil {
+            guard isOn else { return }
+            fingerprint = new
+        }
+        fingerprint?.isEnabled = isOn
+    }
+
+    /// Gives the fingerprint another seed, so pages read other canvas, WebGL and audio noise.
+    mutating func renewNoise<Generator: RandomNumberGenerator>(using generator: inout Generator) {
+        fingerprint = fingerprint?.reseeded(using: &generator)
+    }
+
+    mutating func renewNoise() {
+        var generator = SystemRandomNumberGenerator()
+        renewNoise(using: &generator)
+    }
 
     var problems: [Problem] {
         var problems: [Problem] = []
         if !isDefault, trimmedName.isEmpty {
             problems.append(.missingName)
+        }
+        if usesFingerprint, fingerprint?.geolocation.isValid == false {
+            problems.append(.invalidLocation)
         }
         guard usesProxy else { return problems }
         if proxy?.isValid != true {

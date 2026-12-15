@@ -575,6 +575,66 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Web pages use WebRTC for video calls and other real-time connections. It connects straight from this device, not through a proxy, so it is always off while the profile uses one, and this setting applies again once the proxy is removed.",
             comment: "Settings > Profiles > profile editor: note under the WebRTC switch.")
+        static let fingerprint = NSLocalizedString(
+            "Profiles.Fingerprint",
+            tableName: TotusStrings.table,
+            value: "Fingerprint",
+            comment: "Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device.")
+        static let timeZone = NSLocalizedString(
+            "Profiles.Fingerprint.TimeZone",
+            tableName: TotusStrings.table,
+            value: "Time Zone",
+            comment: "Settings > Profiles > profile editor: row that opens the list of time zones the profile's web pages read.")
+        static let deviceTimeZone = NSLocalizedString(
+            "Profiles.Fingerprint.TimeZone.Device",
+            tableName: TotusStrings.table,
+            value: "This Device’s",
+            comment: "Settings > Profiles > profile editor: time zone choice that keeps the device's own time zone.")
+        static let location = NSLocalizedString(
+            "Profiles.Fingerprint.Location",
+            tableName: TotusStrings.table,
+            value: "Location",
+            comment: "Settings > Profiles > profile editor: picker for what web pages get when they ask for the device's location.")
+        static let locationAsk = NSLocalizedString(
+            "Profiles.Fingerprint.Location.Ask",
+            tableName: TotusStrings.table,
+            value: "Ask",
+            comment: "Settings > Profiles > profile editor: location choice where the system asks, as in Safari.")
+        static let locationDeny = NSLocalizedString(
+            "Profiles.Fingerprint.Location.Deny",
+            tableName: TotusStrings.table,
+            value: "Always Deny",
+            comment: "Settings > Profiles > profile editor: location choice that refuses every web page.")
+        static let locationFixed = NSLocalizedString(
+            "Profiles.Fingerprint.Location.Fixed",
+            tableName: TotusStrings.table,
+            value: "Fixed",
+            comment: "Settings > Profiles > profile editor: location choice that gives web pages the latitude and longitude below.")
+        static let latitude = NSLocalizedString(
+            "Profiles.Fingerprint.Latitude",
+            tableName: TotusStrings.table,
+            value: "Latitude",
+            comment: "Settings > Profiles > profile editor: field for the fixed location's latitude.")
+        static let longitude = NSLocalizedString(
+            "Profiles.Fingerprint.Longitude",
+            tableName: TotusStrings.table,
+            value: "Longitude",
+            comment: "Settings > Profiles > profile editor: field for the fixed location's longitude.")
+        static let invalidLocation = NSLocalizedString(
+            "Profiles.Fingerprint.InvalidLocation",
+            tableName: TotusStrings.table,
+            value: "The latitude must be from −90 to 90 and the longitude from −180 to 180.",
+            comment: "Settings > Profiles > profile editor: error under a fixed location that is out of range.")
+        static let newNoise = NSLocalizedString(
+            "Profiles.Fingerprint.NewNoise",
+            tableName: TotusStrings.table,
+            value: "New Noise",
+            comment: "Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise.")
+        static let fingerprintFooter = NSLocalizedString(
+            "Profiles.Fingerprint.Footer",
+            tableName: TotusStrings.table,
+            value: "With the fingerprint on, this profile’s pages, their frames and workers read the time zone chosen here, and canvas, WebGL and audio data with noise that stays the same for this profile. The screen, User-Agent, language and graphics chip stay this device’s own, because pages could tell they were changed. Sites can still notice the fingerprint: workers read canvas data without the noise. It is for privacy and compatibility testing and does not make the profile undetectable.",
+            comment: "Settings > Profiles > profile editor: note under the fingerprint settings.")
         static let bookmarks = NSLocalizedString(
             "Profiles.Bookmarks",
             tableName: TotusStrings.table,

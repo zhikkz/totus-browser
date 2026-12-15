@@ -31,8 +31,8 @@ final class TotusProfilesModel: ObservableObject {
     private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
     /// The device whose models a new profile's fingerprint template is picked from.
     private let device: TotusDeviceDescription
-    /// Whether a new profile gets a fingerprint.
-    private let offersFingerprint: Bool
+    /// Whether a new profile gets a fingerprint, and the editor shows its settings.
+    let offersFingerprint: Bool
     private var subscription: AnyCancellable?
 
     init(manager: TotusProfileManager = .shared,
@@ -76,7 +76,12 @@ final class TotusProfilesModel: ObservableObject {
         editing = TotusProfileDraft(profile: nil,
                                     credential: nil,
                                     newColor: newProfileColor,
-                                    newFingerprint: offersFingerprint ? TotusFingerprintSettings.random(for: device) : nil)
+                                    newFingerprint: offersFingerprint ? newFingerprint() : nil)
+    }
+
+    /// Fingerprint settings for a profile that has none yet: a random template like this device, and a random seed.
+    func newFingerprint() -> TotusFingerprintSettings {
+        TotusFingerprintSettings.random(for: device)
     }
 
     func edit(_ profile: TotusProfile) {

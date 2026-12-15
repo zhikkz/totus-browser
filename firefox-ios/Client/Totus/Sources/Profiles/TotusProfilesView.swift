@@ -300,17 +300,7 @@ struct TotusProfileEditorView: View {
     var body: some View {
         typealias Strings = TotusStrings.Profiles
         return Form {
-            Section {
-                TextField(draft.isDefault ? Strings.defaultName : Strings.name, text: $draft.name)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.name)
-                TextField(Strings.note, text: $draft.note, axis: .vertical)
-                    .lineLimit(1...4)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.note)
-            } footer: {
-                if draft.problems.contains(.missingName), !draft.name.isEmpty {
-                    Text(Strings.invalidName).foregroundStyle(.red)
-                }
-            }
+            nameSection
             Section(Strings.color) {
                 TotusProfileColorPicker(selection: $draft.color)
             }
@@ -333,6 +323,9 @@ struct TotusProfileEditorView: View {
                 Text(Strings.fraudWarningFooter)
             }
             TotusWebRTCSection(draft: $draft)
+            if model.offersFingerprint, !draft.isDefault {
+                TotusFingerprintSection(draft: $draft, new: model.newFingerprint)
+            }
         }
         .navigationTitle(draft.isNew ? Strings.add : Strings.edit)
         .navigationBarTitleDisplayMode(.inline)
@@ -350,6 +343,21 @@ struct TotusProfileEditorView: View {
         .interactiveDismissDisabled(isSaving)
         .alert(model.failure ?? "", isPresented: isFailing) {
             Button(Strings.ok) {}
+        }
+    }
+
+    private var nameSection: some View {
+        typealias Strings = TotusStrings.Profiles
+        return Section {
+            TextField(draft.isDefault ? Strings.defaultName : Strings.name, text: $draft.name)
+                .accessibilityIdentifier(TotusProfilesIdentifiers.name)
+            TextField(Strings.note, text: $draft.note, axis: .vertical)
+                .lineLimit(1...4)
+                .accessibilityIdentifier(TotusProfilesIdentifiers.note)
+        } footer: {
+            if draft.problems.contains(.missingName), !draft.name.isEmpty {
+                Text(Strings.invalidName).foregroundStyle(.red)
+            }
         }
     }
 
@@ -434,6 +442,7 @@ private struct TotusProxySection: View {
                 return draft.host.isEmpty && draft.port.isEmpty ? nil : TotusStrings.Profiles.invalidServer
             case .passwordWithoutUsername: return TotusStrings.Profiles.passwordWithoutUsername
             case .credentialTooLong: return TotusStrings.Profiles.credentialTooLong
+            case .invalidLocation: return nil
             }
         }
     }

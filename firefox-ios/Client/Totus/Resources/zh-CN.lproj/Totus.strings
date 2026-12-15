@@ -320,6 +320,42 @@
 /* Settings > Profiles > profile editor: note under the WebRTC switch. */
 "Profiles.WebRTC.Footer" = "网页用 WebRTC 进行视频通话等实时连接。它从本机直接连接，不经过代理，所以配置文件用代理时它始终关闭；去掉代理后恢复这里的设置。";
 
+/* Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device. */
+"Profiles.Fingerprint" = "指纹";
+
+/* Settings > Profiles > profile editor: row that opens the list of time zones the profile's web pages read. */
+"Profiles.Fingerprint.TimeZone" = "时区";
+
+/* Settings > Profiles > profile editor: time zone choice that keeps the device's own time zone. */
+"Profiles.Fingerprint.TimeZone.Device" = "跟随本机";
+
+/* Settings > Profiles > profile editor: picker for what web pages get when they ask for the device's location. */
+"Profiles.Fingerprint.Location" = "位置";
+
+/* Settings > Profiles > profile editor: location choice where the system asks, as in Safari. */
+"Profiles.Fingerprint.Location.Ask" = "询问";
+
+/* Settings > Profiles > profile editor: location choice that refuses every web page. */
+"Profiles.Fingerprint.Location.Deny" = "始终拒绝";
+
+/* Settings > Profiles > profile editor: location choice that gives web pages the latitude and longitude below. */
+"Profiles.Fingerprint.Location.Fixed" = "固定位置";
+
+/* Settings > Profiles > profile editor: field for the fixed location's latitude. */
+"Profiles.Fingerprint.Latitude" = "纬度";
+
+/* Settings > Profiles > profile editor: field for the fixed location's longitude. */
+"Profiles.Fingerprint.Longitude" = "经度";
+
+/* Settings > Profiles > profile editor: error under a fixed location that is out of range. */
+"Profiles.Fingerprint.InvalidLocation" = "纬度要在 −90 到 90 之间，经度要在 −180 到 180 之间。";
+
+/* Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise. */
+"Profiles.Fingerprint.NewNoise" = "重新生成噪声";
+
+/* Settings > Profiles > profile editor: note under the fingerprint settings. */
+"Profiles.Fingerprint.Footer" = "打开后，这个配置文件的网页（包括其中的 frame 和 Worker）读到这里选的时区；画布、WebGL 和音频数据加上这个配置文件固定不变的噪声。屏幕、User-Agent、语言和图形芯片名称保持本机的真实值，因为改了反而容易被网页看出来。网站仍可能察觉指纹被改过，比如 Worker 读到的画布数据没有噪声。仅供隐私和兼容性测试使用，不能保证不被识别。";
+
 /* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
 "Profiles.Bookmarks" = "书签和固定网站";
 

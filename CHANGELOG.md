@@ -20,6 +20,8 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 隐私自检页加了“页面和 Worker 读到的值”：时区、语言、处理器核心数、User-Agent、画布和 WebGL 在页面和 Worker 里各读一次，并排列出是否一致。
 - CI：代理场景加 `proxy/language` 和 `proxy/language-app` 两段，测试代理的语言页显示请求的 Accept-Language 和页面、Worker 读到的语言；第一段要求三者一致，第二段用中文作为 App 语言重新启动，只记录结果。
 - CI：代理场景的 WebRTC 页面报告主页面、空白 iframe、`srcdoc` iframe、用 HTML 写的 iframe、嵌套 iframe 和 Worker 里有没有 WebRTC 和 WebTransport 的接口，再试着连一个 WebTransport 地址，用代理时全都必须没有、也不能拿到候选地址；新加 `proxy/http3`：打开一个支持 HTTP/3 的网站（cloudflare-quic.com）发 6 个请求，响应协议里不能有 h3；新加 `proxy/self-check`：从配置文件页打开隐私自检，结论必须是全部关闭。抓包在代理阶段把 App 和 WebKit 进程发出的任何 UDP（不只是 STUN 端口）都算作错误，进来的包不算。这一段改名为 `proxy/webrtc`，归进“除了代理不许有任何网络活动”的检查（以前的 `proxy-webrtc` 不在其中，所以网页视图进程直连 STUN 服务器时 CI 没有失败），任何进程都不能查询 `stun.l.google.com`。单元测试在真的网页视图里检查同样两处。
+- 编辑页的指纹设置（功能开关打开时才显示，默认配置文件不显示）：“指纹”开关、时区（可搜索的列表，第一项是“跟随本机”，每项带城市、UTC 偏移和名称）、位置（询问 / 始终拒绝 / 固定位置，固定时填纬度和经度，超出范围不能保存）和“重新生成噪声”（换一个种子）。关掉再打开保留原来的种子和时区，网页读到的和以前一样。说明文字写明哪些项保持本机真实值、网站仍可能察觉（比如 Worker 读到的画布没有噪声），不能保证不被识别。
+- CI：手动运行的 `site_checks` 改为选项：`service-workers`（原来的 Service Worker 网站）、`fingerprint` 或 `all`。`fingerprint` 在 Safari、Totus 默认配置文件和一个带指纹（固定种子，时区 America/New_York）的配置文件里各打开一次 CreepJS，打印页面上的全部文字并截图；两个配置文件都从配置文件页打开隐私自检，先打印页面和 Worker 读到的值，再点自检页上的 CreepJS 链接。启动参数 `TOTUS_TEST_FINGERPRINT:<时区>` 只在界面测试里用，打开指纹功能并加上这个配置文件。
 
 ### 内部测试包的真机反馈
 

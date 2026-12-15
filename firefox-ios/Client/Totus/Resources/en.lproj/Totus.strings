@@ -320,6 +320,42 @@
 /* Settings > Profiles > profile editor: note under the WebRTC switch. */
 "Profiles.WebRTC.Footer" = "Web pages use WebRTC for video calls and other real-time connections. It connects straight from this device, not through a proxy, so it is always off while the profile uses one, and this setting applies again once the proxy is removed.";
 
+/* Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device. */
+"Profiles.Fingerprint" = "Fingerprint";
+
+/* Settings > Profiles > profile editor: row that opens the list of time zones the profile's web pages read. */
+"Profiles.Fingerprint.TimeZone" = "Time Zone";
+
+/* Settings > Profiles > profile editor: time zone choice that keeps the device's own time zone. */
+"Profiles.Fingerprint.TimeZone.Device" = "This Device’s";
+
+/* Settings > Profiles > profile editor: picker for what web pages get when they ask for the device's location. */
+"Profiles.Fingerprint.Location" = "Location";
+
+/* Settings > Profiles > profile editor: location choice where the system asks, as in Safari. */
+"Profiles.Fingerprint.Location.Ask" = "Ask";
+
+/* Settings > Profiles > profile editor: location choice that refuses every web page. */
+"Profiles.Fingerprint.Location.Deny" = "Always Deny";
+
+/* Settings > Profiles > profile editor: location choice that gives web pages the latitude and longitude below. */
+"Profiles.Fingerprint.Location.Fixed" = "Fixed";
+
+/* Settings > Profiles > profile editor: field for the fixed location's latitude. */
+"Profiles.Fingerprint.Latitude" = "Latitude";
+
+/* Settings > Profiles > profile editor: field for the fixed location's longitude. */
+"Profiles.Fingerprint.Longitude" = "Longitude";
+
+/* Settings > Profiles > profile editor: error under a fixed location that is out of range. */
+"Profiles.Fingerprint.InvalidLocation" = "The latitude must be from −90 to 90 and the longitude from −180 to 180.";
+
+/* Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise. */
+"Profiles.Fingerprint.NewNoise" = "New Noise";
+
+/* Settings > Profiles > profile editor: note under the fingerprint settings. */
+"Profiles.Fingerprint.Footer" = "With the fingerprint on, this profile’s pages, their frames and workers read the time zone chosen here, and canvas, WebGL and audio data with noise that stays the same for this profile. The screen, User-Agent, language and graphics chip stay this device’s own, because pages could tell they were changed. Sites can still notice the fingerprint: workers read canvas data without the noise. It is for privacy and compatibility testing and does not make the profile undetectable.";
+
 /* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
 "Profiles.Bookmarks" = "Bookmarks and Pinned Sites";
 
