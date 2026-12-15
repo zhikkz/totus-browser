@@ -425,6 +425,21 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "OK",
             comment: "Settings > Profiles: button that closes an error alert.")
+        static let openSelfCheck = NSLocalizedString(
+            "Profiles.OpenSelfCheck",
+            tableName: TotusStrings.table,
+            value: "Open Privacy Self-Check",
+            comment: "Settings > Profiles: context menu item that opens the privacy self-check page in a new tab of the profile.")
+        static let pagesRefusedTitle = NSLocalizedString(
+            "Profiles.PagesRefused.Title",
+            tableName: TotusStrings.table,
+            value: "Pages Can’t Open in This Profile",
+            comment: "Alert when a profile with a proxy can't open pages because WebKit can't turn off a feature that connects around the proxy.")
+        static let pagesRefusedMessage = NSLocalizedString(
+            "Profiles.PagesRefused.Message",
+            tableName: TotusStrings.table,
+            value: "This profile uses a proxy, but this version of iOS gives Totus no way to turn off %@, which would connect around the proxy and reveal your real IP address. So this profile opens no web pages. Remove its proxy, or use another profile.",
+            comment: "Alert when a profile with a proxy can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC.")
         static let safariBypassTitle = NSLocalizedString(
             "Profiles.SafariBypass.Title",
             tableName: TotusStrings.table,
@@ -528,7 +543,7 @@ enum TotusStrings {
         static let proxyFooter = NSLocalizedString(
             "Profiles.Proxy.Footer",
             tableName: TotusStrings.table,
-            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. WebRTC, which would connect directly and reveal your real IP address, is off in this profile’s pages while it uses a proxy. The username and password stay in this device’s keychain and are never exported.",
+            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. WebRTC and WebTransport, which would connect directly and reveal your real IP address, are off in this profile’s pages while it uses a proxy, so video calls in web pages don’t work. The username and password stay in this device’s keychain and are never exported.",
             comment: "Settings > Profiles > profile editor: note under the proxy fields.")
         static let fraudWarning = NSLocalizedString(
             "Profiles.FraudWarning",
@@ -540,6 +555,21 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.",
             comment: "Settings > Profiles > profile editor: note under the fraudulent website warning switch.")
+        static let webRTC = NSLocalizedString(
+            "Profiles.WebRTC",
+            tableName: TotusStrings.table,
+            value: "WebRTC",
+            comment: "Settings > Profiles > profile editor: switch for WebRTC, which web pages use for video calls.")
+        static let webRTCOffWithProxy = NSLocalizedString(
+            "Profiles.WebRTC.OffWithProxy",
+            tableName: TotusStrings.table,
+            value: "Always Off with a Proxy",
+            comment: "Settings > Profiles > profile editor: shown in place of the WebRTC switch while the profile uses a proxy.")
+        static let webRTCFooter = NSLocalizedString(
+            "Profiles.WebRTC.Footer",
+            tableName: TotusStrings.table,
+            value: "Web pages use WebRTC for video calls and other real-time connections. It connects straight from this device, not through a proxy, so it is always off while the profile uses one, and this setting applies again once the proxy is removed.",
+            comment: "Settings > Profiles > profile editor: note under the WebRTC switch.")
         static let bookmarks = NSLocalizedString(
             "Profiles.Bookmarks",
             tableName: TotusStrings.table,
@@ -762,6 +792,104 @@ enum TotusStrings {
     }
 
     /// What the app says while the profile list cannot be read.
+    enum SelfCheck {
+        static let title = NSLocalizedString(
+            "SelfCheck.Title",
+            tableName: TotusStrings.table,
+            value: "Privacy Self-Check",
+            comment: "Privacy self-check page: title.")
+        static let intro = NSLocalizedString(
+            "SelfCheck.Intro",
+            tableName: TotusStrings.table,
+            value: "This page checks what web pages can use in this tab’s profile. The checks run on this device and connect to no site.",
+            comment: "Privacy self-check page: what the page does.")
+        static let webRTCHeading = NSLocalizedString(
+            "SelfCheck.WebRTC.Heading",
+            tableName: TotusStrings.table,
+            value: "Connections around the proxy",
+            comment: "Privacy self-check page: heading of the WebRTC and WebTransport section.")
+        static let checking = NSLocalizedString(
+            "SelfCheck.Checking",
+            tableName: TotusStrings.table,
+            value: "Checking…",
+            comment: "Privacy self-check page: shown while a check runs.")
+        static let page = NSLocalizedString(
+            "SelfCheck.Page",
+            tableName: TotusStrings.table,
+            value: "Page",
+            comment: "Privacy self-check page: row for the page itself.")
+        static let blankFrame = NSLocalizedString(
+            "SelfCheck.BlankFrame",
+            tableName: TotusStrings.table,
+            value: "Blank frame",
+            comment: "Privacy self-check page: row for an empty iframe the page adds.")
+        static let sourceFrame = NSLocalizedString(
+            "SelfCheck.SourceFrame",
+            tableName: TotusStrings.table,
+            value: "srcdoc frame",
+            comment: "Privacy self-check page: row for an iframe whose content is given in its srcdoc attribute.")
+        static let markupFrame = NSLocalizedString(
+            "SelfCheck.MarkupFrame",
+            tableName: TotusStrings.table,
+            value: "Frame written as HTML",
+            comment: "Privacy self-check page: row for an iframe the page writes with innerHTML.")
+        static let nestedFrame = NSLocalizedString(
+            "SelfCheck.NestedFrame",
+            tableName: TotusStrings.table,
+            value: "Frame inside a frame",
+            comment: "Privacy self-check page: row for an iframe inside another iframe.")
+        static let worker = NSLocalizedString(
+            "SelfCheck.Worker",
+            tableName: TotusStrings.table,
+            value: "Worker",
+            comment: "Privacy self-check page: row for a web worker the page starts.")
+        static let available = NSLocalizedString(
+            "SelfCheck.Available",
+            tableName: TotusStrings.table,
+            value: "Available",
+            comment: "Privacy self-check page: a feature is available there.")
+        static let off = NSLocalizedString(
+            "SelfCheck.Off",
+            tableName: TotusStrings.table,
+            value: "Off",
+            comment: "Privacy self-check page: a feature is off there.")
+        static let unknown = NSLocalizedString(
+            "SelfCheck.Unknown",
+            tableName: TotusStrings.table,
+            value: "Couldn’t check",
+            comment: "Privacy self-check page: the check gave no answer.")
+        static let allOff = NSLocalizedString(
+            "SelfCheck.AllOff",
+            tableName: TotusStrings.table,
+            value: "WebRTC and WebTransport are off everywhere in this profile’s pages, so they can’t connect around its proxy.",
+            comment: "Privacy self-check page: verdict when WebRTC and WebTransport are off in every frame and worker.")
+        static let someOn = NSLocalizedString(
+            "SelfCheck.SomeOn",
+            tableName: TotusStrings.table,
+            value: "%@ can be used in this profile’s pages. These connections don’t go through a proxy, so this is only expected in a profile without one.",
+            comment: "Privacy self-check page: verdict when WebRTC or WebTransport is available. %@ names them.")
+        static let mixed = NSLocalizedString(
+            "SelfCheck.Mixed",
+            tableName: TotusStrings.table,
+            value: "Warning: the frames and the worker gave different answers. Please report this.",
+            comment: "Privacy self-check page: verdict when frames disagree.")
+        static let candidates = NSLocalizedString(
+            "SelfCheck.Candidates",
+            tableName: TotusStrings.table,
+            value: "Local connection candidates: %d (gathered without any server, so nothing was sent).",
+            comment: "Privacy self-check page: number of WebRTC candidates gathered without a STUN server. %d is the number.")
+        static let linksHeading = NSLocalizedString(
+            "SelfCheck.Links.Heading",
+            tableName: TotusStrings.table,
+            value: "Check on a website",
+            comment: "Privacy self-check page: heading of the links to outside test sites.")
+        static let linksNote = NSLocalizedString(
+            "SelfCheck.Links.Note",
+            tableName: TotusStrings.table,
+            value: "These sites are run by others. Opening one connects to it from this tab’s profile.",
+            comment: "Privacy self-check page: note above the links to outside test sites.")
+    }
+
     enum ProfileList {
         static let title = NSLocalizedString(
             "ProfileList.Title",

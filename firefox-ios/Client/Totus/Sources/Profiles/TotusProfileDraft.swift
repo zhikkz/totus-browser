@@ -52,7 +52,7 @@ struct TotusProfileDraft: Equatable, Identifiable {
         warnsOfFraudulentWebsites = profile?.warnsOfFraudulentWebsites ?? true
         sharesBookmarks = profile?.sharesBookmarks ?? false
         fingerprint = profile == nil ? newFingerprint : profile?.fingerprint
-        webRTC = profile?.webRTC ?? .offWhenProxied
+        webRTC = profile?.webRTC ?? .allowed
         original = profile
         originalCredential = credential
     }

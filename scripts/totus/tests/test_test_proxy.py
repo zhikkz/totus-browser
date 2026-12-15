@@ -127,16 +127,20 @@ class ProxyTests(unittest.TestCase):
         self.assertIn("SOCKS REFUSED wrong username or password", self.log.getvalue())
 
     def test_socks_serves_the_test_pages(self):
-        connection, _ = self.socks_handshake()
-        connection.sendall(socks_connect_name("webrtc.totus.test", 80))
-        self.assertEqual(subject.recv_exact(connection, 10)[:2], b"\x05\x00")
-        connection.sendall(b"GET / HTTP/1.1\r\nHost: webrtc.totus.test\r\n\r\n")
+        for host, expected in [("webrtc.totus.test", [b"RTCPeerConnection", b"WebTransport", b"srcdoc"]),
+                               ("http3.totus.test", [b"nextHopProtocol", subject.HTTP3_HOST.encode()])]:
+            connection, _ = self.socks_handshake()
+            connection.sendall(socks_connect_name(host, 80))
+            self.assertEqual(subject.recv_exact(connection, 10)[:2], b"\x05\x00")
+            connection.sendall(f"GET / HTTP/1.1\r\nHost: {host}\r\n\r\n".encode())
 
-        head, rest = subject.read_head(connection)
-        self.assertTrue(head.startswith(b"HTTP/1.1 200"))
-        while b"</html>" not in rest:
-            rest += connection.recv(65536)
-        self.assertIn(b"RTCPeerConnection", rest)
+            head, rest = subject.read_head(connection)
+            self.assertTrue(head.startswith(b"HTTP/1.1 200"), host)
+            while b"</html>" not in rest:
+                rest += connection.recv(65536)
+            for text in expected:
+                self.assertIn(text, rest, host)
+            self.assertNotIn(b"__HTTP3_HOST__", rest)
 
     def test_the_requests_page_numbers_its_cookies_and_logs_the_ones_sent(self):
         def get(path, cookie=None):

@@ -297,11 +297,17 @@ jobs:
           test -n "$ADDRESSES" || (echo "No addresses on $IFACE" && exit 1)
           SOURCES="$(printf 'src host %s or ' $ADDRESSES)"
           SOURCES="(${SOURCES% or })"
-          SERVICES="(udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443 or udp port 3478 or udp port 19302)"
+          # Every UDP packet: QUIC (HTTP/3, WebTransport) and STUN go around a proxy, so in the proxy scenarios the
+          # app and its web views must send none.
+          SERVICES="(udp or tcp port 80 or tcp port 443 or tcp port 8443)"
           # The proxy reaches the target at an address looked up here, outside the system resolver and before the
           # capture starts, so it never sends a DNS query itself.
           PROXY_TARGET_ADDRESS=$(dig +short +time=5 @1.1.1.1 "$PROXY_TARGET" A | grep -E '^[0-9.]+$' | head -1)
           test -n "$PROXY_TARGET_ADDRESS" || (echo "Cannot look up $PROXY_TARGET" && exit 1)
+          # The proxy scenario's HTTP/3 page asks this host, which offers HTTP/3, through the proxy.
+          HTTP3_HOST=$(python3 -c 'import sys; sys.path.insert(0, "scripts/totus/ci"); import test_proxy; print(test_proxy.HTTP3_HOST)')
+          HTTP3_ADDRESS=$(dig +short +time=5 @1.1.1.1 "$HTTP3_HOST" A | grep -E '^[0-9.]+$' | head -1)
+          test -n "$HTTP3_ADDRESS" || (echo "Cannot look up $HTTP3_HOST" && exit 1)
           echo "Capturing packets sent from $IFACE:" $ADDRESSES
           sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
             "($SOURCES and $SERVICES) or udp src port 53" \
@@ -352,6 +358,7 @@ jobs:
           PROXY_PASSWORD=$(uuidgen)
           python3 scripts/totus/ci/test_proxy.py --http 8767 --socks 8768 --socks-user totus \
             --socks-password "$PROXY_PASSWORD" --resolve "$PROXY_TARGET=$PROXY_TARGET_ADDRESS" \
+            --resolve "$HTTP3_HOST=$HTTP3_ADDRESS" \
             > "$RUNNER_TEMP/artifacts/proxy.log" 2>&1 &
           PROXY=$!
           # Saving an image in the proxy scenario needs Photos access: granted here, iOS asks nothing.
@@ -382,7 +389,7 @@ jobs:
           set -e
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
-          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:|Bookmarks:|ProfileList:" \
+          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|HTTP3:|SelfCheck:|Proxy:|Bookmarks:|ProfileList:" \
             "$RUNNER_TEMP/artifacts/ui-test.log" | cut -c 1-400 | head -400 || true
           echo "--- Test proxy ---"
           cat "$RUNNER_TEMP/artifacts/proxy.log" || true
@@ -459,6 +466,7 @@ jobs:
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
             --silent-phase proxy --silent-phase bookmarks --silent-phase profile-list \
             --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test --forbid-lookup stun.l.google.com \
+            --forbid-lookup "$(python3 -c 'import sys; sys.path.insert(0, "scripts/totus/ci"); import test_proxy; print(test_proxy.HTTP3_HOST)')" \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
           # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,
           # and the cookies set in reply went back to the tab.

@@ -217,7 +217,7 @@ final class TotusProfileTransferTests: XCTestCase {
         manager.start(store: store)
         let model = TotusProfilesModel(manager: manager,
                                        transfer: makeTransfer(),
-                                       notificationCenter: notificationCenter) { _ in }
+                                       notificationCenter: notificationCenter) { _, _ in }
 
         model.startExport()
         var options = try XCTUnwrap(model.exporting)

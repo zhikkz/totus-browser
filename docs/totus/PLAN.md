@@ -70,16 +70,15 @@
 
 ### M4 指纹参数和自检页
 
-- `TotusFingerprint` 模块里放：设备模板库（iPhone、iPad、桌面 Safari；每个模板包含型号、系统版本、屏幕尺寸、像素比、UA、`platform`、`maxTouchPoints`、`hardwareConcurrency` 等）、由配置文件种子决定的随机数生成器，以及一致性校验（UA 和 `platform`、触点数、屏幕要匹配，时区和语言要合法等）。单元测试覆盖所有模板和随机生成的结果。
+- `TotusFingerprint` 模块里放：设备模板库（只有和本机同类的模板：iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 模板可以用桌面版 UA，这是真 iPad 的默认行为；iPhone 上不提供 Mac 桌面 Safari 模板，Android、Chrome、Windows 一律不做。模板只决定型号和 `hardwareConcurrency` 这类能和 Worker 保持一致的值；屏幕尺寸、像素比、UA 里的 Safari 和系统版本、WebGL 厂商和渲染器都保持真实值，见 D37）、由配置文件种子决定的随机数生成器，以及一致性校验（UA 和 `platform`、触点数、屏幕要匹配，时区和语言要合法等）。单元测试覆盖所有模板和随机生成的结果。
 - 注入脚本 `atDocumentStart`、所有 frame、`.page` world：
   - 被改写的函数用 Proxy 包装原生函数，同时改写 `Function.prototype.toString`，让它们返回 `[native code]`；属性描述符照原生复制，getter 挂在原型上；
   - 对 `about:blank`、`srcdoc` 和动态创建的 iframe，在 `contentWindow` 第一次被访问时同步补上覆盖；
   - 时区：改写 Intl 和 Date 的相关方法，并保证它们彼此一致；
   - Canvas、WebGL readPixels、音频：加由种子决定的噪声；
-  - WebRTC 两种模式：禁用；或只允许经过代理的候选地址（过滤非 relay 的 ICE candidate）；
   - 地理位置：拒绝，或返回固定坐标。
 - `customUserAgent` 在原生层设置，保证请求头和 `navigator.userAgent` 一致；界面写明 Accept-Language 改不了。
-- 自检页 `internal://local/totus/fingerprint`：列出当前生效的各项值，附 browserleaks 和 CreepJS 链接，并写明这项功能的局限（Worker 里读到的是真实值；TLS、HTTP/2、IP、DNS 由系统决定）。
+- 自检页 `internal://local/totus/self-check`（D34 先做了 WebRTC 和 WebTransport 部分）：再加上当前生效的各项值，页面和 Worker 读到的值并排列出，附 browserleaks 和 CreepJS 链接，并写明这项功能的局限（Worker 里读到的是真实值；TLS、HTTP/2、IP、DNS 由系统决定）。
 - 指纹说明里还要写明：网站能检测到 Totus 不支持网页里的 Service Worker（见 D16），这一点改不了。
 - 网页里没有 `navigator.serviceWorker`，网站很容易察觉。M4 评估要不要提供一个替身（调用 `register()` 时返回失败）；只有在主流网站上测过没有问题，才默认打开。
 - 指纹脚本和密码管理器扩展都会改写网页接口（扩展替换 `navigator.credentials`，见 D17）：M4 的脚本不碰 `navigator.credentials`，M5 再确认两者的注入顺序不冲突。
@@ -183,8 +182,10 @@
 | D31 开发和 CI 的节奏（2026-12-14） | 优先提高开发效率和真机反馈的速度。内部测试包不再等完整 CI 全部通过，可以和完整 CI 同时开始。CI 分三层（第 3 节）：普通的开发提交默认只跑快速检查；改了测试或 CI 脚本，先用针对性测试单独验证受影响的测试，不再每次都跑两个多小时的完整 CI；完整回归在每日回归、里程碑验收和合并 main 前跑。已经确认属于上游或测试框架的问题单独记录、单独处理（上游的记在 `known-test-failures.txt` 或 `upstream-flaky-tests.txt`，测试框架的记在第 5 节），不阻塞无关的功能开发；不许靠删断言、掩盖失败或跳过关键测试来变绿。代理绕过、隐私泄露、数据隔离、凭据安全、数据损坏这几类问题照旧严格把关，不能记成上游或测试框架的问题放过去。等 CI 的时候继续做别的独立工作。快速反馈（推送后快速检查出结果）控制在 30 分钟以内。M3 验收顺序改为：新的内部测试包和完整 CI 同时开始 → 真机测试 → 看完整 CI 的结果：每个失败要么修好，要么确认是上游或测试框架的问题并记录，上面几类关键问题一个都不能有，Totus 自己的测试不能靠重试通过 → 汇报内部测试包和完整 CI 两个提交之间 App 代码的差异 → 开 PR 普通合并到 main（合并的提交要跑过完整 CI，和验收那次不是同一个提交就再跑一次） |
 | D32 真机测试的时机（2026-12-14） | 为了省时间和资源，真机测试只在全部功能做完后统一做一次；M3 的这次真机测试跳过。里程碑验收改为：编译、CI 模拟器验证、单元测试、CHANGELOG 和汇报；要真机确认的项目攒进最后的清单。M3 不单独合并：M4 做完后跑一次完整 CI，M3 和 M4 一起开 PR 普通合并到 main。内部测试包也等最后的真机测试再出 |
 | D33 配置文件列表 v2（2026-12-14，M4） | 每个配置文件加指纹设置（是否启用、设备模板、随机种子、语言、时区、WebGL 厂商和渲染器、地理位置）和 WebRTC 模式。列表格式从版本 1 升到 2，按 D30 自动迁移，迁移前备份原文件；已有的配置文件迁移后指纹关闭（读到的都是真实值），WebRTC 为“有代理时关闭”。旧版本的 Totus 读到 v2 列表会提示安装新版本。复制配置文件时复制指纹设置，但换一个新的随机种子，两个配置文件的 Canvas 等指纹不会相同 |
-| D34 有代理时的 WebRTC（2026-12-14，M4） | WebKit 的 WebRTC 流量（STUN、TURN）不走数据存储的代理（CI 抓包证实），只用 relay 候选地址也照样从本机直连网页指定的 TURN 服务器，所以不做“只允许经过代理的候选地址”。每个配置文件的 WebRTC：有代理时关闭（默认）、始终关闭、允许（写明会暴露真实 IP）。关闭用 WebKit 自己的设置（私有接口 `_peerConnectionEnabled`，调用前检查存在），再加上上游的防泄露脚本（也挡住会从本机直连的 WebAuthn 跨站请求）。修好后删掉 `release-blockers.txt` 里的条目 |
-| D35 指纹的默认值和模板（2026-12-14，M4） | 默认配置文件保持真实值（和 Safari 一样）。新建的配置文件默认启用指纹，随机选一个和本机同类（iPhone 或 iPad）、逻辑屏幕尺寸相同的真实设备模板，屏幕数值不会和网页的实际布局矛盾；可以关掉或换模板。UA 里的 Safari 版本始终用本机 WebKit 的真实版本，模板不改它（改了网页能从接口特征看出不一致） |
+| D34 有代理时的 WebRTC（2026-12-14，M4；2026-12-15 按你的答复改） | WebKit 的 WebRTC 流量（STUN、TURN）不走数据存储的代理（CI 抓包证实），只用 relay 候选地址也照样从本机直连网页指定的 TURN 服务器，所以不做“只允许经过代理的候选地址”，WebRTC 也不放在指纹脚本里处理。每个配置文件的 WebRTC 只有两种：开（只在没设代理时生效）和关。设了代理就强制关闭，不提供“知道风险仍然打开”的选项；编辑页显示“开了代理时始终关闭”，去掉代理后恢复这个配置文件自己的设置。在 WebKit 设置层关：私有属性 `_peerConnectionEnabled`（`PeerConnectionEnabled` 是 embedder 级别，不在 `_features` 里，没有别的入口），让所有 frame（包括 `about:blank`、`srcdoc`、动态创建的 iframe）里都没有 `RTCPeerConnection` 等接口。调用前检查方法是否存在；不存在时不退回到只靠脚本删除，而是让这个配置文件不加载网页并弹窗说明原因（失败即关闭，内部页面除外），CI 的单元测试在当前系统版本上找不到这个方法时直接失败。上游的防泄露脚本照旧加上（也挡住会从本机直连的 WebAuthn 跨站请求）。其他绕开代理的 UDP 通道：WebTransport（这版 WebKit 默认开、Window 和 Worker 里都有）用 `_features` 里的 `WebTransportEnabled` 一起关，同样失败即关闭；网页的 HTTP/3 没有开关，WebKit 只在代理全是 HTTP CONNECT 或 SOCKS5 时不建 QUIC 连接，由 CI 确认：test9Proxy 打开一个支持 HTTP/3 的网站，看响应协议里没有 h3，抓包里代理阶段 App 和 WebKit 进程不能有任何 UDP。自检页 `internal://local/totus/self-check`（配置文件长按菜单“打开隐私自检”）列出主页面、几种 iframe 和 Worker 里的 WebRTC 和 WebTransport，不连任何网站。帮助页写明开了代理的配置文件里网页视频通话用不了。这部分单独验收：自检页和抓包都确认后，删掉 `release-blockers.txt` 里的 WebRTC 条目，M3 加这部分先发 0.1.0-alpha.2，不等整个 M4 |
+| D35 指纹的默认值和模板（2026-12-14，M4；2026-12-15 的收窄见 D37） | 默认配置文件保持真实值（和 Safari 一样）。新建的配置文件默认启用指纹，随机选一个和本机同类（iPhone 或 iPad）、逻辑屏幕尺寸相同的真实设备模板，屏幕数值不会和网页的实际布局矛盾；可以关掉或换模板。UA 里的 Safari 版本始终用本机 WebKit 的真实版本，模板不改它（改了网页能从接口特征看出不一致） |
+| D36 M3 单独合并和 0.1.0-alpha.2（2026-12-15） | 按你的答复，M3 用内部测试包 #8 对应的提交（35c434198a，完整 CI 运行 49234493041 通过）单独开 PR #2，普通合并到 main（合并提交 0b6f7fb4de），不含 M4 的改动。0.1.0-alpha.2 = M3 加 D34 的 WebRTC 部分；指纹功能的开关在这个版本默认关闭，新建的配置文件也不带指纹，等 D37 的收窄和评估做完再打开 |
+| D37 指纹的收窄（2026-12-15，M4） | 只改能在页面脚本、CSS、Worker 和请求头之间保持一致的项，做不到一致的保持真实值。模板只用和本机同类的（iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 可以用桌面版 UA）；不做 Mac、Android、Chrome、Windows 模板。屏幕尺寸和像素比、UA 里的 Safari 和系统版本、WebGL 厂商和渲染器都保持真实值。语言：Accept-Language 不能按配置文件改就不单独改 `navigator.language`，跟随 App 的语言。时区和噪声要覆盖 Worker（包括 OffscreenCanvas），做不到的在自检页把页面和 Worker 读到的值并排列出。只有新建的配置文件默认打开，默认配置文件始终不改，迁移来的默认关闭。另外评估 WebKit 自带的高级指纹保护能不能按配置文件打开、噪声能不能按配置文件固定，CreepJS 的结果报给你再定默认开哪些项 |
 
 协议约束的补充：不引入 GPL 协议的**代码**依赖；过滤列表这类随附的**数据文件**可以是 GPL 或 CC 协议，但要单独存放并写明协议。
 

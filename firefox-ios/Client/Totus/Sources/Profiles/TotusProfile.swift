@@ -33,7 +33,8 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
     var isDefault: Bool { id == Self.defaultID }
 
     /// Whether the profile's pages read the template's values and noisy canvas, WebGL and audio data.
-    var usesFingerprint: Bool { fingerprint?.isEnabled == true }
+    /// The default profile's pages always read the real values.
+    var usesFingerprint: Bool { !isDefault && fingerprint?.isEnabled == true }
 
     var blocksWebRTC: Bool { webRTC.isOff(withProxy: proxy != nil) }
 
@@ -55,7 +56,7 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
          warnsOfFraudulentWebsites: Bool = true,
          sharesBookmarks: Bool = false,
          fingerprint: TotusFingerprintSettings? = nil,
-         webRTC: TotusWebRTCMode = .offWhenProxied,
+         webRTC: TotusWebRTCMode = .allowed,
          createdAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -79,7 +80,7 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
         warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites) ?? true
         sharesBookmarks = try container.decodeIfPresent(Bool.self, forKey: .sharesBookmarks) ?? false
         fingerprint = try container.decodeIfPresent(TotusFingerprintSettings.self, forKey: .fingerprint)
-        webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .offWhenProxied
+        webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .allowed
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
     }
 

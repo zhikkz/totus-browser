@@ -35,7 +35,7 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
              warnsOfFraudulentWebsites: Bool = true,
              sharesBookmarks: Bool = false,
              fingerprint: TotusFingerprintSettings? = nil,
-             webRTC: TotusWebRTCMode = .offWhenProxied,
+             webRTC: TotusWebRTCMode = .allowed,
              cookies: [TotusExportedCookie]?) {
             self.name = name
             self.color = color
@@ -58,7 +58,7 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
                 ?? true
             sharesBookmarks = try container.decodeIfPresent(Bool.self, forKey: .sharesBookmarks) ?? false
             fingerprint = try container.decodeIfPresent(TotusFingerprintSettings.self, forKey: .fingerprint)
-            webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .offWhenProxied
+            webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .allowed
             cookies = try container.decodeIfPresent([TotusExportedCookie].self, forKey: .cookies)
         }
     }

@@ -144,7 +144,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusDevTools`（开发者工具的设置存在这里） |
-| `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，按设置给这个网页视图加上启动 Eruda 的脚本；网页视图的配置文件用代理且不允许 WebRTC 时，也注入上游的防泄露脚本（`TotusPagePolicy.runsLeakGuardScript`） |
+| `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，按设置给这个网页视图加上启动 Eruda 的脚本；网页视图的配置文件用代理时，也注入上游的防泄露脚本（`TotusPagePolicy.runsLeakGuardScript`） |
 | `firefox-ios/Client/TabManagement/Tab.swift` | 网页视图只在“允许网页检查器”打开时 `isInspectable`（上游总是打开）；新建网页视图和 `loadRequest` 之前先设好 UA（`Tab+TotusUserAgent.swift`），否则第一个请求的 UA 头和网页里的不一致 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 记录主文档的响应（状态码和响应头），CSP 要求违规报告的网页在文档开始前把 Eruda 的用户脚本拿掉（重新注入这个标签页的用户脚本）；页面加载完把响应交给 Eruda 的 Totus 面板 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+KeyCommands.swift` | 加上 ⌘⌥I；为此 `let commands` 改为 `var commands`（这一处不在编译开关里，只有注释） |
@@ -255,6 +255,13 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/UnitTestAppDelegate.swift` | 单元测试宿主的列表存储补上 `profileIDsWithData()` 和 `moveListAside()` |
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试，D21 后改用 `TotusTabRequestContext`。
+
+### M4：用代理时的 WebRTC、WebTransport 和隐私自检
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 带 `WKWebpagePreferences` 的导航决定回调一开始，如果标签页的配置文件用代理、而这版 WebKit 关不掉 WebRTC 或 WebTransport，就取消导航（内部页面和 `about:blank` 除外），主框架的导航弹窗说明原因（`TotusPageRefusal`） |
+| `firefox-ios/Client/Application/WebServerUtil.swift` | 注册隐私自检页 `internal://local/totus/self-check`（`TotusSelfCheckHandler`） |
 
 ### 诊断
 

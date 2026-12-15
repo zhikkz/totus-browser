@@ -13,39 +13,37 @@ final class TotusWebPreferencesTests: XCTestCase {
     private static let proxied = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false, usesProxy: true)
     private static let open = TotusPagePolicy(warnsOfFraudulentWebsites: false, allowsWebRTC: true, usesProxy: false)
 
-    // MARK: - WebKit's switch
+    // MARK: - WebKit's switches
 
-    func testWebRTCSwitch_turnsWebRTCOffAndOn() {
-        let preferences = WKPreferences()
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences), true)
-
-        XCTAssertTrue(TotusWebRTCSwitch.setEnabled(false, in: preferences))
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences), false)
-        XCTAssertTrue(TotusWebRTCSwitch.setEnabled(true, in: preferences))
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences), true)
+    func testSwitches_existInThisWebKit() {
+        // Without them a profile with a proxy opens no page, so CI must fail as soon as an iOS version drops one.
+        XCTAssertTrue(TotusWebKitSwitch.webRTC.exists, "WKPreferences has no _peerConnectionEnabled")
+        XCTAssertTrue(TotusWebKitSwitch.webTransport.exists, "WebKit has no WebTransportEnabled feature")
     }
 
-    func testWebRTCSwitch_withoutWebKitsProperty_usesItsFeature() {
-        let preferences = WKPreferences()
-        XCTAssertTrue(TotusWebRTCSwitch.setEnabled(false,
-                                                   in: preferences,
-                                                   setterName: "_totusMissingSetter:",
-                                                   getterName: "_totusMissingGetter"))
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences, getterName: "_totusMissingGetter"), false)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences), false, "The feature is the same switch")
+    func testSwitches_turnTheirFeatureOffAndOn() {
+        for webKitSwitch in [TotusWebKitSwitch.webRTC, .webTransport] {
+            let preferences = WKPreferences()
+            XCTAssertTrue(webKitSwitch.setEnabled(true, in: preferences), webKitSwitch.name)
+            XCTAssertEqual(webKitSwitch.isEnabled(in: preferences), true, webKitSwitch.name)
+
+            XCTAssertTrue(webKitSwitch.setEnabled(false, in: preferences), webKitSwitch.name)
+            XCTAssertEqual(webKitSwitch.isEnabled(in: preferences), false, webKitSwitch.name)
+            XCTAssertNotEqual(webKitSwitch.isEnabled(in: WKPreferences()), false, "Only these preferences change")
+        }
     }
 
-    func testWebRTCSwitch_withNoWayIn_saysSo() {
-        let preferences = WKPreferences()
-        XCTAssertFalse(TotusWebRTCSwitch.setEnabled(false,
-                                                    in: preferences,
-                                                    setterName: "_totusMissingSetter:",
-                                                    getterName: "_totusMissingGetter",
-                                                    featureKey: "TotusMissingFeature"))
-        XCTAssertNil(TotusWebRTCSwitch.isEnabled(in: preferences,
-                                                 getterName: "_totusMissingGetter",
-                                                 featureKey: "TotusMissingFeature"))
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences), true)
+    func testSwitch_withNoWayIn_saysSo() {
+        let missing = [
+            TotusWebKitSwitch(name: "Missing", access: .property(getter: "_totusMissing", setter: "_setTotusMissing:")),
+            TotusWebKitSwitch(name: "Missing", access: .feature(key: "TotusMissingFeature"))
+        ]
+        for webKitSwitch in missing {
+            let preferences = WKPreferences()
+            XCTAssertFalse(webKitSwitch.exists)
+            XCTAssertFalse(webKitSwitch.setEnabled(false, in: preferences))
+            XCTAssertNil(webKitSwitch.isEnabled(in: preferences))
+        }
     }
 
     // MARK: - Each profile's preferences
@@ -65,11 +63,11 @@ final class TotusWebPreferencesTests: XCTestCase {
         XCTAssertTrue(registry.preferences(forProfile: TotusProfile.defaultID, policy: Self.open, base: base)
                       === defaultPreferences)
         XCTAssertTrue(workPreferences.javaScriptCanOpenWindowsAutomatically)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: workPreferences), false)
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: workPreferences), false)
         XCTAssertTrue(workPreferences.isFraudulentWebsiteWarningEnabled)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: defaultPreferences), true)
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: defaultPreferences), true)
         XCTAssertFalse(defaultPreferences.isFraudulentWebsiteWarningEnabled)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: base), true, "The base is left alone")
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: base), true, "The base is left alone")
         XCTAssertTrue(base.isFraudulentWebsiteWarningEnabled)
     }
 
@@ -80,7 +78,7 @@ final class TotusWebPreferencesTests: XCTestCase {
 
         _ = registry.preferences(forProfile: work, policy: Self.open, base: WKPreferences())
 
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: preferences), true)
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: preferences), true)
         XCTAssertFalse(preferences.isFraudulentWebsiteWarningEnabled)
     }
 
@@ -95,34 +93,75 @@ final class TotusWebPreferencesTests: XCTestCase {
         XCTAssertTrue(second.javaScriptCanOpenWindowsAutomatically)
     }
 
-    func testPolicy_runsTheLeakGuardScriptOnlyWithAProxyAndWithoutWebRTC() {
+    func testPolicy_withAProxy_hasNoWebRTCOrWebTransportAndRunsTheLeakGuard() {
         XCTAssertTrue(Self.proxied.runsLeakGuardScript)
+        XCTAssertFalse(Self.proxied.allowsWebTransport)
         XCTAssertFalse(Self.open.runsLeakGuardScript)
-        let calls = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: true, usesProxy: true)
-        XCTAssertFalse(calls.runsLeakGuardScript, "The script would hide the WebRTC the profile allows")
+        XCTAssertTrue(Self.open.allowsWebTransport)
+        let asked = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: true, usesProxy: true)
+        XCTAssertFalse(asked.allowsWebRTC, "A proxy turns WebRTC off whatever is asked")
         XCTAssertEqual(TotusPagePolicy.unknownProfile, Self.proxied)
         let profile = TotusProfile(name: "Work",
                                    color: .blue,
                                    proxy: TotusProxySettings(kind: .http, host: "proxy.example", port: 8080),
-                                   warnsOfFraudulentWebsites: false)
+                                   warnsOfFraudulentWebsites: false,
+                                   webRTC: .allowed)
         XCTAssertEqual(TotusPagePolicy(profile),
                        TotusPagePolicy(warnsOfFraudulentWebsites: false, allowsWebRTC: false, usesProxy: true))
     }
 
+    func testSwitchesLeftOn_areThoseAProxyNeedsOffThatAreOn() {
+        let preferences = WKPreferences()
+        TotusWebKitSwitch.webRTC.setEnabled(true, in: preferences)
+        TotusWebKitSwitch.webTransport.setEnabled(true, in: preferences)
+        XCTAssertEqual(Self.proxied.switchesLeftOn(in: preferences), [.webRTC, .webTransport])
+        XCTAssertEqual(Self.open.switchesLeftOn(in: preferences), [])
+
+        let registry = TotusWebPreferences(logger: MockLogger())
+        let applied = registry.preferences(forProfile: UUID(), policy: Self.proxied, base: preferences)
+        XCTAssertEqual(Self.proxied.switchesLeftOn(in: applied), [])
+    }
+
+    func testRefusal_isForPagesOfAProxiedProfileWithASwitchLeftOn() throws {
+        let configuration = WKWebViewConfiguration()
+        TotusWebKitSwitch.webRTC.setEnabled(true, in: configuration.preferences)
+        TotusWebKitSwitch.webTransport.setEnabled(false, in: configuration.preferences)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let page = URL(string: "https://example.com/")
+
+        let refusal = try XCTUnwrap(TotusPageRefusal(webView: webView, url: page, policy: Self.proxied))
+
+        XCTAssertEqual(refusal.switches, [.webRTC])
+        XCTAssertTrue(refusal.alert.message?.contains("WebRTC") == true)
+        XCTAssertNil(TotusPageRefusal(webView: webView, url: page, policy: Self.open))
+        XCTAssertNil(TotusPageRefusal(webView: webView, url: URL(string: "about:blank"), policy: Self.proxied))
+        XCTAssertNil(TotusPageRefusal(webView: webView,
+                                      url: URL(string: "internal://local/about/home"),
+                                      policy: Self.proxied))
+        TotusWebKitSwitch.webRTC.setEnabled(false, in: configuration.preferences)
+        XCTAssertNil(TotusPageRefusal(webView: webView, url: page, policy: Self.proxied))
+    }
+
     // MARK: - Pages
 
-    func testPage_withWebRTCOff_hasItInNoFrame() async throws {
+    func testPage_ofAProxiedProfile_hasNoWebRTCOrWebTransportInAnyFrameOrWorker() async throws {
         let off = WKWebViewConfiguration()
         let registry = TotusWebPreferences(logger: MockLogger())
         off.preferences = registry.preferences(forProfile: UUID(), policy: Self.proxied, base: off.preferences)
         let on = WKWebViewConfiguration()
         on.preferences = registry.preferences(forProfile: nil, policy: Self.open, base: on.preferences)
 
-        let withoutWebRTC = try await webRTCInFrames(with: off)
-        let withWebRTC = try await webRTCInFrames(with: on)
+        let proxied = try await apisInFrames(with: off)
+        let direct = try await apisInFrames(with: on)
 
-        XCTAssertEqual(withoutWebRTC, ["page": false, "blank frame": false])
-        XCTAssertEqual(withWebRTC, ["page": true, "blank frame": true])
+        let frames = ["page", "blank frame", "source frame", "markup frame", "nested frame"]
+        for frame in frames {
+            XCTAssertEqual(proxied[frame], "", "\(frame) has \(proxied[frame] ?? "no answer")")
+            XCTAssertTrue(direct[frame]?.contains("RTCPeerConnection") == true, "\(frame): \(direct[frame] ?? "")")
+            XCTAssertTrue(direct[frame]?.contains("WebTransport") == true, "\(frame): \(direct[frame] ?? "")")
+        }
+        XCTAssertEqual(proxied["worker"], "")
+        XCTAssertEqual(direct["worker"], "WebTransport")
     }
 
     func testUserScripts_ofAProfileWithAProxy_includeTheLeakGuard() {
@@ -156,8 +195,10 @@ final class TotusWebPreferencesTests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// Whether the page, and a blank frame it adds, which no user script runs in, have `RTCPeerConnection`.
-    private func webRTCInFrames(with configuration: WKWebViewConfiguration) async throws -> [String: Bool] {
+    /// The WebRTC and WebTransport interfaces of the page, of the frames it adds (blank, `srcdoc`, written as markup
+    /// and one inside another, which no user script runs in until they load), and of a worker, as a comma-separated
+    /// list for each.
+    private func apisInFrames(with configuration: WKWebViewConfiguration) async throws -> [String: String] {
         configuration.websiteDataStore = .nonPersistent()
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
         let waiter = TotusWebPreferencesNavigationWaiter()
@@ -165,16 +206,42 @@ final class TotusWebPreferencesTests: XCTestCase {
         try await waiter.wait {
             webView.loadHTMLString("<!DOCTYPE html><body></body>", baseURL: URL(string: "https://totus.test/"))
         }
-        let value = try await webView.callAsyncJavaScript(
-            """
-            const frame = document.createElement("iframe");
-            document.body.appendChild(frame);
-            return {"page": "RTCPeerConnection" in window, "blank frame": "RTCPeerConnection" in frame.contentWindow};
-            """,
-            contentWorld: .page)
+        let value = try await webView.callAsyncJavaScript(Self.apisProbe, contentWorld: .page)
         webView.navigationDelegate = nil
-        return value as? [String: Bool] ?? [:]
+        return value as? [String: String] ?? [:]
     }
+
+    private static let apisProbe = """
+        const names = scope => Object.getOwnPropertyNames(scope)
+            .filter(name => /^(webkit)?RTC|^WebTransport/.test(name) && !/^RTC(Encoded|RtpScript|Transform)/.test(name))
+            .sort().join();
+        const blank = document.createElement("iframe");
+        document.body.appendChild(blank);
+        const source = document.createElement("iframe");
+        source.srcdoc = "<p>frame</p>";
+        document.body.appendChild(source);
+        const holder = document.createElement("div");
+        holder.innerHTML = "<iframe></iframe>";
+        document.body.appendChild(holder);
+        const nested = blank.contentDocument.createElement("iframe");
+        blank.contentDocument.body.appendChild(nested);
+        const workerSource = "postMessage(Object.getOwnPropertyNames(self).filter(n => /^(webkit)?RTC|^WebTransport/"
+            + ".test(n) && !/^RTC(Encoded|RtpScript|Transform)/.test(n)).sort().join())";
+        const worker = await Promise.race([
+            new Promise(resolve => {
+                new Worker(URL.createObjectURL(new Blob([workerSource]))).onmessage = event => resolve(event.data);
+            }),
+            new Promise(resolve => setTimeout(() => resolve("no answer"), 5000))
+        ]);
+        return {
+            "page": names(window),
+            "blank frame": names(blank.contentWindow),
+            "source frame": names(source.contentWindow),
+            "markup frame": names(holder.firstChild.contentWindow),
+            "nested frame": names(nested.contentWindow),
+            "worker": worker
+        };
+        """
 }
 
 @MainActor

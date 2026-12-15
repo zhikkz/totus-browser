@@ -17,6 +17,7 @@ enum TotusProfilesIdentifiers {
     static let note = "TotusProfiles.Note"
     static let usesProxy = "TotusProfiles.UsesProxy"
     static let fraudWarning = "TotusProfiles.FraudWarning"
+    static let webRTC = "TotusProfiles.WebRTC"
     static let bookmarks = "TotusProfiles.Bookmarks"
     static let proxyType = "TotusProfiles.ProxyType"
     static let server = "TotusProfiles.Server"
@@ -80,6 +81,9 @@ struct TotusProfilesView: View {
                         .contextMenu {
                             Button(Strings.openNewTab, systemImage: "plus.square.on.square") {
                                 model.openNewTab(in: profile)
+                            }
+                            Button(Strings.openSelfCheck, systemImage: "checkmark.shield") {
+                                model.openSelfCheck(in: profile)
                             }
                             actions(for: profile)
                         }
@@ -328,6 +332,7 @@ struct TotusProfileEditorView: View {
             } footer: {
                 Text(Strings.fraudWarningFooter)
             }
+            TotusWebRTCSection(draft: $draft)
         }
         .navigationTitle(draft.isNew ? Strings.add : Strings.edit)
         .navigationBarTitleDisplayMode(.inline)
@@ -358,6 +363,30 @@ struct TotusProfileEditorView: View {
 
     private var isFailing: Binding<Bool> {
         Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
+    }
+}
+
+/// WebRTC connects around a proxy, so with one it is always off and the profile's own setting waits.
+private struct TotusWebRTCSection: View {
+    @Binding var draft: TotusProfileDraft
+
+    var body: some View {
+        typealias Strings = TotusStrings.Profiles
+        return Section {
+            if draft.usesProxy {
+                LabeledContent(Strings.webRTC, value: Strings.webRTCOffWithProxy)
+                    .accessibilityIdentifier(TotusProfilesIdentifiers.webRTC)
+            } else {
+                Toggle(Strings.webRTC, isOn: allowsWebRTC)
+                    .accessibilityIdentifier(TotusProfilesIdentifiers.webRTC)
+            }
+        } footer: {
+            Text(Strings.webRTCFooter)
+        }
+    }
+
+    private var allowsWebRTC: Binding<Bool> {
+        Binding(get: { draft.webRTC == .allowed }, set: { draft.webRTC = $0 ? .allowed : .off })
     }
 }
 

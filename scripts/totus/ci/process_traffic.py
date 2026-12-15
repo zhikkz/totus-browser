@@ -23,7 +23,7 @@ Usage: process_traffic.py PKTAP.txt CAPTURE.pcap [options]
   --forbid DOMAIN      a domain no process may reach or look up, such as trackers a scenario expects blocked
   --silent-phase NAME  in the scenarios named NAME or NAME/…, which send nothing themselves or only through a proxy
                        on loopback, anything the app or its web views send, even to an allowed host or a DNS query,
-                       is an error
+                       is an error: any UDP above all (QUIC, STUN, WebTransport), which no proxy here carries
   --forbid-lookup DOMAIN  a domain no process may look up, such as the target only the proxy may resolve
   --markdown FILE      append the report, e.g. to $GITHUB_STEP_SUMMARY
 
@@ -48,6 +48,7 @@ import network_hosts  # noqa: E402
 SERVICE_PORTS = {53: "dns", 80: "http", 443: "https", 8443: "https", 3478: "stun", 19302: "stun"}
 LINE = re.compile(r"^(\d+(?:\.\d+)?)\s+\((?P<meta>[^()]*)\)\s+IP6?\s+(?P<src>\S+)\s+>\s+(?P<dst>\S+):(?:\s(?P<rest>.*))?$")
 PROC = re.compile(r"(?:^|[,\s])proc ([^:,()]*):(\d+)")
+INCOMING = re.compile(r"(?:^|,)\s*in\s*(?:,|$)")
 EPROC = re.compile(r"(?:^|[,\s])eproc ([^:,()]*):(\d+)")
 DNS_QUESTION = re.compile(r"\b[A-Za-z0-9]+\? (\S+)")
 APP, WEBKIT, SIMULATOR, HOST, UNKNOWN = "app", "app web view", "simulator", "runner", "unknown"
@@ -81,17 +82,24 @@ def split_endpoint(endpoint):
     return address, int(port) if port.isdigit() else None
 
 
+def captured(protocol, destination_port):
+    """Whether a packet is one this checks: any UDP (QUIC, STUN, WebTransport and DNS among it), and TCP to a
+    service port."""
+    return protocol == "udp" or destination_port in SERVICE_PORTS
+
+
 def pktap_lines(text):
-    """Yields (line match, flow key) for every outgoing packet to a service port, with or without a process."""
+    """Yields (line match, flow key) for every outgoing UDP packet and TCP one to a service port, with or without a
+    process."""
     for line in text.splitlines():
         match = LINE.match(line.strip())
-        if not match:
+        if not match or INCOMING.search(match["meta"]):
             continue
         source, source_port = split_endpoint(match["src"])
         destination, destination_port = split_endpoint(match["dst"])
-        if destination_port not in SERVICE_PORTS:
-            continue
         protocol = "tcp" if "Flags [" in (match["rest"] or "") else "udp"
+        if destination_port is None or not captured(protocol, destination_port):
+            continue
         yield match, (normalize_address(source), source_port, normalize_address(destination), destination_port,
                       protocol)
 
@@ -197,7 +205,7 @@ def unrecorded_flows(data, pktap_text):
         if not transport:
             continue
         protocol, source, destination, source_port, destination_port, payload = transport
-        if destination_port not in SERVICE_PORTS or (protocol == "udp" and source_port == 53):
+        if not captured(protocol, destination_port) or (protocol == "udp" and source_port == 53):
             continue
         key = (str(ipaddress.ip_address(source)), source_port, str(ipaddress.ip_address(destination)),
                destination_port, protocol)

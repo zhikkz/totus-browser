@@ -10,8 +10,11 @@ up before the capture starts; it refuses any other name. Names under .test are p
 query for the target during the capture can only come from the app.
 
 http://control.totus.test/stop closes both ports and every tunnel and ends the proxy, so the app's next requests
-fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that says whether it and a blank frame
-it adds have WebRTC, and lists the ICE candidates it gets.
+fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that says whether it, the frames it adds
+(blank, srcdoc, written as markup, one inside another) and a worker have WebRTC or WebTransport, tries
+WebTransport, and lists the ICE candidates it gets. http://http3.totus.test/ requests a page of HTTP3_HOST, which
+advertises HTTP/3, six times and lists the protocol of each response: through the proxy none may be h3, and CI's
+capture shows whether the app sent any UDP itself.
 http://requests.totus.test/ is a page with an image, a file to download and a Wallet pass, for the requests the app
 makes for a tab; each of its responses sets a cookie named after the file and how many times it was asked for
 (totus-image-2 on the second request of the image), so tab_requests.py can tell which request set a cookie.
@@ -37,44 +40,132 @@ import urllib.parse
 
 CONTROL_HOST = "control.totus.test"
 STOPPED_TEXT = "Totus test proxy stopped"
+# A host that serves HTTP/3 and advertises it with Alt-Svc. CI looks it up before the capture starts.
+HTTP3_HOST = "cloudflare-quic.com"
 WEBRTC_PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WebRTC</title></head>
-<body><p id="available"></p><p id="status">Gathering</p><ul id="list"></ul>
+<body><p id="available"></p><p id="interfaces"></p><p id="transport"></p><p id="status">Gathering</p>
+<ul id="list"></ul>
 <script>
+const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const list = document.getElementById("list");
 const status = document.getElementById("status");
-const frame = document.createElement("iframe");
-document.body.appendChild(frame);
-document.getElementById("available").textContent = "Available: page " + ("RTCPeerConnection" in window) +
-  ", blank frame " + ("RTCPeerConnection" in frame.contentWindow);
+const frames = {};
+const blank = document.createElement("iframe");
+document.body.appendChild(blank);
+frames["blank frame"] = blank;
+const source = document.createElement("iframe");
+source.srcdoc = "<p>frame</p>";
+document.body.appendChild(source);
+frames["source frame"] = source;
+const holder = document.createElement("div");
+holder.innerHTML = "<iframe></iframe>";
+document.body.appendChild(holder);
+frames["markup frame"] = holder.firstChild;
+const nested = blank.contentDocument.createElement("iframe");
+blank.contentDocument.body.appendChild(nested);
+frames["nested frame"] = nested;
+const sourceLoaded = new Promise((resolve) => source.addEventListener("load", resolve, {once: true}));
+// Interfaces of WebRTC that can connect; the encoded-transform ones only process frames a connection gives them.
+const rtcNames = (scope) => Object.getOwnPropertyNames(scope)
+  .filter((name) => /^(webkit)?RTC/.test(name) && !/^RTC(Encoded|RtpScript|Transform)/.test(name));
 const found = [];
 function finish(reason) {
-  if (status.dataset.done) { return; }
-  status.dataset.done = "1";
   const types = found.map((candidate) => candidate.type);
   status.textContent = "Finished: " + found.length + " candidates, " + types.filter((t) => t === "srflx").length +
     " server reflexive, " + types.filter((t) => t === "relay").length + " relay (" + reason + ")";
 }
-try {
-  const connection = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
-  connection.createDataChannel("totus");
-  connection.onicecandidate = (event) => {
-    if (!event.candidate) { finish("complete"); return; }
-    const candidate = event.candidate;
-    found.push(candidate);
-    const item = document.createElement("li");
-    item.textContent = "Candidate: " + candidate.type + " " + (candidate.address || "?") + " " + candidate.protocol;
-    list.appendChild(item);
-  };
-  connection.createOffer().then((offer) => connection.setLocalDescription(offer))
-    .catch((error) => finish("error " + error));
-  setTimeout(() => finish("timeout"), 20000);
-} catch (error) {
-  finish("unavailable " + error);
+function gather() {
+  return new Promise((resolve) => {
+    try {
+      const connection = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
+      connection.createDataChannel("totus");
+      connection.onicecandidate = (event) => {
+        if (!event.candidate) { resolve("complete"); return; }
+        const candidate = event.candidate;
+        found.push(candidate);
+        const item = document.createElement("li");
+        item.textContent = "Candidate: " + candidate.type + " " + (candidate.address || "?") + " " + candidate.protocol;
+        list.appendChild(item);
+      };
+      connection.createOffer().then((offer) => connection.setLocalDescription(offer))
+        .catch((error) => resolve("error " + error));
+      setTimeout(() => resolve("timeout"), 20000);
+    } catch (error) {
+      resolve("unavailable " + error);
+    }
+  });
 }
+function workerHasWebTransport() {
+  return Promise.race([
+    new Promise((resolve) => {
+      try {
+        const code = new Blob(["postMessage(String('WebTransport' in self))"], {type: "text/javascript"});
+        const worker = new Worker(URL.createObjectURL(code));
+        worker.onmessage = (event) => resolve(event.data);
+        worker.onerror = () => resolve("error");
+      } catch (error) {
+        resolve("error " + error);
+      }
+    }),
+    sleep(5000).then(() => "no answer")
+  ]);
+}
+async function tryWebTransport() {
+  if (!("WebTransport" in window)) { return "unavailable"; }
+  try {
+    const transport = new WebTransport("https://__HTTP3_HOST__/");
+    return await Promise.race([transport.ready.then(() => "connected", (error) => "failed " + error),
+                               sleep(15000).then(() => "timeout")]);
+  } catch (error) {
+    return "failed " + error;
+  }
+}
+async function main() {
+  await Promise.race([sourceLoaded, sleep(5000)]);
+  const windows = {page: window};
+  for (const [name, frame] of Object.entries(frames)) { windows[name] = frame.contentWindow; }
+  document.getElementById("available").textContent = "Available: " +
+    Object.entries(windows).map(([name, scope]) => name + " " + ("RTCPeerConnection" in scope)).join(", ");
+  const names = new Set();
+  Object.values(windows).forEach((scope) => rtcNames(scope).forEach((name) => names.add(name)));
+  document.getElementById("interfaces").textContent = "Interfaces: " + ([...names].sort().join(" ") || "none");
+  const inFrames = Object.entries(windows).some(([name, scope]) => name !== "page" && "WebTransport" in scope);
+  const worker = await workerHasWebTransport();
+  const attempt = await tryWebTransport();
+  document.getElementById("transport").textContent = "WebTransport: page " + ("WebTransport" in window) +
+    ", frames " + inFrames + ", worker " + worker + ", attempt " + attempt;
+  finish(await gather());
+}
+main();
 </script></body></html>
-"""
-PAGES = {"webrtc.totus.test": WEBRTC_PAGE}
+""".replace("__HTTP3_HOST__", HTTP3_HOST)
+HTTP3_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>HTTP/3</title></head>
+<body><p id="protocols">Loading</p><p id="status"></p>
+<script>
+const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+async function main() {
+  // The first response advertises HTTP/3 with Alt-Svc; the later ones would use it if the app tried QUIC.
+  let failures = 0;
+  for (let index = 0; index < 6; index++) {
+    try {
+      await fetch("https://__HTTP3_HOST__/?totus=" + index, {mode: "no-cors", cache: "no-store"});
+    } catch (error) {
+      failures++;
+    }
+    await sleep(1500);
+  }
+  const protocols = performance.getEntriesByType("resource")
+    .filter((entry) => entry.name.includes("__HTTP3_HOST__"))
+    .map((entry) => entry.nextHopProtocol || "unknown");
+  document.getElementById("protocols").textContent = "Protocols: " + (protocols.join(" ") || "none");
+  document.getElementById("status").textContent = "Finished: " + (6 - failures) + " of 6 requests answered";
+}
+main();
+</script></body></html>
+""".replace("__HTTP3_HOST__", HTTP3_HOST)
+PAGES = {"webrtc.totus.test": WEBRTC_PAGE, "http3.totus.test": HTTP3_PAGE}
 REQUESTS_HOST = "requests.totus.test"
 REQUESTS_PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tab requests</title></head>

@@ -749,7 +749,8 @@ extension BrowserViewController: WKNavigationDelegate {
 
 #if TOTUS
     /// TOTUS: Safari switches the content mode along with the User-Agent, so a desktop site also sees a desktop
-    /// platform (`navigator.platform` and the viewport). Everything else is decided by the method above.
+    /// platform (`navigator.platform` and the viewport). Everything else is decided by the method above, except that
+    /// a profile with a proxy opens no page while WebKit cannot turn off what would connect around the proxy.
     @MainActor
     func webView(
         _ webView: WKWebView,
@@ -757,6 +758,16 @@ extension BrowserViewController: WKNavigationDelegate {
         preferences: WKWebpagePreferences,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
+        if let refusal = TotusPageRefusal(webView: webView, url: navigationAction.request.url) {
+            logger.log("Refused a page: WebKit cannot turn off \(refusal.switches.map(\.name)) in a proxied profile",
+                       level: .warning,
+                       category: .webview)
+            if navigationAction.targetFrame?.isMainFrame ?? true, presentedViewController == nil {
+                present(refusal.alert, animated: true)
+            }
+            decisionHandler(.cancel, preferences)
+            return
+        }
         self.webView(webView, decidePolicyFor: navigationAction) { [weak self] policy in
             if let self,
                navigationAction.targetFrame?.isMainFrame ?? false,

@@ -3,35 +3,62 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Common
+import Shared
+import UIKit
 import WebKit
 
-/// What WebKit lets a profile's pages do, and which of upstream's guards against requests that bypass a proxy
-/// they get.
+/// What WebKit lets a profile's pages do, which of upstream's guards against requests that bypass a proxy they get,
+/// and what they read about the device.
 struct TotusPagePolicy: Equatable, Sendable {
     /// For a profile the list does not name: nothing connects for it, and its pages get every guard.
     static let unknownProfile = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false, usesProxy: true)
 
     var warnsOfFraudulentWebsites: Bool
-    var allowsWebRTC: Bool
+    /// Never with a proxy: WebKit sends WebRTC's traffic straight from the device, around the proxy.
+    let allowsWebRTC: Bool
     /// Whether the pages connect through a proxy: they then get upstream's rule that blocks DNS prefetching,
     /// which before iOS 27.2 looks hosts up outside the proxy.
-    var usesProxy: Bool
+    let usesProxy: Bool
+    /// Nil when the pages read the real values.
+    var fingerprint: TotusFingerprintSettings?
 
-    init(warnsOfFraudulentWebsites: Bool, allowsWebRTC: Bool, usesProxy: Bool) {
+    init(warnsOfFraudulentWebsites: Bool,
+         allowsWebRTC: Bool,
+         usesProxy: Bool,
+         fingerprint: TotusFingerprintSettings? = nil) {
         self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
-        self.allowsWebRTC = allowsWebRTC
+        self.allowsWebRTC = allowsWebRTC && !usesProxy
         self.usesProxy = usesProxy
+        self.fingerprint = fingerprint
     }
 
     init(_ profile: TotusProfile) {
         self.init(warnsOfFraudulentWebsites: profile.warnsOfFraudulentWebsites,
                   allowsWebRTC: !profile.blocksWebRTC,
-                  usesProxy: profile.proxy != nil)
+                  usesProxy: profile.proxy != nil,
+                  fingerprint: profile.usesFingerprint ? profile.fingerprint : nil)
     }
 
+    /// WebTransport runs over QUIC, which an HTTP CONNECT or SOCKS5 proxy does not carry, so it is off with a proxy.
+    var allowsWebTransport: Bool { !usesProxy }
+
     /// Whether the pages get upstream's leak guard script, which blocks cross-site WebAuthn requests WebKit makes
-    /// outside the proxy. It also hides WebRTC, so a profile that allows WebRTC with a proxy goes without it.
-    var runsLeakGuardScript: Bool { usesProxy && !allowsWebRTC }
+    /// outside the proxy.
+    var runsLeakGuardScript: Bool { usesProxy }
+
+    /// The switches this policy needs off that are not off in `preferences`, because WebKit has no way to turn them
+    /// off. Pages must not load with any: they could connect around the proxy.
+    @MainActor
+    func switchesLeftOn(in preferences: WKPreferences) -> [TotusWebKitSwitch] {
+        var left: [TotusWebKitSwitch] = []
+        if !allowsWebRTC, TotusWebKitSwitch.webRTC.isEnabled(in: preferences) != false {
+            left.append(.webRTC)
+        }
+        if !allowsWebTransport, TotusWebKitSwitch.webTransport.isEnabled(in: preferences) != false {
+            left.append(.webTransport)
+        }
+        return left
+    }
 
     /// The policy of the profile whose website data the web view uses; that of an unknown profile for a store no
     /// profile has.
@@ -66,18 +93,22 @@ final class TotusWebPreferences {
         if profilePreferences.isFraudulentWebsiteWarningEnabled != policy.warnsOfFraudulentWebsites {
             profilePreferences.isFraudulentWebsiteWarningEnabled = policy.warnsOfFraudulentWebsites
         }
-        if TotusWebRTCSwitch.isEnabled(in: profilePreferences) != policy.allowsWebRTC,
-           !TotusWebRTCSwitch.setEnabled(policy.allowsWebRTC, in: profilePreferences) {
-            logger.log("Could not turn WebRTC \(policy.allowsWebRTC ? "on" : "off"): WebKit has no switch for it.",
-                       level: .fatal,
-                       category: .webview)
-        }
+        apply(.webRTC, enabled: policy.allowsWebRTC, to: profilePreferences)
+        apply(.webTransport, enabled: policy.allowsWebTransport, to: profilePreferences)
         return profilePreferences
     }
 
     /// Makes a change every profile shares, such as whether pages may open windows by themselves.
     func forEach(_ change: (WKPreferences) -> Void) {
         preferences.values.forEach(change)
+    }
+
+    private func apply(_ webKitSwitch: TotusWebKitSwitch, enabled: Bool, to preferences: WKPreferences) {
+        guard webKitSwitch.isEnabled(in: preferences) != enabled,
+              !webKitSwitch.setEnabled(enabled, in: preferences) else { return }
+        logger.log("Could not turn \(webKitSwitch.name) \(enabled ? "on" : "off"): WebKit has no switch for it.",
+                   level: .fatal,
+                   category: .webview)
     }
 
     private func makePreferences(from base: WKPreferences) -> WKPreferences {
@@ -91,61 +122,115 @@ final class TotusWebPreferences {
     }
 }
 
-/// WebKit's switch for WebRTC (`RTCPeerConnection`), which is not public. Off, no frame of the page has WebRTC,
-/// including frames no user script runs in. It is WebKit's `_peerConnectionEnabled`, or its `PeerConnectionEnabled`
-/// feature should that property go.
-@MainActor
-enum TotusWebRTCSwitch {
+/// A WebKit setting with no public API: a private property of `WKPreferences`, or one of WebKit's features. Off,
+/// no frame of a page has the API, including frames no user script runs in.
+struct TotusWebKitSwitch: Equatable, Sendable {
+    enum Access: Equatable {
+        case property(getter: String, setter: String)
+        case feature(key: String)
+    }
+
+    /// `RTCPeerConnection` and the rest of WebRTC.
+    static let webRTC = TotusWebKitSwitch(name: "WebRTC",
+                                          access: .property(getter: "_peerConnectionEnabled",
+                                                            setter: "_setPeerConnectionEnabled:"))
+    static let webTransport = TotusWebKitSwitch(name: "WebTransport", access: .feature(key: "WebTransportEnabled"))
+
     private typealias Getter = @convention(c) (AnyObject, Selector) -> Bool
     private typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
     private typealias FeatureGetter = @convention(c) (AnyObject, Selector, AnyObject) -> Bool
     private typealias FeatureSetter = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
-
-    nonisolated static let getterName = "_peerConnectionEnabled"
-    nonisolated static let setterName = "_setPeerConnectionEnabled:"
-    nonisolated static let featureKey = "PeerConnectionEnabled"
     private static let featureGetter = NSSelectorFromString("_isEnabledForFeature:")
     private static let featureSetter = NSSelectorFromString("_setEnabled:forFeature:")
+    @MainActor private static var features: [String: NSObject] = [:]
+
+    /// What the user reads.
+    let name: String
+    let access: Access
+
+    /// Whether this WebKit has the switch.
+    @MainActor
+    var exists: Bool {
+        switch access {
+        case let .property(getter, setter):
+            let preferences = WKPreferences()
+            return preferences.responds(to: NSSelectorFromString(getter))
+                && preferences.responds(to: NSSelectorFromString(setter))
+        case let .feature(key):
+            return Self.feature(withKey: key) != nil && WKPreferences().responds(to: Self.featureSetter)
+        }
+    }
 
     /// Nil when WebKit has no way to tell.
-    static func isEnabled(in preferences: WKPreferences,
-                          getterName: String = TotusWebRTCSwitch.getterName,
-                          featureKey: String = TotusWebRTCSwitch.featureKey) -> Bool? {
-        let getter = NSSelectorFromString(getterName)
-        if preferences.responds(to: getter) {
+    @MainActor
+    func isEnabled(in preferences: WKPreferences) -> Bool? {
+        switch access {
+        case let .property(getterName, _):
+            let getter = NSSelectorFromString(getterName)
+            guard preferences.responds(to: getter) else { return nil }
             return unsafeBitCast(preferences.method(for: getter), to: Getter.self)(preferences, getter)
-        }
-        guard let feature = feature(withKey: featureKey), preferences.responds(to: featureGetter) else { return nil }
-        return unsafeBitCast(preferences.method(for: featureGetter), to: FeatureGetter.self)(
-            preferences, featureGetter, feature
-        )
-    }
-
-    /// Whether WebKit took the change. The names are WebKit's unless a test passes others.
-    @discardableResult
-    static func setEnabled(_ enabled: Bool,
-                           in preferences: WKPreferences,
-                           setterName: String = TotusWebRTCSwitch.setterName,
-                           getterName: String = TotusWebRTCSwitch.getterName,
-                           featureKey: String = TotusWebRTCSwitch.featureKey) -> Bool {
-        let setter = NSSelectorFromString(setterName)
-        if preferences.responds(to: setter) {
-            unsafeBitCast(preferences.method(for: setter), to: Setter.self)(preferences, setter, enabled)
-        } else if let feature = feature(withKey: featureKey), preferences.responds(to: featureSetter) {
-            unsafeBitCast(preferences.method(for: featureSetter), to: FeatureSetter.self)(
-                preferences, featureSetter, enabled, feature
+        case let .feature(key):
+            guard let feature = Self.feature(withKey: key), preferences.responds(to: Self.featureGetter) else {
+                return nil
+            }
+            return unsafeBitCast(preferences.method(for: Self.featureGetter), to: FeatureGetter.self)(
+                preferences, Self.featureGetter, feature
             )
-        } else {
-            return false
         }
-        return isEnabled(in: preferences, getterName: getterName, featureKey: featureKey) == enabled
     }
 
+    /// Whether WebKit took the change.
+    @MainActor
+    @discardableResult
+    func setEnabled(_ enabled: Bool, in preferences: WKPreferences) -> Bool {
+        switch access {
+        case let .property(_, setterName):
+            let setter = NSSelectorFromString(setterName)
+            guard preferences.responds(to: setter) else { return false }
+            unsafeBitCast(preferences.method(for: setter), to: Setter.self)(preferences, setter, enabled)
+        case let .feature(key):
+            guard let feature = Self.feature(withKey: key), preferences.responds(to: Self.featureSetter) else {
+                return false
+            }
+            unsafeBitCast(preferences.method(for: Self.featureSetter), to: FeatureSetter.self)(
+                preferences, Self.featureSetter, enabled, feature
+            )
+        }
+        return isEnabled(in: preferences) == enabled
+    }
+
+    @MainActor
     private static func feature(withKey key: String) -> NSObject? {
-        let features = NSSelectorFromString("_features")
-        guard (WKPreferences.self as AnyObject).responds(to: features) else { return nil }
-        let all = (WKPreferences.self as AnyObject).value(forKey: "_features") as? [NSObject]
-        return all?.first { $0.value(forKey: "key") as? String == key }
+        if let feature = features[key] { return feature }
+        let selector = NSSelectorFromString("_features")
+        guard (WKPreferences.self as AnyObject).responds(to: selector),
+              let all = (WKPreferences.self as AnyObject).value(forKey: "_features") as? [NSObject],
+              let feature = all.first(where: { $0.value(forKey: "key") as? String == key }) else { return nil }
+        features[key] = feature
+        return feature
+    }
+}
+
+/// A page load refused because its profile's proxy needs switches off that WebKit cannot turn off.
+@MainActor
+struct TotusPageRefusal {
+    let switches: [TotusWebKitSwitch]
+
+    /// Nil when the page may load: internal pages and blank documents always may, as they connect nowhere.
+    init?(webView: WKWebView, url: URL?, policy: TotusPagePolicy? = nil) {
+        if let url, InternalURL.isValid(url: url) || url.absoluteString == "about:blank" { return nil }
+        let left = (policy ?? TotusPagePolicy.of(webView)).switchesLeftOn(in: webView.configuration.preferences)
+        guard !left.isEmpty else { return nil }
+        switches = left
+    }
+
+    var alert: UIAlertController {
+        let names = ListFormatter.localizedString(byJoining: switches.map(\.name))
+        let alert = UIAlertController(title: TotusStrings.Profiles.pagesRefusedTitle,
+                                      message: String(format: TotusStrings.Profiles.pagesRefusedMessage, names),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: TotusStrings.Profiles.ok, style: .default))
+        return alert
     }
 }
 

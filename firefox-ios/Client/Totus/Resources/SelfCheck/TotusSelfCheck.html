@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+:root { color-scheme: light dark; font: -apple-system-body; }
+body { margin: 16px; line-height: 1.4; }
+h1 { font: -apple-system-title2; font-weight: 600; }
+h2 { font: -apple-system-headline; margin-top: 24px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: start; padding: 6px 4px; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+.verdict { font-weight: 600; }
+.details { font: -apple-system-footnote; color: gray; word-break: break-word; }
+iframe { display: none; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<h2 id="webrtc-heading"></h2>
+<table id="webrtc-table"></table>
+<p id="webrtc-verdict" class="verdict"></p>
+<p id="webrtc-candidates"></p>
+<p id="webrtc-details" class="details"></p>
+<h2 id="links-heading"></h2>
+<p id="links-note"></p>
+<ul>
+<li><a href="https://browserleaks.com/webrtc">BrowserLeaks WebRTC</a></li>
+<li><a href="https://abrahamjuliot.github.io/creepjs/">CreepJS</a></li>
+</ul>
+<script>
+"use strict";
+(async () => {
+    const strings = __TOTUS_SELF_CHECK_STRINGS__;
+    const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+    const text = (id, value) => { document.getElementById(id).textContent = value; };
+    document.title = strings.title;
+    text("title", strings.title);
+    text("intro", strings.intro);
+    text("webrtc-heading", strings.webRTCHeading);
+    text("links-heading", strings.linksHeading);
+    text("links-note", strings.linksNote);
+    text("webrtc-verdict", strings.checking);
+
+    // Frames a page can add: blank, srcdoc, written as markup, and one inside another. No user script runs in them
+    // before they load, so only WebKit's own settings decide what they have.
+    const blank = document.createElement("iframe");
+    document.body.appendChild(blank);
+    const source = document.createElement("iframe");
+    const sourceLoaded = new Promise(resolve => source.addEventListener("load", resolve, { once: true }));
+    source.srcdoc = "<p>frame</p>";
+    document.body.appendChild(source);
+    const holder = document.createElement("div");
+    holder.innerHTML = "<iframe></iframe>";
+    document.body.appendChild(holder);
+    const nested = blank.contentDocument.createElement("iframe");
+    blank.contentDocument.body.appendChild(nested);
+    await Promise.race([sourceLoaded, sleep(5000)]);
+
+    const hasWebRTC = scope => "RTCPeerConnection" in scope || "webkitRTCPeerConnection" in scope;
+    const rows = [
+        ["page", strings.page, window],
+        ["blank frame", strings.blankFrame, blank.contentWindow],
+        ["srcdoc frame", strings.sourceFrame, source.contentWindow],
+        ["markup frame", strings.markupFrame, holder.firstChild.contentWindow],
+        ["nested frame", strings.nestedFrame, nested.contentWindow]
+    ].map(([key, label, scope]) => ({ key, label, webRTC: hasWebRTC(scope), webTransport: "WebTransport" in scope }));
+
+    const worker = await Promise.race([
+        new Promise(resolve => {
+            try {
+                const code = "postMessage({ webTransport: 'WebTransport' in self })";
+                const instance = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+                instance.onmessage = event => resolve(event.data);
+                instance.onerror = () => resolve(null);
+            } catch (error) {
+                resolve(null);
+            }
+        }),
+        sleep(5000).then(() => null)
+    ]);
+    // Workers never have RTCPeerConnection, only data channels a page hands them.
+    rows.push({ key: "worker", label: strings.worker, webRTC: null, webTransport: worker ? worker.webTransport : null });
+
+    const table = document.getElementById("webrtc-table");
+    const header = table.insertRow();
+    for (const title of ["", "WebRTC", "WebTransport"]) {
+        const cell = document.createElement("th");
+        cell.textContent = title;
+        header.appendChild(cell);
+    }
+    const state = value => value === null ? strings.unknown : (value ? strings.available : strings.off);
+    for (const row of rows) {
+        const line = table.insertRow();
+        line.insertCell().textContent = row.label;
+        line.insertCell().textContent = row.key === "worker" ? "—" : state(row.webRTC);
+        line.insertCell().textContent = state(row.webTransport);
+    }
+
+    const known = feature => rows.map(row => row[feature]).filter(value => value !== null);
+    const same = values => values.every(value => value === values[0]);
+    const webRTC = known("webRTC");
+    const webTransport = known("webTransport");
+    let verdict;
+    if (!same(webRTC) || !same(webTransport) || worker === null) {
+        verdict = strings.mixed;
+    } else if (!webRTC[0] && !webTransport[0]) {
+        verdict = strings.allOff;
+    } else {
+        verdict = strings.someOn.replace("%@", [webRTC[0] && "WebRTC", webTransport[0] && "WebTransport"]
+            .filter(Boolean).join(" + "));
+    }
+    text("webrtc-verdict", verdict);
+
+    const yesNo = value => value === null ? "unknown" : (value ? "yes" : "no");
+    text("webrtc-details", "Details: RTCPeerConnection " +
+        rows.filter(row => row.key !== "worker").map(row => row.key + " " + yesNo(row.webRTC)).join(", ") +
+        "; WebTransport " + rows.map(row => row.key + " " + yesNo(row.webTransport)).join(", "));
+
+    // Without a STUN or TURN server the connection gathers only this device's own candidates: nothing is sent.
+    // A name the leak guard script hid reads as undefined.
+    const Connection = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+    if (typeof Connection === "function") {
+        try {
+            const connection = new Connection({ iceServers: [] });
+            const candidates = [];
+            connection.createDataChannel("self-check");
+            const gathered = new Promise(resolve => {
+                connection.onicecandidate = event => event.candidate ? candidates.push(event.candidate) : resolve();
+            });
+            await connection.setLocalDescription(await connection.createOffer());
+            await Promise.race([gathered, sleep(5000)]);
+            connection.close();
+            text("webrtc-candidates", strings.candidates.replace("%d", String(candidates.length)));
+        } catch (error) {}
+    }
+})();
+</script>
+</body>
+</html>

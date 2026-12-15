@@ -104,17 +104,19 @@ struct TotusGeolocationSetting: Codable, Equatable, Sendable {
 }
 
 /// Whether a profile's pages can use WebRTC. WebKit sends WebRTC's traffic straight from the device, never
-/// through the profile's proxy, so a page using it can learn the device's real IP address.
+/// through the profile's proxy, so a page using it can learn the device's real IP address: while the profile has a
+/// proxy, WebRTC is off whatever the mode, and the mode applies again once the proxy is removed.
 enum TotusWebRTCMode: String, Codable, CaseIterable, Sendable {
-    case offWhenProxied
-    case alwaysOff
+    /// On while the profile connects directly.
     case allowed
+    case off
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: value) ?? (value == "alwaysOff" ? .off : .allowed)
+    }
 
     func isOff(withProxy hasProxy: Bool) -> Bool {
-        switch self {
-        case .offWhenProxied: return hasProxy
-        case .alwaysOff: return true
-        case .allowed: return false
-        }
+        hasProxy || self == .off
     }
 }

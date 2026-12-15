@@ -11,10 +11,15 @@ enum TotusFeature: String, CaseIterable, Sendable {
     /// The profiles page in Settings. Turned off, it is hidden, but tabs of existing profiles keep their data
     /// and proxy.
     case profiles
+    /// Fingerprint settings in profiles. Turned off, no page gets a fingerprint, the settings are hidden and new
+    /// profiles get none, but profiles keep theirs. Off until the settings are narrowed to what pages, workers and
+    /// request headers can agree on.
+    case fingerprint
 
     var isEnabledByDefault: Bool {
         switch self {
         case .developerTools, .profiles: return true
+        case .fingerprint: return false
         }
     }
 }

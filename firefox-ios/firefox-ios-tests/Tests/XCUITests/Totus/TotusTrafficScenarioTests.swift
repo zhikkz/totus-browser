@@ -446,9 +446,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, makes the requests the
-    /// app makes for a tab, checks a page has no WebRTC with the proxy on, not even in a blank frame no user script
-    /// runs in, and stops the proxy: the next page must not load. The proxy runs on loopback, so CI checks the app
-    /// sent nothing the capture sees, never looked the target up and never reached the page's STUN server.
+    /// app makes for a tab, checks a page has no WebRTC or WebTransport with the proxy on, not even in frames no user
+    /// script runs in or in a worker, asks a host that offers HTTP/3 for pages, and stops the proxy: the next page
+    /// must not load. The proxy runs on loopback, so CI checks the app sent nothing the capture sees (no UDP at all),
+    /// never looked the target up and never reached the page's STUN server.
     func test9Proxy() throws {
         executionTimeAllowance = 20 * 60
         let environment = ProcessInfo.processInfo.environment
@@ -491,20 +492,43 @@ final class TotusTrafficScenarioTests: XCTestCase {
         let finished = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
             .firstMatch
         if finished.waitForExistence(timeout: 120) {
-            let available = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Available:'"))
-                .firstMatch.label
-            print("WebRTC: \(available)")
+            let lines = ["Available:", "Interfaces:", "WebTransport:"].map { prefix in
+                app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch.label
+            }
+            lines.forEach { print("WebRTC: \($0)") }
             print("WebRTC: \(finished.label)")
             let candidates = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Candidate:'"))
             for candidate in candidates.allElementsBoundByIndex {
                 print("WebRTC: \(candidate.label)")
             }
-            let expected = "Available: page false, blank frame false"
-            XCTAssertEqual(available, expected, "A page of a profile with a proxy has WebRTC")
+            let expected = ["Available: page false, blank frame false, source frame false, markup frame false, "
+                            + "nested frame false",
+                            "Interfaces: none",
+                            "WebTransport: page false, frames false, worker false, attempt unavailable"]
+            XCTAssertEqual(lines, expected, "A page of a profile with a proxy has WebRTC or WebTransport")
             XCTAssertEqual(candidates.count, 0, "A page of a profile with a proxy got WebRTC candidates")
         } else {
             XCTFail("The WebRTC page did not finish")
         }
+
+        // The host offers HTTP/3. Through the proxy every response must come over TCP; CI's capture shows whether
+        // the app sent any UDP (QUIC) around it.
+        Self.mark("proxy/http3")
+        app.open(try Self.openURL(scheme: scheme, page: "http://http3.totus.test/"))
+        let answered = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
+            .firstMatch
+        if answered.waitForExistence(timeout: 120) {
+            let protocols = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Protocols:'"))
+                .firstMatch.label
+            print("HTTP3: \(protocols)")
+            print("HTTP3: \(answered.label)")
+            XCTAssertFalse(protocols.split(separator: " ").contains("h3"), "A response came over HTTP/3: \(protocols)")
+        } else {
+            XCTFail("The HTTP/3 page did not finish")
+        }
+
+        Self.mark("proxy/self-check")
+        checkSelfCheckPage(app)
 
         Self.mark("proxy/stopped")
         let stopped = "Totus test proxy stopped"
@@ -587,6 +611,26 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.idle(10, "the original HTML")
         goBack(app)
         element("TotusDevTools.Done", in: app).waitAndTap()
+    }
+
+    /// Opens the privacy self-check from the profiles page in a new tab of the default profile, which has the proxy,
+    /// and checks it finds WebRTC and WebTransport off in every frame and in a worker.
+    private func checkSelfCheckPage(_ app: XCUIApplication) {
+        guard openSettings(app), open("TotusProfiles.Setting", in: app) else { return }
+        let row = element("TotusProfiles.Row.Default", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The profiles page did not open")
+        chooseFromMenu(of: row, "Open Privacy Self-Check", in: app)
+        guard Self.waitForPage(app, text: "Details:", timeout: 60, "the self-check page") else {
+            XCTFail("The self-check page did not finish")
+            return
+        }
+        let details = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Details:'"))
+            .firstMatch.label
+        let verdict = app.webViews.staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH 'WebRTC and WebTransport are off everywhere'")).firstMatch
+        print("SelfCheck: \(details)")
+        XCTAssertFalse(details.contains("yes") || details.contains("unknown"), "The self-check found \(details)")
+        XCTAssertTrue(verdict.exists, "The self-check does not say everything is off")
     }
 
     /// Long-presses `element` and chooses `item` from its menu, pressing again once if the menu does not show it.

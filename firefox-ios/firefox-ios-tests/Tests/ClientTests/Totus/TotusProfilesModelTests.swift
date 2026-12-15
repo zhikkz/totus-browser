@@ -19,6 +19,7 @@ final class TotusProfilesModelTests: XCTestCase {
     private var notificationCenter: NotificationCenter!
     private var manager: TotusProfileManager!
     private var openedTabs: [UUID] = []
+    private var openedPages: [URL?] = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -26,6 +27,7 @@ final class TotusProfilesModelTests: XCTestCase {
         store = TotusMemoryProfileStore()
         notificationCenter = NotificationCenter()
         openedTabs = []
+        openedPages = []
         manager = TotusProfileManager(
             credentials: credentials,
             routes: TotusProxyRoutes(),
@@ -92,14 +94,29 @@ final class TotusProfilesModelTests: XCTestCase {
     func testAdd_startsADraftWithAFingerprintTemplateOfTheDevice() throws {
         let iPhone15 = TotusDeviceDescription(family: .iPhone, screenWidth: 393, screenHeight: 852, scale: 3)
         manager.start(store: store)
-        let model = TotusProfilesModel(manager: manager, notificationCenter: notificationCenter, device: iPhone15) { _ in }
+        let model = TotusProfilesModel(manager: manager,
+                                       notificationCenter: notificationCenter,
+                                       device: iPhone15,
+                                       offersFingerprint: true) { _, _ in }
 
         model.add()
 
         let fingerprint = try XCTUnwrap(model.editing?.fingerprint)
         XCTAssertTrue(fingerprint.isEnabled)
         XCTAssertEqual(TotusDeviceTemplate.template(withID: fingerprint.templateID)?.device, iPhone15)
-        XCTAssertEqual(model.editing?.webRTC, .offWhenProxied)
+        XCTAssertEqual(model.editing?.webRTC, .allowed)
+    }
+
+    func testAdd_withoutTheFingerprintFeature_startsADraftWithoutAFingerprint() {
+        manager.start(store: store)
+        let model = TotusProfilesModel(manager: manager,
+                                       notificationCenter: notificationCenter,
+                                       offersFingerprint: false) { _, _ in }
+
+        model.add()
+
+        XCTAssertNotNil(model.editing)
+        XCTAssertNil(model.editing?.fingerprint)
     }
 
     func testEdit_keepsTheProfilesFingerprint() {
@@ -220,7 +237,7 @@ final class TotusProfilesModelTests: XCTestCase {
         let model = TotusProfilesModel(manager: manager,
                                        notificationCenter: notificationCenter,
                                        libraryContents: { $0 == work.id ? contents : TotusLibraryContents() },
-                                       openTab: { _ in })
+                                       openTab: { _, _ in })
 
         await model.askToRemove(.makeDefault())
         XCTAssertNil(model.removal)
@@ -266,6 +283,18 @@ final class TotusProfilesModelTests: XCTestCase {
         model.openNewTab(in: work)
 
         XCTAssertEqual(openedTabs, [work.id])
+        XCTAssertEqual(openedPages, [nil])
+    }
+
+    func testOpenSelfCheck_asksForATabInTheProfileWithTheSelfCheckPage() {
+        manager.start(store: store)
+        let model = makeModel()
+        let work = TotusProfile(name: "Work", color: .blue)
+
+        model.openSelfCheck(in: work)
+
+        XCTAssertEqual(openedTabs, [work.id])
+        XCTAssertEqual(openedPages, [URL(string: "internal://local/totus/self-check")])
     }
 
     func testFeatureFlag_isOnByDefault() {
@@ -275,9 +304,18 @@ final class TotusProfilesModelTests: XCTestCase {
         XCTAssertFalse(TotusFeatureFlags(prefs: prefs).isEnabled(.profiles))
     }
 
+    func testFingerprintFeatureFlag_isOffByDefault() {
+        let prefs = MockProfilePrefs()
+        XCTAssertFalse(TotusFeatureFlags(prefs: prefs).isEnabled(.fingerprint))
+        XCTAssertFalse(TotusFeatureFlags(prefs: nil).isEnabled(.fingerprint))
+        prefs.setBool(true, forKey: TotusFeatureFlags.key(for: .fingerprint))
+        XCTAssertTrue(TotusFeatureFlags(prefs: prefs).isEnabled(.fingerprint))
+    }
+
     private func makeModel() -> TotusProfilesModel {
-        TotusProfilesModel(manager: manager, notificationCenter: notificationCenter) { [weak self] profile in
+        TotusProfilesModel(manager: manager, notificationCenter: notificationCenter) { [weak self] profile, page in
             self?.openedTabs.append(profile.id)
+            self?.openedPages.append(page)
         }
     }
 

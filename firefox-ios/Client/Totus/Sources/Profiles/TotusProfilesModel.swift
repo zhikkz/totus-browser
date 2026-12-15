@@ -26,10 +26,13 @@ final class TotusProfilesModel: ObservableObject {
 
     private let manager: TotusProfileManager
     private let transfer: TotusProfileTransfer
-    private let openTab: @MainActor (TotusProfile) -> Void
+    /// Opens a tab in the profile, with the page if there is one.
+    private let openTab: @MainActor (TotusProfile, URL?) -> Void
     private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
     /// The device whose models a new profile's fingerprint template is picked from.
     private let device: TotusDeviceDescription
+    /// Whether a new profile gets a fingerprint.
+    private let offersFingerprint: Bool
     private var subscription: AnyCancellable?
 
     init(manager: TotusProfileManager = .shared,
@@ -37,9 +40,11 @@ final class TotusProfilesModel: ObservableObject {
          notificationCenter: NotificationCenter = .default,
          libraryContents: @escaping @MainActor (UUID) async -> TotusLibraryContents = { _ in TotusLibraryContents() },
          device: TotusDeviceDescription? = nil,
-         openTab: @escaping @MainActor (TotusProfile) -> Void) {
+         offersFingerprint: Bool = false,
+         openTab: @escaping @MainActor (TotusProfile, URL?) -> Void) {
         self.manager = manager
         self.device = device ?? .current()
+        self.offersFingerprint = offersFingerprint
         self.transfer = transfer ?? TotusProfileTransfer(manager: manager)
         self.openTab = openTab
         self.libraryContents = libraryContents
@@ -71,7 +76,7 @@ final class TotusProfilesModel: ObservableObject {
         editing = TotusProfileDraft(profile: nil,
                                     credential: nil,
                                     newColor: newProfileColor,
-                                    newFingerprint: TotusFingerprintSettings.random(for: device))
+                                    newFingerprint: offersFingerprint ? TotusFingerprintSettings.random(for: device) : nil)
     }
 
     func edit(_ profile: TotusProfile) {
@@ -123,7 +128,11 @@ final class TotusProfilesModel: ObservableObject {
     }
 
     func openNewTab(in profile: TotusProfile) {
-        openTab(profile)
+        openTab(profile, nil)
+    }
+
+    func openSelfCheck(in profile: TotusProfile) {
+        openTab(profile, TotusSelfCheckHandler.url)
     }
 
     // MARK: - Export and import

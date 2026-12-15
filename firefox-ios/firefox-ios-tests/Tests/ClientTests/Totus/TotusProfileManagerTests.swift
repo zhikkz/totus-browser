@@ -433,39 +433,42 @@ final class TotusProfileManagerTests: XCTestCase {
     }
 
     func testSave_aWebRTCChange_reloadsTheProfilesWebViewsButKeepsItsProxy() async throws {
-        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
-        store.list = TotusProfileList(profiles: [work])
+        let home = TotusProfile(name: "Home", color: .blue)
+        store.list = TotusProfileList(profiles: [home])
         let manager = makeManager()
         manager.start(store: store)
-        let route = routes.configure(.ephemeral, forProfile: work.id)
-        XCTAssertFalse(manager.pagePolicy(inProfile: work.id).allowsWebRTC)
-        var changed = work
-        changed.webRTC = .allowed
+        let route = routes.configure(.ephemeral, forProfile: home.id)
+        XCTAssertTrue(manager.pagePolicy(inProfile: home.id).allowsWebRTC)
+        var changed = home
+        changed.webRTC = .off
 
         try await manager.save(changed)
 
-        XCTAssertEqual(host.events, [.tearDown(work.id, proxies: 1), .restore(work.id, proxies: 1)])
+        XCTAssertEqual(host.events, [.tearDown(home.id, proxies: 1), .restore(home.id, proxies: 1)])
         XCTAssertTrue(route.isCurrent, "The proxy and its connections stay")
-        XCTAssertTrue(manager.pagePolicy(inProfile: work.id).allowsWebRTC)
+        XCTAssertFalse(manager.pagePolicy(inProfile: home.id).allowsWebRTC)
     }
 
-    func testSave_aWebRTCModeThatChangesNothing_keepsTheWebViews() async throws {
-        let work = TotusProfile(name: "Work", color: .blue)
+    func testSave_aWebRTCModeWhileAProxyIsSet_keepsTheWebViewsAndWebRTCOff() async throws {
+        let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks, webRTC: .off)
         store.list = TotusProfileList(profiles: [work])
         let manager = makeManager()
         manager.start(store: store)
+        _ = routes.configure(.ephemeral, forProfile: work.id)
         var changed = work
         changed.webRTC = .allowed
 
         try await manager.save(changed)
 
-        XCTAssertEqual(host.events, [], "Without a proxy, WebRTC was already on")
+        XCTAssertEqual(host.events, [], "With a proxy, WebRTC stays off")
+        XCTAssertFalse(manager.pagePolicy(inProfile: work.id).allowsWebRTC)
+        XCTAssertEqual(manager.list.profile(withID: work.id)?.webRTC, .allowed, "The setting is kept for later")
     }
 
     func testPagePolicy_followsTheProfile() {
         let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks, warnsOfFraudulentWebsites: false)
         let calls = TotusProfile(name: "Calls", color: .green, proxy: Self.socks, webRTC: .allowed)
-        let quiet = TotusProfile(name: "Quiet", color: .red, webRTC: .alwaysOff)
+        let quiet = TotusProfile(name: "Quiet", color: .red, webRTC: .off)
         store.list = TotusProfileList(profiles: [work, calls, quiet])
         let manager = makeManager()
         manager.start(store: store)
@@ -475,7 +478,8 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(manager.pagePolicy(inProfile: work.id),
                        TotusPagePolicy(warnsOfFraudulentWebsites: false, allowsWebRTC: false, usesProxy: true))
         XCTAssertEqual(manager.pagePolicy(inProfile: calls.id),
-                       TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: true, usesProxy: true))
+                       TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false, usesProxy: true),
+                       "A proxy turns WebRTC off whatever the profile's setting")
         XCTAssertEqual(manager.pagePolicy(inProfile: quiet.id),
                        TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false, usesProxy: false))
         XCTAssertEqual(manager.pagePolicy(inProfile: UUID()), .unknownProfile)
@@ -1051,9 +1055,10 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertFalse(workConfiguration.preferences === shared.preferences)
         XCTAssertFalse(workConfiguration.preferences === defaultConfiguration.preferences)
         XCTAssertTrue(privateConfiguration.preferences === workConfiguration.preferences)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: workConfiguration.preferences), false)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: defaultConfiguration.preferences), true)
-        XCTAssertEqual(TotusWebRTCSwitch.isEnabled(in: shared.preferences), true)
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: workConfiguration.preferences), false)
+        XCTAssertEqual(TotusWebKitSwitch.webTransport.isEnabled(in: workConfiguration.preferences), false)
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: defaultConfiguration.preferences), true)
+        XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: shared.preferences), true)
         XCTAssertTrue(workConfiguration.websiteDataStore
                       === TotusWebsiteDataStores.shared.store(forProfile: work.id, isPrivate: false))
     }
