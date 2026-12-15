@@ -575,6 +575,9 @@
 /* Privacy self-check page: note above the table that compares what the page and a worker read. */
 "SelfCheck.Values.Note" = "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the fingerprint is on. Everything else stays this device’s own.";
 
+/* Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change. */
+"SelfCheck.Values.Limits" = "Sites can also tell devices and browsers apart by what Totus cannot change: the TLS and HTTP/2 handshakes, the IP address and DNS come from the system and the network, and pages have no Service Worker (navigator.serviceWorker), which sites can easily notice.";
+
 /* Privacy self-check page: row of the time zone in the page and worker table. */
 "SelfCheck.Values.TimeZone" = "Time zone";
 

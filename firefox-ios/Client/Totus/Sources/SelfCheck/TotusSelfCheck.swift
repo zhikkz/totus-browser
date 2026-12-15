@@ -68,6 +68,7 @@ final class TotusSelfCheckHandler: InternalSchemeResponse {
                 "candidates": Strings.candidates,
                 "valuesHeading": Strings.valuesHeading,
                 "valuesNote": Strings.valuesNote,
+                "valuesLimits": Strings.valuesLimits,
                 "timeZone": Strings.timeZone,
                 "language": Strings.language,
                 "cores": Strings.cores,

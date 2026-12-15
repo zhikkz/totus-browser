@@ -78,7 +78,8 @@
   - Canvas、WebGL readPixels、音频：加由种子决定的噪声；
   - 地理位置：拒绝，或返回固定坐标。
 - UA 不改（D37）。语言跟随 App：Accept-Language 不能按配置文件改，`navigator.language` 也不单独改（D38）。
-- 自检页 `internal://local/totus/self-check`（D34 先做了 WebRTC 和 WebTransport 部分）：再加上当前生效的各项值，页面和 Worker 读到的值（时区、语言、核心数、UA、画布、WebGL）已经并排列出，附 browserleaks 和 CreepJS 链接，并写明这项功能的局限（Worker 里读到的是真实值；TLS、HTTP/2、IP、DNS 由系统决定）。
+- 自检页 `internal://local/totus/self-check`（D34 先做了 WebRTC 和 WebTransport 部分）：页面和 Worker 读到的值（时区、语言、核心数、UA、画布、WebGL）已经并排列出，附 browserleaks 和 CreepJS 链接，并写明这项功能的局限（Worker 里读到的画布是真实值；TLS、HTTP/2、IP、DNS 由系统决定；没有 Service Worker，网站能察觉）。
+- 编辑页的指纹设置（功能开关打开时显示，默认配置文件不显示）：开关、可搜索的时区列表（第一项跟随本机）、位置（询问 / 始终拒绝 / 固定位置）、重新生成噪声。不提供模板选择：模板现在只有名字（D38）。
 - 指纹说明里还要写明：网站能检测到 Totus 不支持网页里的 Service Worker（见 D16），这一点改不了。
 - 网页里没有 `navigator.serviceWorker`，网站很容易察觉。M4 评估要不要提供一个替身（调用 `register()` 时返回失败）；只有在主流网站上测过没有问题，才默认打开。
 - 指纹脚本和密码管理器扩展都会改写网页接口（扩展替换 `navigator.credentials`，见 D17）：M4 的脚本不碰 `navigator.credentials`，M5 再确认两者的注入顺序不冲突。

@@ -575,6 +575,9 @@
 /* Privacy self-check page: note above the table that compares what the page and a worker read. */
 "SelfCheck.Values.Note" = "指纹脚本会在页面和 Worker 之间比较这些值。配置文件的指纹只改两边读到一样的项：时区。画布噪声只加在页面和它的框架里，Worker 读到的是真实画布，所以开着指纹时画布这一行会不一致。其他各项都保持本机的真实值。";
 
+/* Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change. */
+"SelfCheck.Values.Limits" = "网站还能从 Totus 改不了的地方区分设备和浏览器：TLS 和 HTTP/2 的握手特征、IP 地址和 DNS 由系统和网络决定；网页里没有 Service Worker（navigator.serviceWorker），网站很容易察觉。";
+
 /* Privacy self-check page: row of the time zone in the page and worker table. */
 "SelfCheck.Values.TimeZone" = "时区";
 

@@ -953,6 +953,11 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the fingerprint is on. Everything else stays this device’s own.",
             comment: "Privacy self-check page: note above the table that compares what the page and a worker read.")
+        static let valuesLimits = NSLocalizedString(
+            "SelfCheck.Values.Limits",
+            tableName: TotusStrings.table,
+            value: "Sites can also tell devices and browsers apart by what Totus cannot change: the TLS and HTTP/2 handshakes, the IP address and DNS come from the system and the network, and pages have no Service Worker (navigator.serviceWorker), which sites can easily notice.",
+            comment: "Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change.")
         static let timeZone = NSLocalizedString(
             "SelfCheck.Values.TimeZone",
             tableName: TotusStrings.table,
