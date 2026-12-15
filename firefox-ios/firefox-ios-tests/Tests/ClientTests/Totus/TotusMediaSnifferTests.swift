@@ -129,6 +129,60 @@ final class TotusMediaSnifferTests: XCTestCase {
         XCTAssertEqual(changes.values.count, 2, "Starting over an empty page is no change")
     }
 
+    func testReceiveDocument_aMainFrameVideo_isAddedOnceItsPageCommits() throws {
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token)
+        let movie = try XCTUnwrap(URL(string: "https://media.totus.test/movie.mp4#t=10"))
+        let plain = try XCTUnwrap(URL(string: "https://media.totus.test/movie.mp4"))
+
+        sniffer.receiveDocument(movie, mimeType: "video/mp4", isForMainFrame: true)
+        let beforeCommit = sniffer.page
+        sniffer.pageDidChange(to: movie)
+
+        XCTAssertEqual(beforeCommit, TotusPageMedia())
+        XCTAssertEqual(sniffer.page.candidates,
+                       [TotusMediaCandidate(url: plain, kind: .file, mimeType: "video/mp4", isFromMainFrame: true)])
+    }
+
+    func testReceiveDocument_aMainFrameVideoWhosePageNeverCommits_isNotAddedToTheNextPage() throws {
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token)
+        let movie = try XCTUnwrap(URL(string: "https://media.totus.test/movie.mp4"))
+        let next = try XCTUnwrap(URL(string: "https://media.totus.test/watch"))
+
+        sniffer.receiveDocument(movie, mimeType: "video/mp4", isForMainFrame: true)
+        sniffer.pageDidChange(to: next)
+        sniffer.pageDidChange(to: movie)
+
+        XCTAssertEqual(sniffer.page, TotusPageMedia())
+    }
+
+    func testReceiveDocument_aFrameInsideThePage_isAddedAtOnce() throws {
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token)
+        let playlist = try XCTUnwrap(URL(string: "https://media.totus.test/live/index.m3u8"))
+
+        sniffer.receiveDocument(playlist, mimeType: "application/vnd.apple.mpegurl", isForMainFrame: false)
+
+        XCTAssertEqual(sniffer.page.candidates, [TotusMediaCandidate(url: playlist,
+                                                                     kind: .hls,
+                                                                     mimeType: "application/vnd.apple.mpegurl",
+                                                                     isFromMainFrame: false)])
+    }
+
+    func testReceiveDocument_onlyByAMediaTypeOfAnHTTPDocument() throws {
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token)
+        let page = try XCTUnwrap(URL(string: "https://media.totus.test/watch/movie.mp4"))
+        let segment = try XCTUnwrap(URL(string: "https://media.totus.test/segment-1"))
+        let local = try XCTUnwrap(URL(string: "file:///private/var/movie.mp4"))
+
+        sniffer.receiveDocument(page, mimeType: "text/html", isForMainFrame: false)
+        sniffer.receiveDocument(page, mimeType: nil, isForMainFrame: false)
+        sniffer.receiveDocument(segment, mimeType: "video/mp2t", isForMainFrame: false)
+        sniffer.receiveDocument(local, mimeType: "video/mp4", isForMainFrame: false)
+        sniffer.receiveDocument(page, mimeType: "text/html", isForMainFrame: true)
+        sniffer.pageDidChange(to: page)
+
+        XCTAssertEqual(sniffer.page, TotusPageMedia())
+    }
+
     func testHandlerNames() {
         let sniffer = TotusMediaSniffer(nativeToken: Self.token)
 

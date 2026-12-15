@@ -272,7 +272,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusMediaScripts`（功能开关存在这里） |
 | `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，功能开关打开时加上嗅探的两个脚本（页面世界的 `TotusMediaPage.js` 和独立内容世界 `totusMedia` 里的 `TotusMediaCollector.js`） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`，它的消息处理只在 `totusMedia` 内容世界里注册 |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记；导航响应（`navigationResponse`）的 MIME 类型说明框架的文档本身是视频、播放列表或清单时，交给 `TotusMediaSniffer`（主框架的等页面提交后再加入） |
 
 ### 诊断
 

@@ -75,6 +75,11 @@ enum TotusMediaClassifier {
         return kindsByMIMEType[type] ?? kindsByExtension[pathExtension]
     }
 
+    /// The kind the MIME type alone gives; nil for any other type, a segment's included.
+    static func kind(mimeType: String) -> TotusMediaKind? {
+        kindsByMIMEType[essence(of: mimeType)]
+    }
+
     /// The MIME type without its parameters, in lowercase: `Video/MP4; codecs="avc1"` is `video/mp4`.
     static func essence(of mimeType: String) -> String {
         let type = mimeType.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""

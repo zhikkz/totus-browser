@@ -56,6 +56,15 @@ final class TotusMediaClassifierTests: XCTestCase {
         XCTAssertNil(kind("ftp://a.totus.test/movie.mp4", nil))
     }
 
+    func testKindOfAMIMEType_aloneNeverByExtensionAndNeverASegment() {
+        XCTAssertEqual(TotusMediaClassifier.kind(mimeType: "Video/MP4; codecs=\"avc1\""), .file)
+        XCTAssertEqual(TotusMediaClassifier.kind(mimeType: "application/x-mpegURL"), .hls)
+        XCTAssertEqual(TotusMediaClassifier.kind(mimeType: "application/dash+xml"), .dash)
+        XCTAssertNil(TotusMediaClassifier.kind(mimeType: "video/mp2t"))
+        XCTAssertNil(TotusMediaClassifier.kind(mimeType: "text/html"))
+        XCTAssertNil(TotusMediaClassifier.kind(mimeType: ""))
+    }
+
     func testEssence_dropsParametersAndSpacesAndLowercases() {
         XCTAssertEqual(TotusMediaClassifier.essence(of: #" Video/MP4 ; codecs="avc1""#), "video/mp4")
         XCTAssertEqual(TotusMediaClassifier.essence(of: "application/dash+xml"), "application/dash+xml")

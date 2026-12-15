@@ -32,6 +32,8 @@ final class TotusMediaSniffer: TabContentScript {
     private(set) var pageURL: URL?
     /// Called with the page's media after they change.
     var onChange: (@MainActor (TotusPageMedia) -> Void)?
+    /// The main frame's document when its response said it is a video, until its page commits.
+    private var expectedDocument: TotusMediaMessage?
 
     init(nativeToken: String) {
         self.nativeToken = nativeToken
@@ -77,12 +79,30 @@ final class TotusMediaSniffer: TabContentScript {
         return changed
     }
 
-    /// Starts over for the page the tab's main frame committed.
+    /// Starts over for the page the tab's main frame committed, with its document when that is a video.
     func pageDidChange(to url: URL?) {
         pageURL = url
-        guard page != TotusPageMedia() else { return }
-        page = TotusPageMedia()
-        onChange?(page)
+        let document = expectedDocument
+        expectedDocument = nil
+        if page != TotusPageMedia() {
+            page = TotusPageMedia()
+            onChange?(page)
+        }
+        if let document, case let .media(documentURL, _, _) = document, documentURL == url.map(Self.withoutFragment) {
+            receive(document, isFromMainFrame: true)
+        }
+    }
+
+    /// A frame's document, by the MIME type of its response: a video, a playlist or a manifest is media of the page.
+    /// The main frame's waits for its page to commit; a frame's inside the page is added at once.
+    func receiveDocument(_ url: URL, mimeType: String?, isForMainFrame: Bool) {
+        let isMedia = mimeType.flatMap(TotusMediaClassifier.kind(mimeType:)) != nil && TotusMediaURL.isFetchable(url)
+        let message = TotusMediaMessage.media(url: Self.withoutFragment(url), mimeType: mimeType, source: "document")
+        if isForMainFrame {
+            expectedDocument = isMedia ? message : nil
+        } else if isMedia {
+            receive(message, isFromMainFrame: false)
+        }
     }
 
     /// The message in a body from the collector, or nil unless it carries `token` and every field is a string of a
@@ -120,10 +140,14 @@ final class TotusMediaSniffer: TabContentScript {
 
     nonisolated private static func mediaURL(_ address: String) -> URL? {
         guard let url = URL(string: address), TotusMediaURL.isFetchable(url) else { return nil }
+        return withoutFragment(url)
+    }
+
+    nonisolated private static func withoutFragment(_ url: URL) -> URL {
         guard url.fragment != nil, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url
         }
         components.fragment = nil
-        return components.url
+        return components.url ?? url
     }
 }

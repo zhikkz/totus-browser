@@ -1061,6 +1061,13 @@ extension BrowserViewController: WKNavigationDelegate {
             }
             #endif
         }
+        #if TOTUS
+        // TOTUS: a frame whose document is a video, a playlist or a manifest offers it in the tab's video list.
+        if let url = responseURL,
+           let sniffer = tabManager[webView]?.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer {
+            sniffer.receiveDocument(url, mimeType: response.mimeType, isForMainFrame: navigationResponse.isForMainFrame)
+        }
+        #endif
 
         // Check for google lens web navigation response to record http status code extra
         if let tab = tabManager[webView],
