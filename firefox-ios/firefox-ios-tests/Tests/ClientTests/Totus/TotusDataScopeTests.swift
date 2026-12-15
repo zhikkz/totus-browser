@@ -80,6 +80,8 @@ final class TotusDataScopeTests: XCTestCase {
     }
 
     func testCookiesClearable_forAProfile_clearsOnlyItsStore() async {
+        // WebKit's network process has taken up to 968 s on CI for these cookie calls; see PLAN §5.
+        executionTimeAllowance = 1800
         let workStore = WKWebsiteDataStore.nonPersistent()
         let defaultStore = WKWebsiteDataStore.nonPersistent()
         let dataStores = TotusWebsiteDataStores(makePersistentStore: { _ in workStore },

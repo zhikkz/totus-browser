@@ -137,7 +137,10 @@ final class TotusWebExtensionEvaluationTests: XCTestCase {
         let outcome = TotusExtensionRun(
             message: messageResult == .completed ? collector.messages.first : nil,
             backgroundError: backgroundResult == .completed ? collector.backgroundError : "the load did not finish",
-            errors: (webExtension.errors + context.errors).map { String(describing: $0) }
+            errors: (webExtension.errors + context.errors).map { error in
+                let nsError = error as NSError
+                return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
+            }
         )
         try controller.unload(context)
         return outcome

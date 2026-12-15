@@ -85,7 +85,7 @@ env:
   UI_TEST_MAX_ALLOWANCE: 1800
   # The same for ClientTests, so a unit test that hangs fails instead of holding the job until its time limit.
   UNIT_TEST_ALLOWANCE: 600
-  UNIT_TEST_MAX_ALLOWANCE: 1200
+  UNIT_TEST_MAX_ALLOWANCE: 1800
 
 jobs:
   scripts:
