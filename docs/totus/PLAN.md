@@ -70,15 +70,15 @@
 
 ### M4 指纹参数和自检页
 
-- `TotusFingerprint` 模块里放：设备模板库（只有和本机同类的模板：iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 模板可以用桌面版 UA，这是真 iPad 的默认行为；iPhone 上不提供 Mac 桌面 Safari 模板，Android、Chrome、Windows 一律不做。模板只决定型号和 `hardwareConcurrency` 这类能和 Worker 保持一致的值；屏幕尺寸、像素比、UA 里的 Safari 和系统版本、WebGL 厂商和渲染器都保持真实值，见 D37）、由配置文件种子决定的随机数生成器，以及一致性校验（UA 和 `platform`、触点数、屏幕要匹配，时区和语言要合法等）。单元测试覆盖所有模板和随机生成的结果。
+- `TotusFingerprint` 模块里放：设备模板库（只有和本机同类的模板：iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 模板可以用桌面版 UA，这是真 iPad 的默认行为；iPhone 上不提供 Mac 桌面 Safari 模板，Android、Chrome、Windows 一律不做。屏幕尺寸、像素比、UA 里的 Safari 和系统版本、`hardwareConcurrency`、WebGL 厂商和渲染器都保持真实值，所以同类设备之间网页读到的都一样，模板只给设备起名字，见 D37、D38）、由配置文件种子决定的随机数生成器，以及一致性校验（UA 和 `platform`、触点数、屏幕要匹配，时区和语言要合法等）。单元测试覆盖所有模板和随机生成的结果。
 - 注入脚本 `atDocumentStart`、所有 frame、`.page` world：
   - 被改写的函数用 Proxy 包装原生函数，同时改写 `Function.prototype.toString`，让它们返回 `[native code]`；属性描述符照原生复制，getter 挂在原型上；
   - 对 `about:blank`、`srcdoc` 和动态创建的 iframe，在 `contentWindow` 第一次被访问时同步补上覆盖；
-  - 时区：改写 Intl 和 Date 的相关方法，并保证它们彼此一致；
+  - 时区不在脚本里改：设了时区的配置文件用 WebKit 进程池的时区设置，页面、所有 frame 和 Worker 里的 `Date`、`Intl` 都一致（D38）；
   - Canvas、WebGL readPixels、音频：加由种子决定的噪声；
   - 地理位置：拒绝，或返回固定坐标。
-- `customUserAgent` 在原生层设置，保证请求头和 `navigator.userAgent` 一致；界面写明 Accept-Language 改不了。
-- 自检页 `internal://local/totus/self-check`（D34 先做了 WebRTC 和 WebTransport 部分）：再加上当前生效的各项值，页面和 Worker 读到的值并排列出，附 browserleaks 和 CreepJS 链接，并写明这项功能的局限（Worker 里读到的是真实值；TLS、HTTP/2、IP、DNS 由系统决定）。
+- UA 不改（D37）。语言跟随 App：Accept-Language 不能按配置文件改，`navigator.language` 也不单独改（D38）。
+- 自检页 `internal://local/totus/self-check`（D34 先做了 WebRTC 和 WebTransport 部分）：再加上当前生效的各项值，页面和 Worker 读到的值（时区、语言、核心数、UA、画布、WebGL）已经并排列出，附 browserleaks 和 CreepJS 链接，并写明这项功能的局限（Worker 里读到的是真实值；TLS、HTTP/2、IP、DNS 由系统决定）。
 - 指纹说明里还要写明：网站能检测到 Totus 不支持网页里的 Service Worker（见 D16），这一点改不了。
 - 网页里没有 `navigator.serviceWorker`，网站很容易察觉。M4 评估要不要提供一个替身（调用 `register()` 时返回失败）；只有在主流网站上测过没有问题，才默认打开。
 - 指纹脚本和密码管理器扩展都会改写网页接口（扩展替换 `navigator.credentials`，见 D17）：M4 的脚本不碰 `navigator.credentials`，M5 再确认两者的注入顺序不冲突。
@@ -186,6 +186,7 @@
 | D35 指纹的默认值和模板（2026-12-14，M4；2026-12-15 的收窄见 D37） | 默认配置文件保持真实值（和 Safari 一样）。新建的配置文件默认启用指纹，随机选一个和本机同类（iPhone 或 iPad）、逻辑屏幕尺寸相同的真实设备模板，屏幕数值不会和网页的实际布局矛盾；可以关掉或换模板。UA 里的 Safari 版本始终用本机 WebKit 的真实版本，模板不改它（改了网页能从接口特征看出不一致） |
 | D36 M3 单独合并和 0.1.0-alpha.2（2026-12-15） | 按你的答复，M3 用内部测试包 #8 对应的提交（35c434198a，完整 CI 运行 49234493041 通过）单独开 PR #2，普通合并到 main（合并提交 0b6f7fb4de），不含 M4 的改动。0.1.0-alpha.2 = M3 加 D34 的 WebRTC 部分；指纹功能的开关在这个版本默认关闭，新建的配置文件也不带指纹，等 D37 的收窄和评估做完再打开 |
 | D37 指纹的收窄（2026-12-15，M4） | 只改能在页面脚本、CSS、Worker 和请求头之间保持一致的项，做不到一致的保持真实值。模板只用和本机同类的（iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 可以用桌面版 UA）；不做 Mac、Android、Chrome、Windows 模板。屏幕尺寸和像素比、UA 里的 Safari 和系统版本、WebGL 厂商和渲染器都保持真实值。语言：Accept-Language 不能按配置文件改就不单独改 `navigator.language`，跟随 App 的语言。时区和噪声要覆盖 Worker（包括 OffscreenCanvas），做不到的在自检页把页面和 Worker 读到的值并排列出。只有新建的配置文件默认打开，默认配置文件始终不改，迁移来的默认关闭。另外评估 WebKit 自带的高级指纹保护能不能按配置文件打开、噪声能不能按配置文件固定，CreepJS 的结果报给你再定默认开哪些项 |
+| D38 指纹的评估结果（2026-12-15，M4） | ① 语言：WebKit 的 Accept-Language 由网络进程按它自己的语言生成，所有配置文件共用一个网络进程，`setOverrideLanguages` 只在 Linux 端口（SOUP）传给网络进程，所以不能按配置文件改；`navigator.language` 也不改，网页语言跟随 App。App 在 iOS 设置里单独设语言后请求头会不会跟着变，CI 的 `proxy/language` 和 `proxy/language-app` 两段在模拟器上比对（用 `-AppleLanguages` 启动参数代替设置），结论写进帮助页，真机验收再确认一次。② 时区：WebKit 进程池配置的私有属性 `timeZoneOverride`（iOS 16 起）让这个池启动的网页进程里 `Date` 和 `Intl` 都用这个时区，页面、所有 frame、专用 Worker 和共享 Worker（共享 Worker 跑在发起页面的进程池里）一致。所以时区改由引擎设定：每个时区一个进程池，设了时区的配置文件的标签页用对应的池，脚本里改写 `Date` 和 `Intl` 的代码删掉。方法不存在或没生效时，这个配置文件不加载网页并提示原因（失败即关闭），CI 在当前系统版本上找不到这个方法时直接失败。③ 噪声（Canvas、WebGL 读像素、音频）：WebKit 没有往 Worker 里注入脚本的接口；把 `Worker` 构造函数换成带补丁的 blob 会改变 Worker 的地址、弄坏相对路径的 `importScripts`，也容易被识别，所以不做。Worker 里的 OffscreenCanvas 读到的是真实画布，自检页把页面和 Worker 并排列出。④ WebKit 的高级指纹保护（Safari 无痕浏览那套）：噪声的盐（`Page::noiseInjectionHashSaltForDomain`）按页面、按域名随机生成，不能按配置文件固定，只记结论，不用。⑤ `hardwareConcurrency` 在 Worker 里也读得到，脚本改不了 Worker，所以保持真实值；去掉语言、WebGL 厂商和渲染器的设置。⑥ 结果：同类设备之间网页能读到的差别都不能一致地改，模板实际上只剩名字；指纹现在实际改的是时区、页面和框架里的噪声、地理位置。CreepJS 的结果报给你，再定新建配置文件默认开哪些项、模板这一层还要不要 |
 
 协议约束的补充：不引入 GPL 协议的**代码**依赖；过滤列表这类随附的**数据文件**可以是 GPL 或 CC 协议，但要单独存放并写明协议。
 

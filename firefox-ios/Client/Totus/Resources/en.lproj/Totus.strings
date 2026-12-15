@@ -239,6 +239,9 @@
 /* Alert when a profile with a proxy can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC. */
 "Profiles.PagesRefused.Message" = "This profile uses a proxy, but this version of iOS gives Totus no way to turn off %@, which would connect around the proxy and reveal your real IP address. So this profile opens no web pages. Remove its proxy, or use another profile.";
 
+/* Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris. */
+"Profiles.TimeZoneRefused.Message" = "This profile gives web pages the time zone %@, but this version of iOS gives Totus no way to set it for them. They would read the device’s own time zone, which may not match the rest of the profile, so this profile opens no web pages. Turn off its time zone, or use another profile.";
+
 /* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
 "Profiles.SafariBypass.Title" = "Can’t Open in Safari";
 
@@ -529,6 +532,36 @@
 
 /* Privacy self-check page: number of WebRTC candidates gathered without a STUN server. %d is the number. */
 "SelfCheck.Candidates" = "Local connection candidates: %d (gathered without any server, so nothing was sent).";
+
+/* Privacy self-check page: heading of the table that compares what the page and a worker read. */
+"SelfCheck.Values.Heading" = "What pages and workers read";
+
+/* Privacy self-check page: note above the table that compares what the page and a worker read. */
+"SelfCheck.Values.Note" = "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the fingerprint is on. Everything else stays this device’s own.";
+
+/* Privacy self-check page: row of the time zone in the page and worker table. */
+"SelfCheck.Values.TimeZone" = "Time zone";
+
+/* Privacy self-check page: row of the preferred languages in the page and worker table. */
+"SelfCheck.Values.Language" = "Languages";
+
+/* Privacy self-check page: row of the number of processor cores in the page and worker table. */
+"SelfCheck.Values.Cores" = "Processor cores";
+
+/* Privacy self-check page: row of the browser's User-Agent text in the page and worker table. */
+"SelfCheck.Values.UserAgent" = "User agent";
+
+/* Privacy self-check page: row of a drawing's fingerprint in the page and worker table. */
+"SelfCheck.Values.Canvas" = "Canvas";
+
+/* Privacy self-check page: row of the WebGL graphics vendor and renderer in the page and worker table. */
+"SelfCheck.Values.WebGL" = "WebGL graphics";
+
+/* Privacy self-check page: the page and the worker read the same value. */
+"SelfCheck.Values.Same" = "Same";
+
+/* Privacy self-check page: the page and the worker read different values. */
+"SelfCheck.Values.Differs" = "Differs";
 
 /* Privacy self-check page: heading of the links to outside test sites. */
 "SelfCheck.Links.Heading" = "Check on a website";

@@ -40,6 +40,11 @@ final class TotusFingerprint {
         TotusFeatureFlags(prefs: prefs).isEnabled(.fingerprint)
     }
 
+    /// The time zone the pages of `policy` read in place of the system's.
+    func timeZone(for policy: TotusPagePolicy) -> String? {
+        isEnabled ? policy.fingerprint?.validTimeZone : nil
+    }
+
     /// The script for pages with these settings; nil when they read the real values.
     func userScript(for settings: TotusFingerprintSettings?) -> WKUserScript? {
         guard isEnabled, let settings, settings.isEnabled, let source = source(for: settings) else { return nil }

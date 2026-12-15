@@ -6,75 +6,33 @@
 // document start in every frame, and the same-origin frames a page adds get it as soon as the page can reach
 // them, before their own document loads. The app fills in CONFIG; a value it leaves out keeps the real one.
 // Replaced functions keep the name, length, property attributes and source text of the functions they replace.
-// Workers and service workers read the real values.
+// Workers and service workers read the real values. The time zone is not set here: WebKit sets it for the
+// profile's web content processes, in pages, frames and workers alike.
 (function () {
   "use strict";
 
   const CONFIG = __TOTUS_FINGERPRINT_CONFIG__;
 
   const apply = Reflect.apply;
-  const construct = Reflect.construct;
   const defineProperty = Object.defineProperty;
   const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
   const getPrototypeOf = Object.getPrototypeOf;
   const setPrototypeOf = Object.setPrototypeOf;
   const objectCreate = Object.create;
-  const freeze = Object.freeze;
   const imul = Math.imul;
-  const floor = Math.floor;
   const trunc = Math.trunc;
   const abs = Math.abs;
-  const ProxyConstructor = Proxy;
   const WeakMapConstructor = WeakMap;
   const weakMapGet = WeakMap.prototype.get;
   const weakMapSet = WeakMap.prototype.set;
   const weakMapHas = WeakMap.prototype.has;
-  const MapConstructor = Map;
-  const mapGet = Map.prototype.get;
-  const mapSet = Map.prototype.set;
-  const mapClear = Map.prototype.clear;
-  const mapSize = getOwnPropertyDescriptor(Map.prototype, "size").get;
   const regExpTest = RegExp.prototype.test;
-  const regExpExec = RegExp.prototype.exec;
   const nativeToString = Function.prototype.toString;
   const FunctionPrototype = Function.prototype;
   const typedArrayTag = getOwnPropertyDescriptor(getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
 
-  const DateConstructor = Date;
-  const dateNow = Date.now;
-  const dateParse = Date.parse;
-  const dateUTC = Date.UTC;
-  const dateGetTime = Date.prototype.getTime;
-  const dateSetTime = Date.prototype.setTime;
-  const dateGetTimezoneOffset = Date.prototype.getTimezoneOffset;
-  const getUTCFullYear = Date.prototype.getUTCFullYear;
-  const getUTCMonth = Date.prototype.getUTCMonth;
-  const getUTCDate = Date.prototype.getUTCDate;
-  const getUTCDay = Date.prototype.getUTCDay;
-  const getUTCHours = Date.prototype.getUTCHours;
-  const getUTCMinutes = Date.prototype.getUTCMinutes;
-  const getUTCSeconds = Date.prototype.getUTCSeconds;
-  const getUTCMilliseconds = Date.prototype.getUTCMilliseconds;
-  const setUTCFullYear = Date.prototype.setUTCFullYear;
-  const setUTCMonth = Date.prototype.setUTCMonth;
-  const setUTCDate = Date.prototype.setUTCDate;
-  const setUTCHours = Date.prototype.setUTCHours;
-  const setUTCMinutes = Date.prototype.setUTCMinutes;
-  const setUTCSeconds = Date.prototype.setUTCSeconds;
-  const setUTCMilliseconds = Date.prototype.setUTCMilliseconds;
-  const DateTimeFormat = Intl.DateTimeFormat;
-  const formatToParts = Intl.DateTimeFormat.prototype.formatToParts;
-  const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
-  const getCanonicalLocales = Intl.getCanonicalLocales;
-
   const TOKEN = String(CONFIG.token);
   const SEED = CONFIG.seed >>> 0;
-  const CONCURRENCY = typeof CONFIG.hardwareConcurrency === "number" ? CONFIG.hardwareConcurrency : null;
-  const LANGUAGES = validLanguages(CONFIG.languages);
-  const LANGUAGE = LANGUAGES ? LANGUAGES[0] : null;
-  const ZONE = validZone(CONFIG.timeZone);
-  const WEBGL_VENDOR = typeof CONFIG.webGLVendor === "string" ? CONFIG.webGLVendor : null;
-  const WEBGL_RENDERER = typeof CONFIG.webGLRenderer === "string" ? CONFIG.webGLRenderer : null;
   const GEOLOCATION = CONFIG.geolocation && (CONFIG.geolocation.mode === "deny" || CONFIG.geolocation.mode === "fixed")
     ? CONFIG.geolocation : null;
 
@@ -82,15 +40,6 @@
   const WEBGL_SALT = mix(SEED, 0x5745424c);
   const AUDIO_SALT = mix(SEED, 0x41554449);
   const AUDIO_NOISE = 9.5367431640625e-7;
-  const MAX_TIME = 8.64e15;
-  const DAY = 86400000;
-  const DAYS = freeze(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
-  const MONTHS = freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
-  const ISO_DATE_ONLY = /^\s*[+-]?\d{4,6}(?:-\d\d(?:-\d\d)?)?\s*$/;
-  const ISO_LOCAL = /^\s*([+-]\d{6}|\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:[.,](\d+))?)?\s*$/;
-  const OFFSET_NAME = /^(?:GMT|UTC)(?:[+-]|$)/;
-  const ZONE_GIVEN =
-    /\b(?:GMT|UTC|UT|[ECMP][SD]T)\b|\dZ\b|\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?\s*(?:[AP]M\s*)?[+-]\d\d(?::?\d\d)?\b/i;
   const FRAME_MARKUP = /<\s*(?:i?frame|object)[\s>/]/i;
   const FRAME_SELECTOR = "iframe,frame,object";
 
@@ -105,29 +54,6 @@
       result[key] = properties[key];
     }
     return result;
-  }
-
-  function validLanguages(value) {
-    if (!value || typeof value.length !== "number" || value.length === 0) {
-      return null;
-    }
-    try {
-      const list = apply(getCanonicalLocales, Intl, [value]);
-      return list.length ? freeze(list) : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function validZone(value) {
-    if (typeof value !== "string" || !value) {
-      return null;
-    }
-    try {
-      return apply(resolvedOptions, new DateTimeFormat("en-US", { timeZone: value }), []).timeZone;
-    } catch (e) {
-      return null;
-    }
   }
 
   function mix(a, b) {
@@ -210,28 +136,6 @@
     return original;
   }
 
-  // Puts a proxy of the constructor in its place, and in its prototype's `constructor`.
-  function replaceConstructor(object, key, handler) {
-    const descriptor = object && getOwnPropertyDescriptor(object, key);
-    if (!descriptor || typeof descriptor.value !== "function") {
-      return null;
-    }
-    const target = descriptor.value;
-    const proxy = new ProxyConstructor(target, handler);
-    apply(weakMapSet, fakes, [proxy, sourceOf(target)]);
-    const replacement = copyDescriptor(descriptor);
-    replacement.value = proxy;
-    defineProperty(object, key, replacement);
-    const prototype = target.prototype;
-    const constructorDescriptor = prototype && getOwnPropertyDescriptor(prototype, "constructor");
-    if (constructorDescriptor && constructorDescriptor.value === target) {
-      const constructorReplacement = copyDescriptor(constructorDescriptor);
-      constructorReplacement.value = proxy;
-      defineProperty(prototype, "constructor", constructorReplacement);
-    }
-    return proxy;
-  }
-
   function argumentList(args, count) {
     const list = objectCreate(null);
     const length = args.length > count ? args.length : count;
@@ -258,10 +162,6 @@
     }
     const realm = { win: win, functionPrototype: win.Function.prototype };
     patchToString(realm);
-    attempt(patchNavigator, realm);
-    attempt(patchLocales, realm);
-    attempt(patchDate, realm);
-    attempt(patchTemporal, realm);
     attempt(patchCanvas, realm);
     attempt(patchWebGL, realm);
     attempt(patchAudio, realm);
@@ -279,416 +179,6 @@
       }
       return apply(original, this, args);
     });
-  }
-
-  // MARK: - Navigator
-
-  function patchNavigator(realm) {
-    const win = realm.win;
-    const prototype = win.Navigator && win.Navigator.prototype;
-    if (CONCURRENCY !== null) {
-      replaceGetter(realm, prototype, "hardwareConcurrency", function (original) {
-        apply(original, this, []);
-        return CONCURRENCY;
-      });
-    }
-    if (LANGUAGE !== null) {
-      const ArrayOfRealm = win.Array;
-      const arrayOf = win.Array.of;
-      const freezeInRealm = win.Object.freeze;
-      replaceGetter(realm, prototype, "language", function (original) {
-        apply(original, this, []);
-        return LANGUAGE;
-      });
-      // WebKit lists only the first language, in a new frozen array each time.
-      replaceGetter(realm, prototype, "languages", function (original) {
-        apply(original, this, []);
-        return apply(freezeInRealm, null, [apply(arrayOf, ArrayOfRealm, [LANGUAGE])]);
-      });
-    }
-  }
-
-  // MARK: - Languages and time zone in Intl
-
-  function zonedOptions(options) {
-    if (options === undefined) {
-      return nullObject({ timeZone: ZONE });
-    }
-    if (options === null || (typeof options !== "object" && typeof options !== "function")) {
-      return options;
-    }
-    if (options.timeZone !== undefined) {
-      return options;
-    }
-    const result = objectCreate(options);
-    defineProperty(result, "timeZone", nullObject({ value: ZONE, writable: true, enumerable: true, configurable: true }));
-    return result;
-  }
-
-  // The arguments with the profile's languages for missing locales and, if `zoned`, its time zone for a missing
-  // time zone option.
-  function localizedArguments(args, localesIndex, optionsIndex, zoned) {
-    const list = argumentList(args, zoned && ZONE ? optionsIndex + 1 : localesIndex + 1);
-    if (LANGUAGES && list[localesIndex] === undefined) {
-      list[localesIndex] = LANGUAGES;
-    }
-    if (zoned && ZONE) {
-      list[optionsIndex] = zonedOptions(list[optionsIndex]);
-    }
-    return list;
-  }
-
-  function patchLocales(realm) {
-    const win = realm.win;
-    const IntlOfRealm = win.Intl;
-    if (!LANGUAGES && !ZONE) {
-      return;
-    }
-    const names = [
-      "Collator", "DateTimeFormat", "NumberFormat", "PluralRules", "RelativeTimeFormat", "ListFormat", "DisplayNames",
-      "Segmenter", "DurationFormat"
-    ];
-    for (let index = 0; index < names.length; index++) {
-      const zoned = names[index] === "DateTimeFormat";
-      if (!LANGUAGES && !zoned) {
-        continue;
-      }
-      replaceConstructor(IntlOfRealm, names[index], nullObject({
-        apply: function (target, thisArgument, args) {
-          return apply(target, thisArgument, localizedArguments(args, 0, 1, zoned));
-        },
-        construct: function (target, args, newTarget) {
-          return construct(target, localizedArguments(args, 0, 1, zoned), newTarget);
-        }
-      }));
-    }
-
-    function localize(object, key, localesIndex, optionsIndex, zoned) {
-      replaceMethod(realm, object, key, function (original, args) {
-        return apply(original, this, localizedArguments(args, localesIndex, optionsIndex, zoned));
-      });
-    }
-    const datePrototype = win.Date.prototype;
-    localize(datePrototype, "toLocaleString", 0, 1, true);
-    localize(datePrototype, "toLocaleDateString", 0, 1, true);
-    localize(datePrototype, "toLocaleTimeString", 0, 1, true);
-    if (LANGUAGES) {
-      localize(win.Number.prototype, "toLocaleString", 0, 1, false);
-      localize(win.BigInt && win.BigInt.prototype, "toLocaleString", 0, 1, false);
-      localize(win.String.prototype, "localeCompare", 1, 2, false);
-      localize(win.String.prototype, "toLocaleUpperCase", 0, 1, false);
-      localize(win.String.prototype, "toLocaleLowerCase", 0, 1, false);
-    }
-  }
-
-  // MARK: - Time zone in Date
-
-  const offsets = new MapConstructor();
-  const scratch = new DateConstructor(0);
-  const offsetFormatter = ZONE ? new DateTimeFormat("en-US", {
-    timeZone: ZONE, hourCycle: "h23", era: "short", year: "numeric", month: "numeric", day: "numeric",
-    hour: "numeric", minute: "numeric", second: "numeric"
-  }) : null;
-  const zoneNameFormatter = ZONE ? new DateTimeFormat(LANGUAGES || undefined, {
-    timeZone: ZONE, timeZoneName: "long"
-  }) : null;
-
-  function scratchAt(time) {
-    apply(dateSetTime, scratch, [time]);
-    return scratch;
-  }
-
-  function utc(year, month, day, hour, minute, second) {
-    apply(dateSetTime, scratch, [0]);
-    apply(setUTCFullYear, scratch, [year, month, day]);
-    apply(setUTCHours, scratch, [hour, minute, second, 0]);
-    return apply(dateGetTime, scratch, []);
-  }
-
-  // Milliseconds to add to a time to get the profile's local time at that moment.
-  function offsetAt(time) {
-    const clamped = time > MAX_TIME ? MAX_TIME : time < -MAX_TIME ? -MAX_TIME : time;
-    const key = floor(clamped / 60000);
-    const cached = apply(mapGet, offsets, [key]);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const parts = apply(formatToParts, offsetFormatter, [clamped]);
-    let year = 0;
-    let month = 1;
-    let day = 1;
-    let hour = 0;
-    let minute = 0;
-    let second = 0;
-    let beforeCommonEra = false;
-    for (let index = 0; index < parts.length; index++) {
-      const part = parts[index];
-      const value = +part.value;
-      switch (part.type) {
-      case "year": year = value; break;
-      case "month": month = value; break;
-      case "day": day = value; break;
-      case "hour": hour = value; break;
-      case "minute": minute = value; break;
-      case "second": second = value; break;
-      case "era": beforeCommonEra = part.value === "BC"; break;
-      }
-    }
-    if (beforeCommonEra) {
-      year = 1 - year;
-    }
-    const wholeSecond = clamped - (((clamped % 1000) + 1000) % 1000);
-    const offset = utc(year, month - 1, day, hour, minute, second) - wholeSecond;
-    if (apply(mapSize, offsets, []) > 4096) {
-      apply(mapClear, offsets, []);
-    }
-    apply(mapSet, offsets, [key, offset]);
-    return offset;
-  }
-
-  function timeClip(time) {
-    return time === time && abs(time) <= MAX_TIME ? trunc(time) + 0 : NaN;
-  }
-
-  // The time whose local time in the profile's zone is `local`. As the language specifies, a local time that
-  // happens twice is the earlier time, and one skipped by a transition is read with the offset before it.
-  function fromLocal(local) {
-    if (local !== local || abs(local) > MAX_TIME + 2 * DAY) {
-      return NaN;
-    }
-    const before = offsetAt(local - DAY);
-    const after = offsetAt(local + DAY);
-    const early = local - before;
-    const late = local - after;
-    const earlyFits = offsetAt(early) === before;
-    const lateFits = offsetAt(late) === after;
-    if (earlyFits && lateFits) {
-      return timeClip(early < late ? early : late);
-    }
-    if (lateFits) {
-      return timeClip(late);
-    }
-    return timeClip(early);
-  }
-
-  function pad(value, width) {
-    let text = "" + value;
-    while (text.length < width) {
-      text = "0" + text;
-    }
-    return text;
-  }
-
-  // The zone's standard and daylight names, by the offsets of the current year, for times Intl names by their
-  // offset only, as before the zone's rules: Date's toString shows a name there.
-  const zoneNames = ZONE ? (function () {
-    const year = apply(getUTCFullYear, new DateConstructor(apply(dateNow, DateConstructor, [])), []);
-    const january = apply(dateUTC, DateConstructor, [year, 0, 1]);
-    const july = apply(dateUTC, DateConstructor, [year, 6, 1]);
-    const januaryOffset = offsetAt(january);
-    const julyOffset = offsetAt(july);
-    const standardTime = januaryOffset <= julyOffset ? january : july;
-    const daylightTime = januaryOffset <= julyOffset ? july : january;
-    return {
-      daylightOffset: januaryOffset === julyOffset ? null : offsetAt(daylightTime),
-      standard: nameAt(standardTime),
-      daylight: nameAt(daylightTime)
-    };
-  })() : null;
-
-  function nameAt(time) {
-    const parts = apply(formatToParts, zoneNameFormatter, [time]);
-    let name = "";
-    for (let index = 0; index < parts.length; index++) {
-      if (parts[index].type === "timeZoneName") {
-        name = parts[index].value;
-      }
-    }
-    return name;
-  }
-
-  const timeNames = new MapConstructor();
-
-  function zoneName(time, offset) {
-    const key = floor(time / 60000);
-    let name = apply(mapGet, timeNames, [key]);
-    if (name === undefined) {
-      name = nameAt(time);
-      if (apply(regExpTest, OFFSET_NAME, [name]) && !apply(regExpTest, OFFSET_NAME, [zoneNames.standard])) {
-        name = offset === zoneNames.daylightOffset ? zoneNames.daylight : zoneNames.standard;
-      }
-      if (apply(mapSize, timeNames, []) > 4096) {
-        apply(mapClear, timeNames, []);
-      }
-      apply(mapSet, timeNames, [key, name]);
-    }
-    return name;
-  }
-
-  // Date's toString (both parts), toDateString (1) and toTimeString (2) in the profile's zone.
-  function formatDate(time, which) {
-    if (time !== time) {
-      return "Invalid Date";
-    }
-    const offset = offsetAt(time);
-    const local = scratchAt(time + offset);
-    const year = apply(getUTCFullYear, local, []);
-    const month = apply(getUTCMonth, local, []);
-    const date = apply(getUTCDate, local, []);
-    const day = apply(getUTCDay, local, []);
-    const hours = apply(getUTCHours, local, []);
-    const minutes = apply(getUTCMinutes, local, []);
-    const seconds = apply(getUTCSeconds, local, []);
-    let text = "";
-    if (which & 1) {
-      text = DAYS[day] + " " + MONTHS[month] + " " + pad(date, 2) + " " + (year < 0 ? "-" : "") + pad(abs(year), 4);
-    }
-    if (which & 2) {
-      const offsetMinutes = abs(trunc(offset / 60000));
-      const clock = pad(hours, 2) + ":" + pad(minutes, 2) + ":" + pad(seconds, 2) + " GMT" + (offset < 0 ? "-" : "+")
-        + pad(floor(offsetMinutes / 60), 2) + pad(offsetMinutes % 60, 2) + " (" + zoneName(time, offset) + ")";
-      text = text ? text + " " + clock : clock;
-    }
-    return text;
-  }
-
-  // Date.parse in the profile's zone: a text without a zone is a local time, except an ISO date without a time.
-  function parseInZone(text) {
-    const time = apply(dateParse, DateConstructor, [text]);
-    if (time !== time || apply(regExpTest, ZONE_GIVEN, [text]) || apply(regExpTest, ISO_DATE_ONLY, [text])) {
-      return time;
-    }
-    return fromLocal(localTimeOf(text, time));
-  }
-
-  // The local time a text without a zone names, as a time in UTC. The engine read it in the system's zone, which
-  // moves a time inside that zone's own daylight saving gap: read the fields of an ISO text, and others as GMT.
-  function localTimeOf(text, systemTime) {
-    const fields = apply(regExpExec, ISO_LOCAL, [text]);
-    if (fields) {
-      const fraction = fields[7] ? +(fields[7] + "00").slice(0, 3) : 0;
-      return utc(+fields[1], +fields[2] - 1, +fields[3], +fields[4], +fields[5], +(fields[6] || 0)) + fraction;
-    }
-    const systemLocal = systemTime - apply(dateGetTimezoneOffset, scratchAt(systemTime), []) * 60000;
-    const asGMT = apply(dateParse, DateConstructor, [text + " GMT"]);
-    return asGMT === asGMT && abs(asGMT - systemLocal) <= 3 * 3600000 ? asGMT : systemLocal;
-  }
-
-  function toNumbers(args) {
-    const list = objectCreate(null);
-    for (let index = 0; index < args.length; index++) {
-      list[index] = +args[index];
-    }
-    list.length = args.length;
-    return list;
-  }
-
-  function patchDate(realm) {
-    if (!ZONE) {
-      return;
-    }
-    const win = realm.win;
-    const target = win.Date;
-    const prototype = target.prototype;
-
-    const getters = nullObject({
-      getFullYear: getUTCFullYear, getMonth: getUTCMonth, getDate: getUTCDate, getDay: getUTCDay,
-      getHours: getUTCHours, getMinutes: getUTCMinutes, getSeconds: getUTCSeconds,
-      getMilliseconds: getUTCMilliseconds
-    });
-    for (const key in getters) {
-      const utcGetter = getters[key];
-      replaceMethod(realm, prototype, key, function () {
-        const time = apply(dateGetTime, this, []);
-        return time === time ? apply(utcGetter, scratchAt(time + offsetAt(time)), []) : NaN;
-      });
-    }
-    replaceMethod(realm, prototype, "getYear", function () {
-      const time = apply(dateGetTime, this, []);
-      return time === time ? apply(getUTCFullYear, scratchAt(time + offsetAt(time)), []) - 1900 : NaN;
-    });
-    replaceMethod(realm, prototype, "getTimezoneOffset", function () {
-      const time = apply(dateGetTime, this, []);
-      if (time !== time) {
-        return NaN;
-      }
-      const minutes = trunc(-offsetAt(time) / 60000);
-      return minutes === 0 ? 0 : minutes;
-    });
-
-    const setters = nullObject({
-      setFullYear: setUTCFullYear, setMonth: setUTCMonth, setDate: setUTCDate, setHours: setUTCHours,
-      setMinutes: setUTCMinutes, setSeconds: setUTCSeconds, setMilliseconds: setUTCMilliseconds
-    });
-    for (const key in setters) {
-      const utcSetter = setters[key];
-      replaceMethod(realm, prototype, key, function (original, args) {
-        const time = apply(dateGetTime, this, []);
-        const numbers = toNumbers(args);
-        const local = scratchAt(time === time ? time + offsetAt(time) : NaN);
-        apply(utcSetter, local, numbers);
-        const changed = apply(dateGetTime, local, []);
-        return apply(dateSetTime, this, [fromLocal(changed)]);
-      });
-    }
-    replaceMethod(realm, prototype, "setYear", function (original, args) {
-      const time = apply(dateGetTime, this, []);
-      const year = +args[0];
-      if (year !== year) {
-        return apply(dateSetTime, this, [NaN]);
-      }
-      const whole = trunc(year);
-      const local = scratchAt(time === time ? time + offsetAt(time) : 0);
-      apply(setUTCFullYear, local, [whole >= 0 && whole <= 99 ? 1900 + whole : year]);
-      return apply(dateSetTime, this, [fromLocal(apply(dateGetTime, local, []))]);
-    });
-
-    replaceMethod(realm, prototype, "toString", function () {
-      return formatDate(apply(dateGetTime, this, []), 3);
-    });
-    replaceMethod(realm, prototype, "toDateString", function () {
-      return formatDate(apply(dateGetTime, this, []), 1);
-    });
-    replaceMethod(realm, prototype, "toTimeString", function () {
-      return formatDate(apply(dateGetTime, this, []), 2);
-    });
-    replaceMethod(realm, target, "parse", function (original, args) {
-      return parseInZone(`${args[0]}`);
-    });
-    replaceConstructor(win, "Date", nullObject({
-      apply: function () {
-        return formatDate(apply(dateNow, DateConstructor, []), 3);
-      },
-      construct: function (constructor, args, newTarget) {
-        if (args.length === 1 && typeof args[0] === "string") {
-          return construct(constructor, [parseInZone(args[0])], newTarget);
-        }
-        if (args.length < 2) {
-          return construct(constructor, args, newTarget);
-        }
-        return construct(constructor, [fromLocal(apply(dateUTC, DateConstructor, args))], newTarget);
-      }
-    }));
-  }
-
-  function patchTemporal(realm) {
-    const now = ZONE && realm.win.Temporal && realm.win.Temporal.Now;
-    if (!now) {
-      return;
-    }
-    replaceMethod(realm, now, "timeZoneId", function () {
-      return ZONE;
-    });
-    const zoned = ["plainDateTimeISO", "plainDateISO", "plainTimeISO", "zonedDateTimeISO"];
-    for (let index = 0; index < zoned.length; index++) {
-      replaceMethod(realm, now, zoned[index], function (original, args) {
-        const list = argumentList(args, 1);
-        if (list[0] === undefined) {
-          list[0] = ZONE;
-        }
-        return apply(original, this, list);
-      });
-    }
   }
 
   // MARK: - Noise
@@ -931,18 +421,6 @@
         continue;
       }
       const getParameter = prototype.getParameter;
-      if (WEBGL_VENDOR !== null || WEBGL_RENDERER !== null) {
-        replaceMethod(realm, prototype, "getParameter", function (original, args) {
-          const value = apply(original, this, args);
-          if (value !== null && args[0] === 0x9245 && WEBGL_VENDOR !== null) {
-            return WEBGL_VENDOR;
-          }
-          if (value !== null && args[0] === 0x9246 && WEBGL_RENDERER !== null) {
-            return WEBGL_RENDERER;
-          }
-          return value;
-        });
-      }
       const isWebGL2 = index === 1;
       replaceMethod(realm, prototype, "readPixels", function (original, args) {
         const result = apply(original, this, args);

@@ -211,23 +211,46 @@ struct TotusWebKitSwitch: Equatable, Sendable {
     }
 }
 
-/// A page load refused because its profile's proxy needs switches off that WebKit cannot turn off.
+/// A page load refused because WebKit cannot do what the page's profile needs: turn off a switch its proxy needs
+/// off, or give the pages the profile's time zone, which they would otherwise read as the device's.
 @MainActor
 struct TotusPageRefusal {
-    let switches: [TotusWebKitSwitch]
+    enum Reason: Equatable {
+        case switchesLeftOn([TotusWebKitSwitch])
+        case timeZoneNotSet(String)
+    }
+
+    let reason: Reason
 
     /// Nil when the page may load: internal pages and blank documents always may, as they connect nowhere.
-    init?(webView: WKWebView, url: URL?, policy: TotusPagePolicy? = nil) {
+    init?(webView: WKWebView,
+          url: URL?,
+          policy: TotusPagePolicy? = nil,
+          fingerprint: TotusFingerprint = .shared) {
         if let url, InternalURL.isValid(url: url) || url.absoluteString == "about:blank" { return nil }
-        let left = (policy ?? TotusPagePolicy.of(webView)).switchesLeftOn(in: webView.configuration.preferences)
-        guard !left.isEmpty else { return nil }
-        switches = left
+        let policy = policy ?? TotusPagePolicy.of(webView)
+        let configuration = webView.configuration
+        let left = policy.switchesLeftOn(in: configuration.preferences)
+        if !left.isEmpty {
+            reason = .switchesLeftOn(left)
+        } else if let timeZone = fingerprint.timeZone(for: policy),
+                  TotusTimeZonePools.timeZone(of: configuration) != timeZone {
+            reason = .timeZoneNotSet(timeZone)
+        } else {
+            return nil
+        }
     }
 
     var alert: UIAlertController {
-        let names = ListFormatter.localizedString(byJoining: switches.map(\.name))
+        let message = switch reason {
+        case .switchesLeftOn(let switches):
+            String(format: TotusStrings.Profiles.pagesRefusedMessage,
+                   ListFormatter.localizedString(byJoining: switches.map(\.name)))
+        case .timeZoneNotSet(let timeZone):
+            String(format: TotusStrings.Profiles.timeZoneRefusedMessage, timeZone)
+        }
         let alert = UIAlertController(title: TotusStrings.Profiles.pagesRefusedTitle,
-                                      message: String(format: TotusStrings.Profiles.pagesRefusedMessage, names),
+                                      message: message,
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: TotusStrings.Profiles.ok, style: .default))
         return alert

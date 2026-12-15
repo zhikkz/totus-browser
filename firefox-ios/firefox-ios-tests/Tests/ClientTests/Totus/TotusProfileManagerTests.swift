@@ -1063,6 +1063,38 @@ final class TotusProfileManagerTests: XCTestCase {
                       === TotusWebsiteDataStores.shared.store(forProfile: work.id, isPrivate: false))
     }
 
+    func testTabConfiguration_givesAProfileWithATimeZoneThePoolOfThatZone() {
+        let profile = makeProfile()
+        DependencyHelperMock().bootstrapDependencies(injectedProfile: profile)
+        defer { DependencyHelperMock().reset() }
+        var work = TotusProfile(name: "Work", color: .blue)
+        work.fingerprint = TotusFingerprintSettings(templateID: "iphone-16", seed: 1, timeZone: "Asia/Kathmandu")
+        store.list = TotusProfileList(profiles: [work])
+        let manager = makeManager()
+        manager.start(store: store)
+        let provider = TabConfigurationProvider(profile: profile, tabManager: MockTabManager())
+        let preferences = TotusWebPreferences(logger: MockLogger())
+        let flagOn = MockProfilePrefs()
+        flagOn.setBool(true, forKey: TotusFeatureFlags.key(for: .fingerprint))
+        let pools = TotusTimeZonePools()
+        let workTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
+        workTab.profileID = work.id
+        let defaultTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
+        func timeZone(of tab: Tab, prefs: Prefs) -> String? {
+            let configuration = provider.configuration(for: tab,
+                                                       profiles: manager,
+                                                       preferences: preferences,
+                                                       fingerprint: TotusFingerprint(prefs: prefs),
+                                                       timeZonePools: pools).webViewConfiguration
+            return TotusTimeZonePools.timeZone(of: configuration)
+        }
+
+        XCTAssertEqual(timeZone(of: workTab, prefs: flagOn), "Asia/Kathmandu")
+        XCTAssertNil(timeZone(of: defaultTab, prefs: flagOn))
+        XCTAssertNil(timeZone(of: workTab, prefs: MockProfilePrefs()), "Not while the fingerprint feature is off")
+        XCTAssertNil(TotusTimeZonePools.timeZone(of: provider.configuration(isPrivate: false).webViewConfiguration))
+    }
+
     // MARK: - Helpers
 
     private func makeDataStores() -> TotusWebsiteDataStores {

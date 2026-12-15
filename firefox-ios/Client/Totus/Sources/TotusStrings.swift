@@ -440,6 +440,11 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "This profile uses a proxy, but this version of iOS gives Totus no way to turn off %@, which would connect around the proxy and reveal your real IP address. So this profile opens no web pages. Remove its proxy, or use another profile.",
             comment: "Alert when a profile with a proxy can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC.")
+        static let timeZoneRefusedMessage = NSLocalizedString(
+            "Profiles.TimeZoneRefused.Message",
+            tableName: TotusStrings.table,
+            value: "This profile gives web pages the time zone %@, but this version of iOS gives Totus no way to set it for them. They would read the device’s own time zone, which may not match the rest of the profile, so this profile opens no web pages. Turn off its time zone, or use another profile.",
+            comment: "Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris.")
         static let safariBypassTitle = NSLocalizedString(
             "Profiles.SafariBypass.Title",
             tableName: TotusStrings.table,
@@ -878,6 +883,56 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Local connection candidates: %d (gathered without any server, so nothing was sent).",
             comment: "Privacy self-check page: number of WebRTC candidates gathered without a STUN server. %d is the number.")
+        static let valuesHeading = NSLocalizedString(
+            "SelfCheck.Values.Heading",
+            tableName: TotusStrings.table,
+            value: "What pages and workers read",
+            comment: "Privacy self-check page: heading of the table that compares what the page and a worker read.")
+        static let valuesNote = NSLocalizedString(
+            "SelfCheck.Values.Note",
+            tableName: TotusStrings.table,
+            value: "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the fingerprint is on. Everything else stays this device’s own.",
+            comment: "Privacy self-check page: note above the table that compares what the page and a worker read.")
+        static let timeZone = NSLocalizedString(
+            "SelfCheck.Values.TimeZone",
+            tableName: TotusStrings.table,
+            value: "Time zone",
+            comment: "Privacy self-check page: row of the time zone in the page and worker table.")
+        static let language = NSLocalizedString(
+            "SelfCheck.Values.Language",
+            tableName: TotusStrings.table,
+            value: "Languages",
+            comment: "Privacy self-check page: row of the preferred languages in the page and worker table.")
+        static let cores = NSLocalizedString(
+            "SelfCheck.Values.Cores",
+            tableName: TotusStrings.table,
+            value: "Processor cores",
+            comment: "Privacy self-check page: row of the number of processor cores in the page and worker table.")
+        static let userAgent = NSLocalizedString(
+            "SelfCheck.Values.UserAgent",
+            tableName: TotusStrings.table,
+            value: "User agent",
+            comment: "Privacy self-check page: row of the browser's User-Agent text in the page and worker table.")
+        static let canvas = NSLocalizedString(
+            "SelfCheck.Values.Canvas",
+            tableName: TotusStrings.table,
+            value: "Canvas",
+            comment: "Privacy self-check page: row of a drawing's fingerprint in the page and worker table.")
+        static let webGL = NSLocalizedString(
+            "SelfCheck.Values.WebGL",
+            tableName: TotusStrings.table,
+            value: "WebGL graphics",
+            comment: "Privacy self-check page: row of the WebGL graphics vendor and renderer in the page and worker table.")
+        static let same = NSLocalizedString(
+            "SelfCheck.Values.Same",
+            tableName: TotusStrings.table,
+            value: "Same",
+            comment: "Privacy self-check page: the page and the worker read the same value.")
+        static let differs = NSLocalizedString(
+            "SelfCheck.Values.Differs",
+            tableName: TotusStrings.table,
+            value: "Differs",
+            comment: "Privacy self-check page: the page and the worker read different values.")
         static let linksHeading = NSLocalizedString(
             "SelfCheck.Links.Heading",
             tableName: TotusStrings.table,

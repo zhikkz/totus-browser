@@ -38,8 +38,9 @@ struct TotusDeviceDescription: Equatable, Sendable {
 }
 
 /// A real iPhone or iPad a profile can present itself as. Only models with the same family and screen as the device
-/// are offered, so the screen pages read always fits their layout; such models look the same to pages, and the
-/// template mostly names the device. The User-Agent keeps the Safari version of the device's own WebKit.
+/// are offered. Pages read the same of all of them: the real screen, which CSS reads too; the User-Agent of the
+/// device's own Safari; and the real `navigator.hardwareConcurrency`, which workers read too. So the template only
+/// names the device.
 struct TotusDeviceTemplate: Equatable, Identifiable, Sendable {
     /// The template of the device itself, for a profile moved to a device none of the models matches.
     static let thisDeviceID = "this-device"
@@ -105,17 +106,6 @@ struct TotusDeviceTemplate: Equatable, Identifiable, Sendable {
         TotusDeviceTemplate("ipad-pro-12-9-6", "iPad Pro 12.9-inch (6th generation)", .iPad, 1024, 1366, scale: 2),
         TotusDeviceTemplate("ipad-pro-11-m4", "iPad Pro 11-inch (M4)", .iPad, 834, 1210, scale: 2),
         TotusDeviceTemplate("ipad-pro-13-m4", "iPad Pro 13-inch (M4)", .iPad, 1032, 1376, scale: 2),
-    ]
-
-    /// What Safari reports as `navigator.hardwareConcurrency` on the model. WebKit reports 8 on a device with eight
-    /// or more cores, as the iPads with an M chip have, and 4 on the others.
-    var hardwareConcurrency: Int {
-        Self.eightCoreIDs.contains(id) ? 8 : 4
-    }
-
-    private static let eightCoreIDs: Set<String> = [
-        "ipad-air-5", "ipad-air-11-m2", "ipad-air-13-m2", "ipad-air-11-m3", "ipad-air-13-m3", "ipad-pro-11-4",
-        "ipad-pro-12-9-6", "ipad-pro-11-m4", "ipad-pro-13-m4",
     ]
 
     static func template(withID id: String) -> TotusDeviceTemplate? {

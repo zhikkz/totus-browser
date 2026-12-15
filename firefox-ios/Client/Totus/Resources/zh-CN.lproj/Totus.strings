@@ -239,6 +239,9 @@
 /* Alert when a profile with a proxy can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC. */
 "Profiles.PagesRefused.Message" = "这个配置文件使用代理，但这个版本的 iOS 没有给 Totus 关闭 %@ 的方法，它会绕过代理直连、暴露你的真实 IP 地址。所以这个配置文件不打开任何网页。可以去掉它的代理，或换用其他配置文件。";
 
+/* Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris. */
+"Profiles.TimeZoneRefused.Message" = "这个配置文件给网页设的时区是 %@，但这个版本的 iOS 没有给 Totus 设定网页时区的方法。网页会读到本机自己的时区，可能和这个配置文件的其他设置对不上，所以这个配置文件不打开任何网页。可以关掉它的时区设置，或换用其他配置文件。";
+
 /* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
 "Profiles.SafariBypass.Title" = "无法在 Safari 中打开";
 
@@ -529,6 +532,36 @@
 
 /* Privacy self-check page: number of WebRTC candidates gathered without a STUN server. %d is the number. */
 "SelfCheck.Candidates" = "本机连接候选地址：%d 个（没有使用任何服务器，没有发出数据）。";
+
+/* Privacy self-check page: heading of the table that compares what the page and a worker read. */
+"SelfCheck.Values.Heading" = "页面和 Worker 读到的值";
+
+/* Privacy self-check page: note above the table that compares what the page and a worker read. */
+"SelfCheck.Values.Note" = "指纹脚本会在页面和 Worker 之间比较这些值。配置文件的指纹只改两边读到一样的项：时区。画布噪声只加在页面和它的框架里，Worker 读到的是真实画布，所以开着指纹时画布这一行会不一致。其他各项都保持本机的真实值。";
+
+/* Privacy self-check page: row of the time zone in the page and worker table. */
+"SelfCheck.Values.TimeZone" = "时区";
+
+/* Privacy self-check page: row of the preferred languages in the page and worker table. */
+"SelfCheck.Values.Language" = "语言";
+
+/* Privacy self-check page: row of the number of processor cores in the page and worker table. */
+"SelfCheck.Values.Cores" = "处理器核心数";
+
+/* Privacy self-check page: row of the browser's User-Agent text in the page and worker table. */
+"SelfCheck.Values.UserAgent" = "User-Agent";
+
+/* Privacy self-check page: row of a drawing's fingerprint in the page and worker table. */
+"SelfCheck.Values.Canvas" = "画布";
+
+/* Privacy self-check page: row of the WebGL graphics vendor and renderer in the page and worker table. */
+"SelfCheck.Values.WebGL" = "WebGL 图形";
+
+/* Privacy self-check page: the page and the worker read the same value. */
+"SelfCheck.Values.Same" = "一致";
+
+/* Privacy self-check page: the page and the worker read different values. */
+"SelfCheck.Values.Differs" = "不一致";
 
 /* Privacy self-check page: heading of the links to outside test sites. */
 "SelfCheck.Links.Heading" = "到网站上核对";

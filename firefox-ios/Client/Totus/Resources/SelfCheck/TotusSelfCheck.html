@@ -27,6 +27,10 @@ iframe { display: none; }
 <p id="webrtc-verdict" class="verdict"></p>
 <p id="webrtc-candidates"></p>
 <p id="webrtc-details" class="details"></p>
+<h2 id="values-heading"></h2>
+<p id="values-note"></p>
+<table id="values-table"></table>
+<p id="values-details" class="details"></p>
 <h2 id="links-heading"></h2>
 <p id="links-note"></p>
 <ul>
@@ -43,6 +47,8 @@ iframe { display: none; }
     text("title", strings.title);
     text("intro", strings.intro);
     text("webrtc-heading", strings.webRTCHeading);
+    text("values-heading", strings.valuesHeading);
+    text("values-note", strings.valuesNote);
     text("links-heading", strings.linksHeading);
     text("links-note", strings.linksNote);
     text("webrtc-verdict", strings.checking);
@@ -121,6 +127,85 @@ iframe { display: none; }
     text("webrtc-details", "Details: RTCPeerConnection " +
         rows.filter(row => row.key !== "worker").map(row => row.key + " " + yesNo(row.webRTC)).join(", ") +
         "; WebTransport " + rows.map(row => row.key + " " + yesNo(row.webTransport)).join(", "));
+
+    // What the page and a worker read of what fingerprinting scripts compare. A profile's fingerprint can only
+    // change what both read the same way; the rest must read the device's own values in both.
+    const describe = scope => {
+        const draw = canvas => {
+            const context = canvas.getContext("2d");
+            context.fillStyle = "#f60";
+            context.fillRect(4, 4, 50, 30);
+            context.beginPath();
+            context.arc(90, 20, 15, 0, Math.PI * 2);
+            context.strokeStyle = "rgba(102, 204, 0, 0.7)";
+            context.stroke();
+            let hash = 0x811c9dc5;
+            for (const byte of context.getImageData(0, 0, canvas.width, canvas.height).data) {
+                hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+            }
+            return hash.toString(16).padStart(8, "0");
+        };
+        const make = (width, height) => {
+            if (scope.document) {
+                const canvas = scope.document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                return canvas;
+            }
+            return new scope.OffscreenCanvas(width, height);
+        };
+        const attempt = action => { try { return String(action()); } catch (error) { return "—"; } };
+        return {
+            timeZone: attempt(() => {
+                const offset = -new scope.Date().getTimezoneOffset() / 60;
+                return scope.Intl.DateTimeFormat().resolvedOptions().timeZone + " (UTC" + (offset < 0 ? "" : "+")
+                    + offset + ")";
+            }),
+            language: attempt(() => scope.navigator.languages.join(", ")),
+            cores: attempt(() => scope.navigator.hardwareConcurrency),
+            userAgent: attempt(() => scope.navigator.userAgent),
+            canvas: attempt(() => draw(make(120, 40))),
+            webGL: attempt(() => {
+                const gl = make(1, 1).getContext("webgl");
+                gl.getExtension("WEBGL_debug_renderer_info");
+                return gl.getParameter(0x9245) + " / " + gl.getParameter(0x9246);
+            })
+        };
+    };
+    const pageValues = describe(window);
+    const workerValues = await Promise.race([
+        new Promise(resolve => {
+            try {
+                const code = "const describe = " + describe.toString() + "; postMessage(describe(self));";
+                const instance = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+                instance.onmessage = event => resolve(event.data);
+                instance.onerror = () => resolve(null);
+            } catch (error) {
+                resolve(null);
+            }
+        }),
+        sleep(5000).then(() => null)
+    ]);
+    const values = document.getElementById("values-table");
+    const valuesHeader = values.insertRow();
+    for (const title of ["", strings.page, strings.worker, ""]) {
+        const cell = document.createElement("th");
+        cell.textContent = title;
+        valuesHeader.appendChild(cell);
+    }
+    const items = [["timeZone", strings.timeZone], ["language", strings.language], ["cores", strings.cores],
+        ["userAgent", strings.userAgent], ["canvas", strings.canvas], ["webGL", strings.webGL]];
+    for (const [key, label] of items) {
+        const line = values.insertRow();
+        const workerValue = workerValues ? workerValues[key] : strings.unknown;
+        line.insertCell().textContent = label;
+        line.insertCell().textContent = pageValues[key];
+        line.insertCell().textContent = workerValue;
+        line.insertCell().textContent = workerValues ? (pageValues[key] === workerValue ? strings.same : strings.differs)
+            : strings.unknown;
+    }
+    text("values-details", "Values: " + items.map(([key]) => key + " "
+        + (workerValues ? (pageValues[key] === workerValues[key] ? "same" : "differs") : "unknown")).join(", "));
 
     // Without a STUN or TURN server the connection gathers only this device's own candidates: nothing is sent.
     // A name the leak guard script hid reads as undefined.

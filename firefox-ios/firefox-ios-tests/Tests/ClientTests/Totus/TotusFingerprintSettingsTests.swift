@@ -41,7 +41,6 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         for _ in 0..<40 {
             let settings = TotusFingerprintSettings.random(for: Self.iPhone15, using: &generator)
             XCTAssertTrue(settings.isEnabled)
-            XCTAssertEqual(settings.languages, [])
             XCTAssertNil(settings.timeZone)
             XCTAssertEqual(settings.geolocation.mode, .ask)
             let template = try XCTUnwrap(TotusDeviceTemplate.template(withID: settings.templateID))
@@ -112,6 +111,25 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         XCTAssertEqual(settings.geolocation, TotusGeolocationSetting())
     }
 
+    func testFingerprint_ofEarlierBuilds_dropsTheLanguagesAndWebGLNamesItNoLongerSets() throws {
+        let json = #"{"isEnabled":true,"templateID":"iphone-16","seed":5,"languages":["fr-FR"],"#
+            + #""timeZone":"Europe/Paris","webGLVendor":"Vendor","webGLRenderer":"Renderer"}"#
+        let settings = try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: Data(json.utf8))
+
+        XCTAssertEqual(settings, TotusFingerprintSettings(templateID: "iphone-16", seed: 5, timeZone: "Europe/Paris"))
+        let saved = try XCTUnwrap(String(data: JSONEncoder.totusProfiles.encode(settings), encoding: .utf8))
+        XCTAssertFalse(saved.contains("languages") || saved.contains("webGL"), saved)
+    }
+
+    func testValidTimeZone_isOnlyOneTheSystemKnows() {
+        var settings = TotusFingerprintSettings(templateID: "iphone-16", seed: 1, timeZone: "Europe/Paris")
+        XCTAssertEqual(settings.validTimeZone, "Europe/Paris")
+        settings.timeZone = "Mars/Olympus"
+        XCTAssertNil(settings.validTimeZone)
+        settings.timeZone = nil
+        XCTAssertNil(settings.validTimeZone)
+    }
+
     func testWebRTC_isOffWithAProxyWhateverTheMode() {
         let proxy = TotusProxySettings(kind: .http, host: "proxy.example", port: 8080)
         XCTAssertFalse(TotusProfile(name: "A", color: .red).blocksWebRTC)
@@ -136,7 +154,7 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         let copy = original.duplicate(named: "Work 2", using: &generator)
         XCTAssertEqual(copy.webRTC, .allowed)
         XCTAssertEqual(copy.fingerprint?.templateID, original.fingerprint?.templateID)
-        XCTAssertEqual(copy.fingerprint?.languages, original.fingerprint?.languages)
+        XCTAssertEqual(copy.fingerprint?.timeZone, original.fingerprint?.timeZone)
         XCTAssertNotEqual(copy.fingerprint?.seed, original.fingerprint?.seed)
         XCTAssertNil(TotusProfile(name: "Plain", color: .blue).duplicate(named: "Plain 2").fingerprint)
     }
@@ -233,10 +251,7 @@ final class TotusFingerprintSettingsTests: XCTestCase {
     private func makeSettings() -> TotusFingerprintSettings {
         TotusFingerprintSettings(templateID: "iphone-15",
                                  seed: 12345,
-                                 languages: ["en-GB", "en"],
                                  timeZone: "Europe/London",
-                                 webGLVendor: "Apple Inc.",
-                                 webGLRenderer: "Apple GPU",
                                  geolocation: TotusGeolocationSetting(mode: .fixed, latitude: 51.5, longitude: -0.12))
     }
 }

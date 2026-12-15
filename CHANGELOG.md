@@ -16,6 +16,9 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 - 帮助页写明开了代理的配置文件里网页视频通话用不了，以及 WebTransport、HTTP/3 和自检页。
 - 配置文件列表第 2 版的测试：按 M3 实际写出的格式（带和不带 `credentialChangeID`）迁移，每个配置文件的原有值都不变、迁移后没有指纹、原文件原样备份；迁移后 M3 已经提交的代理密码修改不会被撤回，没提交的照旧撤回。用 M3 的读取逻辑（版本 1、没有迁移步骤）读第 2 版列表，得到“来自更新的版本”，提示“请安装新版本”、只给“重试”，列表文件不动。
 - 指纹功能的开关改为默认关闭，关着时新建的配置文件也不带指纹；默认配置文件即使列表里带着指纹设置也一律用真实值（D36、D37）。
+- 指纹收窄（D37、D38）：去掉语言、WebGL 厂商和渲染器的设置，`hardwareConcurrency` 不再按模板改（Worker 里也读得到），这些都保持真实值；早先写进列表的这几项读入时忽略。时区不再由脚本改写 `Date` 和 `Intl`，而是用 WebKit 进程池的时区设置在引擎里设定，页面、所有框架和 Worker 读到的一致；这台设备的 WebKit 设不了时，这个配置文件不加载网页并说明原因。指纹脚本只剩 Canvas、WebGL 读像素、音频的噪声和地理位置，从约 1400 行减到约 870 行。
+- 隐私自检页加了“页面和 Worker 读到的值”：时区、语言、处理器核心数、User-Agent、画布和 WebGL 在页面和 Worker 里各读一次，并排列出是否一致。
+- CI：代理场景加 `proxy/language` 和 `proxy/language-app` 两段，测试代理的语言页显示请求的 Accept-Language 和页面、Worker 读到的语言；第一段要求三者一致，第二段用中文作为 App 语言重新启动，只记录结果。
 - CI：代理场景的 WebRTC 页面报告主页面、空白 iframe、`srcdoc` iframe、用 HTML 写的 iframe、嵌套 iframe 和 Worker 里有没有 WebRTC 和 WebTransport 的接口，再试着连一个 WebTransport 地址，用代理时全都必须没有、也不能拿到候选地址；新加 `proxy/http3`：打开一个支持 HTTP/3 的网站（cloudflare-quic.com）发 6 个请求，响应协议里不能有 h3；新加 `proxy/self-check`：从配置文件页打开隐私自检，结论必须是全部关闭。抓包在代理阶段把 App 和 WebKit 进程发出的任何 UDP（不只是 STUN 端口）都算作错误，进来的包不算。这一段改名为 `proxy/webrtc`，归进“除了代理不许有任何网络活动”的检查（以前的 `proxy-webrtc` 不在其中，所以网页视图进程直连 STUN 服务器时 CI 没有失败），任何进程都不能查询 `stun.l.google.com`。单元测试在真的网页视图里检查同样两处。
 
 ### 内部测试包的真机反馈

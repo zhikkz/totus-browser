@@ -66,6 +66,16 @@ final class TotusSelfCheckHandler: InternalSchemeResponse {
                 "someOn": Strings.someOn,
                 "mixed": Strings.mixed,
                 "candidates": Strings.candidates,
+                "valuesHeading": Strings.valuesHeading,
+                "valuesNote": Strings.valuesNote,
+                "timeZone": Strings.timeZone,
+                "language": Strings.language,
+                "cores": Strings.cores,
+                "userAgent": Strings.userAgent,
+                "canvas": Strings.canvas,
+                "webGL": Strings.webGL,
+                "same": Strings.same,
+                "differs": Strings.differs,
                 "linksHeading": Strings.linksHeading,
                 "linksNote": Strings.linksNote]
     }

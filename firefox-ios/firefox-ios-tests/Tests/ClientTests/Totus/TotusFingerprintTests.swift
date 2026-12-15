@@ -11,30 +11,20 @@ import XCTest
 @MainActor
 final class TotusFingerprintTests: XCTestCase {
     private static let newYork = "America/New_York"
+    private static let token = "probe-token"
     private static let testTemplate = "const CONFIG = __TOTUS_FINGERPRINT_CONFIG__;"
 
     // MARK: - Settings in the script
 
-    func testConfig_takesTheTemplatesConcurrencyAndOnlyValidValues() {
-        var settings = TotusFingerprintSettings(templateID: "ipad-pro-11-m4",
-                                                seed: 7,
-                                                languages: ["fr-FR", "not a tag", "de"],
-                                                timeZone: "Mars/Olympus",
-                                                webGLVendor: "",
-                                                webGLRenderer: "Apple GPU")
-        let config = config(settings)
-        XCTAssertEqual(config.seed, 7)
-        XCTAssertEqual(config.hardwareConcurrency, 8)
-        XCTAssertEqual(config.languages, ["fr-FR", "de"])
-        XCTAssertNil(config.timeZone)
-        XCTAssertNil(config.webGLVendor)
-        XCTAssertEqual(config.webGLRenderer, "Apple GPU")
-        XCTAssertNil(config.geolocation)
+    func testConfig_givesTheScriptOnlyTheSeedAndTheLocation() throws {
+        let settings = TotusFingerprintSettings(templateID: "ipad-pro-11-m4", seed: 7, timeZone: Self.newYork)
 
-        settings.templateID = TotusDeviceTemplate.thisDeviceID
-        settings.timeZone = Self.newYork
-        XCTAssertNil(self.config(settings).hardwareConcurrency, "The device's own template keeps the real value")
-        XCTAssertEqual(self.config(settings).timeZone, Self.newYork)
+        let config = config(settings)
+
+        XCTAssertEqual(config.seed, 7)
+        XCTAssertNil(config.geolocation)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), ["seed", "token"], "WebKit sets the time zone; the rest stays real")
     }
 
     func testConfig_refusesALocationOutOfRangeRatherThanGivingTheRealOne() {
@@ -51,22 +41,12 @@ final class TotusFingerprintTests: XCTestCase {
         XCTAssertNil(config(settings).geolocation)
     }
 
-    func testTemplates_reportWhatSafariReportsOnTheirChip() {
-        for template in TotusDeviceTemplate.all where template.device.family == .iPhone {
-            XCTAssertEqual(template.hardwareConcurrency, 4, template.id)
-        }
-        XCTAssertEqual(TotusDeviceTemplate.template(withID: "ipad-air-13-m3")?.hardwareConcurrency, 8)
-        XCTAssertEqual(TotusDeviceTemplate.template(withID: "ipad-pro-12-9-6")?.hardwareConcurrency, 8)
-        XCTAssertEqual(TotusDeviceTemplate.template(withID: "ipad-mini-a17-pro")?.hardwareConcurrency, 4)
-        XCTAssertEqual(Set(TotusDeviceTemplate.all.map(\.hardwareConcurrency)), [4, 8])
-    }
-
     func testSource_putsTheConfigInPlaceOfThePlaceholder() throws {
         let script = TotusFingerprintScript(template: Self.testTemplate)
 
         let source = try script.source(config: config(TotusFingerprintSettings(templateID: "iphone-16", seed: 9)))
 
-        XCTAssertEqual(source, #"const CONFIG = {"hardwareConcurrency":4,"languages":[],"seed":9,"token":"token"};"#)
+        XCTAssertEqual(source, #"const CONFIG = {"seed":9,"token":"token"};"#)
         let empty = config(TotusFingerprintSettings(templateID: "", seed: 0))
         XCTAssertThrowsError(try TotusFingerprintScript(template: "none").source(config: empty)) {
             XCTAssertEqual($0 as? TotusFingerprintScript.BuildError,
@@ -138,37 +118,24 @@ final class TotusFingerprintTests: XCTestCase {
 
     // MARK: - Pages
 
-    func testPage_readsTheTemplatesConcurrencyAndTheLanguageAndZone() async throws {
-        let real = try await evaluate(Self.navigatorProbe, settings: nil)
-        let realConcurrency = try XCTUnwrap(real["concurrency"] as? Int)
-        let settings = TotusFingerprintSettings(templateID: realConcurrency == 8 ? "iphone-16" : "ipad-pro-11-m4",
+    func testPage_readsTheDevicesOwnValuesForWhatTheScriptCannotKeepTheSameEverywhere() async throws {
+        let settings = TotusFingerprintSettings(templateID: "ipad-pro-11-m4",
                                                 seed: 1,
-                                                languages: ["fr-FR"],
-                                                timeZone: Self.newYork)
+                                                timeZone: Self.newYork,
+                                                geolocation: TotusGeolocationSetting(mode: .deny))
 
+        let real = try await evaluate(Self.navigatorProbe, settings: nil)
         let page = try await evaluate(Self.navigatorProbe, settings: settings)
 
-        XCTAssertEqual(page["concurrency"] as? Int, 12 - realConcurrency)
-        XCTAssertEqual(page["language"] as? String, "fr-FR")
-        XCTAssertEqual(page["languages"] as? [String], ["fr-FR"])
-        XCTAssertEqual(page["locale"] as? String, "fr-FR")
-        XCTAssertEqual(page["zone"] as? String, Self.newYork)
-        XCTAssertEqual(page["winterOffset"] as? Int, 300)
-        XCTAssertEqual(page["summerOffset"] as? Int, 240)
-        XCTAssertEqual(page["hours"] as? Int, 12)
-        XCTAssertEqual(page["localizedHours"] as? String, "12")
-        XCTAssertEqual(page["localTextIsInTheZone"] as? Bool, true)
-        XCTAssertEqual(page["fieldsAreInTheZone"] as? Bool, true)
-        XCTAssertTrue((page["text"] as? String)?.contains("GMT-0500") == true, "\(page["text"] ?? "")")
+        XCTAssertFalse(real.isEmpty)
+        for (key, value) in real {
+            XCTAssertEqual(page[key].map { "\($0)" }, "\(value)", key)
+        }
     }
 
     func testPage_replacedFunctionsLookLikeTheOriginals() async throws {
         let settings = TotusFingerprintSettings(templateID: "ipad-pro-11-m4",
                                                 seed: 1,
-                                                languages: ["fr-FR"],
-                                                timeZone: Self.newYork,
-                                                webGLVendor: "Vendor",
-                                                webGLRenderer: "Renderer",
                                                 geolocation: TotusGeolocationSetting(mode: .deny))
 
         let real = try await evaluate(Self.shapeProbe, settings: nil)
@@ -201,24 +168,18 @@ final class TotusFingerprintTests: XCTestCase {
         XCTAssertGreaterThan(firstVisit["blobSize"] as? Int ?? 0, 0)
     }
 
-    func testWebGL_reportsTheProfilesRenderer() async throws {
-        let settings = TotusFingerprintSettings(templateID: "iphone-16",
-                                                seed: 1,
-                                                webGLVendor: "Totus Vendor",
-                                                webGLRenderer: "Totus Renderer")
+    func testWebGL_keepsTheRealRendererAndAddsTheProfilesNoise() async throws {
+        let settings = TotusFingerprintSettings(templateID: "iphone-16", seed: 1)
 
         let real = try await evaluate(Self.webGLProbe, settings: nil)
         let page = try await evaluate(Self.webGLProbe, settings: settings)
-        let unchanged = try await evaluate(Self.webGLProbe,
-                                           settings: TotusFingerprintSettings(templateID: "iphone-16", seed: 1))
+        let again = try await evaluate(Self.webGLProbe, settings: settings)
 
         XCTAssertEqual(real["available"] as? Bool, true)
-        XCTAssertEqual(page["vendor"] as? String, "Totus Vendor")
-        XCTAssertEqual(page["renderer"] as? String, "Totus Renderer")
-        XCTAssertEqual(unchanged["vendor"] as? String, real["vendor"] as? String)
-        XCTAssertEqual(unchanged["renderer"] as? String, real["renderer"] as? String)
+        XCTAssertEqual(page["vendor"] as? String, real["vendor"] as? String)
+        XCTAssertEqual(page["renderer"] as? String, real["renderer"] as? String)
         XCTAssertNotEqual(page["pixels"] as? String, real["pixels"] as? String)
-        XCTAssertEqual(page["pixels"] as? String, unchanged["pixels"] as? String, "The same seed, the same noise")
+        XCTAssertEqual(page["pixels"] as? String, again["pixels"] as? String, "The same seed, the same noise")
     }
 
     func testAudio_isTheSameInAProfileAndDiffersBetweenProfiles() async throws {
@@ -238,22 +199,22 @@ final class TotusFingerprintTests: XCTestCase {
     }
 
     func testFrames_theScriptReachesBlankFramesBeforeThePageDoes() async throws {
-        let real = try await evaluate(Self.navigatorProbe, settings: nil)
-        let realConcurrency = try XCTUnwrap(real["concurrency"] as? Int)
-        let spoofed = 12 - realConcurrency
-        let settings = TotusFingerprintSettings(templateID: realConcurrency == 8 ? "iphone-16" : "ipad-pro-11-m4",
-                                                seed: 1)
+        let page = try await evaluate(Self.framesProbe, settings: TotusFingerprintSettings(templateID: "iphone-16",
+                                                                                           seed: 1))
+        let real = try await evaluate(Self.framesProbe, settings: nil)
 
-        let page = try await evaluate(Self.framesProbe, settings: settings)
-
-        XCTAssertEqual(page["blank"] as? Int, spoofed)
-        XCTAssertEqual(page["sourceBeforeLoading"] as? Int, spoofed)
-        XCTAssertEqual(page["sourceAfterLoading"] as? Int, spoofed)
-        XCTAssertEqual(page["fromMarkup"] as? Int, spoofed)
-        XCTAssertEqual(page["nested"] as? Int, spoofed)
+        for frame in ["page", "blank", "sourceBeforeLoading", "sourceAfterLoading", "fromMarkup", "nested"] {
+            XCTAssertEqual(page[frame] as? Bool, true, frame)
+            XCTAssertEqual(real[frame] as? Bool, false, frame)
+        }
         XCTAssertEqual(page["frameGetterLooksNative"] as? Bool, true)
         XCTAssertEqual(page["frameGetterIsOfTheFrame"] as? Bool, true)
-        XCTAssertEqual(page["worker"] as? Int, realConcurrency, "Workers read the real value, as the help page says")
+        XCTAssertEqual(page["blankCanvasIsThePages"] as? Bool, true)
+        XCTAssertNotEqual(page["pageCanvas"] as? String, real["pageCanvas"] as? String)
+        XCTAssertNotEqual(real["workerCanvas"] as? String, "no answer")
+        XCTAssertEqual(page["workerCanvas"] as? String,
+                       real["workerCanvas"] as? String,
+                       "Workers read the real canvas, as the help page says")
     }
 
     func testGeolocation_deniesOrGivesTheFixedLocation() async throws {
@@ -301,7 +262,7 @@ final class TotusFingerprintTests: XCTestCase {
         if let settings {
             let prefs = MockProfilePrefs()
             prefs.setBool(true, forKey: TotusFeatureFlags.key(for: .fingerprint))
-            let fingerprint = TotusFingerprint(prefs: prefs) { TotusFingerprintScript(bundle: .main) }
+            let fingerprint = TotusFingerprint(token: Self.token, prefs: prefs) { TotusFingerprintScript(bundle: .main) }
             configuration.userContentController.addUserScript(try XCTUnwrap(fingerprint.userScript(for: settings)))
         }
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
@@ -315,33 +276,31 @@ final class TotusFingerprintTests: XCTestCase {
         return try XCTUnwrap(value as? [String: Any])
     }
 
+    /// What the script leaves as it is, so that pages, frames, workers, CSS and request headers agree.
     private static let navigatorProbe = """
-        const noonInNewYork = new Date(Date.UTC(2026, 0, 15, 17));
         return {
             concurrency: navigator.hardwareConcurrency,
             language: navigator.language,
-            languages: Array.from(navigator.languages),
+            languages: navigator.languages.join(),
             locale: new Intl.DateTimeFormat().resolvedOptions().locale,
             zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            winterOffset: new Date(Date.UTC(2026, 0, 15)).getTimezoneOffset(),
-            summerOffset: new Date(Date.UTC(2026, 6, 15)).getTimezoneOffset(),
-            hours: noonInNewYork.getHours(),
-            localizedHours: noonInNewYork.toLocaleTimeString("en-US", { hour: "numeric", hour12: false }),
-            localTextIsInTheZone: new Date("2026-01-15T12:00:00").getTime() === noonInNewYork.getTime(),
-            fieldsAreInTheZone: new Date(2026, 0, 15, 12).getTime() === noonInNewYork.getTime(),
-            text: noonInNewYork.toString()
+            offset: new Date(Date.UTC(2026, 0, 15)).getTimezoneOffset(),
+            text: new Date(Date.UTC(2026, 0, 15, 17)).toString(),
+            userAgent: navigator.userAgent,
+            platform: navigator.platform,
+            touchPoints: navigator.maxTouchPoints,
+            screen: [screen.width, screen.height, screen.colorDepth, devicePixelRatio].join(),
+            gl: (() => {
+                const gl = document.createElement("canvas").getContext("webgl");
+                return gl ? [gl.getParameter(0x9245), gl.getParameter(0x9246)].join() : "none";
+            })()
         };
         """
 
     /// For each replaced property: its attributes and, for each function, what a page can read of it.
     private static let shapeProbe = """
         const entries = [
-            ["Navigator.prototype", "hardwareConcurrency"], ["Navigator.prototype", "language"],
-            ["Navigator.prototype", "languages"], ["Date.prototype", "getHours"], ["Date.prototype", "setHours"],
-            ["Date.prototype", "getTimezoneOffset"], ["Date.prototype", "toString"], ["Date.prototype", "toLocaleString"],
-            ["Date.prototype", "getYear"], ["Date.prototype", "setYear"], ["Date", "parse"], ["window", "Date"],
-            ["Intl", "DateTimeFormat"], ["Intl", "NumberFormat"], ["Number.prototype", "toLocaleString"],
-            ["String.prototype", "localeCompare"], ["Function.prototype", "toString"],
+            ["Function.prototype", "toString"],
             ["HTMLCanvasElement.prototype", "toDataURL"], ["HTMLCanvasElement.prototype", "toBlob"],
             ["HTMLCanvasElement.prototype", "getContext"], ["CanvasRenderingContext2D.prototype", "getImageData"],
             ["WebGLRenderingContext.prototype", "getParameter"], ["WebGLRenderingContext.prototype", "readPixels"],
@@ -363,13 +322,12 @@ final class TotusFingerprintTests: XCTestCase {
                 descriptor.configurable, describe(descriptor.value), describe(descriptor.get),
                 describe(descriptor.set)].join(";") : "missing";
         }
-        result.dateConstructor = String(Date.prototype.constructor === Date);
-        result.intlConstructor = String(Intl.DateTimeFormat.prototype.constructor === Intl.DateTimeFormat);
         result.newOfAMethod = (() => {
-            try { new Date.prototype.getHours(); return "constructed"; } catch (error) { return error.name; }
+            try { new HTMLCanvasElement.prototype.toDataURL(); return "constructed"; } catch (error) { return error.name; }
         })();
         result.wrongThis = (() => {
-            try { return String(Object.getOwnPropertyDescriptor(Navigator.prototype, "hardwareConcurrency").get.call({})); }
+            const getter = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow").get;
+            try { return String(getter.call({})); }
             catch (error) { return error.name; }
         })();
         return result;
@@ -467,42 +425,66 @@ final class TotusFingerprintTests: XCTestCase {
         return { sum: String(sum), readsAgreeWithEachOther: sum === total(buffer.getChannelData(0)) && sum === total(copy) };
         """
 
+    /// Whether the page and the frames it adds have the script, told by the token it answers to, and what a worker
+    /// reads of a canvas.
     private static let framesProbe = """
         const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+        const hasScript = scope => {
+            try { return scope.Function.prototype.toString.call("\(token)") === "\(token)"; } catch (error) { return false; }
+        };
+        const draw = canvas => {
+            const context = canvas.getContext("2d");
+            context.fillStyle = "#f60";
+            context.fillRect(4, 4, 50, 30);
+            context.beginPath();
+            context.arc(90, 20, 15, 0, Math.PI * 2);
+            context.strokeStyle = "rgba(102, 204, 0, 0.7)";
+            context.stroke();
+            return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data).join();
+        };
+        const canvasIn = scope => {
+            const canvas = scope.document.createElement("canvas");
+            canvas.width = 120;
+            canvas.height = 40;
+            return draw(canvas);
+        };
         const blank = document.createElement("iframe");
         document.body.appendChild(blank);
         const source = document.createElement("iframe");
         source.srcdoc = "<p>frame</p>";
         document.body.appendChild(source);
-        const sourceBeforeLoading = source.contentWindow.navigator.hardwareConcurrency;
+        const sourceBeforeLoading = hasScript(source.contentWindow);
         const holder = document.createElement("div");
         document.body.appendChild(holder);
         holder.innerHTML = "<iframe></iframe>";
-        const fromMarkup = window[window.length - 1].navigator.hardwareConcurrency;
+        const fromMarkup = hasScript(window[window.length - 1]);
         const inner = blank.contentDocument.createElement("iframe");
         blank.contentDocument.body.appendChild(inner);
-        const nested = blank.contentWindow[0].navigator.hardwareConcurrency;
-        const getter = Object.getOwnPropertyDescriptor(blank.contentWindow.Navigator.prototype, "hardwareConcurrency").get;
+        const nested = hasScript(blank.contentWindow[0]);
+        const getter = Object.getOwnPropertyDescriptor(blank.contentWindow.HTMLIFrameElement.prototype, "contentWindow").get;
         const sourceLoaded = () => source.contentDocument && source.contentDocument.querySelector("p");
         for (let attempt = 0; attempt < 100 && !sourceLoaded(); attempt++) {
             await sleep(20);
         }
-        const worker = await Promise.race([
+        const workerSource = "const draw = " + draw.toString() + "; postMessage(draw(new OffscreenCanvas(120, 40)));";
+        const workerCanvas = await Promise.race([
             new Promise(resolve => {
-                const blob = new Blob(["postMessage(navigator.hardwareConcurrency)"], { type: "text/javascript" });
-                new Worker(URL.createObjectURL(blob)).onmessage = event => resolve(event.data);
+                new Worker(URL.createObjectURL(new Blob([workerSource]))).onmessage = event => resolve(event.data);
             }),
             sleep(5000).then(() => "no answer")
         ]);
         return {
-            blank: blank.contentWindow.navigator.hardwareConcurrency,
+            page: hasScript(window),
+            blank: hasScript(blank.contentWindow),
             sourceBeforeLoading,
-            sourceAfterLoading: source.contentWindow.navigator.hardwareConcurrency,
+            sourceAfterLoading: hasScript(source.contentWindow),
             fromMarkup,
             nested,
             frameGetterLooksNative: blank.contentWindow.Function.prototype.toString.call(getter).includes("[native code]"),
             frameGetterIsOfTheFrame: Object.getPrototypeOf(getter) === blank.contentWindow.Function.prototype,
-            worker
+            pageCanvas: canvasIn(window),
+            blankCanvasIsThePages: canvasIn(blank.contentWindow) === canvasIn(window),
+            workerCanvas
         };
         """
 

@@ -186,7 +186,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/TabDataStore/TabData.swift` | 新增 `profileID`（可选，空就是默认配置文件；没有这个字段的旧数据照常读出） |
 | `firefox-ios/Client/TabManagement/Tab.swift` | 新增 `profileID`；打开链接里的文档时把它交给 `TemporaryDocument` |
 | `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 新标签页属于打开它的标签页的配置文件，否则属于窗口的当前配置文件；弹出窗口属于打开者的配置文件；保存和恢复标签页时带上 `profileID`；选中标签页时把它的配置文件设为窗口的当前配置文件；网页视图用标签页所属配置文件的配置；实现 `TotusProfileTabHosting`（代理改动前关掉这个配置文件的网页视图、改完恢复选中的标签页（停在配置文件列表拦截页的标签页改回原网址，恢复后选中的标签页如果停在拦截页就直接打开原网页）、删除配置文件时关掉它的标签页、清除一个配置文件的全部历史时只重置它的标签页的前进后退记录） |
-| `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 新增 `configuration(for:)`，按标签页的配置文件和无痕与否选网站数据存储；标签页拿到的是共用配置的副本，带上这个配置文件自己的偏好设置（`TotusWebPreferences`：“欺诈网站警告”、WebRTC），共用配置的偏好设置不动；`updateAllowsPopups` 同时改各配置文件的偏好设置；结束无痕浏览时一起丢掉各配置文件的无痕存储 |
+| `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 新增 `configuration(for:)`，按标签页的配置文件和无痕与否选网站数据存储；标签页拿到的是共用配置的副本，带上这个配置文件自己的偏好设置（`TotusWebPreferences`：“欺诈网站警告”、WebRTC），共用配置的偏好设置不动；开着指纹功能、设了时区的配置文件再换成这个时区的 WebKit 进程池（`TotusTimeZonePools`，M4）；`updateAllowsPopups` 同时改各配置文件的偏好设置；结束无痕浏览时一起丢掉各配置文件的无痕存储 |
 | `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 新增 `totusProxyStack`：各配置文件的存储换代理时也用上游丢掉旧连接的办法 |
 | `BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift` | 上游 VPN 的会话和 `withVPNProxy()` 改用连不上的代理（Totus 不用上游 VPN，留下的调用方一律不直连） |
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 恢复标签页和发请求之前读出配置文件列表，给每个配置文件设好代理；把“最近关闭的标签页”交给 `TotusProfileManager`，删除配置文件时一起删掉它的记录 |
@@ -260,7 +260,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 | 文件 | 改动 |
 | --- | --- |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 带 `WKWebpagePreferences` 的导航决定回调一开始，如果标签页的配置文件用代理、而这版 WebKit 关不掉 WebRTC 或 WebTransport，就取消导航（内部页面和 `about:blank` 除外），主框架的导航弹窗说明原因（`TotusPageRefusal`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 带 `WKWebpagePreferences` 的导航决定回调一开始，如果标签页的配置文件用代理、而这版 WebKit 关不掉 WebRTC 或 WebTransport，或者配置文件设了时区、而网页视图没拿到这个时区的进程池，就取消导航（内部页面和 `about:blank` 除外），主框架的导航弹窗说明原因（`TotusPageRefusal`） |
 | `firefox-ios/Client/Application/WebServerUtil.swift` | 注册隐私自检页 `internal://local/totus/self-check`（`TotusSelfCheckHandler`） |
 
 ### 诊断

@@ -5,36 +5,27 @@
 import Foundation
 
 /// What a profile's pages read about the device instead of the real values. Off, they read the real values.
+/// Only what WebKit or the script can keep the same in pages, frames, workers, CSS and request headers is here:
+/// the screen, the User-Agent, the language and the WebGL vendor and renderer always stay the real ones.
 struct TotusFingerprintSettings: Codable, Equatable, Sendable {
     var isEnabled: Bool
     /// A `TotusDeviceTemplate` ID.
     var templateID: String
     /// Decides the noise added to canvas, WebGL and audio data: the same for every visit of the profile.
     var seed: UInt32
-    /// BCP 47 language tags, most preferred first. Empty keeps the system's.
-    var languages: [String]
     /// An IANA time zone identifier. Nil keeps the system's.
     var timeZone: String?
-    /// What WebGL reports as its unmasked vendor and renderer. Nil keeps WebKit's.
-    var webGLVendor: String?
-    var webGLRenderer: String?
     var geolocation: TotusGeolocationSetting
 
     init(isEnabled: Bool = true,
          templateID: String,
          seed: UInt32,
-         languages: [String] = [],
          timeZone: String? = nil,
-         webGLVendor: String? = nil,
-         webGLRenderer: String? = nil,
          geolocation: TotusGeolocationSetting = TotusGeolocationSetting()) {
         self.isEnabled = isEnabled
         self.templateID = templateID
         self.seed = seed
-        self.languages = languages
         self.timeZone = timeZone
-        self.webGLVendor = webGLVendor
-        self.webGLRenderer = webGLRenderer
         self.geolocation = geolocation
     }
 
@@ -43,10 +34,7 @@ struct TotusFingerprintSettings: Codable, Equatable, Sendable {
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
         templateID = try container.decodeIfPresent(String.self, forKey: .templateID) ?? TotusDeviceTemplate.thisDeviceID
         seed = try container.decodeIfPresent(UInt32.self, forKey: .seed) ?? 0
-        languages = try container.decodeIfPresent([String].self, forKey: .languages) ?? []
         timeZone = try container.decodeIfPresent(String.self, forKey: .timeZone)
-        webGLVendor = try container.decodeIfPresent(String.self, forKey: .webGLVendor)
-        webGLRenderer = try container.decodeIfPresent(String.self, forKey: .webGLRenderer)
         geolocation = try container.decodeIfPresent(TotusGeolocationSetting.self, forKey: .geolocation)
             ?? TotusGeolocationSetting()
     }
@@ -59,6 +47,11 @@ struct TotusFingerprintSettings: Codable, Equatable, Sendable {
         let template = TotusDeviceTemplate.matching(device).randomElement(using: &generator)
         return TotusFingerprintSettings(templateID: template?.id ?? TotusDeviceTemplate.thisDeviceID,
                                         seed: UInt32.random(in: .min ... .max, using: &generator))
+    }
+
+    /// The time zone pages read, if it is one the system knows.
+    var validTimeZone: String? {
+        timeZone.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 }
     }
 
     static func random(for device: TotusDeviceDescription) -> TotusFingerprintSettings {
