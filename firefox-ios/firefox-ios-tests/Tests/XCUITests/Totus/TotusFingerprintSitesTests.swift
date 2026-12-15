@@ -39,6 +39,10 @@ final class TotusFingerprintSitesTests: XCTestCase {
             report("Totus-\(profile)-self-check", in: totus, pages: 2, settle: 0)
             let link = totus.webViews.links["CreepJS"]
             for _ in 0..<6 where !(link.exists && link.isHittable) { totus.webViews.firstMatch.swipeUp() }
+            guard link.exists else {
+                XCTFail("The \(profile) profile's self-check has no CreepJS link")
+                continue
+            }
             link.tap()
             report("Totus-\(profile)", in: totus)
         }
@@ -54,6 +58,10 @@ final class TotusFingerprintSitesTests: XCTestCase {
         }
         let profiles = app.cells["TotusProfiles.Setting"]
         for _ in 0..<12 where !(profiles.exists && profiles.isHittable) { settings.swipeUp() }
+        guard profiles.exists else {
+            XCTFail("Settings has no profiles row")
+            return false
+        }
         profiles.tap()
         let row = app.descendants(matching: .any).matching(identifier: "TotusProfiles.Row.\(profile)").firstMatch
         let item = app.buttons["Open Privacy Self-Check"]
