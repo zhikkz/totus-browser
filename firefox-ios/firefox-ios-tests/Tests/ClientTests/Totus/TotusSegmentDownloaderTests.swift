@@ -183,6 +183,42 @@ final class TotusSegmentDownloaderTests: XCTestCase {
         XCTAssertEqual(requested.filter { $0 == url("key") }.count, 1)
     }
 
+    func testRun_anInitializationSectionWithCommonEncryption_isProtectedAndNotKept() async throws {
+        let initialization = resource("init")
+        let playlist = TotusMediaPlaylist(segments: [segment("s0", initialization: initialization)], isComplete: true)
+        let fetcher = FakeFetcher(data: [url("init"): TotusTestBoxes.moov(sampleEntry: "encv"), url("s0"): Data("0".utf8)])
+        let downloader = makeDownloader(playlist, fetcher: fetcher)
+
+        do {
+            try await downloader.run()
+            XCTFail("An encrypted initialization section stops the download")
+        } catch {
+            XCTAssertEqual(error as? TotusMediaError, .protectedContent("mp4 encv"))
+        }
+        let initializationFile = folder.appendingPathComponent(TotusSegmentDownloader.initializationFileName(0))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: initializationFile.path))
+        let requested = await fetcher.requests
+        XCTAssertEqual(requested, [url("init")])
+    }
+
+    func testRun_aFragmentWithSampleEncryption_isProtected() async throws {
+        let fragment = TotusTestBoxes.box("moof", children: [
+            TotusTestBoxes.box("traf", children: [TotusTestBoxes.box("senc", payload: Data(count: 8))]),
+        ])
+        let playlist = TotusMediaPlaylist(segments: [segment("s0")], isComplete: true)
+        let downloader = makeDownloader(playlist, fetcher: FakeFetcher(data: [url("s0"): fragment]))
+
+        do {
+            try await downloader.run()
+            XCTFail("A fragment with sample encryption stops the download")
+        } catch {
+            XCTAssertEqual(error as? TotusMediaError, .protectedContent("mp4 senc"))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: folder.appendingPathComponent(TotusSegmentDownloader.segmentFileName(0)).path
+        ))
+    }
+
     func testRun_whenCancelled_stopsWithACancellationError() async throws {
         let names = (0..<20).map { "s\($0)" }
         let playlist = TotusMediaPlaylist(segments: names.map { segment($0) }, isComplete: true)

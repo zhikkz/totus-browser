@@ -118,7 +118,7 @@
   - 每个响应整个读进内存，分片和拼接结果还没有改成边下边写文件；
   - 直播播放列表（没有 `ENDLIST`）的滑动窗口不支持断点续传；
   - 少于 32 位十六进制数字的 IV 当作格式错误；
-  - DASH：`S@n` 忽略；`EssentialProperty` 忽略；只在初始化段里声明的加密检测不到（要在下载初始化段后再查一次 `tenc`、`pssh`）；xlink 一律不支持；
+  - DASH：`S@n` 忽略；`EssentialProperty` 忽略；xlink 一律不支持。只在初始化段或分片里声明的加密，下载器会在 MP4 盒子里查到（`pssh`、`encv`、`enca`、`sinf`、`tenc`、`senc` 等）并停止，按受保护内容处理；
   - 调用方下载结束后要调用 Cookie 的 `writeBack()`。
 - 直链：后台 `URLSession`，用 resumeData 断点续传。HLS 和 DASH 在前台下载；每个分片写完就记录进度，App 回到前台后接着下。
 - 封装：分片是 TS 时，用自己编译的 LGPL FFmpeg（动态 xcframework，只启用 mpegts、mov、mp4、hls、dash 的解封装和封装，以及 aac、h264、hevc 的 parser；`--disable-gpl --disable-nonfree`），只做 `-c copy` 转封装。FFmpeg 的编译脚本、源码地址和协议都随仓库提供（满足 LGPL 的要求）。

@@ -128,6 +128,7 @@ actor TotusSegmentDownloader {
                     let keyBytes = try await keyData(for: key.url, segment: -1 - index)
                     data = try TotusAES128.decrypt(data, key: keyBytes, iv: iv)
                 }
+                try Self.refuseProtected(data)
                 try data.write(to: file, options: .atomic)
             }
         }
@@ -173,6 +174,13 @@ actor TotusSegmentDownloader {
         }
     }
 
+    /// Common encryption or DRM found only in the MP4 boxes of a piece stops the download: the content is protected.
+    static func refuseProtected(_ data: Data) throws {
+        if let marker = TotusMP4Protection.marker(in: data) {
+            throw TotusMediaError.protectedContent("mp4 \(marker)")
+        }
+    }
+
     private func isDone(_ index: Int) -> Bool {
         FileManager.default.fileExists(atPath: folder.appendingPathComponent(Self.segmentFileName(index)).path)
     }
@@ -184,6 +192,7 @@ actor TotusSegmentDownloader {
             let keyBytes = try await keyData(for: key.url, segment: index)
             data = try TotusAES128.decrypt(data, key: keyBytes, iv: key.initializationVector(forSequence: segment.sequence))
         }
+        try Self.refuseProtected(data)
         try data.write(to: folder.appendingPathComponent(Self.segmentFileName(index)), options: .atomic)
         return index
     }
