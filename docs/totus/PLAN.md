@@ -110,7 +110,16 @@
 - 嗅探脚本放在隔离 world 运行，负责扫描 DOM 和 MutationObserver、PerformanceObserver。改写 `fetch`、`XMLHttpRequest.open`、`HTMLMediaElement.src`、`MediaSource`/`SourceBuffer.appendBuffer`、`requestMediaKeySystemAccess` 的钩子必须在页面环境，通过带令牌的桥接把结果传给隔离 world。
 - 原生层：在 `navigationResponse` 里按 MIME 类型把视频主文档直接交给下载器；地址栏旁显示视频数量角标。
 - 受保护内容：页面调用了 EME、出现 `WebKitMediaKeys`，或者 m3u8 里有 `KEYFORMAT="com.apple.streamingkeydelivery"` 或其他非 AES-128 的 `#EXT-X-KEY`，就标记为“受保护内容，不支持下载”，并立即停止对这个页面的收集。
+- 嗅探已完成第一步（6cb43205ae，功能开关 `mediaSniffing` 默认关闭，还没有界面）。已知情况：
+  - 网页只是查询 EME（`requestMediaKeySystemAccess`、`WebKitMediaKeys.isTypeSupported`）、并没有真的播放加密内容，也会被标为受保护。这是有意从严，可能误判一些只做能力检测的播放器；
+  - 上一个页面发出、在换页时还没送到的消息，可能记到新页面上（很少见，只影响列表，不影响受保护判断）。
 - `TotusMedia` 模块：M3U8 解析（主播放列表、媒体播放列表、`EXT-X-MAP`、`EXT-X-KEY`、`EXT-X-BYTERANGE`、`ENDLIST`）、MPD 解析（SegmentTemplate、SegmentList、SegmentBase）、标准 AES-128-CBC 解密（CommonCrypto）、分片调度（并发数可调、重试、进度持久化）、fMP4 拼接。所有解析器都有单元测试。
+- `TotusMedia` 已完成解析、解密和分片下载器（30df0d5eb6）。目前的限制，做下载界面时处理：
+  - 每个响应整个读进内存，分片和拼接结果还没有改成边下边写文件；
+  - 直播播放列表（没有 `ENDLIST`）的滑动窗口不支持断点续传；
+  - 少于 32 位十六进制数字的 IV 当作格式错误；
+  - DASH：`S@n` 忽略；`EssentialProperty` 忽略；只在初始化段里声明的加密检测不到（要在下载初始化段后再查一次 `tenc`、`pssh`）；xlink 一律不支持；
+  - 调用方下载结束后要调用 Cookie 的 `writeBack()`。
 - 直链：后台 `URLSession`，用 resumeData 断点续传。HLS 和 DASH 在前台下载；每个分片写完就记录进度，App 回到前台后接着下。
 - 封装：分片是 TS 时，用自己编译的 LGPL FFmpeg（动态 xcframework，只启用 mpegts、mov、mp4、hls、dash 的解封装和封装，以及 aac、h264、hevc 的 parser；`--disable-gpl --disable-nonfree`），只做 `-c copy` 转封装。FFmpeg 的编译脚本、源码地址和协议都随仓库提供（满足 LGPL 的要求）。
 - 日历文件（`.ics`，见 D19）：在 App 里处理，所有配置文件都一样。用该标签页的代理、Cookie 和 UA 下载，解析后用 `EKEventEditViewController` 让用户确认添加（iOS 17 起不需要日历权限）。文件里有多个事件时，先列出来让用户选，再逐个确认。解析失败就提示，并提供“存储到文件”。不再交给 Safari 视图。
