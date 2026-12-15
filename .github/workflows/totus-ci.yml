@@ -323,6 +323,13 @@ jobs:
             > "$RUNNER_TEMP/artifacts/pktap.txt" 2> "$RUNNER_TEMP/artifacts/pktap.log" &
           (while true; do ps -axww -o pid=,comm=; sleep 2; done) > "$RUNNER_TEMP/artifacts/processes.txt" &
           PS_LOOP=$!
+          # What keeps the runner busy: XCUITest reads the screen far slower on a loaded runner.
+          (while true; do
+            echo "== $(date -u +%H:%M:%S) load $(sysctl -n vm.loadavg)"
+            ps -Ao pcpu=,pid=,ucomm= -r | head -6
+            sleep 60
+          done) > "$RUNNER_TEMP/artifacts/load.txt" &
+          LOAD_LOOP=$!
           PHASES="$RUNNER_TEMP/artifacts/phases.txt"
           phase() { echo "$(date +%s) $*" >> "$PHASES"; }
           sleep 5
@@ -410,8 +417,10 @@ jobs:
           phase "after the UI tests"
           sleep 5
           sudo pkill -INT -x tcpdump || true
-          kill "$PS_LOOP" || true
+          kill "$PS_LOOP" "$LOAD_LOOP" || true
           sleep 3
+          echo "--- Host load and the busiest processes, every minute ---"
+          cat "$RUNNER_TEMP/artifacts/load.txt"
           cat "$RUNNER_TEMP/artifacts/tcpdump.log"
           echo "--- PKTAP capture: $(wc -l < "$RUNNER_TEMP/artifacts/pktap.txt") lines ---"
           head -5 "$RUNNER_TEMP/artifacts/pktap.txt" || true

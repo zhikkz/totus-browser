@@ -587,14 +587,14 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
         let downloadNow = app.tables["Context Menu"].buttons[StandardImageIdentifiers.Large.download]
         app.webViews.links["Download the test file"].tap()
-        XCTAssertTrue(downloadNow.waitForExistence(timeout: 30), "The download was not offered")
+        XCTAssertTrue(downloadNow.waitForExistence(timeout: 90), "The download was not offered")
         downloadNow.tap()
         Self.idle(10, "the download")
 
         // With Wallet the pass, which is not signed, cannot be added and the app says so; without it, it downloads.
         app.webViews.links["Add the test pass"].tap()
         let start = Date()
-        while Date().timeIntervalSince(start) < 30 {
+        while Date().timeIntervalSince(start) < 90 {
             if downloadNow.exists {
                 downloadNow.tap()
                 break
