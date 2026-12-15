@@ -530,6 +530,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
         Self.mark("proxy/self-check")
         checkSelfCheckPage(app)
 
+        Self.mark("proxy/language")
+        app = try checkLanguages(app, proxy: socks)
+
         Self.mark("proxy/stopped")
         let stopped = "Totus test proxy stopped"
         Self.proxyStopped = true
@@ -631,6 +634,50 @@ final class TotusTrafficScenarioTests: XCTestCase {
         print("SelfCheck: \(details)")
         XCTAssertFalse(details.contains("yes") || details.contains("unknown"), "The self-check found \(details)")
         XCTAssertTrue(verdict.exists, "The self-check does not say everything is off")
+    }
+
+    /// Checks the page and a worker read the language the request header sends, then prints all three with Chinese as
+    /// the app's language, as if it were set in iOS Settings. Returns the app relaunched in the system's language.
+    private func checkLanguages(_ app: XCUIApplication, proxy: String) throws -> XCUIApplication {
+        let languages = try readLanguagePage(app, "in the app's language")
+        if !languages.isEmpty {
+            XCTAssertEqual(
+                Set(languages.map(Self.firstLanguage)).count,
+                1,
+                "The page or its worker reads another language than the request header: \(languages)"
+            )
+        }
+        app.terminate()
+        let chinese = Self.makeApp(proxy: proxy, languages: ["zh-Hans"])
+        Self.mark("proxy/language-app")
+        chinese.launch()
+        _ = try readLanguagePage(chinese, "with Chinese as the app's language")
+        chinese.terminate()
+        let relaunched = Self.makeApp(proxy: proxy)
+        relaunched.launch()
+        return relaunched
+    }
+
+    /// Opens test_proxy.py's language page and returns its lines: the request's Accept-Language header, then the
+    /// languages the page and a worker read, each as `<label>: <language> [<languages>] <locale>`.
+    private func readLanguagePage(_ app: XCUIApplication, _ description: String) throws -> [String] {
+        app.open(try Self.openURL(scheme: scheme, page: "http://language.totus.test/?\(UUID().uuidString)"))
+        guard Self.waitForPage(app, text: "Finished: language", timeout: 120, "the language page \(description)") else {
+            XCTFail("The language page did not finish \(description)")
+            return []
+        }
+        let lines = ["Header:", "Page:", "Worker:"].map { prefix in
+            app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch.label
+        }
+        lines.forEach { print("Language: \(description): \($0)") }
+        return lines
+    }
+
+    /// The first language on a line of the language page: `en-us` for `Header: en-US,en;q=0.9` and for
+    /// `Page: en-US [en-US] en-US`.
+    private static func firstLanguage(_ line: String) -> String {
+        let value = line.split(separator: " ").dropFirst().first ?? ""
+        return value.split(whereSeparator: { ",;".contains($0) }).first?.lowercased() ?? ""
     }
 
     /// Long-presses `element` and chooses `item` from its menu, pressing again once if the menu does not show it.
@@ -948,8 +995,10 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     // MARK: Helpers
 
-    /// - Parameter proxy: the default profile's proxy, as a URL such as `http://127.0.0.1:8080`.
-    private static func makeApp(proxy: String? = nil) -> XCUIApplication {
+    /// - Parameters:
+    ///   - proxy: the default profile's proxy, as a URL such as `http://127.0.0.1:8080`.
+    ///   - languages: the app's languages, in place of the system's.
+    private static func makeApp(proxy: String? = nil, languages: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             LaunchArguments.Test,
@@ -963,6 +1012,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
         ]
         if let proxy {
             app.launchArguments.append(LaunchArguments.TotusTestProxyPrefix + proxy)
+        }
+        if !languages.isEmpty {
+            app.launchArguments += ["-AppleLanguages", "(\(languages.joined(separator: ", ")))"]
         }
         return app
     }

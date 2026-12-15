@@ -142,6 +142,23 @@ class ProxyTests(unittest.TestCase):
                 self.assertIn(text, rest, host)
             self.assertNotIn(b"__HTTP3_HOST__", rest)
 
+    def test_the_language_page_shows_and_logs_the_accept_language_header(self):
+        connection, _ = self.socks_handshake()
+        connection.sendall(socks_connect_name(subject.LANGUAGE_HOST, 80))
+        self.assertEqual(subject.recv_exact(connection, 10)[:2], b"\x05\x00")
+        connection.sendall(f"GET / HTTP/1.1\r\nHost: {subject.LANGUAGE_HOST}\r\n"
+                           "Accept-Language: fr-FR,fr;q=0.9,<en>\r\n\r\n".encode())
+
+        head, rest = subject.read_head(connection)
+        while b"</html>" not in rest:
+            rest += connection.recv(65536)
+
+        self.assertTrue(head.startswith(b"HTTP/1.1 200"))
+        self.assertIn(b"Header: fr-FR,fr;q=0.9,&lt;en&gt;</p>", rest)
+        self.assertIn(b"new Worker", rest)
+        self.assertNotIn(b"__ACCEPT_LANGUAGE__", rest)
+        self.assertIn("LANGUAGE fr-FR,fr;q=0.9,<en>", self.log.getvalue())
+
     def test_the_requests_page_numbers_its_cookies_and_logs_the_ones_sent(self):
         def get(path, cookie=None):
             connection, _ = self.socks_handshake()

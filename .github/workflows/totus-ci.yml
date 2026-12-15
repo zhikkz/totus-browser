@@ -389,7 +389,7 @@ jobs:
           set -e
           kill "$PAGE_SERVER" || true
           kill "$PROXY" 2>/dev/null || true
-          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|HTTP3:|SelfCheck:|Proxy:|Bookmarks:|ProfileList:" \
+          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|HTTP3:|SelfCheck:|Language:|Proxy:|Bookmarks:|ProfileList:" \
             "$RUNNER_TEMP/artifacts/ui-test.log" | cut -c 1-400 | head -400 || true
           echo "--- Test proxy ---"
           cat "$RUNNER_TEMP/artifacts/proxy.log" || true

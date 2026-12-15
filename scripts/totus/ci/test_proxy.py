@@ -14,7 +14,8 @@ fail as if the proxy had gone away. http://webrtc.totus.test/ is a page that say
 (blank, srcdoc, written as markup, one inside another) and a worker have WebRTC or WebTransport, tries
 WebTransport, and lists the ICE candidates it gets. http://http3.totus.test/ requests a page of HTTP3_HOST, which
 advertises HTTP/3, six times and lists the protocol of each response: through the proxy none may be h3, and CI's
-capture shows whether the app sent any UDP itself.
+capture shows whether the app sent any UDP itself. http://language.totus.test/ shows the request's Accept-Language
+header and the languages the page and a worker read.
 http://requests.totus.test/ is a page with an image, a file to download and a Wallet pass, for the requests the app
 makes for a tab; each of its responses sets a cookie named after the file and how many times it was asked for
 (totus-image-2 on the second request of the image), so tab_requests.py can tell which request set a cookie.
@@ -23,12 +24,13 @@ Every request is logged on one line:
     ACCEPT <http|socks> <client port>
     HTTP CONNECT <host>:<port>       SOCKS CONNECT <host>:<port> (name|address)
     PAGE <host><path> accept=<first type of its Accept header, or -> cookies=<names of the cookies it carried, or ->
-    REFUSED <host>                   STOPPED
+    REFUSED <host>                   STOPPED                    LANGUAGE <Accept-Language of the language page>
     CLOSED <host>:<port> client <port>: <seconds> s, <bytes> up, <bytes> down, first bytes up after <seconds> s
 """
 
 import argparse
 import base64
+import html
 import ipaddress
 import select
 import socket
@@ -166,6 +168,28 @@ main();
 </script></body></html>
 """.replace("__HTTP3_HOST__", HTTP3_HOST)
 PAGES = {"webrtc.totus.test": WEBRTC_PAGE, "http3.totus.test": HTTP3_PAGE}
+LANGUAGE_HOST = "language.totus.test"
+LANGUAGE_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Language</title></head>
+<body><p id="header">Header: __ACCEPT_LANGUAGE__</p><p id="page">Loading</p><p id="worker"></p><p id="status"></p>
+<script>
+const describe = (scope) => scope.navigator.language + " [" + Array.from(scope.navigator.languages).join(" ") + "] "
+  + new scope.Intl.DateTimeFormat().resolvedOptions().locale;
+async function main() {
+  document.getElementById("page").textContent = "Page: " + describe(window);
+  const source = "const d = " + describe.toString() + "; postMessage(d(self));";
+  const worker = await Promise.race([
+    new Promise((resolve) => {
+      new Worker(URL.createObjectURL(new Blob([source]))).onmessage = (event) => resolve(event.data);
+    }),
+    new Promise((resolve) => setTimeout(() => resolve("no answer"), 5000))
+  ]);
+  document.getElementById("worker").textContent = "Worker: " + worker;
+  document.getElementById("status").textContent = "Finished: language";
+}
+main();
+</script></body></html>
+"""
 REQUESTS_HOST = "requests.totus.test"
 REQUESTS_PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tab requests</title></head>
@@ -381,6 +405,10 @@ class Proxy:
                 count = self.request_counts[name] = self.request_counts.get(name, 0) + 1
             cookie = f"Set-Cookie: totus-{name}-{count}=1; Path=/"
             client.sendall(response("200 OK", body, content_type, [*headers, cookie]))
+        elif host == LANGUAGE_HOST:
+            language = ", ".join(header_values(head, "accept-language")) or "none"
+            self.log(f"LANGUAGE {language}")
+            client.sendall(response("200 OK", LANGUAGE_PAGE.replace("__ACCEPT_LANGUAGE__", html.escape(language))))
         elif host in PAGES:
             client.sendall(response("200 OK", PAGES[host]))
         else:
