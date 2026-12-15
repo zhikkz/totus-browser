@@ -132,6 +132,7 @@ final class TotusWebPreferencesTests: XCTestCase {
         let refusal = try XCTUnwrap(TotusPageRefusal(webView: webView, url: page, policy: Self.proxied))
 
         XCTAssertEqual(refusal.reason, .switchesLeftOn([.webRTC]))
+        XCTAssertEqual(refusal.logDescription, "WebKit cannot turn off WebRTC in a proxied profile")
         XCTAssertTrue(refusal.alert.message?.contains("WebRTC") == true)
         XCTAssertNil(TotusPageRefusal(webView: webView, url: page, policy: Self.open))
         XCTAssertNil(TotusPageRefusal(webView: webView, url: URL(string: "about:blank"), policy: Self.proxied))

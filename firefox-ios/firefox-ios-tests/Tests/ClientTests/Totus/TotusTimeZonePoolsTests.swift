@@ -81,6 +81,7 @@ final class TotusTimeZonePoolsTests: XCTestCase {
                                                      fingerprint: fingerprint))
 
         XCTAssertEqual(refusal.reason, .timeZoneNotSet(Self.kathmandu))
+        XCTAssertEqual(refusal.logDescription, "the web view does not have the profile's time zone Asia/Kathmandu")
         XCTAssertTrue(refusal.alert.message?.contains(Self.kathmandu) == true)
         XCTAssertNil(TotusPageRefusal(webView: WKWebView(frame: .zero, configuration: zoned),
                                       url: page,

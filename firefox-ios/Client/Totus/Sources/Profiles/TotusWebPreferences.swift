@@ -241,6 +241,16 @@ struct TotusPageRefusal {
         }
     }
 
+    /// Why the page is refused, for the log.
+    var logDescription: String {
+        switch reason {
+        case .switchesLeftOn(let switches):
+            "WebKit cannot turn off \(switches.map(\.name).joined(separator: ", ")) in a proxied profile"
+        case .timeZoneNotSet(let timeZone):
+            "the web view does not have the profile's time zone \(timeZone)"
+        }
+    }
+
     var alert: UIAlertController {
         let message = switch reason {
         case .switchesLeftOn(let switches):

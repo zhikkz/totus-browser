@@ -759,7 +759,7 @@ extension BrowserViewController: WKNavigationDelegate {
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
         if let refusal = TotusPageRefusal(webView: webView, url: navigationAction.request.url) {
-            logger.log("Refused a page: WebKit cannot turn off \(refusal.switches.map(\.name)) in a proxied profile",
+            logger.log("Refused a page: \(refusal.logDescription)",
                        level: .warning,
                        category: .webview)
             if navigationAction.targetFrame?.isMainFrame ?? true, presentedViewController == nil {
