@@ -95,7 +95,7 @@
   - 安装来源优先用 Firefox 附加组件网站上的版本，它们的后台是 `background.scripts`（事件页），不受 Service Worker 限制；
   - 从 Chrome 应用商店安装、manifest 里只有 `background.service_worker` 的扩展，安装时补上 `"scripts"`（指向同一个文件）和 `"persistent": false`，让 WebKit 按后台页面运行；
   - 后台页面里没有 `importScripts`：安装时把它引用的文件展开成多个 `scripts`，或者补一个兼容实现；`"type": "module"` 的后台按模块方式加载；
-  - M5 一开始先验证两件事：不改写时 Service Worker 后台是不是真的不会启动；改写之后能不能正常运行。第一件已确认（同一次快速检查）：只有 `background.service_worker` 时，`loadBackgroundContent` 一直不返回，60 秒内后台也没发来消息；同一个脚本写成 `background.scripts` 时立刻运行。WebKit 还报了几个错误，下次运行打印出具体内容。所以改写 Chrome 扩展的后台是必须的。之前的测试直接等待 `loadBackgroundContent`，在 CI 上卡了一个多小时，已改为不等待它。用 uBlock Origin Lite（Chrome 版和 Firefox 版）、Dark Reader、SponsorBlock 测，结果写进扩展兼容性表格。
+  - M5 一开始先验证两件事：不改写时 Service Worker 后台是不是真的不会启动；改写之后能不能正常运行。第一件已确认（同一次快速检查）：只有 `background.service_worker` 时，`loadBackgroundContent` 一直不返回，60 秒内后台也没发来消息；同一个脚本写成 `background.scripts` 时立刻运行。WebKit 还报了几个错误，下次运行打印出具体内容。所以改写 Chrome 扩展的后台是必须的。改写已实现（`TotusExtensionBackgroundRewrite`，还没接到安装流程上）：补兼容脚本，把字符串字面量的 `importScripts` 展开成 `scripts`，参数不是字面量时报错、不安装。之前的测试直接等待 `loadBackgroundContent`，在 CI 上卡了一个多小时，已改为不等待它。用 uBlock Origin Lite（Chrome 版和 Firefox 版）、Dark Reader、SponsorBlock 测，结果写进扩展兼容性表格。
 - 通行密钥由密码管理器的浏览器扩展提供（见 D17）：
   - 系统的通行密钥接口只能用于 App 自己的关联域名，Totus 用不了，不尝试；
   - Bitwarden、1Password 的扩展用自己的实现替换网页里的 `navigator.credentials.create/get`，浏览器本身不支持 WebAuthn 也能用。M5 要保证这类扩展正常工作：内容脚本能注入网页的主环境（MAIN world），能和扩展后台通信，弹出页能打开；
