@@ -1,0 +1,201 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/
+
+import Common
+import Foundation
+import Shared
+import WebKit
+
+/// What a profile's extension pages (background, popup, options) use: the profile's website data, which carries its
+/// proxy, and its WebKit switches.
+struct TotusExtensionProfileSetup {
+    let dataStore: WKWebsiteDataStore
+    let preferences: WKPreferences
+    /// The switches the profile needs off that WebKit left on. Its extensions do not run then.
+    let switchesLeftOn: [TotusWebKitSwitch]
+}
+
+/// Runs installed extensions (M5): one `WKWebExtensionController` for each profile with an extension enabled in it,
+/// which keeps the extensions' storage under the profile's ID. A profile without extensions gives its pages none.
+///
+/// It takes part in profile changes as the tabs of a window do: a profile's controller is dropped before its proxy or
+/// switches change, and made again with the new ones for the next tab that needs it.
+@MainActor
+final class TotusExtensionRuntime: TotusProfileTabHosting {
+    typealias LoadExtension = @MainActor (URL) async throws -> WKWebExtension
+    typealias ProfileSetup = @MainActor (UUID) -> TotusExtensionProfileSetup
+
+    static let shared = TotusExtensionRuntime()
+    static let dataTypes: Set<WKWebExtension.DataType> = [.local, .session, .synchronized]
+
+    private(set) var list = TotusExtensionList.empty
+    /// Why an extension could not be loaded, by its ID.
+    private(set) var loadErrors: [UUID: String] = [:]
+    private var isStarted = false
+    private var webExtensions: [UUID: WKWebExtension] = [:]
+    private var controllers: [UUID: WKWebExtensionController] = [:]
+    private let registry: TotusExtensionRegistry
+    private let loadExtension: LoadExtension
+    private let profileSetup: ProfileSetup
+    private let logger: Logger
+
+    init(registry: TotusExtensionRegistry = .standard,
+         loadExtension: @escaping LoadExtension = { try await WKWebExtension(resourceBaseURL: $0) },
+         profileSetup: @escaping ProfileSetup = TotusExtensionRuntime.setup(ofProfile:),
+         logger: Logger = DefaultLogger.shared) {
+        self.registry = registry
+        self.loadExtension = loadExtension
+        self.profileSetup = profileSetup
+        self.logger = logger
+    }
+
+    /// Reads the list of installed extensions, so that tabs restored next get their profile's controller, and
+    /// loads the extensions in the background. Does nothing while the feature is off.
+    @discardableResult
+    func start(prefs: Prefs?) -> Task<Void, Never>? {
+        guard TotusFeatureFlags(prefs: prefs).isEnabled(.webExtensions) else { return nil }
+        return start()
+    }
+
+    @discardableResult
+    func start() -> Task<Void, Never> {
+        do {
+            list = try registry.load()
+        } catch {
+            logger.log("Could not read the installed extensions: \(error)", level: .warning, category: .webview)
+            list = .empty
+        }
+        isStarted = true
+        return Task { await prepareExtensions() }
+    }
+
+    /// The controller of a profile with an extension enabled in it, for its tabs' web views.
+    func controller(forProfile profileID: UUID) -> WKWebExtensionController? {
+        guard isStarted, list.extensions.contains(where: { $0.runs(inProfile: profileID) }) else { return nil }
+        if let controller = controllers[profileID] { return controller }
+        let setup = profileSetup(profileID)
+        guard setup.switchesLeftOn.isEmpty else {
+            logger.log("Extensions do not run in a profile whose pages could connect around its proxy.",
+                       level: .warning,
+                       category: .webview)
+            return nil
+        }
+        let controller = WKWebExtensionController(configuration: Self.configuration(for: profileID, setup: setup))
+        controllers[profileID] = controller
+        loadContexts(into: controller, profileID: profileID)
+        return controller
+    }
+
+    static func configuration(for profileID: UUID,
+                              setup: TotusExtensionProfileSetup) -> WKWebExtensionController.Configuration {
+        let configuration = WKWebExtensionController.Configuration(identifier: profileID)
+        configuration.defaultWebsiteDataStore = setup.dataStore
+        let webViewConfiguration: WKWebViewConfiguration = configuration.webViewConfiguration
+        webViewConfiguration.websiteDataStore = setup.dataStore
+        webViewConfiguration.preferences = setup.preferences
+        configuration.webViewConfiguration = webViewConfiguration
+        return configuration
+    }
+
+    static func setup(ofProfile profileID: UUID) -> TotusExtensionProfileSetup {
+        let policy = TotusProfileManager.shared.pagePolicy(inProfile: profileID)
+        let preferences = TotusWebPreferences.shared.extensionPagePreferences(policy: policy)
+        return TotusExtensionProfileSetup(
+            dataStore: TotusWebsiteDataStores.shared.store(forProfile: profileID, isPrivate: false),
+            preferences: preferences,
+            switchesLeftOn: policy.switchesLeftOn(in: preferences)
+        )
+    }
+
+    // MARK: - TotusProfileTabHosting
+
+    func totusTearDownWebViews(ofProfile profileID: UUID?) async {
+        dropController(ofProfile: profileID ?? TotusProfile.defaultID)
+    }
+
+    func totusRestoreSelectedTab(ofProfile profileID: UUID?) {}
+
+    /// Deletes what the profile's extensions stored, and takes the profile out of every extension.
+    func totusRemoveTabs(ofProfile profileID: UUID) async {
+        dropController(ofProfile: profileID)
+        let controller = WKWebExtensionController(configuration: .init(identifier: profileID))
+        let records = await controller.dataRecords(ofTypes: Self.dataTypes)
+        await controller.removeData(ofTypes: Self.dataTypes, from: records)
+        guard list.extensions.contains(where: { $0.profileIDs.contains(profileID) }) else { return }
+        var updated = list
+        updated.removeProfile(profileID)
+        do {
+            try registry.save(updated)
+            list = updated
+        } catch {
+            logger.log("Could not save the installed extensions: \(error)", level: .warning, category: .webview)
+        }
+    }
+
+    func totusClearTabsHistory(ofProfile profileID: UUID?) {}
+
+    /// The profiles extensions are enabled in, so that resetting the profiles deletes what they stored.
+    func totusTabProfileIDs() -> Set<UUID> {
+        Set(list.extensions.flatMap(\.profileIDs))
+    }
+
+    // MARK: - Loading
+
+    private func prepareExtensions() async {
+        for installed in list.extensions where installed.isEnabled && !installed.profileIDs.isEmpty {
+            guard webExtensions[installed.id] == nil else { continue }
+            do {
+                webExtensions[installed.id] = try await loadExtension(registry.folder(of: installed.id))
+            } catch {
+                loadErrors[installed.id] = String(describing: error)
+                logger.log("Could not load an extension: \(error)", level: .warning, category: .webview)
+            }
+        }
+        for (profileID, controller) in controllers {
+            loadContexts(into: controller, profileID: profileID)
+        }
+    }
+
+    private func loadContexts(into controller: WKWebExtensionController, profileID: UUID) {
+        let loaded = Set(controller.extensionContexts.map(\.uniqueIdentifier))
+        for installed in list.extensions where installed.runs(inProfile: profileID) {
+            guard !loaded.contains(installed.contextIdentifier),
+                  let webExtension = webExtensions[installed.id] else { continue }
+            let context = Self.context(for: installed, webExtension: webExtension)
+            do {
+                try controller.load(context)
+            } catch {
+                loadErrors[installed.id] = String(describing: error)
+                logger.log("Could not start an extension: \(error)", level: .warning, category: .webview)
+            }
+        }
+    }
+
+    /// The extension's pages keep the same address across launches, so what they keep for their origin stays.
+    static func context(for installed: TotusInstalledExtension,
+                        webExtension: WKWebExtension) -> WKWebExtensionContext {
+        let context = WKWebExtensionContext(for: webExtension)
+        context.uniqueIdentifier = installed.contextIdentifier
+        if let baseURL = URL(string: "webkit-extension://\(installed.contextIdentifier)/") {
+            context.baseURL = baseURL
+        }
+        context.hasAccessToPrivateData = installed.runsInPrivateTabs
+        context.isInspectable = TotusDevTools.shared.allowsWebInspector
+        for name in installed.grantedPermissions {
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission(rawValue: name))
+        }
+        for pattern in installed.grantedHostPatterns {
+            guard let matchPattern = try? WKWebExtension.MatchPattern(string: pattern) else { continue }
+            context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
+        }
+        return context
+    }
+
+    private func dropController(ofProfile profileID: UUID) {
+        guard let controller = controllers.removeValue(forKey: profileID) else { return }
+        for context in controller.extensionContexts {
+            try? controller.unload(context)
+        }
+    }
+}

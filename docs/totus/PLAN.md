@@ -86,7 +86,7 @@
 
 ### M5 浏览器扩展
 
-- 每个配置文件一个 `WKWebExtensionController`，用 `WKWebExtensionController.Configuration(identifier: profileID)` 建持久化配置，让扩展自己的存储也按配置文件隔离。这一点需要先在模拟器上写一个小测试确认：两个控制器加载同一个扩展，`storage.local` 是否真的分开。已确认（快速检查 49534856120，`TotusWebExtensionEvaluationTests`）：标识不同的两个控制器加载同一个扩展（上下文标识相同），第二个读不到第一个写的 `storage.local`；用第一个标识重新建控制器能读回原来的值，所以存储按控制器标识分开并且持久。
+- 每个配置文件一个 `WKWebExtensionController`，用 `WKWebExtensionController.Configuration(identifier: profileID)` 建持久化配置，让扩展自己的存储也按配置文件隔离。这一点需要先在模拟器上写一个小测试确认：两个控制器加载同一个扩展，`storage.local` 是否真的分开。已确认（快速检查 49534856120，`TotusWebExtensionEvaluationTests`）：标识不同的两个控制器加载同一个扩展（上下文标识相同），第二个读不到第一个写的 `storage.local`；用第一个标识重新建控制器能读回原来的值，所以存储按控制器标识分开并且持久。控制器已实现（`TotusExtensionRuntime`，功能开关 `webExtensions` 默认关闭）：只给启用了扩展的配置文件建；扩展页面用这个配置文件的数据存储（带代理）和 WebRTC、WebTransport 开关，关不掉时不运行扩展；扩展的 `uniqueIdentifier` 和页面地址用安装时生成的 ID，更新和重启后存储不变；改代理或网页设置时控制器重建，删除配置文件时用控制器的数据记录接口删掉扩展为它存的数据。
 - 让 `Tab` 实现 `WKWebExtensionTab`，用一个窗口适配器实现 `WKWebExtensionWindow`；标签打开、关闭、激活、加载完成时调用控制器的 `didOpenTab`、`didCloseTab`、`didActivateTab`、`didChangeTabProperties`。实现 `WKWebExtensionControllerDelegate` 处理新建标签、打开选项页、显示弹出页和权限请求。
 - 安装：`.zip`、`.xpi` 直接解压，`.crx` 去掉 CRX2 或 CRX3 文件头再解压，然后解析 manifest、检查兼容性（列出不支持的接口，例如阻塞式 `webRequest`），弹出权限确认，解压到 `Application Support/Totus/Extensions/<id>/`，再用 `WKWebExtension(resourceBaseURL:)` 加载。
 - 商店：识别 Chrome 应用商店（`chromewebstore.google.com/detail/*/<id>`）和 Firefox 附加组件网站（`addons.mozilla.org/*/addon/<slug>`）的详情页，在地址栏旁显示“添加到 Totus”。CRX 从 Google 公开的 `clients2.google.com/service/update2/crx` 地址下载；XPI 先通过 AMO 公开 API 查到下载地址再下载。这些都只在用户点了按钮之后才发请求。

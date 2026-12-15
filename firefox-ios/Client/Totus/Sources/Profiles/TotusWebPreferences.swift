@@ -98,6 +98,16 @@ final class TotusWebPreferences {
         return profilePreferences
     }
 
+    /// New preferences for a profile's extension pages, with `policy` applied. They are not kept: a change of policy
+    /// drops the profile's extension controller, and the next one gets new preferences.
+    func extensionPagePreferences(policy: TotusPagePolicy) -> WKPreferences {
+        let extensionPreferences = WKPreferences()
+        extensionPreferences.isFraudulentWebsiteWarningEnabled = policy.warnsOfFraudulentWebsites
+        apply(.webRTC, enabled: policy.allowsWebRTC, to: extensionPreferences)
+        apply(.webTransport, enabled: policy.allowsWebTransport, to: extensionPreferences)
+        return extensionPreferences
+    }
+
     /// Makes a change every profile shares, such as whether pages may open windows by themselves.
     func forEach(_ change: (WKPreferences) -> Void) {
         preferences.values.forEach(change)

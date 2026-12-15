@@ -67,12 +67,13 @@ class TabConfigurationProvider {
     // its own preferences: the fraudulent website warning and WebRTC. WebKit shares a configuration's preferences
     // with every web view made from it, so the tab gets a copy of the configuration with its profile's preferences,
     // and the configuration every tab starts from keeps its own. A profile with a time zone gets the process pool
-    // of that time zone.
+    // of that time zone, and a profile with extensions their controller.
     func configuration(for tab: Tab,
                        profiles: TotusProfileManager = .shared,
                        preferences: TotusWebPreferences = .shared,
                        fingerprint: TotusFingerprint = .shared,
-                       timeZonePools: TotusTimeZonePools = .shared) -> WKEngineConfiguration {
+                       timeZonePools: TotusTimeZonePools = .shared,
+                       extensions: TotusExtensionRuntime = .shared) -> WKEngineConfiguration {
         var engineConfiguration = configuration(isPrivate: tab.isPrivate)
         let shared = engineConfiguration.webViewConfiguration
         let base = shared.preferences
@@ -86,6 +87,7 @@ class TabConfigurationProvider {
         if let timeZone = fingerprint.timeZone(for: policy) {
             timeZonePools.apply(timeZone: timeZone, to: webViewConfiguration)
         }
+        webViewConfiguration.webExtensionController = extensions.controller(forProfile: tab.totusProfileKey)
         engineConfiguration.webViewConfiguration = webViewConfiguration
         return engineConfiguration
     }

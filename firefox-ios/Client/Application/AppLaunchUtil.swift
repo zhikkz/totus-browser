@@ -74,6 +74,8 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
                                          closedTabs: profile.recentlyClosedTabs)
         // TOTUS: says so, and offers to try again or reset, while the profile list cannot be read.
         TotusProfileListPrompter.shared.start()
+        // TOTUS: restored tabs get the controller of their profile's extensions (M5, off by default).
+        TotusExtensionRuntime.shared.start(prefs: profile.prefs)
         // TOTUS: the favicons of bookmarks and pinned sites are fetched only for hosts in the profile's history.
         TotusProfileVisitedHosts.register(for: profile)
 

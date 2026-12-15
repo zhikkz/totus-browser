@@ -274,6 +274,17 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`，它的消息处理只在 `totusMedia` 内容世界里注册 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记；导航响应（`navigationResponse`）的 MIME 类型说明框架的文档本身是视频、播放列表或清单时，交给 `TotusMediaSniffer`（主框架的等页面提交后再加入） |
 
+### M5：浏览器扩展
+
+新代码在 `firefox-ios/Client/Totus/Sources/WebExtensions/`。功能开关 `webExtensions` 默认关闭，关着时不读已安装的扩展，任何配置文件都没有扩展控制器。
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 读出配置文件列表之后、恢复标签页之前，`TotusExtensionRuntime` 读已安装扩展的列表，再在后台加载扩展 |
+| `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | `configuration(for:)` 给有扩展的配置文件的标签页配上这个配置文件的扩展控制器（`webExtensionController`），没有扩展的配置文件不配 |
+
+`TotusProfileManager.windowTabHosts()` 在各窗口的标签页之后加上 `TotusExtensionRuntime`：配置文件改代理或网页设置时，它的扩展控制器跟标签页一起关掉，下一个标签页用新设置建新的控制器；删除配置文件时删掉扩展为它存的数据。
+
 ### 诊断
 
 | 文件 | 改动 |

@@ -85,6 +85,7 @@ firefox-ios/Client/Totus/Sources/SelfCheck/TotusSelfCheck.swift | local | the bu
 firefox-ios/Client/Totus/Sources/Profiles/TotusProfileStore.swift | local | the profile list
 firefox-ios/Client/Totus/Sources/Profiles/TotusProfilesModel.swift | local | a profile export file the user picks to import
 firefox-ios/Client/Totus/Sources/TotusBundledAdBlockerList.swift | local | the bundled block lists
+firefox-ios/Client/Totus/Sources/WebExtensions/TotusExtensionRegistry.swift | local | the list of installed extensions
 firefox-ios/Client/Utils/CuratedRecommendationCacheUtility.swift | local | stories cache
 firefox-ios/RustFxA/FxAWebViewModel.swift | local | a data: URL the account page creates
 firefox-ios/Storage/DiskImageStore.swift | local | image store

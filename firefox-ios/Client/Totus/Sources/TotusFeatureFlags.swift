@@ -22,11 +22,13 @@ enum TotusFeature: String, CaseIterable, Sendable {
     /// Pages report the videos they play to the app, which keeps them for each page load and offers none on a page
     /// that uses DRM (M6). Off until there is a way to show and download them.
     case mediaSniffing
+    /// Installed extensions run in the profiles they are enabled in (M5). Off until they can be installed.
+    case webExtensions
 
     var isEnabledByDefault: Bool {
         switch self {
         case .developerTools, .profiles, .calendarFiles: return true
-        case .fingerprint, .mediaSniffing: return false
+        case .fingerprint, .mediaSniffing, .webExtensions: return false
         }
     }
 }

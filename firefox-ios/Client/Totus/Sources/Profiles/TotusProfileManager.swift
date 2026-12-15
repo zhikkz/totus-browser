@@ -471,8 +471,10 @@ final class TotusProfileManager {
                                           forcingSessionReset: forcingSessionReset)
     }
 
+    /// Every window's tabs, then the extensions, whose pages use the profile's proxy too.
     static func windowTabHosts() -> [TotusProfileTabHosting] {
         let windowManager: WindowManager = AppContainer.shared.resolve()
-        return windowManager.allWindowTabManagers().compactMap { $0 as? TotusProfileTabHosting }
+        let windows = windowManager.allWindowTabManagers().compactMap { $0 as? TotusProfileTabHosting }
+        return windows + [TotusExtensionRuntime.shared]
     }
 }
