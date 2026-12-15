@@ -97,7 +97,11 @@ final class TotusFingerprintSettingsTests: XCTestCase {
     }
 
     func testProfile_keepsItsFingerprintAndWebRTCModeWhenSaved() throws {
-        let profile = TotusProfile(name: "Work", color: .red, fingerprint: makeSettings(), webRTC: .off)
+        let profile = TotusProfile(name: "Work",
+                                   color: .red,
+                                   fingerprint: makeSettings(),
+                                   webRTC: .off,
+                                   createdAt: Date(timeIntervalSince1970: 1_765_000_000))
         let decoded = try JSONDecoder.totusProfiles.decode(TotusProfile.self,
                                                            from: JSONEncoder.totusProfiles.encode(profile))
         XCTAssertEqual(decoded, profile)

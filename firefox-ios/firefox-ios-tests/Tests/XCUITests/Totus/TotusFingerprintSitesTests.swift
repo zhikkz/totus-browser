@@ -51,6 +51,10 @@ final class TotusFingerprintSitesTests: XCTestCase {
     /// Opens the profile's privacy self-check from the profiles page and waits for its values table.
     private func openSelfCheck(of profile: String, in app: XCUIApplication) -> Bool {
         let settings = app.tables[AccessibilityIdentifiers.Settings.tableViewController]
+        let menu = app.buttons["TabToolbar.menuButton"]
+        for _ in 0..<16 where !settings.exists && !(menu.exists && menu.isHittable) {
+            app.webViews.firstMatch.swipeDown()
+        }
         if !settings.exists { ToolbarScreen(app: app).openSettingsFromMenu() }
         guard settings.waitForExistence(timeout: 20) else {
             XCTFail("Settings did not open")

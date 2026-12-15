@@ -162,7 +162,8 @@ final class TotusWebPreferencesTests: XCTestCase {
             XCTAssertTrue(direct[frame]?.contains("WebTransport") == true, "\(frame): \(direct[frame] ?? "")")
         }
         XCTAssertEqual(proxied["worker"], "")
-        XCTAssertEqual(direct["worker"], "WebTransport")
+        let directWorker = Set((direct["worker"] ?? "").split(separator: ",").map(String.init))
+        XCTAssertTrue(directWorker.isSuperset(of: ["RTCDataChannel", "WebTransport"]), direct["worker"] ?? "no answer")
     }
 
     func testUserScripts_ofAProfileWithAProxy_includeTheLeakGuard() {

@@ -218,6 +218,7 @@ final class TotusFingerprintTests: XCTestCase {
     }
 
     func testGeolocation_deniesOrGivesTheFixedLocation() async throws {
+        let real = try await evaluate(Self.permissionProbe, settings: nil)
         let denied = try await evaluate(Self.geolocationProbe,
                                         settings: TotusFingerprintSettings(templateID: "iphone-16",
                                                                            seed: 1,
@@ -232,12 +233,18 @@ final class TotusFingerprintTests: XCTestCase {
 
         XCTAssertEqual(denied["code"] as? Int, 1)
         XCTAssertEqual(denied["isError"] as? Bool, true)
-        XCTAssertTrue(["denied", "none"].contains(denied["permission"] as? String), "\(denied)")
         XCTAssertEqual(fixed["latitude"] as? Double, 48.85)
         XCTAssertEqual(fixed["longitude"] as? Double, 2.35)
         XCTAssertEqual(fixed["accuracy"] as? Double, 25)
         XCTAssertEqual(fixed["isPosition"] as? Bool, true)
-        XCTAssertTrue(["granted", "none"].contains(fixed["permission"] as? String), "\(fixed)")
+        let realPermission = try XCTUnwrap(real["permission"] as? String)
+        if ["granted", "denied", "prompt"].contains(realPermission) {
+            XCTAssertEqual(denied["permission"] as? String, "denied")
+            XCTAssertEqual(fixed["permission"] as? String, "granted")
+        } else {
+            XCTAssertEqual(denied["permission"] as? String, realPermission, "Where the query fails, it fails the same")
+            XCTAssertEqual(fixed["permission"] as? String, realPermission, "Where the query fails, it fails the same")
+        }
     }
 
     // MARK: - Helpers
@@ -271,9 +278,14 @@ final class TotusFingerprintTests: XCTestCase {
         try await waiter.wait {
             webView.loadHTMLString("<!DOCTYPE html><body></body>", baseURL: URL(string: "https://fingerprint.totus.test/"))
         }
-        let value = try await webView.callAsyncJavaScript(probe, contentWorld: .page)
+        let body = "try {\n\(probe)\n} catch (error) {\n    return { probeError: String(error) };\n}"
+        let value = try await webView.callAsyncJavaScript(body, contentWorld: .page)
         webView.navigationDelegate = nil
-        return try XCTUnwrap(value as? [String: Any])
+        let result = try XCTUnwrap(value as? [String: Any])
+        if let error = result["probeError"] as? String {
+            throw TotusProbeError(description: "The probe threw \(error)")
+        }
+        return result
     }
 
     /// What the script leaves as it is, so that pages, frames, workers, CSS and request headers agree.
@@ -498,10 +510,27 @@ final class TotusFingerprintTests: XCTestCase {
             }),
             error => resolve({ code: error.code, isError: error instanceof GeolocationPositionError })
         ));
-        answer.permission = navigator.permissions
-            ? (await navigator.permissions.query({ name: "geolocation" })).state : "none";
+        answer.permission = await (\(permissionState))();
         return answer;
         """
+
+    private static let permissionProbe = "return { permission: await (\(permissionState))() };"
+
+    /// The page's geolocation permission state, or the name of the error the query fails with.
+    private static let permissionState = """
+        async () => {
+            if (!navigator.permissions) { return "none"; }
+            try {
+                return (await navigator.permissions.query({ name: "geolocation" })).state;
+            } catch (error) {
+                return error.name;
+            }
+        }
+        """
+}
+
+private struct TotusProbeError: Error, CustomStringConvertible {
+    let description: String
 }
 
 @MainActor

@@ -20,8 +20,6 @@
   const setPrototypeOf = Object.setPrototypeOf;
   const objectCreate = Object.create;
   const imul = Math.imul;
-  const trunc = Math.trunc;
-  const abs = Math.abs;
   const WeakMapConstructor = WeakMap;
   const weakMapGet = WeakMap.prototype.get;
   const weakMapSet = WeakMap.prototype.set;
@@ -143,6 +141,15 @@
       list[index] = args[index];
     }
     list.length = length;
+    return list;
+  }
+
+  function toNumbers(args) {
+    const list = objectCreate(null);
+    for (let index = 0; index < args.length; index++) {
+      list[index] = +args[index];
+    }
+    list.length = args.length;
     return list;
   }
 

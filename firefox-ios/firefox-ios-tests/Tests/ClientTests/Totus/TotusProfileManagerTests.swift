@@ -432,7 +432,7 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertTrue(manager.warnsOfFraudulentWebsites(inProfile: UUID()), "A profile not in the list warns")
     }
 
-    func testSave_aWebRTCChange_reloadsTheProfilesWebViewsButKeepsItsProxy() async throws {
+    func testSave_aWebRTCChange_reloadsTheProfilesWebViewsButKeepsItsConnections() async throws {
         let home = TotusProfile(name: "Home", color: .blue)
         store.list = TotusProfileList(profiles: [home])
         let manager = makeManager()
@@ -444,8 +444,10 @@ final class TotusProfileManagerTests: XCTestCase {
 
         try await manager.save(changed)
 
-        XCTAssertEqual(host.events, [.tearDown(home.id, proxies: 1), .restore(home.id, proxies: 1)])
-        XCTAssertTrue(route.isCurrent, "The proxy and its connections stay")
+        XCTAssertEqual(host.events,
+                       [.tearDown(home.id, proxies: 0), .restore(home.id, proxies: 0)],
+                       "A profile without a proxy connects directly before and after")
+        XCTAssertTrue(route.isCurrent, "Its connections stay")
         XCTAssertFalse(manager.pagePolicy(inProfile: home.id).allowsWebRTC)
     }
 
