@@ -181,8 +181,10 @@ class UserScriptManager {
             webView?.configuration.userContentController.addUserScript(backgroundAudioUserScript)
         }
         #if TOTUS
-        // TOTUS: Eruda starts with the page when the developer tools run on every page or in this tab.
+        // TOTUS: the pages of a profile with a fingerprint read its values, and Eruda starts with the page when the
+        // developer tools run on every page or in this tab.
         if let webView {
+            TotusFingerprint.shared.injectIfNeeded(into: webView)
             TotusDevTools.shared.injectIfNeeded(into: webView)
         }
         #endif

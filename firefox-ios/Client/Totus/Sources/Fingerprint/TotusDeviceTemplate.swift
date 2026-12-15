@@ -107,6 +107,17 @@ struct TotusDeviceTemplate: Equatable, Identifiable, Sendable {
         TotusDeviceTemplate("ipad-pro-13-m4", "iPad Pro 13-inch (M4)", .iPad, 1032, 1376, scale: 2),
     ]
 
+    /// What Safari reports as `navigator.hardwareConcurrency` on the model. WebKit reports 8 on a device with eight
+    /// or more cores, as the iPads with an M chip have, and 4 on the others.
+    var hardwareConcurrency: Int {
+        Self.eightCoreIDs.contains(id) ? 8 : 4
+    }
+
+    private static let eightCoreIDs: Set<String> = [
+        "ipad-air-5", "ipad-air-11-m2", "ipad-air-13-m2", "ipad-air-11-m3", "ipad-air-13-m3", "ipad-pro-11-4",
+        "ipad-pro-12-9-6", "ipad-pro-11-m4", "ipad-pro-13-m4",
+    ]
+
     static func template(withID id: String) -> TotusDeviceTemplate? {
         all.first { $0.id == id }
     }

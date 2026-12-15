@@ -306,8 +306,9 @@ final class TotusProfileManager {
     }
 
     /// Adds or replaces a profile. When its proxy or password changes, its web views are closed, the proxy is
-    /// set with its old connections dropped, and the selected tabs come back. When what its pages may do changes
-    /// (the fraudulent website warning, WebRTC), its web views are closed and come back with the new setting.
+    /// set with its old connections dropped, and the selected tabs come back. When what its pages may do or read
+    /// changes (the fraudulent website warning, WebRTC, the fingerprint), its web views are closed and come back with
+    /// the new setting.
     func save(_ profile: TotusProfile, credential: TotusProxyCredentialChange = .keep) async throws {
         guard let store, await retryLoading() else { throw TotusProfileError.unavailable }
         let previous = list.profile(withID: profile.id)
