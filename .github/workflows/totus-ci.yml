@@ -47,9 +47,14 @@ on:
           - all
         default: none
       site_checks:
-        description: Also open sites that use Service Workers in Safari and Totus, and print what each shows
-        type: boolean
-        default: false
+        description: "Also open sites in Safari and Totus, and print what each shows: sites that use Service Workers, CreepJS with and without a fingerprint, or both"
+        type: choice
+        options:
+          - none
+          - service-workers
+          - fingerprint
+          - all
+        default: none
 
 # A push to a branch other than main stops that branch's quick run in progress, or waiting. Runs on main, and runs
 # started by hand or by the schedule, are never stopped: start one by hand to see a run through.
@@ -74,6 +79,7 @@ env:
   PROXY_TARGET: example.net
   UA_TEST: XCUITests/TotusUserAgentComparisonTests
   SITES_TEST: XCUITests/TotusServiceWorkerSitesTests
+  FINGERPRINT_SITES_TEST: XCUITests/TotusFingerprintSitesTests
   # Seconds a UI test may run before XCTest stops it, and the most a test may ask for with executionTimeAllowance.
   UI_TEST_ALLOWANCE: 600
   UI_TEST_MAX_ALLOWANCE: 1800
@@ -200,7 +206,7 @@ jobs:
           CLIENT_TESTS: ${{ inputs.client_tests }}
           UI_TESTS: ${{ inputs.ui_tests }}
           USER_AGENT: ${{ inputs.user_agent }}
-          SITE_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.site_checks }}
+          SITE_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.site_checks != 'none' }}
         run: |
           set -euo pipefail
           python3 scripts/totus/ci/ci_selection.py --tier "$TIER" --client-tests "$CLIENT_TESTS" \
@@ -256,6 +262,7 @@ jobs:
             -only-testing:"$UI_TEST" \
             -only-testing:"$UA_TEST" \
             -only-testing:"$SITES_TEST" \
+            -only-testing:"$FINGERPRINT_SITES_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
@@ -578,12 +585,20 @@ jobs:
           exit $status
 
       # Only when started by hand with site_checks: opens sites that use Service Workers, which Totus's web views
-      # do not have (D16), in Safari and in Totus, for the compatibility notes. Never fails the run.
-      - name: Open sites that use Service Workers
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.site_checks && steps.uibuild.outcome == 'success' }}
+      # do not have (D16), in Safari and in Totus, for the compatibility notes, and CreepJS in Safari and in Totus
+      # with and without a fingerprint (D38). Never fails the run.
+      - name: Open sites in Safari and Totus
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.site_checks != 'none' && steps.uibuild.outcome == 'success' }}
         continue-on-error: true
+        env:
+          SITES: ${{ inputs.site_checks }}
         run: |
           set -uo pipefail
+          case "$SITES" in
+            service-workers) TESTS=(-only-testing:"$SITES_TEST") ;;
+            fingerprint) TESTS=(-only-testing:"$FINGERPRINT_SITES_TEST") ;;
+            *) TESTS=(-only-testing:"$SITES_TEST" -only-testing:"$FINGERPRINT_SITES_TEST") ;;
+          esac
           APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
           URL_SCHEME=$(/usr/libexec/PlistBuddy -c "Print :MozPublicURLScheme" "$APP/Info.plist")
           mkdir -p "$RUNNER_TEMP/artifacts/sites"
@@ -594,7 +609,7 @@ jobs:
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
             -testPlan Smoketest \
-            -only-testing:"$SITES_TEST" \
+            "${TESTS[@]}" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -test-timeouts-enabled YES \

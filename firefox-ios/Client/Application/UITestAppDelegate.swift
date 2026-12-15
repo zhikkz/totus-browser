@@ -161,6 +161,12 @@ class UITestAppDelegate: AppDelegate {
         } catch {
             fatalError("Could not damage the profile list: \(error)")
         }
+        // A profile with a fingerprint, for the fingerprint site checks.
+        do {
+            try TotusTestFingerprintLaunch.apply(arguments: arguments, store: store, prefs: profile.prefs)
+        } catch {
+            fatalError("Could not add the fingerprint profile: \(error)")
+        }
     }
 
     /// TOTUS: saves a test card (a well-known test number) unless the profile already has a card.

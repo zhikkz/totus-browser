@@ -23,7 +23,7 @@ Options of a targeted run (names separated by spaces or commas; all and none sta
                   (the onboarding test) and the scenarios' tests (test9Proxy), which must be declared in the
                   scenarios' class
   --user-agent    none, all, iphone or ipad
-  --site-checks   whether the sites that use Service Workers are opened too (any tier)
+  --site-checks   whether sites are opened in Safari and Totus too: those that use Service Workers or CreepJS (any tier)
   --scenarios     the traffic scenarios' class as -only-testing takes it (XCUITests/TotusTrafficScenarioTests)
   --onboarding    the onboarding test's class (XCUITests/TotusOnboardingTextTests)
 
