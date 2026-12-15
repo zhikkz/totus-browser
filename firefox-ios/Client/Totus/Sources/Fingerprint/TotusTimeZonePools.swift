@@ -85,7 +85,7 @@ final class TotusTimeZonePools {
         configuration.setValue(timeZone, forKey: timeZoneKey)
         let make = unsafeBitCast(method_getImplementation(method), to: MakePool.self)
         guard let pool = make(poolType as AnyObject, selector, configuration)?.takeUnretainedValue() as? NSObject,
-              timeZone(ofPool: pool) == timeZone else { return nil }
+              Self.timeZone(ofPool: pool) == timeZone else { return nil }
         return pool
     }
 }
