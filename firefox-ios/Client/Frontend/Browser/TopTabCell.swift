@@ -104,8 +104,15 @@ class TopTabCell: UICollectionViewCell, ThemeApplicable, ReusableCell {
         // Setting the placeholder here would clear `currentURLString` and defeat the de-duplication
         // in `setFavicon`, blanking the image on every reload.
         if let siteURL = tab.url?.absoluteString, !tab.isFxHomeTab {
+#if TOTUS
+            // TOTUS: the favicon of the tab's profile (D20).
+            favicon.setFavicon(FaviconImageViewModel(siteURLString: siteURL,
+                                                     faviconCornerRadius: UX.faviconCornerRadius,
+                                                     totusScope: tab.totusImageScope))
+#else
             favicon.setFavicon(FaviconImageViewModel(siteURLString: siteURL,
                                                      faviconCornerRadius: UX.faviconCornerRadius))
+#endif
         } else {
             favicon.manuallySetImage(UIImage(named: ImageIdentifiers.firefoxFavicon) ?? UIImage())
         }

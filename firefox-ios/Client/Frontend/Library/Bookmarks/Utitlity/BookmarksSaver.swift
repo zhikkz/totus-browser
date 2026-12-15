@@ -3,6 +3,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Foundation
+#if TOTUS
+import Common
+import Storage
+#endif
 import MozillaAppServices
 import Shared
 
@@ -25,6 +29,14 @@ struct DefaultBookmarksSaver: BookmarksSaver {
     }
 
     let profile: Profile
+#if TOTUS
+    // TOTUS: the window whose profile's bookmarks are changed; without one, those of the profile in use.
+    var totusWindow: WindowUUID?
+
+    private var places: RustPlaces { profile.totusBookmarks(inWindow: totusWindow) }
+#else
+    private var places: RustPlaces { profile.places }
+#endif
 
     @MainActor
     func save(bookmark: FxBookmarkNode, parentFolderGUID: String) async -> Result<GUID?, any Error> {
@@ -47,10 +59,10 @@ struct DefaultBookmarksSaver: BookmarksSaver {
                 completion(nil)
                 return
             }
-            profile.places.createBookmark(parentGUID: parentFolderGUID,
-                                          url: bookmark.url,
-                                          title: bookmark.title,
-                                          position: bookmark.position) { result in
+            places.createBookmark(parentGUID: parentFolderGUID,
+                                  url: bookmark.url,
+                                  title: bookmark.title,
+                                  position: bookmark.position) { result in
                 switch result {
                 case .success(let guid):
                     completion(guid)
@@ -65,9 +77,9 @@ struct DefaultBookmarksSaver: BookmarksSaver {
                 return
             }
 
-            profile.places.createFolder(parentGUID: parentFolderGUID,
-                                        title: folder.title,
-                                        position: folder.position) { result in
+            places.createFolder(parentGUID: parentFolderGUID,
+                                title: folder.title,
+                                position: folder.position) { result in
                 switch result {
                 case .success(let guid):
                     completion(guid)
@@ -103,7 +115,7 @@ struct DefaultBookmarksSaver: BookmarksSaver {
         }
 
         let bookmarkExists = await withCheckedContinuation { continuation in
-            profile.places.getBookmark(guid: recentBookmarkFolderGuid)
+            places.getBookmark(guid: recentBookmarkFolderGuid)
                 .uponQueue(.main) { result in
                     continuation.resume(returning: (result.successValue ?? nil) != nil)
                 }
@@ -124,10 +136,10 @@ struct DefaultBookmarksSaver: BookmarksSaver {
             let position: UInt32? = parentFolderGUID == BookmarkRoots.MobileFolderGUID ? 0 : nil
 
             if bookmark.parentGUID == nil {
-                profile.places.createBookmark(parentGUID: parentFolderGUID,
-                                              url: bookmark.url,
-                                              title: bookmark.title,
-                                              position: position) { result in
+                places.createBookmark(parentGUID: parentFolderGUID,
+                                      url: bookmark.url,
+                                      title: bookmark.title,
+                                      position: position) { result in
                     switch result {
                     case .success(let guid):
                         return continuation.resume(returning: .success(guid))
@@ -137,11 +149,11 @@ struct DefaultBookmarksSaver: BookmarksSaver {
                 }
             } else {
                 let updatedPosition = bookmark.parentGUID == parentFolderGUID ? bookmark.position : position
-                profile.places.updateBookmarkNode(guid: bookmark.guid,
-                                                  parentGUID: parentFolderGUID,
-                                                  position: updatedPosition,
-                                                  title: bookmark.title,
-                                                  url: bookmark.url) { result in
+                places.updateBookmarkNode(guid: bookmark.guid,
+                                          parentGUID: parentFolderGUID,
+                                          position: updatedPosition,
+                                          title: bookmark.title,
+                                          url: bookmark.url) { result in
                     switch result {
                     case .success:
                         return continuation.resume(returning: .success(nil))
@@ -164,9 +176,9 @@ struct DefaultBookmarksSaver: BookmarksSaver {
                 let bookmarksTelemetry = BookmarksTelemetry()
                 bookmarksTelemetry.addBookmarkFolder()
 
-                profile.places.createFolder(parentGUID: parentFolderGUID,
-                                            title: folder.title,
-                                            position: position) { result in
+                places.createFolder(parentGUID: parentFolderGUID,
+                                    title: folder.title,
+                                    position: position) { result in
                     switch result {
                     case .success(let guid):
                         return continuation.resume(returning: .success(guid))
@@ -176,10 +188,10 @@ struct DefaultBookmarksSaver: BookmarksSaver {
                 }
             } else {
                 let updatedPosition = folder.parentGUID == parentFolderGUID ? folder.position : position
-                profile.places.updateBookmarkNode(guid: folder.guid,
-                                                  parentGUID: parentFolderGUID,
-                                                  position: updatedPosition,
-                                                  title: folder.title) { result in
+                places.updateBookmarkNode(guid: folder.guid,
+                                          parentGUID: parentFolderGUID,
+                                          position: updatedPosition,
+                                          title: folder.title) { result in
                     switch result {
                     case .success:
                         return continuation.resume(returning: .success(nil))

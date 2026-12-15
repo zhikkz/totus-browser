@@ -69,6 +69,14 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
         setUserAgent()
 
 #if TOTUS
+        // TOTUS: every profile's proxy is set before tabs are restored or anything is sent.
+        TotusProfileManager.shared.start(store: TotusProfileFileStore(rootPath: profile.files.rootPath),
+                                         closedTabs: profile.recentlyClosedTabs)
+        // TOTUS: says so, and offers to try again or reset, while the profile list cannot be read.
+        TotusProfileListPrompter.shared.start()
+        // TOTUS: the favicons of bookmarks and pinned sites are fetched only for hosts in the profile's history.
+        TotusProfileVisitedHosts.register(for: profile)
+
         // TOTUS: lets startup compile the ad-block list that ships in the app (ContentBlocker+TotusAdBlocker.swift).
         let prefs = profile.prefs
         let featureFlags = featureFlagsProvider
@@ -191,7 +199,8 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
 #if TOTUS
         // TOTUS: requests outside the web views take WebKit's User-Agent from `TotusNetwork`, which waits until it
         // has been read. The first launch on a system starts reading it here, before any of them.
-        let identity = TotusUserAgentIdentity(device: UIDevice.current.model)
+        let identity = TotusUserAgentIdentity.forDevice(model: UIDevice.current.model,
+                                                        isPad: UIDeviceDetails.userInterfaceIdiom == .pad)
         TotusNetwork.shared.setIdentity(identity)
         Task {
             if let userAgent = try? await identity.mobileUserAgent() {

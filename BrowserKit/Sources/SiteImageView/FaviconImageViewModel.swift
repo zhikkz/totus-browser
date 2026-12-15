@@ -8,6 +8,10 @@ public struct FaviconImageViewModel {
     var siteURLString: String?
     var siteResource: SiteResource?
     var faviconCornerRadius: CGFloat
+#if TOTUS
+    // TOTUS: the profile the favicon is shown for; without one, nothing is fetched (D20).
+    var totusScope: SiteImageScope?
+#endif
 
     public init(siteURLString: String? = nil,
                 siteResource: SiteResource? = nil,

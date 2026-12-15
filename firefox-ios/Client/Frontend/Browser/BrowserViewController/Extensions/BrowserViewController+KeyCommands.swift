@@ -176,9 +176,16 @@ extension BrowserViewController {
 
     @objc
     func undoLastTabClosedKeyCommand() {
+#if TOTUS
+        // TOTUS: the last tab closed in the selected tab's profile, reopened next to it and so in that profile.
+        guard let selectedTab = tabManager.selectedTab,
+              let lastClosedURL = profile.recentlyClosedTabs.popFirstTab(forProfile: selectedTab.profileID)?.url
+        else { return }
+#else
         guard let lastClosedURL = profile.recentlyClosedTabs.popFirstTab()?.url,
               let selectedTab = tabManager.selectedTab
         else { return }
+#endif
 
         let request = URLRequest(url: lastClosedURL)
         let closedTab = tabManager.addTab(request, afterTab: selectedTab, isPrivate: false)
@@ -211,7 +218,12 @@ extension BrowserViewController {
                                      extras: ["action": "next-tab"])
         guard let currentTab = tabManager.selectedTab else { return }
 
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let tabs = tabManager.totusCurrentProfileTabs(isPrivate: currentTab.isPrivate)
+#else
         let tabs = currentTab.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         if let index = tabs.firstIndex(of: currentTab), index + 1 < tabs.count {
             tabManager.selectTab(tabs[index + 1])
         } else if let firstTab = tabs.first {
@@ -229,7 +241,12 @@ extension BrowserViewController {
                                      extras: ["action": "previous-tab"])
         guard let currentTab = tabManager.selectedTab else { return }
 
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let tabs = tabManager.totusCurrentProfileTabs(isPrivate: currentTab.isPrivate)
+#else
         let tabs = currentTab.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         if let index = tabs.firstIndex(of: currentTab), index - 1 < tabs.count && index != 0 {
             tabManager.selectTab(tabs[index - 1])
         } else if let lastTab = tabs.last {
@@ -283,7 +300,12 @@ extension BrowserViewController {
     func selectLastTab() {
         guard let currentTab = tabManager.selectedTab else { return }
 
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let tabs = tabManager.totusCurrentProfileTabs(isPrivate: currentTab.isPrivate)
+#else
         let tabs = currentTab.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         selectTab(number: tabs.count - 1)
     }
 
@@ -292,7 +314,12 @@ extension BrowserViewController {
     private func selectTab(number: Int) {
         guard let currentTab = tabManager.selectedTab else { return }
 
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let tabs = tabManager.totusCurrentProfileTabs(isPrivate: currentTab.isPrivate)
+#else
         let tabs = currentTab.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         // Do not continue if the index of the new tab to select is the current one
         guard let currentTabIndex = tabs.firstIndex(of: currentTab), currentTabIndex != number else { return }
 

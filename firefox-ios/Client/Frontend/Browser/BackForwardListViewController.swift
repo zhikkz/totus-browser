@@ -319,11 +319,21 @@ class BackForwardListViewController: UIViewController,
             site = sites[urlString] ?? Site.createBasicSite(url: urlString, title: item.title ?? "")
         }
 
+#if TOTUS
+        // TOTUS: the favicons of the tab's profile (D20).
+        let viewModel = BackForwardCellViewModel(site: site,
+                                                 connectingForwards: indexPath.item != 0,
+                                                 connectingBackwards: indexPath.item != listData.count-1,
+                                                 isCurrentTab: listData[indexPath.item].url == currentItem?.url,
+                                                 strokeBackgroundColor: currentTheme().colors.iconPrimary,
+                                                 totusImageScope: tabManager?.selectedTab?.totusImageScope)
+#else
         let viewModel = BackForwardCellViewModel(site: site,
                                                  connectingForwards: indexPath.item != 0,
                                                  connectingBackwards: indexPath.item != listData.count-1,
                                                  isCurrentTab: listData[indexPath.item].url == currentItem?.url,
                                                  strokeBackgroundColor: currentTheme().colors.iconPrimary)
+#endif
 
         cell.configure(viewModel: viewModel, theme: currentTheme())
         return cell

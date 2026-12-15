@@ -147,8 +147,17 @@ class HistoryPanel: UIViewController,
          themeManager: ThemeManager = AppContainer.shared.resolve(),
          notificationCenter: NotificationProtocol = NotificationCenter.default,
          logger: Logger = DefaultLogger.shared) {
+#if TOTUS
+        // TOTUS: the panel shows and clears the history of its window's profile.
+        self.clearHistoryHelper = ClearHistorySheetProvider(profile: profile) {
+            TotusProfileManager.shared.currentProfileID(in: windowUUID)
+        }
+        self.viewModel = HistoryPanelViewModel(profile: profile)
+        self.viewModel.totusProfileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+#else
         self.clearHistoryHelper = ClearHistorySheetProvider(profile: profile)
         self.viewModel = HistoryPanelViewModel(profile: profile)
+#endif
         self.profile = profile
         self.state = .history(state: .mainView)
         self.themeManager = themeManager
@@ -186,6 +195,10 @@ class HistoryPanel: UIViewController,
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+#if TOTUS
+        // TOTUS: the window's profile may have changed since the panel was last shown.
+        viewModel.totusProfileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+#endif
         viewModel.shouldResetHistory = true
         bottomStackView.isHidden = !viewModel.isSearchInProgress
         if viewModel.shouldResetHistory {
@@ -463,7 +476,15 @@ class HistoryPanel: UIViewController,
         cell.descriptionLabel.isHidden = false
         cell.leftImageView.layer.borderColor = currentTheme().colors.borderPrimary.cgColor
         cell.leftImageView.layer.borderWidth = UX.IconBorderWidth
+#if TOTUS
+        // TOTUS: the favicons of the profile whose history the panel shows (D20).
+        cell.leftImageView.setFavicon(FaviconImageViewModel(
+            siteURLString: site.url,
+            totusScope: SiteImageScope(profileID: viewModel.totusProfileID, isPrivate: false)
+        ))
+#else
         cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: site.url))
+#endif
         cell.accessoryView = nil
         let theme = currentTheme()
         cell.applyTheme(theme: theme)
@@ -863,7 +884,13 @@ extension HistoryPanel {
 
     /// When long pressed, a menu appears giving the choice of pinning as a Top Site.
     func pinToTopSites(_ site: Site) {
-        profile.pinnedSites.addPinnedTopSite(site)
+#if TOTUS
+        // TOTUS: the pinned sites of the profile whose history the panel shows.
+        let pinnedSites = profile.totusPinnedSites(forProfile: viewModel.totusProfileID)
+#else
+        let pinnedSites = profile.pinnedSites
+#endif
+        pinnedSites.addPinnedTopSite(site)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {

@@ -7,6 +7,10 @@ import Storage
 import Shared
 import Common
 import class MozillaAppServices.FeatureHolder
+#if TOTUS
+// TOTUS: for the profile the suggestions' favicons are fetched for.
+import SiteImageView
+#endif
 
 protocol SearchViewDelegate: AnyObject {
     @MainActor
@@ -522,11 +526,22 @@ class SearchViewModel: FeatureFlaggable,
         delegate?.reloadSearchEngines()
     }
 
+#if TOTUS
+    // TOTUS: the profile the suggestions' favicons are fetched and kept for: the window's (D20).
+    var totusImageScope: SiteImageScope {
+        TotusProfileManager.shared.imageScope(in: tabManager.windowUUID, isPrivate: isPrivate)
+    }
+
+#endif
     /// Sets up the suggestClient used to query our searches
     /// - Parameter defaultEngine: default search engine set in settings (i.e. Google)
     private func setupSuggestClient(with defaultEngine: OpenSearchEngine) {
         let ua = SearchViewModel.userAgent ?? "FxSearch"
         suggestClient = SearchSuggestClient(searchEngine: defaultEngine, userAgent: ua)
+#if TOTUS
+        // TOTUS: suggestions go through the proxy of this window's profile.
+        suggestClient?.totusWindow = tabManager.windowUUID
+#endif
     }
 
     /// Determines if a suggestion should be shown based on the view model's privacy mode and

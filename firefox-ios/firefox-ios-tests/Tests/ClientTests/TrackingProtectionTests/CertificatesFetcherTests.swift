@@ -39,6 +39,34 @@ final class CertificatesFetcherTests: XCTestCase {
         XCTAssertEqual(logger.savedLevel, .warning)
         XCTAssertEqual(logger.savedCategory, .certificate)
     }
+#if TOTUS
+
+    @MainActor
+    func testGetCertificates_forATab_sendsItsUserAgent() async throws {
+        let sent = expectation(description: "request sent")
+        nonisolated(unsafe) var userAgent: String?
+        MockCertificateURLProtocol.requestHandler = { request in
+            userAgent = request.value(forHTTPHeaderField: "User-Agent")
+            sent.fulfill()
+            throw URLError(.notConnectedToInternet)
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockCertificateURLProtocol.self]
+        let fetcher = CertificatesFetcher(configuration: configuration, logger: MockLogger())
+        let context = TotusTabRequestContext(profileID: nil,
+                                             isPrivate: true,
+                                             cookieStore: nil,
+                                             userAgent: .tab(customUserAgent: "TotusTab/1"),
+                                             page: nil)
+        let requests = TotusTabRequests(caches: TotusRequestCaches(directory: FileManager.default.temporaryDirectory))
+        await fetcher.totusPrepare(for: context, requests: requests)
+
+        fetcher.getCertificates(for: try XCTUnwrap(URL(string: "https://example.com"))) { _ in }
+
+        await fulfillment(of: [sent], timeout: 5)
+        XCTAssertEqual(userAgent, "TotusTab/1")
+    }
+#endif
 }
 
 /// URL protocol stub that hands each request to `requestHandler`, letting tests drive the

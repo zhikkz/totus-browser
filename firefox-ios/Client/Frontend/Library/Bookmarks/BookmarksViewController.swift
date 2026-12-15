@@ -26,6 +26,10 @@ final class BookmarksViewController: SiteTableViewController,
 
     // MARK: - Properties
     var bookmarksHandler: BookmarksHandler
+#if TOTUS
+    // TOTUS: says whose bookmarks the panel shows.
+    private let totusLibraryBanner = TotusBookmarksLibraryBanner()
+#endif
     weak var libraryPanelDelegate: LibraryPanelDelegate?
     weak var bookmarkCoordinatorDelegate: BookmarksCoordinatorDelegate?
     var state: LibraryPanelMainState
@@ -148,7 +152,12 @@ final class BookmarksViewController: SiteTableViewController,
 
         let isMobileFolder = viewModel.bookmarkFolderGUID == BookmarkRoots.MobileFolderGUID
         self.state = isMobileFolder ? .bookmarks(state: .mainView) : .bookmarks(state: .inFolder)
+#if TOTUS
+        // TOTUS: the bookmarks the window's profile uses.
+        self.bookmarksHandler = TotusWindowBookmarks(profile: viewModel.profile, window: windowUUID)
+#else
         self.bookmarksHandler = viewModel.profile.places
+#endif
         super.init(profile: viewModel.profile, windowUUID: windowUUID)
 
         startObservingNotifications(
@@ -197,6 +206,10 @@ final class BookmarksViewController: SiteTableViewController,
 
         setupLayout()
         setupEmptyStateView()
+#if TOTUS
+        totusLibraryBanner.install(in: self)
+        totusLibraryBanner.applyTheme(theme: currentTheme())
+#endif
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
@@ -209,6 +222,9 @@ final class BookmarksViewController: SiteTableViewController,
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+#if TOTUS
+        totusLibraryBanner.configure(text: TotusProfileManager.shared.bookmarksLibraryTitle(in: windowUUID), in: self)
+#endif
 
         // Set this panel's initial state.
         if tableView.isEditing {
@@ -487,6 +503,9 @@ final class BookmarksViewController: SiteTableViewController,
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+#if TOTUS
+        totusLibraryBanner.adjustSafeArea(of: self)
+#endif
 
         let bottomInset = bottomStackView.isHidden ? 0 : max(0, tableView.frame.maxY - bottomStackView.frame.minY)
         tableView.contentInset.bottom = bottomInset
@@ -596,7 +615,16 @@ final class BookmarksViewController: SiteTableViewController,
                     isBookmarked: true
                 )
                 if viewModel.leftImageView == nil {
+#if TOTUS
+                    // TOTUS: the window's profile may never have been to a bookmarked site: its favicon comes from
+                    // the profile's cache, or from the site's root once the profile's history has the host (D20).
+                    cell.leftImageView.setFavicon(FaviconImageViewModel(
+                        siteURLString: site.url,
+                        totusScope: TotusProfileManager.shared.bookmarkImageScope(in: windowUUID)
+                    ))
+#else
                     cell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: site.url))
+#endif
                 }
 
                 let contextButton = createContextButton()
@@ -707,6 +735,9 @@ final class BookmarksViewController: SiteTableViewController,
         super.applyTheme()
         applyThemeToSearchBar()
         applyThemeToButtons()
+#if TOTUS
+        totusLibraryBanner.applyTheme(theme: currentTheme())
+#endif
     }
 
     // MARK: - UITableViewDragDelegate | UITableViewDropDelegate

@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+"""Shows what held up the main thread around the ClientTests that failed or passed only when run again.
+
+The ClientTests bundle (firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimeline.swift) prints a line when each
+test starts and ends, one for each time the main thread took half a second or more to answer, and one (a task stall)
+for each time a detached Swift task took that long to start. For each test in the given files, this prints every
+stall that began from WINDOW seconds before one of its runs to that run's end, with the test that was running when
+the stall began. Then it prints the longest stalls of the whole run, and
+the test that was running at each crash of the test process. With --classes, it also prints how long the tests of
+each named class took and how much of that the main thread spent stalled, to compare runs of different commits, and
+before that the class's results as xcodebuild printed them, which logs without a timeline (upstream's) have too.
+The tests run one at a time, so a run whose end is missing from the log (the line was cut off) is taken to have
+ended when the next one started.
+
+Usage: timeline.py LOG [TESTS ...] [--window 5] [--longest 15] [--classes CLASS ...]
+TESTS files hold one `Class/test` or `Class/test()` per line, optionally followed by a tab and a note
+(rerun.txt and flagged.txt from test_summary.py).
+"""
+
+import argparse
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+PREFIX = "TotusTimeline:"
+LINE = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) (start|end|stall) ?(.*)$")
+TASK_STALL = re.compile(re.escape(PREFIX) + r" (\d+(?:\.\d+)?) taskstall (\d+)ms")
+TEST_NAME = re.compile(r"-\[(?:\w+\.)?(\w+) (\w+)")
+STALL = re.compile(r"(\d+)ms")
+FATAL = re.compile(r"(Fatal error: .*)$")
+SUITE = re.compile(r"Test Suite '(\w+)' (passed|failed) at")
+EXECUTED = re.compile(r"Executed (\d+) tests?, with (\d+) failures? \(\d+ unexpected\) in (\d+(?:\.\d+)?) ")
+
+
+def test_id(name):
+    """`Class/test` for an XCTestCase name such as `-[ClientTests.Class test]`, or what is left of a cut-off one."""
+    match = TEST_NAME.search(name)
+    return f"{match.group(1)}/{match.group(2)}" if match else name.strip()
+
+
+def read_events(log):
+    """`(runs, stalls)`: runs are `(test, start, end)` in order (end is None if the run never ended), stalls are
+    `(start, milliseconds)`."""
+    runs, stalls, open_runs = [], [], {}
+    for line in log.splitlines():
+        match = LINE.search(line)
+        if not match:
+            continue
+        time, kind, rest = float(match.group(1)), match.group(2), match.group(3)
+        if kind == "stall":
+            duration = STALL.search(rest)
+            if duration:
+                stalls.append((time, int(duration.group(1))))
+        elif kind == "start":
+            test = test_id(rest)
+            open_runs[test] = len(runs)
+            runs.append((test, time, None))
+        else:
+            index = open_runs.pop(test_id(rest), None)
+            if index is not None:
+                test, start, _ = runs[index]
+                runs[index] = (test, start, time)
+    return runs, sorted(stalls)
+
+
+def read_task_stalls(log):
+    """`(start, milliseconds)` of each task stall, in order."""
+    return sorted((float(match.group(1)), int(match.group(2))) for match in map(TASK_STALL.search, log.splitlines())
+                  if match)
+
+
+def running_at(runs, time):
+    """The test running at `time`, or `after <test>` between tests."""
+    previous = None
+    for index, (test, start, end) in enumerate(runs):
+        if start > time:
+            break
+        if end is None:
+            end = runs[index + 1][1] if index + 1 < len(runs) else float("inf")
+        if time <= end:
+            return test
+        previous = test
+    return f"after {previous}" if previous else "before the first test"
+
+
+def crashes(log):
+    """`(test, message)` for each fatal error in the log, with the test that had started and not ended before it."""
+    found, running = [], None
+    for line in log.splitlines():
+        match = LINE.search(line)
+        if match and match.group(2) == "start":
+            running = test_id(match.group(3))
+        elif match and match.group(2) == "end":
+            running = None
+        else:
+            fatal = FATAL.search(line)
+            if fatal and (not found or found[-1] != (running, fatal.group(1))):
+                found.append((running, fatal.group(1)))
+    return found
+
+
+def read_tests(paths):
+    tests = []
+    for path in paths:
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            test = line.split("\t", 1)[0].strip().removesuffix("()")
+            if test and test not in tests:
+                tests.append(test)
+    return tests
+
+
+def clock(time):
+    return datetime.fromtimestamp(time, tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+
+
+def class_summary(runs, stalls, name, task_stalls=()):
+    """One line on the runs of the tests of class `name`: their count and length, and the stalls (and task stalls, when
+    `task_stalls` has any) that began in them."""
+    spans = []
+    for index, (test, start, end) in enumerate(runs):
+        if test.split("/", 1)[0] != name:
+            continue
+        if end is None:
+            end = runs[index + 1][1] if index + 1 < len(runs) else start
+        spans.append((start, end))
+    if not spans:
+        return f"{name}: never started"
+    inside = [ms for time, ms in stalls if any(start <= time <= end for start, end in spans)]
+    length = sum(end - start for start, end in spans)
+    line = (f"{name}: {len(spans)} runs in {length:.1f} s, {len(inside)} stalls of {sum(inside) / 1000:.1f} s, "
+            f"longest {max(inside, default=0)} ms")
+    if task_stalls:
+        tasks = [ms for time, ms in task_stalls if any(start <= time <= end for start, end in spans)]
+        line += f"; {len(tasks)} task stalls of {sum(tasks) / 1000:.1f} s, longest {max(tasks, default=0)} ms"
+    return line
+
+
+def suite_results(log, name):
+    """One line for each time xcodebuild reported the end of class `name`'s tests: whether they passed, how many
+    ran and failed, and how long they took."""
+    lines, ended = [], None
+    for line in log.splitlines():
+        if ended:
+            executed = EXECUTED.search(line)
+            if executed:
+                tests, failures, seconds = executed.groups()
+                lines.append(f"{name}: {ended}, {tests} tests, {failures} failures, {float(seconds):.1f} s (xcodebuild)")
+            ended = None
+        suite = SUITE.search(line)
+        if suite and suite.group(1) == name:
+            ended = suite.group(2)
+    return lines or [f"{name}: no result from xcodebuild"]
+
+
+def report(log, tests, window=5.0, longest=15, classes=()):
+    lines = [line for name in classes for line in suite_results(log, name)]
+    runs, stalls = read_events(log)
+    task_stalls = read_task_stalls(log)
+    if not runs:
+        return lines + ["No timeline in the log."]
+    for test in tests:
+        attempts = [(start, end) for name, start, end in runs if name == test]
+        lines.append(test)
+        if not attempts:
+            lines.append("  never started")
+        for number, (start, end) in enumerate(attempts, 1):
+            last = end if end is not None else float("inf")
+            length = f"{end - start:.2f} s" if end is not None else "did not end"
+            lines.append(f"  run {number}: {clock(start)}, {length}")
+            near = sorted([(time, ms, "stall") for time, ms in stalls if start - window <= time <= last]
+                          + [(time, ms, "task stall") for time, ms in task_stalls if start - window <= time <= last])
+            for time, ms, kind in near:
+                lines.append(f"    {kind} {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+            if not near:
+                lines.append("    no stall")
+    lines.extend(class_summary(runs, stalls, name, task_stalls) for name in classes)
+    total = sum(ms for _, ms in stalls) / 1000
+    lines.append(f"Longest main-thread stalls ({len(stalls)} in all, {total:.1f} s in total):")
+    for time, ms in sorted(stalls, key=lambda stall: -stall[1])[:longest]:
+        lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+    if task_stalls:
+        total = sum(ms for _, ms in task_stalls) / 1000
+        lines.append(f"Longest task stalls ({len(task_stalls)} in all, {total:.1f} s in total):")
+        for time, ms in sorted(task_stalls, key=lambda stall: -stall[1])[:longest]:
+            lines.append(f"  {ms} ms at {clock(time)}, in {running_at(runs, time)}")
+    for test, message in crashes(log):
+        lines.append(f"Crash in {test or 'no running test'}: {message}")
+    return lines
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("log", type=Path)
+    parser.add_argument("tests", type=Path, nargs="*")
+    parser.add_argument("--window", type=float, default=5.0)
+    parser.add_argument("--longest", type=int, default=15)
+    parser.add_argument("--classes", nargs="*", default=[])
+    args = parser.parse_args(argv)
+    log = args.log.read_text(encoding="utf-8", errors="replace") if args.log.exists() else ""
+    print("\n".join(report(log, read_tests(args.tests), args.window, args.longest, args.classes)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

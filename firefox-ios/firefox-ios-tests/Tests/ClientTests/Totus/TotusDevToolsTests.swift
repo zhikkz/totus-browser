@@ -82,8 +82,12 @@ final class TotusDevToolsTests: XCTestCase {
 
     func testResponse_withoutHTTPHasNoStatus() throws {
         let url = try XCTUnwrap(URL(string: "file:///tmp/a.txt"))
-        let response = TotusDocumentResponse(response: URLResponse(url: url, mimeType: "text/plain",
-                                                                   expectedContentLength: 1, textEncodingName: nil))
+        let response = TotusDocumentResponse(response: URLResponse(
+            url: url,
+            mimeType: "text/plain",
+            expectedContentLength: 1,
+            textEncodingName: nil
+        ))
         XCTAssertNil(response.statusCode)
         XCTAssertTrue(response.headers.isEmpty)
         XCTAssertTrue(response.pageValue["status"] is NSNull)
@@ -191,8 +195,13 @@ final class TotusDevToolsTests: XCTestCase {
 
     func testUserScriptManager_addsEruda_onlyWhenItShouldStart() {
         let webView = WKWebView(frame: .zero)
-        UserScriptManager.shared.injectUserScriptsIntoWebView(webView, nightMode: false, noImageMode: false,
-                                                              backgroundAudio: false, isProxyEnabled: false)
+        UserScriptManager.shared.injectUserScriptsIntoWebView(
+            webView,
+            nightMode: false,
+            noImageMode: false,
+            backgroundAudio: false,
+            isProxyEnabled: false
+        )
         let sources = webView.configuration.userContentController.userScripts.map(\.source)
         XCTAssertFalse(sources.contains { $0.contains(TotusDevTools.shared.name) })
     }
@@ -207,7 +216,7 @@ final class TotusDevToolsTests: XCTestCase {
         devTools.injectIfNeeded(into: webView)
         try await load(Self.page(csp: "style-src 'self'; font-src 'self'"), in: webView)
 
-        let started = await devTools.isStarted(in: webView)
+        let started = await waitUntilStarted(devTools, in: webView)
         XCTAssertTrue(started)
         let shown = await devTools.show(in: webView)
         XCTAssertTrue(shown)
@@ -237,7 +246,7 @@ final class TotusDevToolsTests: XCTestCase {
         XCTAssertEqual(webView.configuration.userContentController.userScripts.count, 1)
 
         try await load(Self.page(csp: nil), in: webView)
-        let startedOnNextPage = await devTools.isStarted(in: webView)
+        let startedOnNextPage = await waitUntilStarted(devTools, in: webView)
         XCTAssertTrue(startedOnNextPage)
         // Eruda adds console entries to its view only while it is shown.
         let shownOnNextPage = await devTools.show(in: webView)
@@ -282,13 +291,102 @@ final class TotusDevToolsTests: XCTestCase {
         XCTAssertTrue(shown)
 
         try await load(server.url("/quiet"), in: webView, waiter: waiter)
-        let startedOnAQuietPage = await devTools.isStarted(in: webView)
+        let startedOnAQuietPage = await waitUntilStarted(devTools, in: webView)
         XCTAssertTrue(startedOnAQuietPage)
 
         try await load(server.url("/reports"), in: webView, waiter: waiter)
         XCTAssertTrue(devTools.needsReportConsent(in: webView))
         let startedAgain = await devTools.isStarted(in: webView)
         XCTAssertFalse(startedAgain)
+    }
+
+    func testEruda_closes_putsBackWhatItReplaced_andTheTabStopsStartingIt() async throws {
+        let prefs = MockProfilePrefs()
+        prefs.setBool(false, forKey: TotusDevToolsSettings.Keys.showsEntryButton)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
+        let webView = makeWebView()
+        try await load(Self.page(csp: nil), in: webView)
+        _ = try await webView.callAsyncJavaScript(
+            "window.saved = \(Self.replacedGlobals); return true;",
+            contentWorld: .page)
+        let shown = await devTools.show(in: webView)
+        XCTAssertTrue(shown)
+        await devTools.hide(in: webView)
+        let hidden = try await pageState(in: webView, waitsForConsole: false)
+        XCTAssertEqual(hidden["hasHost"] as? Bool, true)
+
+        var reinjected = 0
+        let result = await devTools.close(in: webView) {
+            reinjected += 1
+            webView.configuration.userContentController.removeAllUserScripts()
+            devTools.injectIfNeeded(into: webView)
+        }
+
+        XCTAssertEqual(result, .removed)
+        XCTAssertEqual(reinjected, 1)
+        XCTAssertTrue(webView.configuration.userContentController.userScripts.isEmpty)
+        XCTAssertFalse(devTools.isAttached(webView))
+        XCTAssertTrue(devTools.isClosed(webView))
+        let value = try await webView.callAsyncJavaScript(
+            """
+            const current = \(Self.replacedGlobals);
+            return {
+                restored: current.every((value, index) => value === window.saved[index]),
+                hasAPI: Object.getOwnPropertyNames(window).includes(name),
+                hosts: Array.from(document.documentElement.children).filter((element) => element.shadowRoot).length
+            };
+            """,
+            arguments: ["name": apiName],
+            contentWorld: .page)
+        let state = try XCTUnwrap(value as? [String: Any])
+        XCTAssertEqual(state["restored"] as? Bool, true)
+        XCTAssertEqual(state["hasAPI"] as? Bool, false)
+        XCTAssertEqual(state["hosts"] as? Int, 0)
+        let closedAgain = await devTools.close(in: webView) {}
+        XCTAssertEqual(closedAgain, .notRunning)
+
+        try await load(Self.page(csp: nil), in: webView)
+        let startedOnNextPage = await devTools.isStarted(in: webView)
+        XCTAssertFalse(startedOnNextPage)
+
+        let shownAgain = await devTools.show(in: webView)
+        XCTAssertTrue(shownAgain)
+        XCTAssertTrue(devTools.isAttached(webView))
+        XCTAssertFalse(devTools.isClosed(webView))
+    }
+
+    func testEruda_closedInATab_staysClosedThere_whenItStartsOnEveryPage() async throws {
+        let prefs = MockProfilePrefs()
+        prefs.setBool(true, forKey: TotusDevToolsSettings.Keys.startsOnEveryPage)
+        let devTools = TotusDevTools(name: apiName, prefs: prefs)
+        let closedTab = makeWebView()
+        let otherTab = makeWebView()
+        devTools.injectIfNeeded(into: closedTab)
+        devTools.injectIfNeeded(into: otherTab)
+        try await load(Self.page(csp: nil), in: closedTab)
+
+        let result = await devTools.close(in: closedTab) {
+            closedTab.configuration.userContentController.removeAllUserScripts()
+            devTools.injectIfNeeded(into: closedTab)
+        }
+
+        XCTAssertEqual(result, .removed)
+        XCTAssertFalse(devTools.shouldInject(into: closedTab))
+        XCTAssertTrue(devTools.shouldInject(into: otherTab))
+        try await load(Self.page(csp: nil), in: closedTab)
+        let startedInClosedTab = await devTools.isStarted(in: closedTab)
+        XCTAssertFalse(startedInClosedTab)
+        try await load(Self.page(csp: nil), in: otherTab)
+        let startedInOtherTab = await waitUntilStarted(devTools, in: otherTab)
+        XCTAssertTrue(startedInOtherTab)
+    }
+
+    func testCloseResult_readsWhatThePageReturned() {
+        XCTAssertEqual(TotusDevTools.closeResult(from: nil), .notRunning)
+        XCTAssertEqual(TotusDevTools.closeResult(from: NSNull()), .notRunning)
+        XCTAssertEqual(TotusDevTools.closeResult(from: ["clean": true, "leftovers": [String]()]), .removed)
+        XCTAssertEqual(TotusDevTools.closeResult(from: ["clean": false, "leftovers": ["fetch"]]), .leftovers(["fetch"]))
+        XCTAssertEqual(TotusDevTools.closeResult(from: "unexpected"), .leftovers(["unexpected"]))
     }
 
     // MARK: - Inspector
@@ -398,7 +496,7 @@ final class TotusDevToolsTests: XCTestCase {
 
     // MARK: - Inspector helpers
 
-    func testCookieFilters_matchHostPathAndScheme() throws {
+    func testCookieFilter_keepsTheHostAndItsParentDomainsOnEveryPath() throws {
         let url = try XCTUnwrap(URL(string: "http://www.example.com/app/page"))
         let cookies = try [
             ("host", "www.example.com", "/", false),
@@ -415,20 +513,18 @@ final class TotusDevToolsTests: XCTestCase {
         }
         XCTAssertEqual(TotusWebViewInspector.cookies(cookies, for: url).map(\.name),
                        ["host", "otherPath", "parent", "path", "secure"])
-        XCTAssertEqual(TotusWebViewInspector.requestCookies(cookies, for: url).map(\.name), ["host", "parent", "path"])
     }
 
     func testNewCookie_isSecureOnHTTPS() throws {
-        let secure = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b",
-                                                                   for: try XCTUnwrap(URL(string: "https://x.test/p"))))
+        let secureURL = try XCTUnwrap(URL(string: "https://x.test/p"))
+        let secure = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b", for: secureURL))
         XCTAssertEqual(secure.domain, "x.test")
         XCTAssertEqual(secure.path, "/")
         XCTAssertTrue(secure.isSecure)
         XCTAssertTrue(secure.isSessionOnly)
-        let plain = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b",
-                                                                  for: try XCTUnwrap(URL(string: "http://x.test/"))))
-        XCTAssertFalse(plain.isSecure)
         let plainURL = try XCTUnwrap(URL(string: "http://x.test/"))
+        let plain = try XCTUnwrap(TotusWebViewInspector.newCookie(name: "a", value: "b", for: plainURL))
+        XCTAssertFalse(plain.isSecure)
         XCTAssertNil(TotusWebViewInspector.newCookie(name: "", value: "b", for: plainURL))
     }
 
@@ -440,8 +536,11 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     func testScriptErrors_areDescribed() {
-        let syntax = NSError(domain: WKError.errorDomain, code: WKError.javaScriptExceptionOccurred.rawValue,
-                             userInfo: ["WKJavaScriptExceptionMessage": "SyntaxError: Unexpected token"])
+        let syntax = NSError(
+            domain: WKError.errorDomain,
+            code: WKError.javaScriptExceptionOccurred.rawValue,
+            userInfo: ["WKJavaScriptExceptionMessage": "SyntaxError: Unexpected token"]
+        )
         XCTAssertTrue(TotusWebViewInspector.isSyntaxError(syntax))
         let result = TotusWebViewInspector.result(for: syntax)
         XCTAssertTrue(result.isError)
@@ -458,6 +557,10 @@ final class TotusDevToolsTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// Page globals Eruda replaces while it runs.
+    private static let replacedGlobals =
+        "[console.log, console.error, window.fetch, XMLHttpRequest.prototype.open, XMLHttpRequest.prototype.send]"
 
     private static func page(csp: String?) -> String {
         let policy = csp.map { "<meta http-equiv=\"Content-Security-Policy\" content=\"\($0)\">" } ?? ""
@@ -497,14 +600,21 @@ final class TotusDevToolsTests: XCTestCase {
         webView.navigationDelegate = nil
     }
 
-    /// What the page and Eruda look like, read in the page's world.
-    private func pageState(in webView: WKWebView) async throws -> [String: Any] {
-        let value = try await webView.callAsyncJavaScript("""
-            await new Promise((resolve) => setTimeout(resolve, 300));
-            const host = Array.from(document.documentElement.children)
-                .find((element) => element.shadowRoot && element.shadowRoot.querySelector(".eruda-dev-tools"));
-            const root = host ? host.shadowRoot : null;
-            const console = root ? root.querySelector(".eruda-console") : null;
+    /// What the page and Eruda look like, read in the page's world. Unless `waitsForConsole` is false, waits up to
+    /// 10 seconds for Eruda's console to show the page's early output, as a slow run takes longer to lay it out.
+    private func pageState(in webView: WKWebView, waitsForConsole: Bool = true) async throws -> [String: Any] {
+        let script = """
+            const deadline = Date.now() + (waitsForConsole ? 10000 : 0);
+            let host, root, console;
+            do {
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                host = Array.from(document.documentElement.children)
+                    .find((element) => element.shadowRoot && element.shadowRoot.querySelector(".eruda-dev-tools"));
+                root = host ? host.shadowRoot : null;
+                console = root ? root.querySelector(".eruda-console") : null;
+            } while (Date.now() < deadline
+                && !(console && getComputedStyle(console).display === "block"
+                    && root.textContent.includes("early-log-marker")));
             const kinds = {};
             window.violations.forEach((kind) => { kinds[kind] = (kinds[kind] || 0) + 1; });
             return {
@@ -517,8 +627,22 @@ final class TotusDevToolsTests: XCTestCase {
                 violations: window.violations.length,
                 violationKinds: JSON.stringify(kinds)
             };
-            """, arguments: ["name": apiName], contentWorld: .page)
+            """
+        let value = try await webView.callAsyncJavaScript(
+            script,
+            arguments: ["name": apiName, "waitsForConsole": waitsForConsole],
+            contentWorld: .page)
         return try XCTUnwrap(value as? [String: Any])
+    }
+
+    /// Waits up to 10 seconds for Eruda to start with the page in `webView`.
+    private func waitUntilStarted(_ devTools: TotusDevTools, in webView: WKWebView) async -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if await devTools.isStarted(in: webView) { return true }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        return false
     }
 }
 

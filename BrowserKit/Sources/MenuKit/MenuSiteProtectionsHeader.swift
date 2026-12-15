@@ -33,6 +33,10 @@ public final class MenuSiteProtectionsHeader: UIView, ThemeApplicable {
     }
 
     public var closeButtonCallback: (() -> Void)?
+#if TOTUS
+    // TOTUS: the profile the favicon is fetched and kept for, set before `setupDetails` (D20).
+    public var totusImageScope: SiteImageScope?
+#endif
     public var siteProtectionsButtonCallback: (() -> Void)?
     public var adBlockerButtonCallback: (() -> Void)?
     public var vpnButtonCallback: (() -> Void)?
@@ -276,8 +280,15 @@ public final class MenuSiteProtectionsHeader: UIView, ThemeApplicable {
             needsInitialBadgesOffset = true
         }
         if needsInitialBadgesOffset { setNeedsLayout() }
+#if TOTUS
+        // TOTUS: the favicon of the selected tab's profile (D20).
+        let image = FaviconImageViewModel(siteURLString: image,
+                                          faviconCornerRadius: UX.favIconSize / 2,
+                                          totusScope: totusImageScope)
+#else
         let image = FaviconImageViewModel(siteURLString: image,
                                           faviconCornerRadius: UX.favIconSize / 2)
+#endif
         favicon.setFavicon(image)
     }
 

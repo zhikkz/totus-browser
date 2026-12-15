@@ -62,6 +62,43 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Show or Hide Eruda",
             comment: "Keyboard shortcut title that shows or hides Eruda in the current page.")
+        static let hideInPage = NSLocalizedString(
+            "DevTools.HideInPage",
+            tableName: TotusStrings.table,
+            value: "Hide Eruda Panel",
+            comment: "Developer tools panel: button that hides Eruda's panel in the page; its floating button stays if it is shown.")
+        static let closeInPage = NSLocalizedString(
+            "DevTools.CloseInPage",
+            tableName: TotusStrings.table,
+            value: "Close Eruda",
+            comment: "Developer tools panel: button that removes Eruda from the page and stops starting it in this tab.")
+        static let closeFooter = NSLocalizedString(
+            "DevTools.CloseInPage.Footer",
+            tableName: TotusStrings.table,
+            value: "Closing Eruda removes it from this page, and the next pages in this tab do not start it until you show it again.",
+            comment: "Developer tools panel: note under the button that closes Eruda.")
+        static let closeFooterEveryPage = NSLocalizedString(
+            "DevTools.CloseInPage.Footer.EveryPage",
+            tableName: TotusStrings.table,
+            value: "“Start on Every Page” is on: closing Eruda applies to this tab only, until you show it again or the app restarts. Other tabs keep starting it.",
+            comment: "Developer tools panel: note under the button that closes Eruda, when the Start on Every Page setting is on.")
+        enum CloseLeftovers {
+            static let title = NSLocalizedString(
+                "DevTools.CloseInPage.Leftovers.Title",
+                tableName: TotusStrings.table,
+                value: "Eruda Was Not Fully Removed",
+                comment: "Alert after Eruda was closed but some of the page's functions it replaced could not be restored.")
+            static let message = NSLocalizedString(
+                "DevTools.CloseInPage.Leftovers.Message",
+                tableName: TotusStrings.table,
+                value: "These are still not as the page had them: %@. The page will reload.",
+                comment: "Alert after Eruda was closed but some of the page's functions it replaced could not be restored. %@ is a list of names such as console.log, fetch.")
+            static let reload = NSLocalizedString(
+                "DevTools.CloseInPage.Leftovers.Reload",
+                tableName: TotusStrings.table,
+                value: "Reload",
+                comment: "Button in the alert after Eruda was not fully removed: reloads the page.")
+        }
         static let noPage = NSLocalizedString(
             "DevTools.NoPage",
             tableName: TotusStrings.table,
@@ -305,6 +342,487 @@ enum TotusStrings {
                 value: "Lets Safari on a connected Mac inspect this app’s pages from its Develop menu.",
                 comment: "Settings > Developer Tools: description of the Web Inspector switch.")
         }
+    }
+
+    enum Profiles {
+        static let title = NSLocalizedString(
+            "Profiles.Title",
+            tableName: TotusStrings.table,
+            value: "Profiles",
+            comment: "Settings > Profiles: the Settings row and the title of the page that lists the profiles.")
+        static let defaultName = NSLocalizedString(
+            "Profiles.DefaultName",
+            tableName: TotusStrings.table,
+            value: "Default",
+            comment: "Settings > Profiles: name of the default profile while the user has not named it.")
+        static let footer = NSLocalizedString(
+            "Profiles.Footer",
+            tableName: TotusStrings.table,
+            value: "Each profile has its own cookies, website data, history and proxy. New tabs open in the profile of the tab you selected last. A profile other than the default has its own bookmarks and pinned sites unless you set it to share the default profile’s.",
+            comment: "Settings > Profiles: note under the list of profiles.")
+        static let direct = NSLocalizedString(
+            "Profiles.Direct",
+            tableName: TotusStrings.table,
+            value: "Direct connection",
+            comment: "Settings > Profiles: shown under a profile that uses no proxy.")
+        static let add = NSLocalizedString(
+            "Profiles.Add",
+            tableName: TotusStrings.table,
+            value: "New Profile",
+            comment: "Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile.")
+        static let edit = NSLocalizedString(
+            "Profiles.Edit",
+            tableName: TotusStrings.table,
+            value: "Edit Profile",
+            comment: "Settings > Profiles > profile editor: title of the editor of an existing profile.")
+        static let openNewTab = NSLocalizedString(
+            "Profiles.OpenNewTab",
+            tableName: TotusStrings.table,
+            value: "Open New Tab",
+            comment: "Settings > Profiles: button that opens a new tab in a profile and closes Settings.")
+        static let duplicate = NSLocalizedString(
+            "Profiles.Duplicate",
+            tableName: TotusStrings.table,
+            value: "Duplicate",
+            comment: "Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data.")
+        static let copyName = NSLocalizedString(
+            "Profiles.CopyName",
+            tableName: TotusStrings.table,
+            value: "%@ Copy",
+            comment: "Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies.")
+        static let delete = NSLocalizedString(
+            "Profiles.Delete",
+            tableName: TotusStrings.table,
+            value: "Delete",
+            comment: "Settings > Profiles: action that deletes a profile.")
+        static let deleteTitle = NSLocalizedString(
+            "Profiles.Delete.Title",
+            tableName: TotusStrings.table,
+            value: "Delete “%@”?",
+            comment: "Settings > Profiles: title of the alert before a profile is deleted. Takes the profile's name.")
+        static let deleteMessage = NSLocalizedString(
+            "Profiles.Delete.Message",
+            tableName: TotusStrings.table,
+            value: "Its tabs, cookies and other website data, and its proxy password are deleted from this device. This can’t be undone.",
+            comment: "Settings > Profiles: message of the alert before a profile is deleted.")
+        static let deleteConfirm = NSLocalizedString(
+            "Profiles.Delete.Confirm",
+            tableName: TotusStrings.table,
+            value: "Delete Profile",
+            comment: "Settings > Profiles: button in the alert that deletes the profile.")
+        static let cancel = NSLocalizedString(
+            "Profiles.Cancel",
+            tableName: TotusStrings.table,
+            value: "Cancel",
+            comment: "Settings > Profiles: button that closes the editor or an alert without changing anything.")
+        static let save = NSLocalizedString(
+            "Profiles.Save",
+            tableName: TotusStrings.table,
+            value: "Save",
+            comment: "Settings > Profiles > profile editor: button that saves the profile.")
+        static let ok = NSLocalizedString(
+            "Profiles.OK",
+            tableName: TotusStrings.table,
+            value: "OK",
+            comment: "Settings > Profiles: button that closes an error alert.")
+        static let safariBypassTitle = NSLocalizedString(
+            "Profiles.SafariBypass.Title",
+            tableName: TotusStrings.table,
+            value: "Can’t Open in Safari",
+            comment: "Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy.")
+        static let safariBypassMessage = NSLocalizedString(
+            "Profiles.SafariBypass.Message",
+            tableName: TotusStrings.table,
+            value: "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.",
+            comment: "Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened.")
+        static let safariBypassConfigurationProfileMessage = NSLocalizedString(
+            "Profiles.SafariBypass.ConfigurationProfileMessage",
+            tableName: TotusStrings.table,
+            value: "This profile uses a proxy, so the file can’t be handed to Safari to install. Open this link in a profile that doesn’t use a proxy.",
+            comment: "Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy.")
+        static let trayAllProfiles = NSLocalizedString(
+            "Profiles.Tray.AllProfiles",
+            tableName: TotusStrings.table,
+            value: "All Profiles",
+            comment: "Tab tray: the choice in the profile menu at the top that lists the tabs of every profile.")
+        static let trayPickerLabel = NSLocalizedString(
+            "Profiles.Tray.PickerLabel",
+            tableName: TotusStrings.table,
+            value: "Profile: %@",
+            comment: "Tab tray: accessibility label of the profile menu at the top. %@ is the profile shown, or All Profiles.")
+        static let trayPickerHint = NSLocalizedString(
+            "Profiles.Tray.PickerHint",
+            tableName: TotusStrings.table,
+            value: "Chooses which profile’s tabs are shown. Choosing a profile switches this window to it.",
+            comment: "Tab tray: accessibility hint of the profile menu at the top.")
+        static let trayTabProfile = NSLocalizedString(
+            "Profiles.Tray.TabProfile",
+            tableName: TotusStrings.table,
+            value: "%1$@, profile %2$@",
+            comment: "Tab tray, listing the tabs of every profile: accessibility label of a tab. %1$@ is the tab's title, %2$@ its profile's name.")
+        static let traySwitched = NSLocalizedString(
+            "Profiles.Tray.Switched",
+            tableName: TotusStrings.table,
+            value: "Switched to profile %@",
+            comment: "Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name.")
+        static let saveFailed = NSLocalizedString(
+            "Profiles.SaveFailed",
+            tableName: TotusStrings.table,
+            value: "The profile could not be saved.",
+            comment: "Settings > Profiles: error when a profile or its proxy password cannot be saved.")
+        static let removeFailed = NSLocalizedString(
+            "Profiles.RemoveFailed",
+            tableName: TotusStrings.table,
+            value: "The profile could not be deleted.",
+            comment: "Settings > Profiles: error when a profile cannot be deleted.")
+        static let name = NSLocalizedString(
+            "Profiles.Name",
+            tableName: TotusStrings.table,
+            value: "Name",
+            comment: "Settings > Profiles > profile editor: placeholder of the name field.")
+        static let color = NSLocalizedString(
+            "Profiles.Color",
+            tableName: TotusStrings.table,
+            value: "Color",
+            comment: "Settings > Profiles > profile editor: label of the color choice.")
+        static let note = NSLocalizedString(
+            "Profiles.Note",
+            tableName: TotusStrings.table,
+            value: "Note",
+            comment: "Settings > Profiles > profile editor: placeholder of the note field.")
+        static let proxy = NSLocalizedString(
+            "Profiles.Proxy",
+            tableName: TotusStrings.table,
+            value: "Proxy",
+            comment: "Settings > Profiles > profile editor: header of the proxy section.")
+        static let usesProxy = NSLocalizedString(
+            "Profiles.Proxy.Use",
+            tableName: TotusStrings.table,
+            value: "Use a Proxy",
+            comment: "Settings > Profiles > profile editor: switch that turns the proxy on.")
+        static let proxyType = NSLocalizedString(
+            "Profiles.Proxy.Type",
+            tableName: TotusStrings.table,
+            value: "Type",
+            comment: "Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5.")
+        static let server = NSLocalizedString(
+            "Profiles.Proxy.Server",
+            tableName: TotusStrings.table,
+            value: "Server",
+            comment: "Settings > Profiles > profile editor: placeholder of the proxy's host name or address.")
+        static let port = NSLocalizedString(
+            "Profiles.Proxy.Port",
+            tableName: TotusStrings.table,
+            value: "Port",
+            comment: "Settings > Profiles > profile editor: placeholder of the proxy's port.")
+        static let username = NSLocalizedString(
+            "Profiles.Proxy.Username",
+            tableName: TotusStrings.table,
+            value: "Username (Optional)",
+            comment: "Settings > Profiles > profile editor: placeholder of the proxy's username.")
+        static let password = NSLocalizedString(
+            "Profiles.Proxy.Password",
+            tableName: TotusStrings.table,
+            value: "Password (Optional)",
+            comment: "Settings > Profiles > profile editor: placeholder of the proxy's password.")
+        static let proxyFooter = NSLocalizedString(
+            "Profiles.Proxy.Footer",
+            tableName: TotusStrings.table,
+            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.",
+            comment: "Settings > Profiles > profile editor: note under the proxy fields.")
+        static let fraudWarning = NSLocalizedString(
+            "Profiles.FraudWarning",
+            tableName: TotusStrings.table,
+            value: "Fraudulent Website Warning",
+            comment: "Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent.")
+        static let fraudWarningFooter = NSLocalizedString(
+            "Profiles.FraudWarning.Footer",
+            tableName: TotusStrings.table,
+            value: "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.",
+            comment: "Settings > Profiles > profile editor: note under the fraudulent website warning switch.")
+        static let bookmarks = NSLocalizedString(
+            "Profiles.Bookmarks",
+            tableName: TotusStrings.table,
+            value: "Bookmarks and Pinned Sites",
+            comment: "Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's.")
+        static let bookmarksSeparate = NSLocalizedString(
+            "Profiles.Bookmarks.Separate",
+            tableName: TotusStrings.table,
+            value: "Separate",
+            comment: "Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses its own bookmarks, pinned sites and reading list.")
+        static let bookmarksShared = NSLocalizedString(
+            "Profiles.Bookmarks.Shared",
+            tableName: TotusStrings.table,
+            value: "Shared with Default Profile",
+            comment: "Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses the default profile's bookmarks, pinned sites and reading list.")
+        static let bookmarksFooter = NSLocalizedString(
+            "Profiles.Bookmarks.Footer",
+            tableName: TotusStrings.table,
+            value: "Separate: this profile has its own bookmarks, pinned sites and reading list, which start empty. Shared: it uses the default profile’s. Switching keeps both: this profile’s own come back when you switch back, and nothing is merged.",
+            comment: "Settings > Profiles > profile editor: note under the bookmarks picker.")
+        static let deleteLibraryMessage = NSLocalizedString(
+            "Profiles.Delete.Library",
+            tableName: TotusStrings.table,
+            value: "Its own bookmarks (%1$d), pinned sites (%2$d) and reading list (%3$d) are deleted too.",
+            comment: "Settings > Profiles: added to the message of the alert before a profile with bookmarks of its own is deleted. Takes the number of its bookmarks, pinned sites and reading list items.")
+        static let librarySeparate = NSLocalizedString(
+            "Profiles.Library.Separate",
+            tableName: TotusStrings.table,
+            value: "This profile’s own bookmarks",
+            comment: "Bookmarks panel: shown above the bookmarks when the window's profile has its own bookmarks.")
+        static let libraryShared = NSLocalizedString(
+            "Profiles.Library.Shared",
+            tableName: TotusStrings.table,
+            value: "Bookmarks shared with the default profile",
+            comment: "Bookmarks panel: shown above the bookmarks when the window's profile uses the default profile's bookmarks.")
+        static let libraryDefault = NSLocalizedString(
+            "Profiles.Library.Default",
+            tableName: TotusStrings.table,
+            value: "The default profile’s bookmarks",
+            comment: "Bookmarks panel: shown above the bookmarks when the window uses the default profile and other profiles exist.")
+        static let invalidName = NSLocalizedString(
+            "Profiles.Problem.Name",
+            tableName: TotusStrings.table,
+            value: "Enter a name.",
+            comment: "Settings > Profiles > profile editor: shown when a profile has no name.")
+        static let invalidServer = NSLocalizedString(
+            "Profiles.Problem.Server",
+            tableName: TotusStrings.table,
+            value: "Enter the proxy’s server and a port from 1 to 65535.",
+            comment: "Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong.")
+        static let passwordWithoutUsername = NSLocalizedString(
+            "Profiles.Problem.PasswordWithoutUsername",
+            tableName: TotusStrings.table,
+            value: "A password needs a username.",
+            comment: "Settings > Profiles > profile editor: shown when a proxy password is entered without a username.")
+        static let credentialTooLong = NSLocalizedString(
+            "Profiles.Problem.CredentialTooLong",
+            tableName: TotusStrings.table,
+            value: "The username and the password can each have at most 255 bytes.",
+            comment: "Settings > Profiles > profile editor: shown when the proxy's username or password is too long.")
+        enum Colors {
+            static let blue = NSLocalizedString(
+                "Profiles.Color.Blue",
+                tableName: TotusStrings.table,
+                value: "Blue",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let green = NSLocalizedString(
+                "Profiles.Color.Green",
+                tableName: TotusStrings.table,
+                value: "Green",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let orange = NSLocalizedString(
+                "Profiles.Color.Orange",
+                tableName: TotusStrings.table,
+                value: "Orange",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let red = NSLocalizedString(
+                "Profiles.Color.Red",
+                tableName: TotusStrings.table,
+                value: "Red",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let purple = NSLocalizedString(
+                "Profiles.Color.Purple",
+                tableName: TotusStrings.table,
+                value: "Purple",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let pink = NSLocalizedString(
+                "Profiles.Color.Pink",
+                tableName: TotusStrings.table,
+                value: "Pink",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let teal = NSLocalizedString(
+                "Profiles.Color.Teal",
+                tableName: TotusStrings.table,
+                value: "Teal",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let yellow = NSLocalizedString(
+                "Profiles.Color.Yellow",
+                tableName: TotusStrings.table,
+                value: "Yellow",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+            static let gray = NSLocalizedString(
+                "Profiles.Color.Gray",
+                tableName: TotusStrings.table,
+                value: "Gray",
+                comment: "Settings > Profiles > profile editor: name of a profile color, for VoiceOver.")
+        }
+        static let more = NSLocalizedString(
+            "Profiles.More",
+            tableName: TotusStrings.table,
+            value: "More",
+            comment: "Settings > Profiles: VoiceOver label of the button with the export and import actions.")
+        enum Export {
+            static let action = NSLocalizedString(
+                "Profiles.Export.Action",
+                tableName: TotusStrings.table,
+                value: "Export…",
+                comment: "Settings > Profiles: menu action that starts an export of profiles.")
+            static let title = NSLocalizedString(
+                "Profiles.Export.Title",
+                tableName: TotusStrings.table,
+                value: "Export Profiles",
+                comment: "Settings > Profiles > export: title of the export sheet.")
+            static let button = NSLocalizedString(
+                "Profiles.Export.Button",
+                tableName: TotusStrings.table,
+                value: "Export",
+                comment: "Settings > Profiles > export: button that writes the export file.")
+            static let profiles = NSLocalizedString(
+                "Profiles.Export.Profiles",
+                tableName: TotusStrings.table,
+                value: "Profiles to Export",
+                comment: "Settings > Profiles > export: header of the list of profiles to export.")
+            static let footer = NSLocalizedString(
+                "Profiles.Export.Footer",
+                tableName: TotusStrings.table,
+                value: "The file has each profile’s name, color, note and proxy server. Proxy usernames and passwords are never exported.",
+                comment: "Settings > Profiles > export: note under the list of profiles to export.")
+            static let cookies = NSLocalizedString(
+                "Profiles.Export.Cookies",
+                tableName: TotusStrings.table,
+                value: "Include Cookies",
+                comment: "Settings > Profiles > export: switch that adds each profile's cookies to the export.")
+            static let cookiesFooter = NSLocalizedString(
+                "Profiles.Export.Cookies.Footer",
+                tableName: TotusStrings.table,
+                value: "Cookies keep you signed in to websites, so anyone with the file may get into your accounts. Only move it between devices you trust, and delete it afterwards.",
+                comment: "Settings > Profiles > export: warning under the switch that adds cookies to the export.")
+            static let failed = NSLocalizedString(
+                "Profiles.Export.Failed",
+                tableName: TotusStrings.table,
+                value: "The profiles could not be exported.",
+                comment: "Settings > Profiles > export: error when the export file cannot be written.")
+        }
+        enum Import {
+            static let action = NSLocalizedString(
+                "Profiles.Import.Action",
+                tableName: TotusStrings.table,
+                value: "Import…",
+                comment: "Settings > Profiles: menu action that adds the profiles of an export file.")
+            static let doneTitle = NSLocalizedString(
+                "Profiles.Import.Done",
+                tableName: TotusStrings.table,
+                value: "Profiles Imported",
+                comment: "Settings > Profiles > import: title of the alert after an import.")
+            static let count = NSLocalizedString(
+                "Profiles.Import.Count",
+                tableName: TotusStrings.table,
+                value: "Profiles added: %d.",
+                comment: "Settings > Profiles > import: how many profiles an import added. Takes the number.")
+            static let credentials = NSLocalizedString(
+                "Profiles.Import.Credentials",
+                tableName: TotusStrings.table,
+                value: "Enter the proxy username and password again for %d of them.",
+                comment: "Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number.")
+            static let notAProfileFile = NSLocalizedString(
+                "Profiles.Import.NotAProfileFile",
+                tableName: TotusStrings.table,
+                value: "This file is not a profile export.",
+                comment: "Settings > Profiles > import: error when the chosen file is not a profile export.")
+            static let newerVersion = NSLocalizedString(
+                "Profiles.Import.NewerVersion",
+                tableName: TotusStrings.table,
+                value: "This file comes from a newer version of the app. Update the app to import it.",
+                comment: "Settings > Profiles > import: error when the export file is from a newer app version.")
+            static let failed = NSLocalizedString(
+                "Profiles.Import.Failed",
+                tableName: TotusStrings.table,
+                value: "The profiles could not be imported.",
+                comment: "Settings > Profiles > import: error when the profiles of an export file cannot be added.")
+        }
+    }
+
+    enum DataManagement {
+        static let scope = NSLocalizedString(
+            "DataManagement.Scope",
+            tableName: TotusStrings.table,
+            value: "Clear data of: %@",
+            comment: "Settings > Data Management: the button at the top that chooses whose data is cleared. Takes a profile name or “All profiles”.")
+        static let allProfiles = NSLocalizedString(
+            "DataManagement.AllProfiles",
+            tableName: TotusStrings.table,
+            value: "All profiles",
+            comment: "Settings > Data Management: the choice that clears the data of every profile.")
+        static let sharedNote = NSLocalizedString(
+            "DataManagement.Scope.Note",
+            tableName: TotusStrings.table,
+            value: "Downloaded files and tracking protection exceptions are shared by all profiles, so they appear only when you choose All profiles.",
+            comment: "Settings > Data Management: note under the button that chooses whose data is cleared.")
+        static let confirmProfiles = NSLocalizedString(
+            "DataManagement.Confirm.Profiles",
+            tableName: TotusStrings.table,
+            value: "Profiles to clear: %@",
+            comment: "Settings > Data Management: line of the confirmation before clearing. Takes the names of the profiles.")
+        static let websiteDataProfile = NSLocalizedString(
+            "DataManagement.WebsiteData.Profile",
+            tableName: TotusStrings.table,
+            value: "Profile: %@",
+            comment: "Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name.")
+    }
+
+    /// What the app says while the profile list cannot be read.
+    enum ProfileList {
+        static let title = NSLocalizedString(
+            "ProfileList.Title",
+            tableName: TotusStrings.table,
+            value: "Profiles Can’t Be Read",
+            comment: "Alert shown while the profile list cannot be read: title.")
+        static let newerVersion = NSLocalizedString(
+            "ProfileList.NewerVersion",
+            tableName: TotusStrings.table,
+            value: "The profile list comes from a newer version of Totus. Please install the new version. Until then, pages don’t load, so that none connects without its profile’s proxy.",
+            comment: "Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list.")
+        static let damaged = NSLocalizedString(
+            "ProfileList.Damaged",
+            tableName: TotusStrings.table,
+            value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. You can try again or reset the profiles.",
+            comment: "Alert shown while the profile list cannot be read: message when the list is damaged.")
+        static let retry = NSLocalizedString(
+            "ProfileList.Retry",
+            tableName: TotusStrings.table,
+            value: "Try Again",
+            comment: "Alert shown while the profile list cannot be read: button that reads the list again.")
+        static let reset = NSLocalizedString(
+            "ProfileList.Reset",
+            tableName: TotusStrings.table,
+            value: "Reset Profiles…",
+            comment: "Alert shown while the profile list cannot be read: button that asks before resetting the profiles.")
+        static let resetTitle = NSLocalizedString(
+            "ProfileList.Reset.Title",
+            tableName: TotusStrings.table,
+            value: "Reset Profiles?",
+            comment: "Confirmation before the profiles are reset because their list cannot be read: title.")
+        static let resetMessage = NSLocalizedString(
+            "ProfileList.Reset.Message",
+            tableName: TotusStrings.table,
+            value: "Only the default profile will remain. It uses no proxy, so pages will connect directly. All other profiles are deleted with their data: cookies, history, bookmarks and proxy passwords. The unreadable list is kept in a separate file for troubleshooting.",
+            comment: "Confirmation before the profiles are reset because their list cannot be read: message.")
+        static let resetConfirm = NSLocalizedString(
+            "ProfileList.Reset.Confirm",
+            tableName: TotusStrings.table,
+            value: "Reset",
+            comment: "Confirmation before the profiles are reset: the button that resets them.")
+        static let resetFailed = NSLocalizedString(
+            "ProfileList.Reset.Failed",
+            tableName: TotusStrings.table,
+            value: "The profiles could not be reset.",
+            comment: "Alert when resetting the profiles failed.")
+        static let pageTitle = NSLocalizedString(
+            "ProfileList.Page.Title",
+            tableName: TotusStrings.table,
+            value: "Pages Are Paused",
+            comment: "Page shown instead of a web page while the profile list cannot be read: title.")
+        static let pageWaiting = NSLocalizedString(
+            "ProfileList.Page.Waiting",
+            tableName: TotusStrings.table,
+            value: "Totus can read its profiles once this device has been unlocked. Pages load again then.",
+            comment: "Page shown instead of a web page before the device's first unlock, while the profile list cannot be read yet.")
+        static let pageDamaged = NSLocalizedString(
+            "ProfileList.Page.Damaged",
+            tableName: TotusStrings.table,
+            value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. Try again or reset the profiles in the message Totus shows.",
+            comment: "Page shown instead of a web page while the profile list is damaged.")
     }
 }
 // swiftlint:enable line_length

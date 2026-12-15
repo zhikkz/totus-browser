@@ -16,6 +16,12 @@ on:
       tests:
         description: Space-separated ClientTests classes or Class/test names, or all
         required: true
+      iterations:
+        description: retry runs a failed test once more; a number from 3 to 100 runs every test that many times
+        default: retry
+      classes:
+        description: ClientTests classes whose time and main-thread stalls to sum, for commits with the test timeline
+        default: SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests HistoryDeletionUtilityTests
       signing:
         description: adhoc signs like Totus CI (entitlements included); none builds unsigned
         type: choice
@@ -23,6 +29,18 @@ on:
           - adhoc
           - none
         default: adhoc
+      entitlements:
+        description: With adhoc signing, add one of upstream's entitlements that Totus leaves out, to test its effect
+        type: choice
+        options:
+          - as-is
+          - add-web-browser
+          - add-autofill-credential-provider
+        default: as-is
+      leak-trace:
+        description: When a leak check finds an object alive, hold the test and print what references it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +66,29 @@ jobs:
         with:
           path: totus-ci
           fetch-depth: 1
-          sparse-checkout: scripts/totus/ci
+          sparse-checkout: |
+            scripts/totus/ci
+            firefox-ios/firefox-ios-tests/Tests/ClientTests/Totus
+
+      # The timeline (which test ran when, and when the main thread stalled) lets runs of upstream and Totus be
+      # compared test by test. The ClientTests target compiles every file in its BrowserDataTransfer folder.
+      - name: Add the test timeline to a commit without it
+        working-directory: firefox-ios/firefox-ios-tests/Tests/ClientTests
+        run: |
+          if [ -f Totus/TotusTestTimeline.swift ]; then
+            echo "The commit has the test timeline."
+            exit 0
+          fi
+          cp "$GITHUB_WORKSPACE/totus-ci/firefox-ios/firefox-ios-tests/Tests/ClientTests/Totus/TotusTestTimeline.swift" \
+            BrowserDataTransfer/
+          /usr/libexec/PlistBuddy -c "Add :NSPrincipalClass string TotusTestTimeline" Info.plist
+          echo "Added TotusTestTimeline to ClientTests as its principal class."
+
+      # The tests' leak check, patched in this run only, holds the main thread when an object outlives its test,
+      # while the next step asks `leaks` what references the object; then it says when the object goes.
+      - name: Add the leak trace to the leak check
+        if: inputs.leak-trace
+        run: python3 totus-ci/scripts/totus/ci/leak_trace.py patch BrowserKit/Sources/TestKit/XCTestExtension.swift
 
       - name: Select Xcode
         run: sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
@@ -56,6 +96,7 @@ jobs:
       - name: Bootstrap
         run: ./bootstrap.sh firefox
 
+      # The same iPhone as Totus CI: upstream's toolbar tests expect a phone that does not fold.
       - name: Pick a simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -63,19 +104,39 @@ jobs:
           data = json.load(sys.stdin)["devices"]
           for runtime in sorted((r for r in data if "iOS" in r), reverse=True):
               for device in data[runtime]:
-                  if device["name"].startswith("iPhone"):
+                  name = device["name"]
+                  if name.startswith("iPhone") and "Duo" not in name and "Fold" not in name:
                       print(device["udid"]); sys.exit(0)
           sys.exit(1)
           ')
+          xcrun simctl list devices | grep "$UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
 
       - name: Build and run the tests
         working-directory: firefox-ios
         env:
           TESTS: ${{ inputs.tests }}
+          ITERATIONS: ${{ inputs.iterations }}
+          CLASSES: ${{ inputs.classes }}
           SIGNING: ${{ inputs.signing }}
+          ENTITLEMENTS: ${{ inputs.entitlements }}
+          LEAK_TRACE: ${{ inputs.leak-trace }}
         run: |
           set +e
+          if [ "$ENTITLEMENTS" != as-is ]; then
+            case "$ENTITLEMENTS" in
+              add-web-browser) key=com.apple.developer.web-browser ;;
+              *) key=com.apple.developer.authentication-services.autofill-credential-provider ;;
+            esac
+            file=$(xcodebuild -project Client.xcodeproj -scheme "$SCHEME" -showBuildSettings 2> /dev/null \
+              | awk '/Build settings for action .* and target Client:/ { client = 1; next }
+                     /Build settings for/ { client = 0 }
+                     client && $1 == "CODE_SIGN_ENTITLEMENTS" { print $3; exit }')
+            [ -f "$file" ] || { echo "No entitlements file for the Client target: '$file'"; exit 2; }
+            /usr/libexec/PlistBuddy -c "Add :$key bool true" "$file" || /usr/libexec/PlistBuddy -c "Set :$key true" "$file"
+            echo "The app's entitlements ($file):"
+            cat "$file"
+          fi
           if [ "$SIGNING" = none ]; then
             SIGN=(CODE_SIGNING_ALLOWED=NO)
           else
@@ -89,6 +150,35 @@ jobs:
           if [ "$TESTS" = all ]; then
             ONLY=(-only-testing:ClientTests)
           fi
+          [[ "$CLASSES" =~ ^[A-Za-z0-9_\ ]*$ ]] || { echo "Bad class names: $CLASSES"; exit 2; }
+          COUNTS=()
+          if [ "$ITERATIONS" = retry ]; then
+            REPEAT=(-retry-tests-on-failure -test-iterations 2)
+          elif [[ "$ITERATIONS" =~ ^[0-9]+$ ]] && [ "$ITERATIONS" -ge 3 ] && [ "$ITERATIONS" -le 100 ]; then
+            REPEAT=(-test-iterations "$ITERATIONS")
+            COUNTS=(--counts)
+          else
+            echo "Bad iterations: $ITERATIONS"; exit 2
+          fi
+          TRACES="$RUNNER_TEMP/leak-traces"
+          if [ "$LEAK_TRACE" = true ]; then
+            mkdir -p "$TRACES"
+            xcrun simctl boot "$UDID" 2> /dev/null
+            xcrun simctl bootstatus "$UDID" -b > /dev/null
+            xcrun simctl spawn "$UDID" log stream --style compact \
+              --predicate 'eventMessage CONTAINS "TotusLeakTrace: pid="' 2> /dev/null \
+              | while IFS= read -r line; do
+                  read -r pid address _ < <(python3 ../totus-ci/scripts/totus/ci/leak_trace.py parse "$line") \
+                    || continue
+                  {
+                    echo "$line"
+                    echo "--- leaks --traceTree=$address"
+                    sudo leaks --traceTree="$address" "$pid"
+                    echo "--- autorelease pools with the object"
+                    sudo leaks --autoreleasePools "$pid" | grep -i -n -B4 -A4 "${address#0x}" | head -80
+                  } > "$TRACES/$(date +%H%M%S)-$address.txt" 2>&1
+                done &
+          fi
           xcodebuild test \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
@@ -100,16 +190,41 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             "${SIGN[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ClientTests.xcresult" \
-            -retry-tests-on-failure -test-iterations 2 \
+            -parallel-testing-enabled NO \
+            "${REPEAT[@]}" \
             > "$RUNNER_TEMP/test.log" 2>&1
           status=$?
           grep -E "error:|\*\* (BUILD|TEST)|Restarting after" "$RUNNER_TEMP/test.log" | grep -v "XCTAssert" | tail -50
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ClientTests.xcresult" \
             > "$RUNNER_TEMP/test-summary.json" || true
           python3 ../totus-ci/scripts/totus/ci/test_summary.py "$RUNNER_TEMP/test-summary.json" \
-            --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" || true
+            --log "$RUNNER_TEMP/test.log" --flagged "$RUNNER_TEMP/flagged.txt" "${COUNTS[@]}" || true
+          echo "--- Probe output and AuthKit lines of the app ---"
+          grep -E "TotusProbe:|authorized URLs" "$RUNNER_TEMP/test.log" | cut -c 1-400 | head -300 || true
+          echo "--- The simulator's AuthKit and single sign-on log ---"
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact --info \
+            --predicate 'process == "akd" OR subsystem BEGINSWITH "com.apple.AppSSO" OR subsystem BEGINSWITH "com.apple.authkit" OR eventMessage CONTAINS "authorized URLs"' \
+            2> /dev/null | cut -c 1-400 | tail -200 || true
           echo "Passed only on xcodebuild's retry:"
           cat "$RUNNER_TEMP/flagged.txt" 2> /dev/null || true
+          echo "--- Main-thread and task stalls ---"
+          # shellcheck disable=SC2086
+          python3 ../totus-ci/scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/flagged.txt" \
+            --classes $CLASSES || true
+          if [ "$LEAK_TRACE" = true ]; then
+            sleep 5
+            pkill -f "simctl spawn $UDID log stream" || true
+            python3 ../totus-ci/scripts/totus/ci/leak_trace.py summary "$RUNNER_TEMP/test.log" || true
+            grep -m 10 "TotusLeakTrace: new web view" "$RUNNER_TEMP/test.log" | cut -c 1-300 || true
+            echo "--- What referenced the objects the leak checks found alive ---"
+            grep "TotusLeakTrace:" "$RUNNER_TEMP/test.log" | cut -c 1-400 | grep -v "TotusLeakTrace: new web view" | head -1500 || true
+            # The whole trees are in the uploaded logs; here, the direct referrers and the blocks and tasks.
+            for trace in "$TRACES"/*.txt; do
+              [ -f "$trace" ] || continue
+              echo "=== $(basename "$trace")"
+              grep -E "^ {4,6}[0-9]+ |^--- |Found |MallocBlock|Task|Client\.|Totus" "$trace" | cut -c 1-300 | head -300
+            done
+          fi
           exit $status
 
       - name: Upload logs
@@ -121,5 +236,6 @@ jobs:
             ${{ runner.temp }}/test.log
             ${{ runner.temp }}/test-summary.json
             ${{ runner.temp }}/flagged.txt
+            ${{ runner.temp }}/leak-traces/
           retention-days: 14
           if-no-files-found: ignore

@@ -7,8 +7,10 @@ import XCTest
 
 /// Opens the page of CI's User-Agent echo server in Safari twice (a freshly erased iPad's Safari can send another
 /// string on its first load), asks Safari for the other site form (desktop on iPhone, mobile on iPad), then does the
-/// same in Totus once the page has stopped reloading. The server records every visit; `ua_compare.py` checks that
-/// each form of Totus matches Safari's on the same simulator.
+/// same in Totus once the page has stopped reloading. Totus is started by the page's link, as from another app.
+/// Visits are counted from the ones the server already had, so a retry of the test waits for visits of its own, and
+/// each run marks where it starts. The server records every visit; `ua_compare.py` checks that each form of Totus in
+/// the last run matches Safari's on the same simulator.
 /// CI passes the server in `TOTUS_UA_SERVER`, the device kind (`iphone` or `ipad`) in `TOTUS_UA_DEVICE` and the
 /// app's URL scheme in `TOTUS_URL_SCHEME`; without them the test is skipped.
 @MainActor
@@ -23,19 +25,21 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         else {
             throw XCTSkip("TOTUS_UA_SERVER, TOTUS_UA_DEVICE or TOTUS_URL_SCHEME is not set")
         }
+        executionTimeAllowance = 25 * 60
         self.server = server
+        try startRun(on: device)
 
         let safariLabel = "\(device)-safari"
-        XCUIDevice.shared.system.open(try page(safariLabel))
-        try waitForVisits(safariLabel, count: 1)
+        let totusLabel = "\(device)-totus"
+        let safariBefore = try visits(safariLabel).reported
+        let totusBefore = try visits(totusLabel).reported
+        try openInSafari(try page(safariLabel), safariLabel, count: safariBefore + 1)
         let safariLoads = try settledVisits(safariLabel)
-        XCUIDevice.shared.system.open(try page(safariLabel))
-        try waitForVisits(safariLabel, count: safariLoads + 1)
+        try openInSafari(try page(safariLabel), safariLabel, count: safariLoads + 1)
         let safariDefaultLoads = try settledVisits(safariLabel)
         requestOtherSiteInSafari(device: device)
         try waitForVisits(safariLabel, count: safariDefaultLoads + 1)
 
-        let totusLabel = "\(device)-totus"
         let app = XCUIApplication()
         app.launchArguments = [
             LaunchArguments.Test,
@@ -46,8 +50,15 @@ final class TotusUserAgentComparisonTests: XCTestCase {
             LaunchArguments.SkipTermsOfUse,
             LaunchArguments.SkipDefaultBrowserOnboarding,
         ]
+        print("TotusUA: \(totusLabel): opening Totus by its link at \(Self.clock())")
         app.open(try openURL(scheme: scheme, page: page(totusLabel)))
-        try waitForVisits(totusLabel, count: 1)
+        print("TotusUA: \(totusLabel): Totus is open at \(Self.clock())")
+        guard try reported(totusLabel, count: totusBefore + 1, within: 90) else {
+            printScreen(of: app, "without the page")
+            try failVisits(totusLabel, count: totusBefore + 1, within: 90)
+            return
+        }
+        print("TotusUA: \(totusLabel): the page reported its first visit by \(Self.clock())")
         let loaded = try settledVisits(totusLabel)
 
         toggleDesktopSite(app)
@@ -131,44 +142,96 @@ final class TotusUserAgentComparisonTests: XCTestCase {
         return try XCTUnwrap(components.url)
     }
 
+    /// Opens `url` in Safari until the server has `count` visits to `label` that the page's script reported back.
+    /// Safari's first launch on a freshly erased simulator can drop the URL it is opened with, so after each
+    /// `interval` without the visit the URL is opened again.
+    private func openInSafari(_ url: URL,
+                              _ label: String,
+                              count: Int,
+                              opens: Int = 3,
+                              interval: TimeInterval = 40) throws {
+        for attempt in 1...opens {
+            XCUIDevice.shared.system.open(url)
+            if try reported(label, count: count, within: interval) { return }
+            print("TotusUA: \(label): no visit reported \(Int(interval)) s after open \(attempt) of \(opens)")
+        }
+        try failVisits(label, count: count, within: interval * Double(opens))
+    }
+
     /// Waits until the server has `count` visits to `label` that the page's script reported back.
     private func waitForVisits(_ label: String, count: Int, timeout: TimeInterval = 90) throws {
+        if try reported(label, count: count, within: timeout) { return }
+        try failVisits(label, count: count, within: timeout)
+    }
+
+    private func reported(_ label: String, count: Int, within timeout: TimeInterval) throws -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
-        var visits = 0
         while Date() < deadline {
-            visits = try reportedVisits(label)
-            if visits >= count { return }
+            if try visits(label).reported >= count { return true }
             pause(2, label)
         }
-        XCTFail("\(label): \(visits) of \(count) visits reported within \(Int(timeout)) s")
+        return false
+    }
+
+    private func failVisits(_ label: String, count: Int, within timeout: TimeInterval) throws {
+        let found = try visits(label)
+        XCTFail("\(label): \(found.reported) of \(count) visits reported within \(Int(timeout)) s; "
+                + "the server got \(found.requests) request(s) for the page")
     }
 
     /// The number of visits to `label` once no new one has come for `quiet` seconds: the app reloads its tabs when
     /// its content blockers are ready, which can happen after the first load.
     private func settledVisits(_ label: String, quiet: TimeInterval = 10, timeout: TimeInterval = 60) throws -> Int {
         let deadline = Date().addingTimeInterval(timeout)
-        var visits = try reportedVisits(label)
+        var count = try visits(label).reported
         var lastChange = Date()
         while Date() < deadline && Date().timeIntervalSince(lastChange) < quiet {
             pause(2, label)
-            let current = try reportedVisits(label)
-            if current != visits {
-                visits = current
+            let current = try visits(label).reported
+            if current != count {
+                count = current
                 lastChange = Date()
             }
         }
-        return visits
+        return count
     }
 
-    private func reportedVisits(_ label: String) throws -> Int {
+    /// The server's visits to `label`: the requests for the page, and the visits its script reported back.
+    private func visits(_ label: String) throws -> (requests: Int, reported: Int) {
         let results = try XCTUnwrap(URL(string: "\(server)/results"))
         guard let data = try? Data(contentsOf: results),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: String]]]
-        else { return 0 }
-        return json[label]?.filter { $0["js"] != nil }.count ?? 0
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: String]]],
+              let entries = json[label]
+        else { return (0, 0) }
+        return (entries.filter { $0["header"] != nil }.count, entries.filter { $0["js"] != nil }.count)
     }
 
     private func pause(_ seconds: TimeInterval, _ label: String) {
         _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Waiting for \(label)")], timeout: seconds)
+    }
+
+    /// Tells the server that a run of the test starts: xcodebuild runs a failed test again, and `ua_compare.py`
+    /// checks only the last run's visits.
+    private func startRun(on device: String) throws {
+        _ = try? Data(contentsOf: try XCTUnwrap(URL(string: "\(server)/attempt/\(device)")))
+    }
+
+    /// Prints the web views, buttons and texts on Totus's screen.
+    private func printScreen(of app: XCUIApplication, _ moment: String) {
+        print("TotusUA: Totus's screen \(moment) at \(Self.clock()):")
+        let lines = app.debugDescription.split(separator: "\n").filter { line in
+            ["WebView", "Button", "StaticText", "TextField"].contains { line.contains($0) }
+        }
+        lines.prefix(40).forEach { print("TotusUA: \($0)") }
+    }
+
+    /// The date and time in UTC, the time zone of CI's runners, as the app's own log and the system log write it.
+    /// CI reads the time Totus was first opened from it.
+    private static func clock() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+        return formatter.string(from: Date())
     }
 }

@@ -271,6 +271,29 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
+#if TOTUS
+    func testDownload_sendsTheTabsUserAgent() async {
+        TotusRecordingURLProtocol.recorder.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [TotusRecordingURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        subject = DefaultTemporaryDocument(filename: filename,
+                                           request: request,
+                                           context: totusContext(userAgent: .tab(customUserAgent: "TotusTab/1")),
+                                           makeSession: { _ in session })
+
+        _ = await subject.download()
+
+        let sent = TotusRecordingURLProtocol.recorder.requests.first
+        XCTAssertEqual(sent?.value(forHTTPHeaderField: "User-Agent"), "TotusTab/1")
+        subject = nil
+    }
+
+    private func totusContext(userAgent: TotusRequestUserAgent = .standard) -> TotusTabRequestContext {
+        TotusTabRequestContext(profileID: nil, isPrivate: true, cookieStore: nil, userAgent: userAgent, page: nil)
+    }
+
+#endif
     private func createSubject(
         filename: String?,
         request: URLRequest,
@@ -278,6 +301,16 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         mimeType: String? = nil,
         cookies: [HTTPCookie] = []
     ) async -> DefaultTemporaryDocument {
+#if TOTUS
+        let subject = DefaultTemporaryDocument(
+            filename: filename,
+            request: request,
+            context: totusContext(),
+            mimeType: mimeType,
+            cookies: cookies,
+            makeSession: { _ in session }
+        )
+#else
         let subject = DefaultTemporaryDocument(
             filename: filename,
             request: request,
@@ -285,6 +318,7 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
             cookies: cookies,
             sessionProvider: { session }
         )
+#endif
         await trackForMemoryLeaks(subject)
         return subject
     }
@@ -295,12 +329,22 @@ final class TemporaryDocumentTests: XCTestCase, @unchecked Sendable {
         mimeType: String? = nil,
         session: URLSession
     ) async -> DefaultTemporaryDocument {
+#if TOTUS
+        let subject = DefaultTemporaryDocument(
+            preflightResponse: response,
+            context: totusContext(),
+            request: request,
+            mimeType: mimeType,
+            makeSession: { _ in session }
+        )
+#else
         let subject = DefaultTemporaryDocument(
             preflightResponse: response,
             request: request,
             mimeType: mimeType,
             sessionProvider: { session }
         )
+#endif
         await trackForMemoryLeaks(subject)
         return subject
     }

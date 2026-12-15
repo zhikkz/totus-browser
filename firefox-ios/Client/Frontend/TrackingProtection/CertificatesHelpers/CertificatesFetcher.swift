@@ -27,6 +27,11 @@ struct DefaultCertificateDecoder: CertificateDecoding {
 final class CertificatesFetcher {
     private let configuration: URLSessionConfiguration
     private let logger: Logger
+#if TOTUS
+    // TOTUS: the proxy, cookies and User-Agent of the tab whose page the connection details are for; without them,
+    // a proxy that cannot be reached.
+    private var totusSetup: TotusTabRequestSetup?
+#endif
 
     /// - Parameters:
     ///   - configuration: `URLSessionConfiguration` used to build the session. Tests can supply a
@@ -38,6 +43,14 @@ final class CertificatesFetcher {
         self.logger = logger
     }
 
+#if TOTUS
+    /// TOTUS: prepares the requests for the tab of `context`, with its proxy, cookies, cache and User-Agent.
+    @MainActor
+    func totusPrepare(for context: TotusTabRequestContext, requests: TotusTabRequests = .shared) async {
+        totusSetup = await requests.configure(configuration, for: context)
+    }
+
+#endif
     /// Fetches the certificates for the given URL.
     /// - Parameters:
     ///   - url: URL to fetch the server trust from.
@@ -45,6 +58,12 @@ final class CertificatesFetcher {
     func getCertificates(for url: URL,
                          completion: @escaping @Sendable ([Certificate]?) -> Void) {
         let logger = self.logger
+#if TOTUS
+        // TOTUS: through the proxy of the tab whose page the connection details are for.
+        let setup = totusSetup
+        let route = setup?.route ?? TotusProxyRoutes.shared.configure(configuration, forProfile: TotusProfile.unknownID)
+        let userAgent = setup?.userAgent ?? .standard
+#endif
         let session = URLSession(configuration: configuration,
                                  delegate: CertificateDelegate(completion: completion),
                                  delegateQueue: nil)
@@ -59,12 +78,19 @@ final class CertificatesFetcher {
         }
 
 #if TOTUS
-        // TOTUS: the request that follows the handshake carries the web views' User-Agent, and none is sent
-        // without it.
+        // TOTUS: the request that follows the handshake carries the tab's User-Agent, and none is sent without it.
+        // The cookies the server sets go back to the tab.
         Task {
             do {
-                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url))
-                session.dataTask(with: request, completionHandler: handler).resume()
+                let request = try await TotusNetwork.shared.prepare(URLRequest(url: url),
+                                                                    route: route,
+                                                                    userAgent: userAgent)
+                session.dataTask(with: request) { data, response, error in
+                    handler(data, response, error)
+                    Task { @MainActor in
+                        await setup?.cookies.writeBack()
+                    }
+                }.resume()
             } catch {
                 handler(nil, nil, error)
             }

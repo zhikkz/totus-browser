@@ -12,16 +12,17 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      site_checks:
+        description: Also open sites that use Service Workers in Safari and Totus, and print what each shows
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read
   checks: read
-
-concurrency:
-  group: totus-ci-${{ github.ref }}
-  cancel-in-progress: false
 
 env:
   XCODE_PATH: /Applications/Xcode_27.1.app
@@ -29,13 +30,27 @@ env:
   CONFIGURATION: Debug
   APP_NAME: Client.app
   UI_TEST: XCUITests/TotusTrafficScenarioTests
+  # Runs before the traffic scenarios, which skip the onboarding.
+  ONBOARDING_TEST: XCUITests/TotusOnboardingTextTests
+  # The proxy scenario's page. Nothing else in the run opens it, so a lookup of it can only come from that scenario.
+  PROXY_TARGET: example.net
   UA_TEST: XCUITests/TotusUserAgentComparisonTests
+  SITES_TEST: XCUITests/TotusServiceWorkerSitesTests
+  # Seconds a UI test may run before XCTest stops it, and the most a test may ask for with executionTimeAllowance.
+  UI_TEST_ALLOWANCE: 600
+  UI_TEST_MAX_ALLOWANCE: 1800
 
 jobs:
   scripts:
     name: Script tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # The upstream commit Totus started from, which totus-baseline.yml also tests by default.
+      UPSTREAM_BASE: 0061391675e717625b02842d152cc528dccb0c75
+      # SwiftLint's Linux build of the version .swiftlint-version pins.
+      SWIFTLINT_VERSION: 0.65.0
+      SWIFTLINT_LINUX_SHA256: 79306a34e5c7cc55a220cd108cbb861dcad5f10138dcdf261e2624ae8b0a486b
     steps:
       - name: Check out
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -44,6 +59,25 @@ jobs:
 
       - name: Run tests
         run: python3 -m unittest discover -s scripts/totus/tests -p "test_*.py" -v
+
+      # The Xcode build phase lints only files that differ from HEAD, which on a fresh checkout is none.
+      # The Linux build has no SourceKit, so custom_rules, statement_position and the brace
+      # vertical_whitespace rules are skipped here.
+      - name: Lint Totus's Swift changes
+        run: |
+          pinned=$(sed -n 's/^version=//p' .swiftlint-version)
+          if [ "$pinned" != "$SWIFTLINT_VERSION" ]; then
+            echo "::error::.swiftlint-version pins $pinned: set SWIFTLINT_VERSION and SWIFTLINT_LINUX_SHA256 for its Linux build"
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "$UPSTREAM_BASE"
+          dir="$RUNNER_TEMP/swiftlint"
+          mkdir -p "$dir"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$dir/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/swiftlint_linux_amd64.zip"
+          echo "$SWIFTLINT_LINUX_SHA256  $dir/swiftlint.zip" | sha256sum -c -
+          unzip -q "$dir/swiftlint.zip" swiftlint-static -d "$dir"
+          python3 scripts/totus/ci/lint_totus.py --base "$UPSTREAM_BASE" --swiftlint "$dir/swiftlint-static"
 
       - name: Check brand names in localized sources
         run: python3 scripts/totus/rebrand_strings.py --check
@@ -54,14 +88,25 @@ jobs:
       - name: Check help links
         run: python3 scripts/totus/ci/help_links.py
 
+      # After an upstream merge, every known or upstream-flaky entry has to be checked again on the new base.
+      - name: Check the test lists against the upstream base
+        run: python3 scripts/totus/ci/test_lists.py check --base "$UPSTREAM_BASE"
+
       - name: Check requests outside the web views
         run: python3 scripts/totus/ci/request_sites.py
+
+      - name: Check the text of the onboarding and messages in English and Chinese
+        run: python3 scripts/totus/ci/nimbus_strings.py
 
   # One job on one runner: macOS runners are scarce, and the unit tests reuse the app it builds.
   simulator:
     name: Build, scan, capture traffic and test (simulator)
     runs-on: xcode-27
     timeout-minutes: 240
+    # Only this job queues behind the branch's running one, so script tests and the lint report at once.
+    concurrency:
+      group: totus-ci-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: Check out
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -157,8 +202,10 @@ jobs:
             -scheme "$SCHEME" \
             -configuration "$CONFIGURATION" \
             -testPlan Smoketest \
+            -only-testing:"$ONBOARDING_TEST" \
             -only-testing:"$UI_TEST" \
             -only-testing:"$UA_TEST" \
+            -only-testing:"$SITES_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation -skipPackagePluginValidation \
@@ -197,7 +244,11 @@ jobs:
           test -n "$ADDRESSES" || (echo "No addresses on $IFACE" && exit 1)
           SOURCES="$(printf 'src host %s or ' $ADDRESSES)"
           SOURCES="(${SOURCES% or })"
-          SERVICES="(udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443)"
+          SERVICES="(udp port 53 or tcp port 80 or tcp port 443 or tcp port 8443 or udp port 3478 or udp port 19302)"
+          # The proxy reaches the target at an address looked up here, outside the system resolver and before the
+          # capture starts, so it never sends a DNS query itself.
+          PROXY_TARGET_ADDRESS=$(dig +short +time=5 @1.1.1.1 "$PROXY_TARGET" A | grep -E '^[0-9.]+$' | head -1)
+          test -n "$PROXY_TARGET_ADDRESS" || (echo "Cannot look up $PROXY_TARGET" && exit 1)
           echo "Capturing packets sent from $IFACE:" $ADDRESSES
           sudo tcpdump -i "$IFACE" -n -s 4096 -B 65536 -U -w "$RUNNER_TEMP/artifacts/capture.pcap" \
             "($SOURCES and $SERVICES) or udp src port 53" \
@@ -230,31 +281,52 @@ jobs:
           sleep 30
           xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 
-          # 3. UI tests, which mark their own phases: browsing, background and back, every Settings page,
-          # a new private tab, the developer tools, Summarize, and a local page that loads trackers. They
+          # 3. UI tests: first the onboarding of a fresh install in English and Chinese, whose texts must not be
+          # string keys. Then the scenarios, which mark their own phases: browsing, background and back, every
+          # Settings page, a new private tab, the developer tools, Summarize, a local page that loads trackers, and
+          # pages through the test proxies, which test_proxy.py serves on loopback, with the requests the app makes
+          # for a tab. They
           # relaunch the app with the arguments that mark onboarding as seen (onboarding holds back links)
           # and open pages through the app's own links: `simctl openurl` stops at a confirmation that
           # nothing taps. Loopback traffic to the local page server is not captured.
           python3 -m http.server 8766 --bind 127.0.0.1 --directory scripts/totus/ci/pages \
             > "$RUNNER_TEMP/artifacts/page-server.log" 2>&1 &
           PAGE_SERVER=$!
+          # The proxy scenario's proxies: HTTP CONNECT, and SOCKS5 with a password made for this run.
+          PROXY_PASSWORD=$(uuidgen)
+          python3 scripts/totus/ci/test_proxy.py --http 8767 --socks 8768 --socks-user totus \
+            --socks-password "$PROXY_PASSWORD" --resolve "$PROXY_TARGET=$PROXY_TARGET_ADDRESS" \
+            > "$RUNNER_TEMP/artifacts/proxy.log" 2>&1 &
+          PROXY=$!
+          # Saving an image in the proxy scenario needs Photos access: granted here, iOS asks nothing.
+          xcrun simctl privacy "$UDID" grant photos-add "$BUNDLE_ID" || echo "Could not grant Photos access"
           phase "UI tests"
           set +e
           (cd firefox-ios && TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
-            TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" xcodebuild test-without-building \
+            TEST_RUNNER_TOTUS_PAGE_SERVER="http://127.0.0.1:8766" \
+            TEST_RUNNER_TOTUS_HTTP_PROXY="http://127.0.0.1:8767" \
+            TEST_RUNNER_TOTUS_SOCKS_PROXY="socks5://totus:$PROXY_PASSWORD@127.0.0.1:8768" \
+            TEST_RUNNER_TOTUS_PROXY_TARGET="$PROXY_TARGET" xcodebuild test-without-building \
             -project Client.xcodeproj \
             -scheme "$SCHEME" \
             -testPlan Smoketest \
+            -only-testing:"$ONBOARDING_TEST" \
             -only-testing:"$UI_TEST" \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+            -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
             -resultBundlePath "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test.log" 2>&1)
           ui_status=$?
           set -e
           kill "$PAGE_SERVER" || true
-          grep -E "error:|\*\* TEST|Settings walk|Summarize:|Trackers:" "$RUNNER_TEMP/artifacts/ui-test.log" \
-            | tail -60 || true
+          kill "$PROXY" 2>/dev/null || true
+          grep -E "error:|\*\* TEST|TotusOnboarding:|Settings walk|Summarize:|Trackers:|WebRTC:|Proxy:|Bookmarks:|ProfileList:" \
+            "$RUNNER_TEMP/artifacts/ui-test.log" | cut -c 1-400 | head -400 || true
+          echo "--- Test proxy ---"
+          cat "$RUNNER_TEMP/artifacts/proxy.log" || true
           grep -o "TOTUS-PHASE [0-9.]* .*" "$RUNNER_TEMP/artifacts/ui-test.log" | cut -d" " -f2- >> "$PHASES" || true
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UITest.xcresult" \
             > "$RUNNER_TEMP/artifacts/ui-test-summary.json" || true
@@ -276,6 +348,19 @@ jobs:
             --predicate 'process == "Client"' > "$RUNNER_TEMP/artifacts/app.log" || true
           echo "--- App log lines about the test pages ---"
           grep -i -E "example\.com|wikipedia" "$RUNNER_TEMP/artifacts/app.log" | tail -20 || true
+          # The app's own log covers the whole run, where the system log above covers the last 15 minutes.
+          APP_DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data 2> /dev/null || true)
+          if [ -n "$APP_DATA" ] && [ -d "$APP_DATA/Library/Caches/Logs" ]; then
+            cat "$APP_DATA/Library/Caches/Logs/"* > "$RUNNER_TEMP/artifacts/app-own.log" 2> /dev/null || true
+            echo "--- App's own log: profile list, tab web views, error pages ---"
+            grep -E "profile list|profiles could not|Tearing down|restored tab|Denying unprivileged|error page will show|Blank page|Webview (content|controller)" \
+              "$RUNNER_TEMP/artifacts/app-own.log" | cut -c 1-300 | tail -150 || true
+          fi
+          # What the payment methods page waits for: the walk prints when it tapped and when the prompt came.
+          echo "--- Device owner authentication log ---"
+          xcrun simctl spawn "$UDID" log show --last 2h --style compact \
+            --predicate 'process == "coreauthd" OR subsystem == "com.apple.LocalAuthentication" OR (process == "Client" AND (eventMessage CONTAINS[c] "LAContext" OR eventMessage CONTAINS "authorized URLs"))' \
+            2> /dev/null | cut -c 1-300 | tail -150 || true
           # The unit tests start from a clean device.
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl erase "$UDID"
@@ -294,7 +379,8 @@ jobs:
           # Hosts the app and its web views reached, by process and scenario; any host outside the
           # scenario's pages is a warning, a blocked host from any process an error. While a summary is
           # made, and on the tracker page, any other host is an error, and so is any lookup of or
-          # connection to a tracker the page loads.
+          # connection to a tracker the page loads. In the proxy scenarios, while a profile shows bookmarks of
+          # hosts it never visited, and while the profile list cannot be read, the app must send nothing at all.
           A="$RUNNER_TEMP/artifacts"
           forbid=()
           while read -r host category; do
@@ -305,7 +391,12 @@ jobs:
             --app-path "/$APP_NAME/" --simulator /CoreSimulator/ \
             --allow example.com --allow wikipedia.org --allow wikimedia.org \
             --strict-phase summarize/summary --strict-phase trackers "${forbid[@]}" \
+            --silent-phase proxy --silent-phase bookmarks --silent-phase profile-list \
+            --forbid-lookup "$PROXY_TARGET" --forbid-lookup totus.test \
             --markdown "$GITHUB_STEP_SUMMARY" || status=1
+          # The requests the app made for a tab in the proxy scenario: each reached the proxy with the tab's cookies,
+          # and the cookies set in reply went back to the tab.
+          python3 scripts/totus/ci/tab_requests.py "$A/proxy.log" || status=1
           if [ "${dropped:-unknown}" != 0 ]; then
             echo "FAIL: the capture is incomplete, tcpdump dropped ${dropped:-an unknown number of} packets"
             status=1
@@ -321,6 +412,7 @@ jobs:
           set -uo pipefail
           APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
           URL_SCHEME=$(/usr/libexec/PlistBuddy -c "Print :MozPublicURLScheme" "$APP/Info.plist")
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           mkdir -p "$RUNNER_TEMP/artifacts"
           RESULTS="$RUNNER_TEMP/artifacts/user-agents.json"
           python3 scripts/totus/ci/ua_echo_server.py 8765 "$RESULTS" 2> "$RUNNER_TEMP/artifacts/ua-server.log" &
@@ -331,6 +423,8 @@ jobs:
             if [ "$device" = iphone ]; then id="$UDID"; else id="$IPAD_UDID"; fi
             xcrun simctl boot "$id" || true
             xcrun simctl bootstatus "$id" -b
+            # The step takes about 30 minutes, most of it xcodebuild's own start-up before the test runs.
+            echo "TotusUA: xcodebuild for $device started at $(date -u +%H:%M:%S)"
             (cd firefox-ios && TEST_RUNNER_TOTUS_UA_SERVER="http://localhost:8765" \
               TEST_RUNNER_TOTUS_UA_DEVICE="$device" TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
               xcodebuild test-without-building \
@@ -340,20 +434,100 @@ jobs:
               -only-testing:"$UA_TEST" \
               -destination "platform=iOS Simulator,id=$id" \
               -derivedDataPath "$RUNNER_TEMP/dd" \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+              -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
               -resultBundlePath "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device.log" 2>&1) || status=1
-            grep -E "error:|\*\* TEST" "$RUNNER_TEMP/artifacts/ua-test-$device.log" | tail -20 || true
+            echo "TotusUA: xcodebuild for $device ended at $(date -u +%H:%M:%S)"
+            grep -E "error:|\*\* TEST|TotusUA:|Test Suite 'Selected tests' [a-z]+ at" \
+              "$RUNNER_TEMP/artifacts/ua-test-$device.log" | cut -c 1-300 | tail -80 || true
+            echo "--- What xcodebuild logged with a time before the test started ---"
+            awk "/Test Suite 'Selected tests' started/ { exit } /^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:.]+ /" \
+              "$RUNNER_TEMP/artifacts/ua-test-$device.log" | cut -c 1-220 | tail -25 || true
             xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/UA-$device.xcresult" \
               > "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" || true
             python3 scripts/totus/ci/test_summary.py "$RUNNER_TEMP/artifacts/ua-test-$device-summary.json" \
               --log "$RUNNER_TEMP/artifacts/ua-test-$device.log" --flagged "$RUNNER_TEMP/flagged-ua-$device.txt" || true
+            # What the app and WebKit did in the first 150 seconds after the test first opened Totus by its link (the
+            # test prints the time in UTC, the runners' time zone). On the iPad that first load has been late, and once
+            # never came until the test asked for the mobile site.
+            OPENED=$(grep -m 1 -o "opening Totus by its link at [0-9-]* [0-9:.]*" \
+              "$RUNNER_TEMP/artifacts/ua-test-$device.log" | sed "s/.* at //" || true)
+            APP_DATA=$(xcrun simctl get_app_container "$id" "$BUNDLE_ID" data 2> /dev/null || true)
+            if [ -n "$APP_DATA" ] && [ -d "$APP_DATA/Library/Caches/Logs" ]; then
+              cat "$APP_DATA/Library/Caches/Logs/"* > "$RUNNER_TEMP/artifacts/ua-app-own-$device.log" 2> /dev/null || true
+            fi
+            if [ -n "$OPENED" ]; then
+              echo "--- App's own log on $device from $OPENED: launch, tabs, web views, page loads, content blockers ---"
+              python3 scripts/totus/ci/log_window.py "$RUNNER_TEMP/artifacts/ua-app-own-$device.log" "$OPENED" 150 \
+                --grep "\[(setup|lifecycle|tabs|webview|adblock|coordinator|storage)\]" --max 200 | cut -c 1-260 || true
+              # The app's WebKit lines, its web content, networking and GPU processes, and what RunningBoard did with
+              # them. With --start, log show printed nothing here, so it reads the last 45 minutes.
+              WEBKIT="$RUNNER_TEMP/artifacts/ua-webkit-$device.log"
+              xcrun simctl spawn "$id" log show --last 45m --style compact \
+                --predicate '(process == "Client" AND subsystem BEGINSWITH "com.apple.WebKit") OR process BEGINSWITH "com.apple.WebKit" OR (process == "runningboardd" AND eventMessage CONTAINS "com.apple.WebKit")' \
+                > "$WEBKIT" 2> "$WEBKIT.err"
+              shown=$?
+              echo "--- WebKit's log on $device: log show exited $shown, $(wc -l < "$WEBKIT") lines from" \
+                "$(grep -m 1 -o '^20[0-9-]* [0-9:.]*' "$WEBKIT") to $(grep -o '^20[0-9-]* [0-9:.]*' "$WEBKIT" | tail -1) ---"
+              head -5 "$WEBKIT.err" || true
+              echo "--- WebKit on $device from $OPENED: page loads, policy decisions, processes ---"
+              python3 scripts/totus/ci/log_window.py "$WEBKIT" "$OPENED" 150 \
+                --grep "^(?!.* runningboardd\[).*(loadRequest|decidePolicy|[Pp]rovisional|didCommit|didFinish|didFail|[Rr]eload|didReceiveResponse|[Ll]aunch|[Tt]erminat|[Cc]rash|[Uu]nresponsive|[Tt]hrottl|ProcessAssertion)" \
+                --max 300 | cut -c 1-260 || true
+              echo "--- RunningBoard on $device from $OPENED: states of WebKit's processes ---"
+              python3 scripts/totus/ci/log_window.py "$WEBKIT" "$OPENED" 150 \
+                --grep " runningboardd\[.*(Calculated state|[Ss]uspend|[Tt]erminat)" --max 100 | cut -c 1-260 || true
+              # Everything WebKit logged around Totus's first request for the page, which the server got (in UTC).
+              REQUESTED=$(grep -m 1 -o "^[0-9:.]* [0-9.]* \"GET /page/$device-totus " \
+                "$RUNNER_TEMP/artifacts/ua-server.log" | cut -d" " -f1 || true)
+              if [ -n "$REQUESTED" ]; then
+                echo "--- All of WebKit's log on $device from 5 s before the page was requested at $REQUESTED ---"
+                python3 scripts/totus/ci/log_window.py "$WEBKIT" "${OPENED%% *} $REQUESTED" 40 --lead 5 \
+                  --grep "^(?!.* runningboardd\[)" --max 500 | cut -c 1-260 || true
+              fi
+            fi
             xcrun simctl io "$id" screenshot "$RUNNER_TEMP/artifacts/ua-$device.png" || true
             xcrun simctl shutdown "$id" || true
             xcrun simctl erase "$id" || true
           done
           kill "$SERVER_PID" || true
+          echo "--- User-Agent server requests ---"
+          cat "$RUNNER_TEMP/artifacts/ua-server.log" || true
           python3 scripts/totus/ci/ua_compare.py "$RESULTS" --summary "$GITHUB_STEP_SUMMARY" || status=1
           exit $status
+
+      # Only when started by hand with site_checks: opens sites that use Service Workers, which Totus's web views
+      # do not have (D16), in Safari and in Totus, for the compatibility notes. Never fails the run.
+      - name: Open sites that use Service Workers
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.site_checks && steps.uibuild.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          APP="$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-iphonesimulator/$APP_NAME"
+          URL_SCHEME=$(/usr/libexec/PlistBuddy -c "Print :MozPublicURLScheme" "$APP/Info.plist")
+          mkdir -p "$RUNNER_TEMP/artifacts/sites"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          (cd firefox-ios && TEST_RUNNER_TOTUS_SITE_CHECKS=1 TEST_RUNNER_TOTUS_URL_SCHEME="$URL_SCHEME" \
+            xcodebuild test-without-building \
+            -project Client.xcodeproj \
+            -scheme "$SCHEME" \
+            -testPlan Smoketest \
+            -only-testing:"$SITES_TEST" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance "$UI_TEST_ALLOWANCE" \
+            -maximum-test-execution-time-allowance "$UI_TEST_MAX_ALLOWANCE" \
+            -resultBundlePath "$RUNNER_TEMP/Sites.xcresult" \
+            > "$RUNNER_TEMP/artifacts/sites-test.log" 2>&1) || true
+          grep -E "error:|\*\* TEST|TotusSites:" "$RUNNER_TEMP/artifacts/sites-test.log" | cut -c 1-1500 || true
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Sites.xcresult" \
+            --output-path "$RUNNER_TEMP/artifacts/sites" || true
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl erase "$UDID" || true
 
       - name: Run ClientTests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -389,6 +563,11 @@ jobs:
             --log "$RUNNER_TEMP/test.log" --rerun "$RUNNER_TEMP/rerun.txt" --flagged "$RUNNER_TEMP/flagged.txt" \
             --markdown "$GITHUB_STEP_SUMMARY"
           verdict=$?
+          echo "--- Main-thread and task stalls around new failures and retried tests ---"
+          # The classes also summed in Totus baseline runs, to compare with a run on a fresh runner.
+          python3 ../scripts/totus/ci/timeline.py "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/rerun.txt" \
+            "$RUNNER_TEMP/flagged.txt" \
+            --classes SummarizerMiddlewareTests TabWebViewTests TranslationsSchemeHandlerTests HistoryDeletionUtilityTests || true
           # Tests that fail on the unmodified upstream base too don't fail the job; they are still run and listed.
           if [ $status -ne 0 ] && [ $verdict -eq 3 ]; then
             echo "Only listed upstream failures: see scripts/totus/ci/known-test-failures.txt and upstream-flaky-tests.txt"

@@ -227,11 +227,25 @@ class TrackingProtectionViewController: UIViewController,
                   let internalURL = InternalURL(url),
                   internalURL.isCertificateErrorURL,
                   let originalURL = internalURL.originalURLFromErrorPage {
+#if TOTUS
+            // TOTUS: through the proxy of the selected tab's profile, with its cookies and User-Agent.
+            let context = model.selectedTab.map { TotusTabRequestContext(tab: $0) } ?? .unknown
+            Task {
+                let fetcher = CertificatesFetcher()
+                await fetcher.totusPrepare(for: context)
+                fetcher.getCertificates(for: originalURL) { [weak self] certificates in
+                    Task { @MainActor in
+                        self?.model.certificates = certificates ?? []
+                    }
+                }
+            }
+#else
             CertificatesFetcher().getCertificates(for: originalURL) { [weak self] certificates in
                 Task { @MainActor in
                     self?.model.certificates = certificates ?? []
                 }
             }
+#endif
         }
     }
 
@@ -519,8 +533,16 @@ class TrackingProtectionViewController: UIViewController,
     }
 
     private func updateViewDetails() {
+#if TOTUS
+        // TOTUS: the favicon of the selected tab's profile (D20).
+        let scope = TotusProfileManager.shared.selectedTabImageScope(in: windowUUID)
+        let headerIcon = FaviconImageViewModel(siteURLString: model.originalURL.absoluteString,
+                                               faviconCornerRadius: TPMenuUX.UX.faviconCornerRadius,
+                                               totusScope: scope)
+#else
         let headerIcon = FaviconImageViewModel(siteURLString: model.originalURL.absoluteString,
                                                faviconCornerRadius: TPMenuUX.UX.faviconCornerRadius)
+#endif
         headerContainer.setupDetails(subtitle: model.websiteTitle,
                                      title: model.displayTitle,
                                      icon: headerIcon)

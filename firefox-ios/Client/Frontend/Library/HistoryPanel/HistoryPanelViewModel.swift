@@ -48,6 +48,10 @@ final class HistoryPanelViewModel: @unchecked Sendable {
 
     private let profile: Profile
     private let logger: Logger
+#if TOTUS
+    // TOTUS: the Totus profile of the panel's window, whose history it shows; nil is the default profile.
+    var totusProfileID: UUID?
+#endif
     // Request limit and offset
     private let queryFetchLimit = 100
     // Is not intended to be use in prod code, only on test
@@ -69,7 +73,12 @@ final class HistoryPanelViewModel: @unchecked Sendable {
     var hiddenSections: [Sections] = []
 
     var hasRecentlyClosed: Bool {
+#if TOTUS
+        // TOTUS: those of the window's profile.
+        return !profile.recentlyClosedTabs.tabs(forProfile: totusProfileID).isEmpty
+#else
         return !profile.recentlyClosedTabs.tabs.isEmpty
+#endif
     }
 
     var emptyStateText: String {
@@ -130,8 +139,14 @@ final class HistoryPanelViewModel: @unchecked Sendable {
     func performSearch(term: String, completion: @MainActor @escaping (Bool) -> Void) {
         isFetchInProgress = true
 
-        profile.places.interruptReader()
-        profile.places.queryAutocomplete(
+#if TOTUS
+        // TOTUS: the history of the window's profile.
+        let places = profile.totusHistory(forProfile: totusProfileID)
+#else
+        let places = profile.places
+#endif
+        places.interruptReader()
+        places.queryAutocomplete(
             matchingSearchQuery: term,
             limit: searchQueryFetchLimit
         ).uponQueue(.main) { result in
@@ -219,7 +234,13 @@ final class HistoryPanelViewModel: @unchecked Sendable {
 
         isFetchInProgress = true
 
-        profile.places.getSitesWithBound(
+#if TOTUS
+        // TOTUS: the history of the window's profile.
+        let places = profile.totusHistory(forProfile: totusProfileID)
+#else
+        let places = profile.places
+#endif
+        places.getSitesWithBound(
             limit: queryFetchLimit,
             offset: currentFetchOffset,
             excludedTypes: VisitTransitionSet(0)
@@ -266,7 +287,13 @@ final class HistoryPanelViewModel: @unchecked Sendable {
         dateGroupedSites.allItems()
             .filter { $0.url == site.url }
             .forEach { dateGroupedSites.remove($0) }
-        self.profile.places.deleteVisitsFor(url: site.url).uponQueue(.main) { _ in
+#if TOTUS
+        // TOTUS: the history of the window's profile.
+        let places = profile.totusHistory(forProfile: totusProfileID)
+#else
+        let places = profile.places
+#endif
+        places.deleteVisitsFor(url: site.url).uponQueue(.main) { _ in
             NotificationCenter.default.post(name: .TopSitesUpdated, object: nil)
         }
 

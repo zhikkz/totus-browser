@@ -132,7 +132,15 @@ final class DefaultImageHandler: ImageHandler {
                 imageURL = faviconURL
             }
 
+#if TOTUS
+            // TOTUS: downloaded for the profile the favicon is shown for (D20).
+            let image = try await faviconFetcher.fetchFavicon(
+                from: imageURL,
+                imageDownloader: DefaultSiteImageDownloader(totusScope: imageModel.totusScope)
+            )
+#else
             let image = try await faviconFetcher.fetchFavicon(from: imageURL)
+#endif
             await imageCache.cacheImage(image: image, cacheKey: imageModel.cacheKey, type: imageModel.imageType)
             return image
         } catch {
@@ -142,7 +150,15 @@ final class DefaultImageHandler: ImageHandler {
 
     private func fetchHeroImageFromFetcher(imageModel: SiteImageModel) async throws -> UIImage {
         do {
+#if TOTUS
+            // TOTUS: read and downloaded for the profile the image is shown for (D20).
+            let image = try await heroImageFetcher.fetchHeroImage(
+                from: imageModel.siteURL,
+                network: DefaultHTMLDataRequest(totusScope: imageModel.totusScope)
+            )
+#else
             let image = try await heroImageFetcher.fetchHeroImage(from: imageModel.siteURL)
+#endif
             await imageCache.cacheImage(image: image, cacheKey: imageModel.cacheKey, type: .heroImage)
             return image
         } catch {

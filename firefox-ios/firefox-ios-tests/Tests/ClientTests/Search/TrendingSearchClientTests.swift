@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
 import Foundation
 import XCTest
 
@@ -91,6 +92,18 @@ final class TrendingSearchClientTest: XCTestCase, @unchecked Sendable {
     }
 
     // MARK: - Helpers
+#if TOTUS
+    private func createSubject() -> TrendingSearchClient {
+        let slot = TotusSessionSlot(makeConfiguration: {
+            let config = URLSessionConfiguration.ephemeralMPTCP
+            config.protocolClasses = [URLProtocolStub.self]
+            return config
+        })
+        let subject = TrendingSearchClient(sessionSlot: slot)
+        trackForMemoryLeaks(subject)
+        return subject
+    }
+#else
     private func createSubject() -> TrendingSearchClient {
         let session = makeMockedSession()
         let subject = TrendingSearchClient(session: session)
@@ -103,6 +116,7 @@ final class TrendingSearchClientTest: XCTestCase, @unchecked Sendable {
         config.protocolClasses = [URLProtocolStub.self]
         return URLSession(configuration: config)
     }
+#endif
 
     // MARK: URLProtocolStub
     private var sampleResponse: String {

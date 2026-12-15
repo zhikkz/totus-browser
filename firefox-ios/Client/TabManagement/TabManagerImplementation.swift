@@ -311,6 +311,50 @@ final class TabManagerImplementation: NSObject,
         }
     }
 
+#if TOTUS
+    // TOTUS: only the tabs the tab tray lists, which may be those of one profile; the selected tab, if closed, is
+    // replaced by one of them (D10).
+    func removeNormalTabsOlderThan(period: TabsDeletionPeriod, currentDate: Date) {
+        let calendar = Calendar.current
+        let cutoffDate: Date
+        switch period {
+        case .oneDay:
+            cutoffDate = calendar.date(byAdding: .day, value: -1, to: currentDate) ?? currentDate
+        case .oneWeek:
+            cutoffDate = calendar.date(byAdding: .day, value: -7, to: currentDate) ?? currentDate
+        case .oneMonth:
+            cutoffDate = calendar.date(byAdding: .month, value: -1, to: currentDate) ?? currentDate
+        }
+
+        let listedTabs = { TotusProfileManager.shared.trayTabs(self.normalTabs, in: self.windowUUID) }
+        let tabsToRemove = listedTabs().filter { tab in
+            let lastUsed = Date.fromTimestamp(tab.lastExecutedTime)
+            return lastUsed <= cutoffDate
+        }
+
+        guard !tabsToRemove.isEmpty else { return }
+
+        let previouslySelectedTab = selectedTab
+        let selectedTabWillBeRemoved = previouslySelectedTab.map { selectedTab in
+            tabsToRemove.contains { $0 === selectedTab }
+        } ?? false
+
+        for tab in tabsToRemove {
+            // Remove each tab without persisting changes
+            removeTab(tab, flushToDisk: false)
+        }
+
+        if listedTabs().isEmpty {
+            selectTab(addTab())
+        } else if selectedTabWillBeRemoved {
+            selectTab(mostRecentTab(inTabs: listedTabs()))
+        } else {
+            selectTab(previouslySelectedTab)
+        }
+
+        commitChanges()
+    }
+#else
     func removeNormalTabsOlderThan(period: TabsDeletionPeriod, currentDate: Date) {
         let calendar = Calendar.current
         let cutoffDate: Date
@@ -350,6 +394,7 @@ final class TabManagerImplementation: NSObject,
 
         commitChanges()
     }
+#endif
 
     // MARK: - Add Tab
     func addTab(_ request: URLRequest?, afterTab: Tab?, isPrivate: Bool, groupID: TabGroupID? = nil) -> Tab {
@@ -419,6 +464,14 @@ final class TabManagerImplementation: NSObject,
                       isPrivate: isPrivate,
                       groupID: groupID,
                       windowUUID: windowUUID)
+#if TOTUS
+        // TOTUS: a tab opened from another belongs to its profile; any other to the window's current profile.
+        if let afterTab {
+            tab.profileID = afterTab.profileID
+        } else {
+            tab.profileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+        }
+#endif
         configureTab(tab, request: request, afterTab: afterTab, flushToDisk: flushToDisk, zombie: zombie)
         return tab
     }
@@ -559,14 +612,24 @@ final class TabManagerImplementation: NSObject,
         if deletedIndex == selectedIndex {
             // First, check if the user has closed the last viable tab of the current browsing mode: private or normal.
             // If so, handle this gracefully (i.e. close the last private tab should open the most recent normal tab).
+#if TOTUS
+            // TOTUS: the next tab is one of the closed tab's profile, as the window stays in it (D10).
+            let profiles = TotusProfileManager.shared
+            let removedTabProfileID = profiles.listedProfileID(of: removedTab)
+            let isInRemovedTabsProfile = { (tab: Tab) in profiles.listedProfileID(of: tab) == removedTabProfileID }
+            let viableTabs = (removedTab.isPrivate ? privateTabs : normalTabs).filter(isInRemovedTabsProfile)
+            let fallbackNormalTabs = normalTabs.filter(isInRemovedTabsProfile)
+#else
             let viableTabs = removedTab.isPrivate
                                  ? privateTabs
                                  : normalTabs
+            let fallbackNormalTabs = normalTabs
+#endif
             guard !viableTabs.isEmpty else {
                 // If the selected tab is closed, and is private browsing, try to select a recent normal tab. For all
                 // other cases, open a new normal tab.
                 if removedTab.isPrivate,
-                   let mostRecentTab = mostRecentTab(inTabs: normalTabs) {
+                   let mostRecentTab = mostRecentTab(inTabs: fallbackNormalTabs) {
                     selectTab(mostRecentTab, previous: removedTab)
                 } else {
                     selectTab(addTab(), previous: removedTab)
@@ -718,6 +781,9 @@ final class TabManagerImplementation: NSObject,
         tab.screenshotUUID = tabData.id
         tab.firstCreatedTime = tabData.createdAtTime.toTimestamp()
         tab.lastExecutedTime = tabData.lastUsedTime.toTimestamp()
+#if TOTUS
+        tab.profileID = tabData.profileID
+#endif
         if let documentSession = tabData.temporaryDocumentSession {
             tab.restoreTemporaryDocumentSession(documentSession)
         }
@@ -931,6 +997,17 @@ final class TabManagerImplementation: NSObject,
                 persistedUrl = tab.url
             }
 
+#if TOTUS
+            return TabData(id: tabId,
+                           title: tab.lastTitle,
+                           siteUrl: persistedUrl?.absoluteString ?? tab.lastKnownUrl?.absoluteString ?? "",
+                           faviconURL: tab.faviconURL,
+                           isPrivate: tab.isPrivate,
+                           lastUsedTime: Date.fromTimestamp(tab.lastExecutedTime),
+                           createdAtTime: Date.fromTimestamp(tab.firstCreatedTime),
+                           temporaryDocumentSession: tab.getTemporaryDocumentsSession(),
+                           profileID: tab.profileID)
+#else
             return TabData(id: tabId,
                            title: tab.lastTitle,
                            siteUrl: persistedUrl?.absoluteString ?? tab.lastKnownUrl?.absoluteString ?? "",
@@ -939,6 +1016,7 @@ final class TabManagerImplementation: NSObject,
                            lastUsedTime: Date.fromTimestamp(tab.lastExecutedTime),
                            createdAtTime: Date.fromTimestamp(tab.firstCreatedTime),
                            temporaryDocumentSession: tab.getTemporaryDocumentsSession())
+#endif
         }
 
         let logInfo: String
@@ -1090,6 +1168,10 @@ final class TabManagerImplementation: NSObject,
         }
 
         selectedIndex = tabs.firstIndex(of: tab) ?? -1
+#if TOTUS
+        // TOTUS: the selected tab's profile becomes the window's current profile.
+        TotusProfileManager.shared.didSelectTab(ofProfile: tab.profileID, in: windowUUID)
+#endif
         preserveTabs(immediate: immediatePreservation)
 
         let sessionData = fetchTabSession(for: tab, tabID: tabUUID)
@@ -1190,7 +1272,12 @@ final class TabManagerImplementation: NSObject,
         updateLastExecutedTime: Bool
     ) {
         MainActor.assertIsolated("Expected to be called only on main actor.")
+#if TOTUS
+        // TOTUS: the website data and proxy of the tab's profile.
+        let configuration = tabConfigurationProvider.configuration(for: tab).webViewConfiguration
+#else
         let configuration = tabConfigurationProvider.configuration(isPrivate: tab.isPrivate).webViewConfiguration
+#endif
         selectedTab?.createWebview(with: sessionData, configuration: configuration)
 
         if updateLastExecutedTime {
@@ -1377,6 +1464,10 @@ final class TabManagerImplementation: NSObject,
                         isPrivate: parentTab.isPrivate,
                         groupID: parentTab.groupID,
                         windowUUID: windowUUID)
+#if TOTUS
+        // TOTUS: WebKit gives the popup its opener's configuration, so it belongs to the opener's profile.
+        popup.profileID = parentTab.profileID
+#endif
         // Configure the tab for the child popup webview. In this scenario we need to be sure to pass along
         // the specific `configuration` that we are given by the WKUIDelegate callback, since if we do not
         // use this configuration WebKit will throw an exception.
@@ -1424,7 +1515,12 @@ final class TabManagerImplementation: NSObject,
 
         // Create the webview right away for tabs that are not zombies
         if !zombie {
+#if TOTUS
+            // TOTUS: the website data and proxy of the tab's profile.
+            let configuration = tabConfigurationProvider.configuration(for: tab).webViewConfiguration
+#else
             let configuration = tabConfigurationProvider.configuration(isPrivate: tab.isPrivate).webViewConfiguration
+#endif
             tab.createWebview(configuration: configuration)
         }
         tab.navigationDelegate = navigationDelegate
@@ -1479,9 +1575,20 @@ final class TabManagerImplementation: NSObject,
         //
         let arraySlice = tabs[0..<deletedIndex]
 
+#if TOTUS
+        // TOTUS: neighbours are of the removed tab's profile too (D10).
+        let profiles = TotusProfileManager.shared
+        let removedTabProfileID = profiles.listedProfileID(of: removedTab)
+        let isSimilar = { (tab: Tab) in
+            removedTab.isSameTypeAs(tab) && profiles.listedProfileID(of: tab) == removedTabProfileID
+        }
+        let mappedDeletedIndex = arraySlice.count(where: isSimilar)
+        let filteredTabs = tabs.filter(isSimilar)
+#else
         // Get the count of similar tabs on left side of the array
         let mappedDeletedIndex = arraySlice.count(where: { removedTab.isSameTypeAs($0) })
         let filteredTabs = tabs.filter({ removedTab.isSameTypeAs($0) })
+#endif
 
         // Now that we know at which index in the subarray the removedTab was removed, we can look for its nearest left or
         // right neighbours of the same type. This code checks the right tab first, then the left tab.
@@ -1554,3 +1661,109 @@ extension TabManagerImplementation: WindowSimpleTabsProvider {
         return SimpleTab.convertToSimpleTabs(windowData.tabData)
     }
 }
+
+#if TOTUS
+// TOTUS: closing all the tabs of the tab tray closes those it lists, which may be those of one profile (D10).
+extension TabManagerImplementation: TotusTabTrayHosting {
+    func totusRemoveAllTrayTabs(isPrivateMode: Bool) {
+        let profiles = TotusProfileManager.shared
+        guard profiles.separatesTabsByProfile, !profiles.trayShowsAllProfiles(in: windowUUID) else {
+            removeAllTabs(isPrivateMode: isPrivateMode)
+            return
+        }
+        let currentModeTabs = profiles.currentProfileTabs(isPrivateMode ? privateTabs : normalTabs, in: windowUUID)
+        guard !currentModeTabs.isEmpty else { return }
+        let previouslySelectedTab = selectedTab
+        saveSessionData(forTab: selectedTab)
+
+        for tab in currentModeTabs {
+            removeTab(tab, flushToDisk: false)
+        }
+        let profileNormalTabs = profiles.currentProfileTabs(normalTabs, in: windowUUID)
+        if let previouslySelectedTab, !currentModeTabs.contains(where: { $0 === previouslySelectedTab }) {
+            selectTab(previouslySelectedTab, previous: previouslySelectedTab, immediatePreservation: true)
+        } else if isPrivateMode, let mostRecentTab = mostRecentTab(inTabs: profileNormalTabs) {
+            selectTab(mostRecentTab, immediatePreservation: true)
+        } else {
+            selectTab(addTab(), immediatePreservation: true)
+        }
+    }
+}
+
+// TOTUS: a profile's proxy change or removal touches only the web views of that profile's tabs.
+extension TabManagerImplementation: TotusProfileTabHosting {
+    func totusTearDownWebViews(ofProfile profileID: UUID?) async {
+        let liveTabs = tabs.filter { $0.webView != nil && $0.profileID == profileID }
+        logger.log("Tearing down \(liveTabs.count) web views of a profile ahead of its proxy change",
+                   level: .info,
+                   category: .tabs)
+        for tab in liveTabs {
+            saveSessionData(forTab: tab)
+            await tab.loadBlankPage()
+            await tab.offloadWebView()
+            // A new web view first loads the tab's address, which must not be the blocked page: its address has
+            // lost the authorization internal pages need, so that load would be refused.
+            if let original = TotusProfileListBlockedPage.originalURL(ofPage: tab.url) {
+                tab.url = original
+            }
+        }
+    }
+
+    func totusRestoreSelectedTab(ofProfile profileID: UUID?) {
+        guard let selectedTab, selectedTab.profileID == profileID else { return }
+        restoreSelectedTabForProxyChange()
+        // A session that comes back at the blocked page opens the page it stood in for.
+        let restored = selectedTab.webView?.backForwardList.currentItem?.url ?? selectedTab.webView?.url
+        if let original = TotusProfileListBlockedPage.originalURL(ofPage: restored) {
+            logger.log("Opening the page a restored tab showed blocked", level: .info, category: .tabs)
+            selectedTab.loadRequest(URLRequest(url: original))
+        }
+    }
+
+    func totusTabProfileIDs() -> Set<UUID> {
+        Set(tabs.compactMap(\.profileID))
+    }
+
+    func totusRemoveTabs(ofProfile profileID: UUID) async {
+        let profileTabs = tabs.filter { $0.profileID == profileID }
+        // Its web views go first, so that its website data can be deleted next.
+        for tab in profileTabs {
+            await tab.close()
+        }
+        let selected = selectedTab
+        for tab in profileTabs where tab !== selected {
+            removeTab(tab.tabUUID)
+        }
+        if let selected, profileTabs.contains(where: { $0 === selected }) {
+            removeTab(selected.tabUUID)
+        }
+    }
+
+    /// Like `clearAllTabsHistory()`, for the profile's tabs only: the selected tab, if it is one of them, is
+    /// replaced by a new tab at its address, and only their saved sessions are deleted.
+    func totusClearTabsHistory(ofProfile profileID: UUID?) {
+        let key = profileID ?? TotusProfile.defaultID
+        let profileTabs = tabs.filter { $0.totusProfileKey == key }
+        guard !profileTabs.isEmpty else { return }
+
+        for tab in profileTabs where tab !== selectedTab {
+            tab.clearAndResetTabHistory()
+        }
+        if let selectedTab, selectedTab.totusProfileKey == key, let url = selectedTab.url {
+            let request = url.isFxHomeUrl ? PrivilegedRequest(url: url) as URLRequest : URLRequest(url: url)
+            selectTab(addTab(request, afterTab: selectedTab, isPrivate: selectedTab.isPrivate))
+            removeTab(selectedTab.tabUUID)
+        }
+
+        let cleared = Set(profileTabs.map { $0.tabUUID })
+        let openWindowsTabUUIDs = openWindowsTabUUIDs().subtracting(cleared)
+        let tabSessionStore = tabSessionStore
+        let tabDataStore = tabDataStore
+        Task {
+            let liveTabUUIDs = await Self.liveTabUUIDs(including: openWindowsTabUUIDs, tabDataStore: tabDataStore)
+            let keeping = liveTabUUIDs.subtracting(cleared).compactMap { UUID(uuidString: $0) }
+            await tabSessionStore.deleteUnusedTabSessionData(keeping: keeping)
+        }
+    }
+}
+#endif

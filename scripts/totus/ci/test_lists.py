@@ -15,7 +15,10 @@ where control runs are links to "Totus baseline tests" runs. The fixed list uses
   Class/test() | commit with the fix | reason
 
 Usage:
-  test_lists.py check    exit 1 if an entry is malformed or a test is in more than one list
+  test_lists.py check [--base COMMIT]
+      exit 1 if an entry is malformed or a test is in more than one list; with --base, also if a known or
+      upstream-flaky entry was checked on another upstream commit, as every entry is after an upstream merge
+      until a control run on the new base confirms it or it is removed
   test_lists.py names    print the known and upstream-flaky tests, space-separated, for the baseline workflow
 """
 
@@ -86,7 +89,7 @@ def load(path=None, fixed=False):
     return parse_fixed(text) if fixed else parse(text)
 
 
-def check(known_path=KNOWN, flaky_path=FLAKY, fixed_path=FIXED):
+def check(known_path=KNOWN, flaky_path=FLAKY, fixed_path=FIXED, base=None):
     known, problems = load(known_path)
     flaky, flaky_problems = load(flaky_path)
     fixed, fixed_problems = load(fixed_path, fixed=True)
@@ -97,15 +100,25 @@ def check(known_path=KNOWN, flaky_path=FLAKY, fixed_path=FIXED):
         problems.append(f"{test} is in both {known_path.name} and {flaky_path.name}")
     for test in sorted(set(fixed) & (set(known) | set(flaky))):
         problems.append(f"{test} is fixed but still listed as an upstream failure")
+    if base:
+        for path, entries in ((known_path, known), (flaky_path, flaky)):
+            for test, entry in sorted(entries.items()):
+                if entry.commit != base:
+                    problems.append(f"{path.name}: {test} was checked on upstream {entry.commit[:10]}, not on the "
+                                    f"current base {base[:10]}: run it on the current base and update the entry, "
+                                    "or remove it if it passes there reliably")
     return problems
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] not in ("check", "names"):
+    base = None
+    if len(argv) == 4 and argv[1] == "check" and argv[2] == "--base" and COMMIT.match(argv[3]):
+        base = argv[3]
+    elif len(argv) != 2 or argv[1] not in ("check", "names"):
         print(__doc__, file=sys.stderr)
         return 2
     if argv[1] == "check":
-        problems = check()
+        problems = check(base=base)
         for problem in problems:
             print(problem)
         return 1 if problems else 0

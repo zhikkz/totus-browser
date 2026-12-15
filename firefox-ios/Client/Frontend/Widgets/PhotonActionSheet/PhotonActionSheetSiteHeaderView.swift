@@ -40,11 +40,20 @@ class PhotonActionSheetSiteHeaderView: UITableViewHeaderFooterView, ReusableCell
         fatalError("init(coder:) has not been implemented")
     }
 
+#if TOTUS
+    // TOTUS: the favicon of the profile the sheet is shown for (D20).
+    func configure(with site: Site, totusScope: SiteImageScope? = nil) {
+        imageView.setFavicon(FaviconImageViewModel(siteURLString: site.url, totusScope: totusScope))
+        titleLabel.text = site.title.isEmpty ? site.url : site.title
+        descriptionLabel.text = site.tileURL.baseDomain
+    }
+#else
     func configure(with site: Site) {
         imageView.setFavicon(FaviconImageViewModel(siteURLString: site.url))
         titleLabel.text = site.title.isEmpty ? site.url : site.title
         descriptionLabel.text = site.tileURL.baseDomain
     }
+#endif
 
     func configure(with bookmarkFolderTitle: String) {
         if let image = UIImage(named: StandardImageIdentifiers.Large.folder)?.withRenderingMode(.alwaysTemplate) {

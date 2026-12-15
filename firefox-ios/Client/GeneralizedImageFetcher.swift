@@ -7,10 +7,18 @@ import Shared
 import Common
 
 struct GeneralizedImageFetcher: URLCaching {
+#if TOTUS
+    // TOTUS: a session through the proxy of the profile in front.
+    var sessionSlot = TotusSessionSlot(
+        makeConfiguration: { URLSessionConfiguration.default },
+        makeSession: { makeURLSession(userAgent: UserAgent.mobileUserAgent(), configuration: $0) }
+    )
+#else
     var urlSession = makeURLSession(
         userAgent: UserAgent.mobileUserAgent(),
         configuration: URLSessionConfiguration.default
     )
+#endif
 
     var urlCache: URLCache = {
         return URLCache.shared
@@ -32,11 +40,18 @@ struct GeneralizedImageFetcher: URLCaching {
             timeoutInterval: 5
         )
 
+#if TOTUS
+        // TOTUS: its only users are the account avatar and menu icons with an address, which Totus never has; with no
+        // profile to fetch them for, and a cache shared by every profile, it fetches nothing (D20).
+        _ = request
+        completion(nil)
+#else
         if let cachedImage = findCachedData(for: request, timestamp: timestamp) {
             completion(UIImage(data: cachedImage))
         } else {
             fetchImage(request: request, completion: completion)
         }
+#endif
     }
 
     private func fetchImage(
@@ -79,7 +94,8 @@ struct GeneralizedImageFetcher: URLCaching {
         }
 #if TOTUS
         // TOTUS: sent with the web views' User-Agent, and not at all without it.
-        urlSession.totusDataTask(with: request, completionHandler: handler)
+        let (urlSession, route) = sessionSlot.session()
+        urlSession.totusDataTask(with: request, route: route, completionHandler: handler)
 #else
         urlSession.dataTask(with: request, completionHandler: handler).resume()
 #endif

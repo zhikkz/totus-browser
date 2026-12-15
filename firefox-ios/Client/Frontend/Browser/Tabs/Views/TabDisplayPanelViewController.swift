@@ -81,6 +81,10 @@ final class TabDisplayPanelViewController: UIViewController,
 
     private lazy var gradientLayer = CAGradientLayer()
     private lazy var statusBarView: UIView = .build { _ in }
+#if TOTUS
+    // TOTUS: the profile menu above the tabs (D10).
+    private lazy var totusProfileHeader = TotusTabTrayProfileHeader()
+#endif
 
     init(isPrivateMode: Bool,
          windowUUID: WindowUUID,
@@ -184,6 +188,9 @@ final class TabDisplayPanelViewController: UIViewController,
         backgroundPrivacyOverlay.isHidden = true
         setupEmptyView()
         setupFadeView()
+#if TOTUS
+        setupTotusProfileHeader()
+#endif
     }
 
     private func setupEmptyView() {
@@ -223,6 +230,9 @@ final class TabDisplayPanelViewController: UIViewController,
         tabDisplayView.applyTheme(theme: theme)
         emptyPrivateTabsView.applyTheme(theme: theme)
         adjustFadeView(theme: theme)
+#if TOTUS
+        totusProfileHeader.applyTheme(theme: theme)
+#endif
     }
 
     var shouldUsePrivateOverride: Bool {
@@ -387,11 +397,50 @@ final class TabDisplayPanelViewController: UIViewController,
             shouldShowEmptyView(tabsState.isPrivateTabsEmpty)
         }
         shouldShowFadeView()
+#if TOTUS
+        updateTotusProfileHeader()
+#endif
 
         if shouldUsePrivateOverride {
             applyTheme()
         }
     }
+
+#if TOTUS
+    // MARK: - Profile menu
+
+    // TOTUS: the menu stays at the top while the tabs scroll below it (D10).
+    private func setupTotusProfileHeader() {
+        view.addSubview(totusProfileHeader)
+        NSLayoutConstraint.activate([
+            totusProfileHeader.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            totusProfileHeader.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            totusProfileHeader.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        totusProfileHeader.onChoose = { [weak self] choice in
+            self?.showInTotusTray(choice)
+        }
+        updateTotusProfileHeader()
+    }
+
+    private func updateTotusProfileHeader() {
+        let profiles = TotusProfileManager.shared
+        totusProfileHeader.update(profiles: profiles.profiles, choice: profiles.trayChoice(in: windowUUID))
+        additionalSafeAreaInsets.top = totusProfileHeader.preferredHeight
+    }
+
+    private func showInTotusTray(_ choice: TotusTrayProfileChoice) {
+        let windowManager: WindowManager = AppContainer.shared.resolve()
+        guard let tabManager = windowManager.tabManager(for: windowUUID) else { return }
+        TotusProfileManager.shared.showInTray(choice,
+                                              tabManager: tabManager,
+                                              preferringPrivate: panelType == .privateTabs)
+        store.dispatch(TabPanelViewAction(panelType: panelType,
+                                          windowUUID: windowUUID,
+                                          actionType: TotusTabPanelActionType.profileChoiceChanged))
+        updateTotusProfileHeader()
+    }
+#endif
 
     // MARK: - EmptyPrivateTabsViewDelegate
 

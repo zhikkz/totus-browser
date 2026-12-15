@@ -5,7 +5,7 @@
 """Print the failures in an xcresult test summary, crashes included.
 
 Usage:
-  test_summary.py SUMMARY.json [--log FILE --flagged FILE]
+  test_summary.py SUMMARY.json [--log FILE --flagged FILE] [--counts]
   test_summary.py SUMMARY.json --known FILE --flaky FILE [--log FILE] [--rerun FILE] [--flagged FILE] [--markdown FILE]
   test_summary.py SUMMARY.json --reran FILE --log FILE --flagged FILE
 
@@ -15,11 +15,15 @@ Without lists it only prints, and exits 0 once the summary is read. With them (k
 upstream-flaky-tests.txt, see test_lists.py) it sorts failures into known upstream failures, upstream-flaky
 tests and new failures, and exits 0 when nothing failed, 3 when only listed tests failed, and 1 when another
 test failed.
-  --log       xcodebuild's output: tests that failed and then passed on xcodebuild's retry go to --flagged
+  --log       xcodebuild's output: tests that failed and then passed, or skipped themselves, on xcodebuild's retry
+              go to --flagged
   --rerun     write the new failures to run again on their own, one `Class/test` per line; the file is left
               empty when there are none or too many
-  --flagged   write `Class/test()<TAB>what happened` for each test that passed only on xcodebuild's retry, with
-              or without the lists
+  --flagged   write `Class/test()<TAB>what happened` for each test that passed, or skipped itself, only on
+              xcodebuild's retry, with or without the lists. xcodebuild counts a retry that skips itself as a
+              success, so its exit status hides the failure
+  --counts    with --log and without the lists: how many times each test that ran more than once passed and
+              failed, for runs with xcodebuild's -test-iterations
   --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
   --reran     the tests in this file (`Class/test` per line) were run again on their own and --log is that run's
               output: each one that passed, or skipped itself, is added to --flagged; exits 1 when one failed or
@@ -43,6 +47,7 @@ TEST_ID = re.compile(r"^([A-Za-z0-9_]+/[A-Za-z0-9_]+)\(\)$")
 LOG_RESULT = re.compile(
     r"Test [Cc]ase '(?:-\[(?:\w+\.)*(\w+) (\w+)\]|(?:\w+\.)*?(\w+)\.(\w+)\(\))' (passed|failed|skipped)")
 RETRY_PASS = "failed, then passed on xcodebuild's retry"
+RETRY_SKIP = "failed, then skipped itself on xcodebuild's retry"
 RERAN = "failed in the full run, {} when run on its own"
 
 
@@ -76,14 +81,43 @@ def log_results(log):
         yield f"{cls}/{name}", match.group(5)
 
 
-def retried_passes(log):
-    """Tests that failed at least once in xcodebuild's output and passed the last time they ran."""
+def retried(log, outcome):
+    """Tests that failed at least once in xcodebuild's output and ended with `outcome` the last time they ran."""
     last, failed = {}, set()
     for test, result in log_results(log):
         last[test] = result
         if result == "failed":
             failed.add(test)
-    return sorted(f"{test}()" for test in failed if last[test] == "passed")
+    return sorted(f"{test}()" for test in failed if last[test] == outcome)
+
+
+def retried_passes(log):
+    """Tests that failed at least once in xcodebuild's output and passed the last time they ran."""
+    return retried(log, "passed")
+
+
+def retried_skips(log):
+    """Tests that failed at least once in xcodebuild's output and skipped themselves the last time they ran."""
+    return retried(log, "skipped")
+
+
+def flagged_lines(log):
+    """`Class/test()<TAB>what happened` for each test that passed, or skipped itself, only on xcodebuild's retry."""
+    return sorted([f"{test}\t{RETRY_PASS}\n" for test in retried_passes(log)]
+                  + [f"{test}\t{RETRY_SKIP}\n" for test in retried_skips(log)])
+
+
+def run_counts(log):
+    """`{Class/test: (passed, failed)}` for each test that ran more than once in xcodebuild's output."""
+    counts = {}
+    for test, result in log_results(log):
+        passed, failed, runs = counts.get(test, (0, 0, 0))
+        counts[test] = (passed + (result == "passed"), failed + (result == "failed"), runs + 1)
+    return {test: (passed, failed) for test, (passed, failed, runs) in sorted(counts.items()) if runs > 1}
+
+
+def count_lines(log):
+    return [f"{test}(): {passed} passed, {failed} failed" for test, (passed, failed) in run_counts(log).items()]
 
 
 def rerun_outcomes(log, tests):
@@ -160,7 +194,10 @@ def parse_args(argv):
     parser.add_argument("summary")
     for option in ("--known", "--flaky", "--log", "--rerun", "--flagged", "--markdown", "--reran"):
         parser.add_argument(option, type=Path)
+    parser.add_argument("--counts", action="store_true")
     args = parser.parse_args(argv)
+    if args.counts and (args.known or not args.log):
+        parser.error("--counts needs --log, and goes without the lists")
     if bool(args.known) != bool(args.flaky):
         parser.error("--known and --flaky go together")
     if args.reran and (args.known or not args.log or not args.flagged):
@@ -201,12 +238,15 @@ def main(argv):
     if summary is None:
         return 1
     if args.flagged:
-        args.flagged.write_text("".join(f"{test}\t{RETRY_PASS}\n" for test in retried_passes(read_text(args.log))),
-                                encoding="utf-8")
+        args.flagged.write_text("".join(flagged_lines(read_text(args.log))), encoding="utf-8")
     if not args.known:
         print(totals(summary))
         for line in failures(summary):
             print(line)
+        if args.counts:
+            print("Runs of each repeated test:")
+            for line in count_lines(read_text(args.log)):
+                print(f"  {line}")
         return 0
 
     lists = load_lists(args)

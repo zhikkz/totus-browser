@@ -105,7 +105,13 @@ class RecentlyClosedTabsPanelSiteTableViewController: SiteTableViewController {
         super.viewDidLoad()
         tableView.accessibilityIdentifier = "Recently Closed Tabs List"
         tableView.dragDelegate = self
+#if TOTUS
+        // TOTUS: the window's profile's closed tabs, which open again in that profile as the window's new tabs do.
+        let profileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+        self.recentlyClosedTabs = profile.recentlyClosedTabs.tabs(forProfile: profileID)
+#else
         self.recentlyClosedTabs = profile.recentlyClosedTabs.tabs
+#endif
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -120,7 +126,15 @@ class RecentlyClosedTabsPanelSiteTableViewController: SiteTableViewController {
         twoLineCell.titleLabel.isHidden = tab.title?.isEmpty ?? true ? true : false
         twoLineCell.descriptionLabel.text = displayURL.absoluteDisplayString
         twoLineCell.leftImageView.layer.borderWidth = RecentlyClosedPanelUX.IconBorderWidth
+#if TOTUS
+        // TOTUS: the favicons of the profile whose closed tabs the panel shows (D20).
+        twoLineCell.leftImageView.setFavicon(FaviconImageViewModel(
+            siteURLString: displayURL.absoluteString,
+            totusScope: TotusProfileManager.shared.imageScope(in: windowUUID)
+        ))
+#else
         twoLineCell.leftImageView.setFavicon(FaviconImageViewModel(siteURLString: displayURL.absoluteString))
+#endif
         let theme = currentTheme()
         twoLineCell.applyTheme(theme: theme)
         twoLineCell.applyGroupedBackground(theme: theme, in: tableView)

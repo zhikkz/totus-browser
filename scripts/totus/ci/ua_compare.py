@@ -19,8 +19,15 @@ reloads tabs once its content blockers are ready). Only Safari's last visit of e
 erased iPad, Safari's first load can send `Version/... Mobile/15E148 Safari/604.1` after the Macintosh platform,
 and the loads after it `Version/... Safari/605.1.15`.
 
+Totus also fetches the page outside its web views (to find the site's icon); those requests have no script report
+and are left out of the visits above.
+
+When xcodebuild ran the test on a device more than once, only the visits of its last run count: the server marks
+where each run starts (`_attempts` in RESULTS.json).
+
 Checks, on each simulator:
   - every visit's header matches navigator.userAgent, and no Totus visit mentions Firefox;
+  - each Totus request without a script report sends a User-Agent Safari sent on the same simulator;
   - Totus's default site is byte for byte Safari's default site, navigator.platform included;
   - Totus's other site (desktop on iPhone, mobile on iPad) is byte for byte what Safari sends when asked for it,
     Safari version and navigator.platform included.
@@ -35,6 +42,23 @@ DEVICES = {
     "ipad": ("iPad", "desktop", "mobile"),
 }
 
+ATTEMPTS = "_attempts"
+
+
+def last_runs(results):
+    """Returns (visits, runs): each label's visits from the last run of the test on its device, and how many times
+    the test ran on each device that marked its runs."""
+    attempts = results.get(ATTEMPTS, {})
+    visits = {}
+    for label, entries in results.items():
+        if label == ATTEMPTS:
+            continue
+        device = label.split("-", 1)[0]
+        start = attempts.get(device, {}).get("starts", {}).get(label, 0)
+        visits[label] = entries[start:]
+    runs = {device: marks.get("runs", 1) for device, marks in attempts.items()}
+    return visits, runs
+
 
 def complete_visits(results, label):
     return [visit for visit in results.get(label, []) if visit.get("header") and visit.get("js")]
@@ -46,7 +70,9 @@ def site_form(visit):
 
 def compare(results):
     """Returns (rows, failures): rows of (check, outcome, detail) for the summary."""
-    rows = []
+    results, runs = last_runs(results)
+    rows = [(f"{device} test runs", "note", f"{count} runs; the visits of the last are checked")
+            for device, count in sorted(runs.items()) if count > 1]
     failures = []
 
     def check(name, ok, detail=""):
@@ -74,6 +100,12 @@ def compare(results):
                 if label.endswith("-totus"):
                     check(f"{label} #{index + 1} has no Firefox token",
                           "firefox" not in visit["header"].lower() and "FxiOS" not in visit["header"])
+
+        safari_headers = {visit["header"] for visit in safari}
+        app_requests = [visit for visit in results.get(f"{device}-totus", []) if not visit.get("js")]
+        for index, visit in enumerate(app_requests):
+            check(f"{device}-totus request #{index + 1} without a page report sends one of Safari's User-Agents",
+                  visit.get("header") in safari_headers, visit.get("header", ""))
 
         if safari_default and totus:
             same(f"{name}: Totus = Safari", totus[0], safari_default[-1])

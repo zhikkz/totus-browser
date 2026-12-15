@@ -33,6 +33,11 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
     private var profile: Profile
     private var tabManager: TabManager
     private let browserDataTransferAvailability: BrowserDataTransferAvailability
+#if TOTUS
+    // TOTUS: whose data is cleared, the window's profile until the user chooses another.
+    private var totusScope: TotusDataScope
+    private var totusScopeHeader: TotusDataScopeHeaderView?
+#endif
 
     var browserDataTransferActions: [BrowserDataTransferDirection: () -> Void] = [:]
 
@@ -90,6 +95,10 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
         self.profile = profile
         self.tabManager = tabManager
         self.browserDataTransferAvailability = browserDataTransferAvailability
+#if TOTUS
+        // TOTUS: the window's profile to start with.
+        self.totusScope = .only(TotusProfileManager.shared.currentProfileID(in: tabManager.windowUUID))
+#endif
 
         super.init(windowUUID: tabManager.windowUUID)
     }
@@ -110,7 +119,29 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
                                                                       height: SettingsUX.TableViewHeaderFooterHeight))
         footer.applyTheme(theme: currentTheme())
         tableView.tableFooterView = footer
+#if TOTUS
+        // TOTUS: chooses whose data is cleared.
+        let header = TotusDataScopeHeaderView(titleFormat: TotusStrings.DataManagement.scope,
+                                              note: TotusStrings.DataManagement.sharedNote)
+        header.applyTheme(theme: currentTheme())
+        tableView.tableHeaderView = header
+        totusScopeHeader = header
+        totusUpdateScopeHeader()
+#endif
     }
+
+#if TOTUS
+    // TOTUS: the scope header's height and theme.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        tableView.totusSizeHeaderToFit()
+    }
+
+    override func applyTheme() {
+        super.applyTheme()
+        totusScopeHeader?.applyTheme(theme: currentTheme())
+    }
+#endif
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = dequeueCellFor(indexPath: indexPath)
@@ -133,6 +164,21 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
             clearButton = cell
             return cell
         case .toggles:
+#if TOTUS
+            // TOTUS: the row's clearable among those the scope offers.
+            let index = totusVisibleClearableIndices[indexPath.item]
+            cell.textLabel?.text = clearables[index].clearable.label
+            cell.textLabel?.numberOfLines = 0
+            let control = ThemedSwitch()
+            control.applyTheme(theme: currentTheme())
+            control.onTintColor = currentTheme().colors.actionPrimary
+            control.addTarget(self, action: #selector(switchValueChanged), for: .valueChanged)
+            control.isOn = toggles[index]
+            cell.accessoryView = control
+            cell.selectionStyle = .none
+            control.tag = index
+            return cell
+#else
             cell.textLabel?.text = clearables[indexPath.item].clearable.label
             cell.textLabel?.numberOfLines = 0
             let control = ThemedSwitch()
@@ -144,6 +190,7 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
             cell.selectionStyle = .none
             control.tag = indexPath.item
             return cell
+#endif
         case .clearButton:
             guard let cell = cell as? ThemedCenteredTableViewCell else { return ThemedTableViewCell() }
             cell.setTitle(to: .SettingsClearPrivateDataClearButton)
@@ -164,7 +211,12 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
         case .browserDataTransfer:
             return browserDataTransferRows.count
         case .toggles:
+#if TOTUS
+            // TOTUS: those the scope offers.
+            return totusVisibleClearableIndices.count
+#else
             return clearables.count
+#endif
         case .websiteData, .clearButton:
             return 1
         }
@@ -187,8 +239,17 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
         case .browserDataTransfer:
             browserDataTransferActions[browserDataTransferRows[indexPath.row]]?()
         case .websiteData:
+#if TOTUS
+            // TOTUS: starts with the profile chosen here, or the window's for all profiles.
+            let view = WebsiteDataManagementViewController(windowUUID: windowUUID)
+            if case .profile(let profileID) = totusScope {
+                view.totusProfileID = profileID
+            }
+            navigationController?.pushViewController(view, animated: true)
+#else
             let view = WebsiteDataManagementViewController(windowUUID: windowUUID)
             navigationController?.pushViewController(view, animated: true)
+#endif
         case .clearButton:
             let alert: UIAlertController
             if self.toggles[historyClearableIndex] && profile.hasAccount() {
@@ -216,6 +277,26 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
         return ThemedTableViewCell()
     }
     private func clearPrivateData(_ action: UIAlertAction) {
+#if TOTUS
+        // TOTUS: each chosen item is cleared for every profile in the scope.
+        let profileIDs = totusScope.profiles(in: TotusProfileManager.shared.profiles).map(\.tabProfileID)
+        totusVisibleClearableIndices
+            .filter { toggles[$0] }
+            .flatMap { index in
+                TotusScopedClearables.clearables(doing: clearables[index].clearable,
+                                                 forProfiles: profileIDs,
+                                                 profile: profile,
+                                                 tabManager: tabManager)
+            }
+            .map { $0.clear() }
+            .allSucceed()
+            .uponQueue(.main) { result in
+                MainActor.assumeIsolated {
+                    self.profile.prefs.setObject(self.toggles, forKey: Keys.keyTogglesPref.rawValue)
+                    self.clearButtonEnabled = false
+                }
+            }
+#else
         let toggles = self.toggles
         self.clearables
             .enumerated()
@@ -233,6 +314,7 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
                     self.clearButtonEnabled = false
                 }
             }
+#endif
     }
 
     override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
@@ -269,18 +351,34 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
     private func switchValueChanged(_ toggle: UISwitch) {
         toggles[toggle.tag] = toggle.isOn
 
+#if TOTUS
+        // TOTUS: of those the scope offers.
+        clearButtonEnabled = totusHasChosenClearables
+#else
         // Dim the clear button if no clearables are selected.
         clearButtonEnabled = toggles.contains(true)
+#endif
 
         profile.prefs.setObject(toggles, forKey: Keys.keyTogglesPref.rawValue)
     }
 
     private func clearPrivateDataAlert(okayCallback: @escaping (UIAlertAction) -> Void) -> UIAlertController {
+#if TOTUS
+        // TOTUS: names the profiles whose data is cleared.
+        let profiles = String(format: TotusStrings.DataManagement.confirmProfiles,
+                              totusScope.profileNames(in: TotusProfileManager.shared.profiles))
+        let alert = UIAlertController(
+            title: "",
+            message: String.ClearPrivateDataAlertMessage + "\n\n" + profiles,
+            preferredStyle: .alert
+        )
+#else
         let alert = UIAlertController(
             title: "",
             message: .ClearPrivateDataAlertMessage,
             preferredStyle: .alert
         )
+#endif
 
         let noOption = UIAlertAction(
             title: .ClearPrivateDataAlertCancel,
@@ -329,3 +427,41 @@ class ClearPrivateDataTableViewController: ThemedTableViewController, FeatureFla
         return alert
     }
 }
+
+#if TOTUS
+// TOTUS: the scope of Settings > Data Management. Data that all profiles share is offered only for all profiles.
+extension ClearPrivateDataTableViewController {
+    private var totusVisibleClearableIndices: [Int] {
+        clearables.indices.filter {
+            totusScope == .allProfiles || !TotusScopedClearables.isShared(clearables[$0].clearable)
+        }
+    }
+
+    private var totusHasChosenClearables: Bool {
+        totusVisibleClearableIndices.contains { toggles[$0] }
+    }
+
+    private func totusUpdateScopeHeader() {
+        let profiles = TotusProfileManager.shared.profiles
+        let profileChoices = profiles.map { listed in
+            let scope = TotusDataScope.only(listed.tabProfileID)
+            return TotusDataScopeHeaderView.Choice(title: TotusProfilesModel.displayName(of: listed),
+                                                   isSelected: totusScope == scope) { [weak self] in
+                self?.totusSelectScope(scope)
+            }
+        }
+        let allProfiles = TotusDataScopeHeaderView.Choice(title: TotusStrings.DataManagement.allProfiles,
+                                                          isSelected: totusScope == .allProfiles) { [weak self] in
+            self?.totusSelectScope(.allProfiles)
+        }
+        totusScopeHeader?.configure(selection: totusScope.title(in: profiles), choices: profileChoices + [allProfiles])
+    }
+
+    private func totusSelectScope(_ scope: TotusDataScope) {
+        totusScope = scope
+        totusUpdateScopeHeader()
+        tableView.reloadData()
+        clearButtonEnabled = totusHasChosenClearables
+    }
+}
+#endif

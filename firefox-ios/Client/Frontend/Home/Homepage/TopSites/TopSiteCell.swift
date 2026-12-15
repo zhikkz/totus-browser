@@ -13,6 +13,10 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
     // MARK: - Variables
 
     private var homeTopSite: TopSiteConfiguration?
+#if TOTUS
+    // TOTUS: the profile the cell's images are fetched and kept for, set before it is configured (D20).
+    var totusImageScope: SiteImageScope?
+#endif
 
     enum UX {
         static let imageBackgroundSize = CGSize(width: 60, height: 60)
@@ -178,9 +182,17 @@ class TopSiteCell: UICollectionViewCell, ReusableCell {
             imageResource = GoogleTopSiteManager.Constants.faviconResource
         }
 
+#if TOTUS
+        // TOTUS: the favicon of the window's profile (D20).
+        let viewModel = FaviconImageViewModel(siteURLString: siteURLString,
+                                              siteResource: imageResource,
+                                              faviconCornerRadius: UX.faviconCornerRadius,
+                                              totusScope: totusImageScope)
+#else
         let viewModel = FaviconImageViewModel(siteURLString: siteURLString,
                                               siteResource: imageResource,
                                               faviconCornerRadius: UX.faviconCornerRadius)
+#endif
         imageView.setFavicon(viewModel)
         self.textColor = textColor
 

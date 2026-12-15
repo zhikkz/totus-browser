@@ -16,6 +16,12 @@ final class WebsiteDataManagementViewController: UIViewController,
     var notificationCenter: NotificationProtocol
     let windowUUID: WindowUUID
     var currentWindowUUID: UUID? { windowUUID }
+#if TOTUS
+    // TOTUS: the profile whose website data is listed, the window's until the user chooses another; nil is the
+    // default profile.
+    var totusProfileID: UUID?
+    private var totusProfileHeader: TotusDataScopeHeaderView?
+#endif
     private static let showMoreCellReuseIdentifier = "showMoreCell"
     private enum UX {
         static let sectionTopMargin: CGFloat = 10
@@ -50,6 +56,10 @@ final class WebsiteDataManagementViewController: UIViewController,
         self.themeManager = themeManager
         self.windowUUID = windowUUID
         self.notificationCenter = notificationCenter
+#if TOTUS
+        // TOTUS: the window's profile to start with.
+        self.totusProfileID = TotusProfileManager.shared.currentProfileID(in: windowUUID)
+#endif
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -154,7 +164,16 @@ final class WebsiteDataManagementViewController: UIViewController,
             searchResultsViewController.selectionDidChange()
         }
 
+#if TOTUS
+        // TOTUS: lists the chosen profile's website data; the header chooses another.
+        let header = TotusDataScopeHeaderView(titleFormat: TotusStrings.DataManagement.websiteDataProfile, note: nil)
+        header.applyTheme(theme: currentTheme())
+        tableView.tableHeaderView = header
+        totusProfileHeader = header
+        totusShowWebsiteData(ofProfile: totusProfileID)
+#else
         viewModel.loadAllWebsiteData()
+#endif
 
         let searchController = UISearchController(searchResultsController: searchResultsViewController)
 
@@ -427,5 +446,31 @@ final class WebsiteDataManagementViewController: UIViewController,
         loadingView.applyTheme(theme: currentTheme())
         tableView?.separatorColor = currentTheme().colors.borderPrimary
         tableView?.backgroundColor = currentTheme().colors.layer1
+#if TOTUS
+        // TOTUS: the profile header.
+        totusProfileHeader?.applyTheme(theme: currentTheme())
+#endif
     }
+
+#if TOTUS
+    // TOTUS: the profile header's height.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        tableView?.totusSizeHeaderToFit()
+    }
+
+    private func totusShowWebsiteData(ofProfile profileID: UUID?) {
+        totusProfileID = profileID
+        let profiles = TotusProfileManager.shared.profiles
+        let scope = TotusDataScope.only(profileID)
+        let choices = profiles.map { listed in
+            TotusDataScopeHeaderView.Choice(title: TotusProfilesModel.displayName(of: listed),
+                                            isSelected: TotusDataScope.only(listed.tabProfileID) == scope) { [weak self] in
+                self?.totusShowWebsiteData(ofProfile: listed.tabProfileID)
+            }
+        }
+        totusProfileHeader?.configure(selection: scope.title(in: profiles), choices: choices)
+        viewModel.totusShowWebsiteData(of: TotusWebsiteDataStores.shared.store(forProfile: profileID, isPrivate: false))
+    }
+#endif
 }

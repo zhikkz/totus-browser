@@ -120,6 +120,7 @@ class UITestAppDelegate: AppDelegate {
         if launchArguments.contains(LaunchArguments.TotusAddTestCreditCard) {
             addTestCreditCard(to: profile)
         }
+        prepareTotusProfiles(arguments: launchArguments, profile: profile)
 #endif
 
         if launchArguments.contains(LaunchArguments.ResetMicrosurveyExpirationCount) {
@@ -134,6 +135,34 @@ class UITestAppDelegate: AppDelegate {
     }
 
 #if TOTUS
+    /// TOTUS: what the profile scenarios start with, written before the profile list is read.
+    private func prepareTotusProfiles(arguments: [String], profile: Profile) {
+        let store = TotusProfileFileStore(rootPath: profile.files.rootPath)
+        // The default profile's proxy for the proxy scenarios.
+        do {
+            try TotusTestProxyLaunch.apply(arguments: arguments,
+                                           store: store,
+                                           credentials: TotusKeychainProxyCredentialStore())
+        } catch {
+            fatalError("Could not set the test proxy: \(error)")
+        }
+        // A bookmark of a host no profile has visited, and profiles that share it or not, for the favicon scenario.
+        do {
+            if try TotusTestBookmarksLaunch.addProfiles(arguments: arguments, store: store) {
+                TotusTestBookmarksLaunch.addBookmark(to: profile.places)
+                TotusTestBookmarksLaunch.showBookmarksOnHomepage(in: profile.prefs)
+            }
+        } catch {
+            fatalError("Could not add the test profiles: \(error)")
+        }
+        // A profile list that cannot be read, for the scenario that tries it again and resets it.
+        do {
+            try TotusTestProfileListLaunch.damageList(arguments: arguments, store: store)
+        } catch {
+            fatalError("Could not damage the profile list: \(error)")
+        }
+    }
+
     /// TOTUS: saves a test card (a well-known test number) unless the profile already has a card.
     private func addTestCreditCard(to profile: Profile) {
         let autofill = profile.autofill

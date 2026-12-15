@@ -126,9 +126,17 @@ extension UserActivityHandler {
         case .favicon:
             if let url = tab.url {
                 let faviconFetcher = DefaultSiteImageHandler.factory()
+#if TOTUS
+                // TOTUS: the favicon of the tab's profile (D20).
+                let siteImageModel = SiteImageModel(id: UUID(),
+                                                    imageType: .favicon,
+                                                    siteURL: url,
+                                                    totusScope: tab.totusImageScope)
+#else
                 let siteImageModel = SiteImageModel(id: UUID(),
                                                     imageType: .favicon,
                                                     siteURL: url)
+#endif
                 let image = await faviconFetcher.getImage(model: siteImageModel)
                 attributeSet.thumbnailData = image.pngData()
             }

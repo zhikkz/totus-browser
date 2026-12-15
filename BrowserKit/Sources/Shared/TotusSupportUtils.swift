@@ -24,13 +24,14 @@ public enum SupportUtils {
     /// of the page too, but `scripts/totus/ci/help_links.py` fails CI until each topic in the code is listed.
     public static let topics: [String: HelpPageSection] = [
         "block-ads-firefox-ios": .anchor("block-ads"),
+        "ios-ai-controls": .anchor("ai-features"),
         "manage-saved-passwords-firefox-ios": .anchor("passwords"),
         "private-browsing-ios": .anchor("private-browsing"),
         "set-passcode-and-touch-id-firefox": .anchor("passwords"),
+        "summarize-pages-ios": .anchor("ai-features"),
         "tracking-protection-ios": .anchor("tracking-protection"),
         "what-does-your-connection-is-not-secure-mean": .anchor("connection-not-secure"),
         "firefox-terms-of-use-faq": .top,
-        "ios-ai-controls": .top,
         "ios-crash-reports": .top,
         "ios-studies": .top,
         "mobile-ios-vpn": .top,
@@ -40,7 +41,6 @@ public enum SupportUtils {
         "report-broken-site": .top,
         "search-suggestions-firefox": .top,
         "sponsor-privacy": .top,
-        "summarize-pages-ios": .top,
         "sync-status-ios": .top,
         "usage-ping-settings-mobile": .top,
     ]

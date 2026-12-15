@@ -78,8 +78,15 @@ final class TabWebViewPreview: UIView, ThemeApplicable {
             if tab.isFxHomeTab {
                 faviconImageView.manuallySetImage(UIImage(resource: .faviconFox))
             } else {
+#if TOTUS
+                // TOTUS: the favicon of the tab's profile (D20).
+                faviconImageView.setFavicon(FaviconImageViewModel(siteURLString: tab.url?.absoluteString,
+                                                                  faviconCornerRadius: UX.faviconCornerRadius,
+                                                                  totusScope: tab.totusImageScope))
+#else
                 faviconImageView.setFavicon(FaviconImageViewModel(siteURLString: tab.url?.absoluteString,
                                                                   faviconCornerRadius: UX.faviconCornerRadius))
+#endif
             }
         } else if let screenshot = tab.screenshot {
             if screenshot.size.width > webPageScreenshotImageView.bounds.size.width {
@@ -91,12 +98,23 @@ final class TabWebViewPreview: UIView, ThemeApplicable {
         }
     }
 
+#if TOTUS
+    // TOTUS: the favicon of the profile the new tab will belong to (D20).
+    func setScreenshot(url: URL? = nil, totusScope: SiteImageScope? = nil) {
+        faviconImageView.isHidden = url == nil
+        webPageScreenshotImageView.isHidden = true
+        faviconImageView.setFavicon(FaviconImageViewModel(siteURLString: url?.absoluteString,
+                                                          faviconCornerRadius: UX.faviconCornerRadius,
+                                                          totusScope: totusScope))
+    }
+#else
     func setScreenshot(url: URL? = nil) {
         faviconImageView.isHidden = url == nil
         webPageScreenshotImageView.isHidden = true
         faviconImageView.setFavicon(FaviconImageViewModel(siteURLString: url?.absoluteString,
                                                           faviconCornerRadius: UX.faviconCornerRadius))
     }
+#endif
 
     func applyTransform(translationX: CGFloat) {
         webPageScreenshotImageView.transform = CGAffineTransform(translationX: translationX, y: 0)

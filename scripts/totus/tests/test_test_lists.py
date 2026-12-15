@@ -3,9 +3,11 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import io
+import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -52,17 +54,40 @@ class TestListsTests(unittest.TestCase):
         self.assertIn("A/testB() is in both known.txt and flaky.txt", problems)
         self.assertIn("A/testB() is fixed but still listed as an upstream failure", problems)
 
+    def test_check_with_a_base_finds_entries_checked_on_another_upstream_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            known, flaky, fixed = (Path(folder) / name for name in ("known.txt", "flaky.txt", "fixed.txt"))
+            known.write_text(f"A/testB() | {COMMIT} | {RUN} | 2026-12-08 | reason\n")
+            flaky.write_text(f"A/testC() | {'b' * 40} | {RUN} | 2026-12-08 | reason\n")
+            fixed.write_text("")
+            self.assertEqual(subject.check(known, flaky, fixed), [])
+            self.assertEqual(subject.check(known, flaky, fixed, base=COMMIT), [
+                "flaky.txt: A/testC() was checked on upstream bbbbbbbbbb, not on the current base aaaaaaaaaa: run "
+                "it on the current base and update the entry, or remove it if it passes there reliably"])
+
+    def test_check_takes_only_a_full_commit_as_base(self):
+        with redirect_stdout(io.StringIO()), unittest.mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(subject.main(["test_lists.py", "check", "--base", "abc"]), 2)
+            self.assertEqual(subject.main(["test_lists.py", "names", "--base", COMMIT]), 2)
+
     def test_repository_lists_are_valid(self):
         with redirect_stdout(io.StringIO()) as output:
             status = subject.main(["test_lists.py", "check"])
         self.assertEqual(status, 0, output.getvalue())
         self.assertTrue(subject.load(subject.KNOWN)[0])
 
+    def test_repository_lists_are_checked_on_the_base_ci_lints_against(self):
+        workflow = (Path(__file__).resolve().parents[3] / ".github" / "workflows" / "totus-ci.yml").read_text()
+        base = re.search(r"UPSTREAM_BASE: ([0-9a-f]{40})", workflow).group(1)
+        with redirect_stdout(io.StringIO()) as output:
+            status = subject.main(["test_lists.py", "check", "--base", base])
+        self.assertEqual(status, 0, output.getvalue())
+
     def test_names_for_the_baseline_workflow(self):
         with redirect_stdout(io.StringIO()) as output:
             subject.main(["test_lists.py", "names"])
         names = output.getvalue().split()
-        self.assertIn("HTTPDownloadTests/testResume_createsSessionLazily", names)
+        self.assertIn("HistoryDeletionUtilityTests/testDeletingAllItemsInHistoryUsingLastSevenDays", names)
         self.assertTrue(all("(" not in name for name in names))
 
 

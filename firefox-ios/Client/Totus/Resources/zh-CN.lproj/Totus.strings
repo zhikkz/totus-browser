@@ -29,6 +29,27 @@
 /* Keyboard shortcut title that shows or hides Eruda in the current page. */
 "DevTools.KeyCommand.Toggle" = "显示或隐藏 Eruda";
 
+/* Developer tools panel: button that hides Eruda's panel in the page; its floating button stays if it is shown. */
+"DevTools.HideInPage" = "隐藏 Eruda 面板";
+
+/* Developer tools panel: button that removes Eruda from the page and stops starting it in this tab. */
+"DevTools.CloseInPage" = "关闭 Eruda";
+
+/* Developer tools panel: note under the button that closes Eruda. */
+"DevTools.CloseInPage.Footer" = "关闭 Eruda 会把它从当前网页移除，这个标签页之后的网页也不再启动它，直到你再次打开。";
+
+/* Developer tools panel: note under the button that closes Eruda, when the Start on Every Page setting is on. */
+"DevTools.CloseInPage.Footer.EveryPage" = "“在每个网页启动”已打开：关闭只对当前标签页有效，直到你再次打开或 App 重新启动；其他标签页照常启动 Eruda。";
+
+/* Alert after Eruda was closed but some of the page's functions it replaced could not be restored. */
+"DevTools.CloseInPage.Leftovers.Title" = "Eruda 没有完全移除";
+
+/* Alert after Eruda was closed but some of the page's functions it replaced could not be restored. %@ is a list of names such as console.log, fetch. */
+"DevTools.CloseInPage.Leftovers.Message" = "以下内容没能恢复成网页原来的样子：%@。网页将重新加载。";
+
+/* Button in the alert after Eruda was not fully removed: reloads the page. */
+"DevTools.CloseInPage.Leftovers.Reload" = "重新加载";
+
 /* Developer tools panel: shown when the current tab has no web page. */
 "DevTools.NoPage" = "打开一个网页后才能使用开发者工具。";
 
@@ -163,3 +184,282 @@
 
 /* Settings > Developer Tools: description of the Web Inspector switch. */
 "DevTools.Settings.WebInspector.Status" = "允许连接的 Mac 上的 Safari 从“开发”菜单检查本 App 的网页。";
+
+/* Settings > Profiles: the Settings row and the title of the page that lists the profiles. */
+"Profiles.Title" = "配置文件";
+
+/* Settings > Profiles: name of the default profile while the user has not named it. */
+"Profiles.DefaultName" = "默认";
+
+/* Settings > Profiles: note under the list of profiles. */
+"Profiles.Footer" = "每个配置文件有自己的 Cookie、网站数据、历史记录和代理。新标签页属于最后选中的标签页所在的配置文件。除默认配置文件外，每个配置文件有自己的书签和固定网站，也可以设为与默认配置文件共用。";
+
+/* Settings > Profiles: shown under a profile that uses no proxy. */
+"Profiles.Direct" = "直接连接";
+
+/* Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile. */
+"Profiles.Add" = "新建配置文件";
+
+/* Settings > Profiles > profile editor: title of the editor of an existing profile. */
+"Profiles.Edit" = "编辑配置文件";
+
+/* Settings > Profiles: button that opens a new tab in a profile and closes Settings. */
+"Profiles.OpenNewTab" = "打开新标签页";
+
+/* Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data. */
+"Profiles.Duplicate" = "复制";
+
+/* Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies. */
+"Profiles.CopyName" = "%@ 副本";
+
+/* Settings > Profiles: action that deletes a profile. */
+"Profiles.Delete" = "删除";
+
+/* Settings > Profiles: title of the alert before a profile is deleted. Takes the profile's name. */
+"Profiles.Delete.Title" = "删除“%@”？";
+
+/* Settings > Profiles: message of the alert before a profile is deleted. */
+"Profiles.Delete.Message" = "它的标签页、Cookie 和其他网站数据，以及代理密码都会从这台设备上删除，无法恢复。";
+
+/* Settings > Profiles: button in the alert that deletes the profile. */
+"Profiles.Delete.Confirm" = "删除配置文件";
+
+/* Settings > Profiles: button that closes the editor or an alert without changing anything. */
+"Profiles.Cancel" = "取消";
+
+/* Settings > Profiles > profile editor: button that saves the profile. */
+"Profiles.Save" = "保存";
+
+/* Settings > Profiles: button that closes an error alert. */
+"Profiles.OK" = "好";
+
+/* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
+"Profiles.SafariBypass.Title" = "无法在 Safari 中打开";
+
+/* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
+"Profiles.SafariBypass.Message" = "这个标签页的配置文件使用代理，而 Safari 不经过 Totus 的代理，在那里打开会直接连接网站。";
+
+/* Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy. */
+"Profiles.SafariBypass.ConfigurationProfileMessage" = "当前配置文件使用了代理，无法交给 Safari 安装。请换一个不使用代理的配置文件打开这个链接。";
+
+/* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
+"Profiles.Tray.AllProfiles" = "全部";
+
+/* Tab tray: accessibility label of the profile menu at the top. %@ is the profile shown, or All Profiles. */
+"Profiles.Tray.PickerLabel" = "配置文件：%@";
+
+/* Tab tray: accessibility hint of the profile menu at the top. */
+"Profiles.Tray.PickerHint" = "选择显示哪个配置文件的标签页。选中某个配置文件会把这个窗口切换到它。";
+
+/* Tab tray, listing the tabs of every profile: accessibility label of a tab. %1$@ is the tab's title, %2$@ its profile's name. */
+"Profiles.Tray.TabProfile" = "%1$@，配置文件 %2$@";
+
+/* Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name. */
+"Profiles.Tray.Switched" = "已切换到配置文件 %@";
+
+/* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
+"Profiles.SaveFailed" = "无法保存配置文件。";
+
+/* Settings > Profiles: error when a profile cannot be deleted. */
+"Profiles.RemoveFailed" = "无法删除配置文件。";
+
+/* Settings > Profiles > profile editor: placeholder of the name field. */
+"Profiles.Name" = "名称";
+
+/* Settings > Profiles > profile editor: label of the color choice. */
+"Profiles.Color" = "颜色";
+
+/* Settings > Profiles > profile editor: placeholder of the note field. */
+"Profiles.Note" = "备注";
+
+/* Settings > Profiles > profile editor: header of the proxy section. */
+"Profiles.Proxy" = "代理";
+
+/* Settings > Profiles > profile editor: switch that turns the proxy on. */
+"Profiles.Proxy.Use" = "使用代理";
+
+/* Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5. */
+"Profiles.Proxy.Type" = "类型";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's host name or address. */
+"Profiles.Proxy.Server" = "服务器";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's port. */
+"Profiles.Proxy.Port" = "端口";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's username. */
+"Profiles.Proxy.Username" = "用户名（可选）";
+
+/* Settings > Profiles > profile editor: placeholder of the proxy's password. */
+"Profiles.Proxy.Password" = "密码（可选）";
+
+/* Settings > Profiles > profile editor: note under the proxy fields. */
+"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。欺诈网站警告的检查不经过代理。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。目前 WebRTC 仍可能向网页暴露你的真实 IP 地址。";
+
+/* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
+"Profiles.FraudWarning" = "欺诈网站警告";
+
+/* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
+"Profiles.FraudWarning.Footer" = "打开被安全浏览列为欺诈或有害的网站前显示警告。检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不经过这个配置文件的代理。";
+
+/* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
+"Profiles.Bookmarks" = "书签和固定网站";
+
+/* Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses its own bookmarks, pinned sites and reading list. */
+"Profiles.Bookmarks.Separate" = "独立";
+
+/* Settings > Profiles > profile editor: option of the bookmarks picker. The profile uses the default profile's bookmarks, pinned sites and reading list. */
+"Profiles.Bookmarks.Shared" = "与默认配置文件共用";
+
+/* Settings > Profiles > profile editor: note under the bookmarks picker. */
+"Profiles.Bookmarks.Footer" = "独立：这个配置文件有自己的书签、固定网站和阅读列表，从空开始。共用：使用默认配置文件的。切换时两边的内容都保留，改回独立时它自己的会重新显示，不会合并。";
+
+/* Settings > Profiles: added to the message of the alert before a profile with bookmarks of its own is deleted. Takes the number of its bookmarks, pinned sites and reading list items. */
+"Profiles.Delete.Library" = "它自己的书签（%1$d 个）、固定网站（%2$d 个）和阅读列表（%3$d 篇）也会一起删除。";
+
+/* Bookmarks panel: shown above the bookmarks when the window's profile has its own bookmarks. */
+"Profiles.Library.Separate" = "本配置文件独立的书签";
+
+/* Bookmarks panel: shown above the bookmarks when the window's profile uses the default profile's bookmarks. */
+"Profiles.Library.Shared" = "与默认配置文件共用的书签";
+
+/* Bookmarks panel: shown above the bookmarks when the window uses the default profile and other profiles exist. */
+"Profiles.Library.Default" = "默认配置文件的书签";
+
+/* Settings > Profiles > profile editor: shown when a profile has no name. */
+"Profiles.Problem.Name" = "请输入名称。";
+
+/* Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong. */
+"Profiles.Problem.Server" = "请输入代理服务器和 1 到 65535 之间的端口。";
+
+/* Settings > Profiles > profile editor: shown when a proxy password is entered without a username. */
+"Profiles.Problem.PasswordWithoutUsername" = "填写密码时也要填写用户名。";
+
+/* Settings > Profiles > profile editor: shown when the proxy's username or password is too long. */
+"Profiles.Problem.CredentialTooLong" = "用户名和密码各自最多 255 字节。";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Blue" = "蓝色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Green" = "绿色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Orange" = "橙色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Red" = "红色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Purple" = "紫色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Pink" = "粉色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Teal" = "青色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Yellow" = "黄色";
+
+/* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
+"Profiles.Color.Gray" = "灰色";
+
+/* Settings > Profiles: VoiceOver label of the button with the export and import actions. */
+"Profiles.More" = "更多";
+
+/* Settings > Profiles: menu action that starts an export of profiles. */
+"Profiles.Export.Action" = "导出…";
+
+/* Settings > Profiles > export: title of the export sheet. */
+"Profiles.Export.Title" = "导出配置文件";
+
+/* Settings > Profiles > export: button that writes the export file. */
+"Profiles.Export.Button" = "导出";
+
+/* Settings > Profiles > export: header of the list of profiles to export. */
+"Profiles.Export.Profiles" = "要导出的配置文件";
+
+/* Settings > Profiles > export: note under the list of profiles to export. */
+"Profiles.Export.Footer" = "文件里有每个配置文件的名称、颜色、备注和代理服务器。代理的用户名和密码不会导出。";
+
+/* Settings > Profiles > export: switch that adds each profile's cookies to the export. */
+"Profiles.Export.Cookies" = "包含 Cookie";
+
+/* Settings > Profiles > export: warning under the switch that adds cookies to the export. */
+"Profiles.Export.Cookies.Footer" = "Cookie 里有网站的登录状态，拿到文件的人可能登录你的账号。只在你信任的设备之间传这个文件，用完删除。";
+
+/* Settings > Profiles > export: error when the export file cannot be written. */
+"Profiles.Export.Failed" = "无法导出配置文件。";
+
+/* Settings > Profiles: menu action that adds the profiles of an export file. */
+"Profiles.Import.Action" = "导入…";
+
+/* Settings > Profiles > import: title of the alert after an import. */
+"Profiles.Import.Done" = "已导入配置文件";
+
+/* Settings > Profiles > import: how many profiles an import added. Takes the number. */
+"Profiles.Import.Count" = "已添加 %d 个配置文件。";
+
+/* Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number. */
+"Profiles.Import.Credentials" = "其中 %d 个需要重新填写代理用户名和密码。";
+
+/* Settings > Profiles > import: error when the chosen file is not a profile export. */
+"Profiles.Import.NotAProfileFile" = "这个文件不是导出的配置文件。";
+
+/* Settings > Profiles > import: error when the export file is from a newer app version. */
+"Profiles.Import.NewerVersion" = "这个文件来自更新版本的 App，请更新后再导入。";
+
+/* Settings > Profiles > import: error when the profiles of an export file cannot be added. */
+"Profiles.Import.Failed" = "无法导入配置文件。";
+
+/* Settings > Data Management: the button at the top that chooses whose data is cleared. Takes a profile name or “All profiles”. */
+"DataManagement.Scope" = "清除范围：%@";
+
+/* Settings > Data Management: the choice that clears the data of every profile. */
+"DataManagement.AllProfiles" = "所有配置文件";
+
+/* Settings > Data Management: note under the button that chooses whose data is cleared. */
+"DataManagement.Scope.Note" = "下载的文件和跟踪保护例外由所有配置文件共用，只在选择“所有配置文件”时出现。";
+
+/* Settings > Data Management: line of the confirmation before clearing. Takes the names of the profiles. */
+"DataManagement.Confirm.Profiles" = "将清除这些配置文件的数据：%@";
+
+/* Settings > Data Management > Website Data: the button at the top that chooses whose website data is listed. Takes the profile name. */
+"DataManagement.WebsiteData.Profile" = "配置文件：%@";
+
+/* Alert shown while the profile list cannot be read: title. */
+"ProfileList.Title" = "无法读取配置文件列表";
+
+/* Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list. */
+"ProfileList.NewerVersion" = "配置文件列表来自更新版本的 Totus，请安装新版本。在此之前网页都不会加载，以免不经代理直接连网。";
+
+/* Alert shown while the profile list cannot be read: message when the list is damaged. */
+"ProfileList.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。可以重试，也可以重置配置文件。";
+
+/* Alert shown while the profile list cannot be read: button that reads the list again. */
+"ProfileList.Retry" = "重试";
+
+/* Alert shown while the profile list cannot be read: button that asks before resetting the profiles. */
+"ProfileList.Reset" = "重置配置文件…";
+
+/* Confirmation before the profiles are reset because their list cannot be read: title. */
+"ProfileList.Reset.Title" = "重置配置文件？";
+
+/* Confirmation before the profiles are reset because their list cannot be read: message. */
+"ProfileList.Reset.Message" = "重置后只剩默认配置文件，它不使用代理，网页会直接连网。其他配置文件连同它们的数据（Cookie、历史、书签、代理密码）都会删除。读不出来的列表文件会改名保留一份，便于排查。";
+
+/* Confirmation before the profiles are reset: the button that resets them. */
+"ProfileList.Reset.Confirm" = "重置";
+
+/* Alert when resetting the profiles failed. */
+"ProfileList.Reset.Failed" = "未能重置配置文件。";
+
+/* Page shown instead of a web page while the profile list cannot be read: title. */
+"ProfileList.Page.Title" = "网页已暂停加载";
+
+/* Page shown instead of a web page before the device's first unlock, while the profile list cannot be read yet. */
+"ProfileList.Page.Waiting" = "设备解锁后 Totus 才能读取配置文件，之后网页会恢复加载。";
+
+/* Page shown instead of a web page while the profile list is damaged. */
+"ProfileList.Page.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。请在 Totus 显示的提示里重试或重置配置文件。";

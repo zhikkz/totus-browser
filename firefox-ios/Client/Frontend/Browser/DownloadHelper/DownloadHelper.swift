@@ -12,6 +12,10 @@ class DownloadHelper: NSObject {
     private let request: URLRequest
     private let preflightResponse: URLResponse
     private let cookieStore: WKHTTPCookieStore
+#if TOTUS
+    // TOTUS: the tab the download comes from, whose proxy, cookies, cache and User-Agent the download uses.
+    var totusContext = TotusTabRequestContext.unknown
+#endif
 
     @MainActor
     static func requestDownload(url: URL, tab: Tab) {
@@ -73,6 +77,9 @@ class DownloadHelper: NSObject {
                                           preflightResponse: preflightResponse,
                                           request: request)
         else { return nil }
+#if TOTUS
+        download.totusContext = totusContext
+#endif
 
         let expectedSize = download.totalBytesExpected != nil ? ByteCountFormatter.string(
             fromByteCount: download.totalBytesExpected!,

@@ -26,17 +26,36 @@ final class OpenPassBookHelper: @unchecked Sendable {
     }
 
     private let presenter: Presenter
+#if TOTUS
+    // TOTUS: the pass is fetched through the proxy of the web view's profile, with its cookies, cache and
+    // User-Agent; the cookies the server sets go back to the web view.
+    private let context: TotusTabRequestContext
+    private let requests: TotusTabRequests
+#else
     private lazy var session = makeURLSession(
         userAgent: UserAgent.fxaUserAgent,
         configuration: .ephemeralMPTCP.withVPNProxy()
     )
+#endif
     private let logger: Logger
 
+#if TOTUS
+    init(presenter: Presenter,
+         context: TotusTabRequestContext,
+         requests: TotusTabRequests = .shared,
+         logger: Logger = DefaultLogger.shared) {
+        self.presenter = presenter
+        self.context = context
+        self.requests = requests
+        self.logger = logger
+    }
+#else
     init(presenter: Presenter,
          logger: Logger = DefaultLogger.shared) {
         self.presenter = presenter
         self.logger = logger
     }
+#endif
 
     @MainActor
     static func shouldOpenWithPassBook(mimeType: String, forceDownload: Bool = false) -> Bool {
@@ -97,8 +116,8 @@ final class OpenPassBookHelper: @unchecked Sendable {
         }
         do {
 #if TOTUS
-            // TOTUS: sent with the web views' User-Agent, and not at all without it.
-            let (data, response) = try await session.data(for: TotusNetwork.shared.prepare(URLRequest(url: url)))
+            // TOTUS: sent with the web view's User-Agent, and not at all without it.
+            let (data, response) = try await totusData(url: url)
 #else
             let (data, response) = try await session.data(from: url)
 #endif
@@ -114,11 +133,22 @@ final class OpenPassBookHelper: @unchecked Sendable {
 
     /// Get webview cookies to add onto download session
     private func configureCookies(cookieStore: WKHTTPCookieStore) async {
+#if TOTUS
+        // TOTUS: every request for the pass already has the web view's cookies.
+#else
         let cookies = await cookieStore.allCookies()
         for cookie in cookies {
             session.configuration.httpCookieStorage?.setCookie(cookie)
         }
+#endif
     }
+
+#if TOTUS
+    @MainActor
+    private func totusData(url: URL) async throws -> (Data, URLResponse) {
+        try await requests.data(for: URLRequest(url: url), context: context)
+    }
+#endif
 
     @MainActor
     private func openPassWithContentsOfURL(url: URL?) async throws {
@@ -128,9 +158,7 @@ final class OpenPassBookHelper: @unchecked Sendable {
 
         do {
 #if TOTUS
-            let (passData, _) = try await URLSession.sharedWithVPNProxy.data(
-                for: TotusNetwork.shared.prepare(URLRequest(url: url))
-            )
+            let (passData, _) = try await totusData(url: url)
 #else
             let (passData, _) = try await URLSession.sharedWithVPNProxy.data(from: url)
 #endif

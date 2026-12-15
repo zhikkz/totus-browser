@@ -94,6 +94,10 @@ class SceneDelegate: UIResponder,
 
         // Resume previously stopped downloads for, and on, THIS scene only.
         if let uuid = sceneCoordinator?.windowUUID {
+#if TOTUS
+            // TOTUS: what no window can be found for uses the profile of the window in use.
+            TotusProfileManager.shared.windowDidBecomeActive(uuid)
+#endif
             downloadQueue.resumeAll(for: uuid)
             AppEventQueue.wait(for: .tabRestoration(uuid)) {
                 self.tabErrorTelemetryHelper.validateTabCountForForegroundedScene(uuid)

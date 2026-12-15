@@ -454,7 +454,12 @@ extension BrowserViewController: WKUIDelegate {
         // The context menu is built synchronously on the main thread, so we cap the bookmark
         // lookup with a short timeout instead of blocking indefinitely on a contended Places
         // DB (which could trip the watchdog). On timeout we default to "not bookmarked".
-        let isBookmarkedSite = profile.places.isBookmarked(url: url.absoluteString)
+#if TOTUS
+        let places = totusBookmarks
+#else
+        let places = profile.places
+#endif
+        let isBookmarkedSite = places.isBookmarked(url: url.absoluteString)
                                .value(timeout: .milliseconds(100))?.successValue ?? false
         if isBookmarkedSite {
             actionBuilder.addRemoveBookmarkLink(urlString: url.absoluteString,
@@ -486,6 +491,10 @@ extension BrowserViewController: WKUIDelegate {
                                        getImageData: getImageData,
                                        writeToPhotoAlbum: writeToPhotoAlbum)
 
+#if TOTUS
+            // TOTUS: the image is fetched through the proxy of the tab's profile, with its cookies.
+            actionBuilder.totusContext = TotusTabRequestContext(tab: currentTab, page: currentTab.url)
+#endif
             actionBuilder.addCopyImage(url: url)
 
             actionBuilder.addCopyImageLink(url: url)
@@ -597,6 +606,9 @@ extension BrowserViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+#if TOTUS
+        TotusNavigationLog.record("started", in: webView, logger: logger)
+#endif
         if tabManager.selectedTab?.webView !== webView { return }
 
         // Note the main frame JSContext (i.e. document, window) is not available yet.
@@ -752,7 +764,12 @@ extension BrowserViewController: WKNavigationDelegate {
                ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
                !InternalURL.isValid(url: url),
                let tab = self.tabManager[webView] {
-                preferences.preferredContentMode = self.wantsDesktopSite(tab) ? .desktop : .mobile
+                let desktop = self.wantsDesktopSite(tab)
+                preferences.preferredContentMode = desktop ? .desktop : .mobile
+                let site = desktop ? "desktop" : "mobile"
+                TotusNavigationLog.record("action decided, policy \(policy.rawValue), \(site) site",
+                                          in: webView,
+                                          logger: self.logger)
             }
             decisionHandler(policy, preferences)
         }
@@ -1010,6 +1027,8 @@ extension BrowserViewController: WKNavigationDelegate {
     }
 
     @MainActor
+    // TOTUS: upstream's function is at the 98-line limit, and SwiftLint counts both branches of each fence of Totus's.
+    // swiftlint:disable:next function_body_length
     func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
@@ -1020,6 +1039,10 @@ extension BrowserViewController: WKNavigationDelegate {
             tabManager[webView]?.mimeType = response.mimeType
             notificationCenter.post(name: .TabMimeTypeDidSet, withUserInfo: windowUUID.userInfo)
             #if TOTUS
+            TotusNavigationLog.record("main frame response \((response as? HTTPURLResponse)?.statusCode ?? 0), "
+                                      + (response.mimeType ?? "no MIME type"),
+                                      in: webView,
+                                      logger: logger)
             // TOTUS: the developer tools show the main document's status and headers, and hold Eruda back on a
             // page that asks for violation reports.
             TotusDevTools.shared.record(response, for: webView) {
@@ -1052,7 +1075,11 @@ extension BrowserViewController: WKNavigationDelegate {
             mimeType: mimeType,
             forceDownload: forceDownload) {
             // Open our helper and nullifies the helper when done with it
+#if TOTUS
+            let passBookHelper = OpenPassBookHelper(presenter: self, context: TotusTabRequestContext(webView: webView))
+#else
             let passBookHelper = OpenPassBookHelper(presenter: self)
+#endif
             await passBookHelper.open(response: response, cookieStore: cookieStore)
 
             // Cancel this response from the webview.
@@ -1063,7 +1090,13 @@ extension BrowserViewController: WKNavigationDelegate {
         if OpenQLPreviewHelper.shouldOpenPreviewHelper(response: response, forceDownload: forceDownload),
            let tab = tabManager[webView],
            let request = request {
+#if TOTUS
+            let temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
+                                                             context: TotusTabRequestContext(webView: webView),
+                                                             request: request)
+#else
             let temporaryDocument = DefaultTemporaryDocument(preflightResponse: response, request: request)
+#endif
             let url = await temporaryDocument.download()
 
             let previewHelper = OpenQLPreviewHelper(presenter: self, withTemporaryDocument: temporaryDocument)
@@ -1087,6 +1120,13 @@ extension BrowserViewController: WKNavigationDelegate {
         if let url = responseURL,
            ["http", "https"].contains(url.scheme),
            response.mimeType == MIMEType.Calendar {
+#if TOTUS
+            // TOTUS: calendars open in Safari, which does not use the profile's proxy.
+            guard TotusAuxiliaryWebView.mayOpenInSafari(from: webView) else {
+                present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar), animated: true)
+                return .cancel
+            }
+#endif
             let alertMessage: String
             if let baseDomain = url.baseDomain {
                 alertMessage = String(format: .Alerts.AddToCalendar.Body, baseDomain)
@@ -1109,6 +1149,15 @@ extension BrowserViewController: WKNavigationDelegate {
             return .cancel
         }
 
+#if TOTUS
+        // TOTUS: configuration profiles open in Safari, which does not use the profile's proxy.
+        if featureFlagsProvider.isEnabled(.configurationProfile),
+           response.mimeType == MIMEType.ConfigurationProfile,
+           !TotusAuxiliaryWebView.mayOpenInSafari(from: webView) {
+            present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .configurationProfile), animated: true)
+            return .cancel
+        }
+#endif
         if presentConfigurationProfileAlertIfNeeded(for: response) {
             return .cancel
         }
@@ -1120,6 +1169,9 @@ extension BrowserViewController: WKNavigationDelegate {
                                               isForMainFrame: navigationResponse.isForMainFrame) {
             /// FXIOS-12201: Need to hold reference to downloadHelper,
             /// so we can use this later in `webView(_:navigationResponse:didBecome:)`
+#if TOTUS
+            downloadHelper.totusContext = TotusTabRequestContext(webView: webView)
+#endif
             self.downloadHelper = downloadHelper
             return .download
         }
@@ -1139,6 +1191,20 @@ extension BrowserViewController: WKNavigationDelegate {
                 return .cancel
             }
             if response.mimeType != MIMEType.HTML {
+#if TOTUS
+                // TOTUS: the document is fetched through the proxy of the tab's profile.
+                if webViewDocFetchEnabled {
+                    // WebView fetch reads the document directly from the view, so no request is required.
+                    tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
+                                                                     context: TotusTabRequestContext(webView: webView))
+                } else if let request {
+                    tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
+                                                                     context: TotusTabRequestContext(webView: webView),
+                                                                     request: request)
+                } else {
+                    tab.temporaryDocument = nil
+                }
+#else
                 if webViewDocFetchEnabled {
                     // WebView fetch reads the document directly from the view, so no request is required.
                     tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response)
@@ -1148,6 +1214,7 @@ extension BrowserViewController: WKNavigationDelegate {
                 } else {
                     tab.temporaryDocument = nil
                 }
+#endif
             } else {
                 tab.temporaryDocument = nil
             }
@@ -1203,12 +1270,29 @@ extension BrowserViewController: WKNavigationDelegate {
             scrollController.showToolbars(animated: false)
         }
 
+#if TOTUS
+        // TOTUS: the PDF is fetched through the proxy of the tab's profile, with its cookies, cache and User-Agent.
+        // The session sends the tab's cookies itself, so none are added to the request.
+        let context = TotusTabRequestContext(tab: tab)
+        let makePDF: @MainActor ([HTTPCookie], URLCredential?) -> DefaultTemporaryDocument = { _, credential in
+            DefaultTemporaryDocument(
+                filename: filename,
+                request: request,
+                context: context,
+                mimeType: MIMEType.PDF,
+                credential: credential
+            )
+        }
+#endif
         tab.getSessionCookies { [weak tab, weak self] cookies in
             let credential: URLCredential? = {
                 // Avoid passing a stale credential from a previously-authenticated host
                 guard let stored = tab?.httpAuthCredential, stored.host == request.url?.host else { return nil }
                 return stored.credential
             }()
+#if TOTUS
+            let tempPDF = makePDF(cookies, credential)
+#else
             let tempPDF = DefaultTemporaryDocument(
                 filename: filename,
                 request: request,
@@ -1216,6 +1300,7 @@ extension BrowserViewController: WKNavigationDelegate {
                 cookies: cookies,
                 credential: credential
             )
+#endif
             tempPDF.onDownloadProgressUpdate = { progress in
                 self?.handleDownloadProgressUpdate(progress: progress, tab: tab)
             }
@@ -1265,6 +1350,10 @@ extension BrowserViewController: WKNavigationDelegate {
 
     private func showErrorPage(webView: WKWebView, error: Error) {
         guard let url = webView.url else { return }
+#if TOTUS
+        // TOTUS: while the profile list blocks every connection, the page says so.
+        if totusShowBlockedPage(in: webView, for: url) { return }
+#endif
         let nsError = error as NSError
         if featureFlagsProvider.isEnabled(.nativeErrorPage),
            let errorPage = nativeErrorPage(for: nsError, url: url) {
@@ -1382,6 +1471,10 @@ extension BrowserViewController: WKNavigationDelegate {
         }
 
         guard let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL else { return }
+#if TOTUS
+        // TOTUS: while the profile list blocks every connection, the page says so.
+        if totusShowBlockedPage(in: webView, for: url) { return }
+#endif
 
         if featureFlagsProvider.isEnabled(.nativeErrorPage),
            let errorPage = nativeErrorPage(for: error, url: url) {
@@ -1464,6 +1557,9 @@ extension BrowserViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
+#if TOTUS
+        TotusNavigationLog.record("committed", in: webView, logger: logger)
+#endif
         guard let tab = tabManager[webView] else { return }
 
         // The main frame JSContext is available, and DOM parsing has begun.
@@ -1526,6 +1622,7 @@ extension BrowserViewController: WKNavigationDelegate {
         webviewTelemetry.stop()
         recordGoogleLensSearchCompletedIfNeeded(for: tabManager[webView], succeeded: true)
         #if TOTUS
+        TotusNavigationLog.record("finished", in: webView, logger: logger)
         TotusDevTools.shared.didFinishNavigation(in: webView)
         #endif
 

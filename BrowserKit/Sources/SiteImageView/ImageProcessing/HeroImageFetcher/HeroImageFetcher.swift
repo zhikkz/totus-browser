@@ -109,6 +109,11 @@ final class DefaultHeroImageFetcher: HeroImageFetcher {
             throw SiteImageError.noHeroImage
         }
         // Created per fetch so it picks up the current proxy stack.
+#if TOTUS
+        // TOTUS: for the profile the page was read for (D20).
+        return try await DefaultSiteImageDownloader(totusScope: network.totusScope).downloadImage(with: imageURL).image
+#else
         return try await DefaultSiteImageDownloader().downloadImage(with: imageURL).image
+#endif
     }
 }

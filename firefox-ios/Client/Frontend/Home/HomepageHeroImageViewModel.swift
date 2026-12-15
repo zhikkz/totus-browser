@@ -14,6 +14,10 @@ struct HomepageHeroImageViewModel: HeroImageViewModel {
     let heroImageSize: CGSize
     let fallbackFaviconSize: CGSize
     let ignoresAspectRatio: Bool
+#if TOTUS
+    // TOTUS: the profile the image is fetched and kept for (D20).
+    var totusScope: SiteImageScope?
+#endif
 
     init(
         urlStringRequest: String,

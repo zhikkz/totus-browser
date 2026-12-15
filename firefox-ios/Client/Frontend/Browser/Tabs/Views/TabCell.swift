@@ -57,6 +57,10 @@ final class TabCell: UICollectionViewCell,
         view.isHidden = true
     }
 
+#if TOTUS
+    // TOTUS: the tab's profile, while the tray lists the tabs of every profile (D10).
+    private let totusProfileBadge = TotusTabProfileBadgeView()
+#endif
     private lazy var screenshotView: TabCellCustomImage = .build()
 
     private lazy var titleText: UILabel = .build { label in
@@ -134,7 +138,12 @@ final class TabCell: UICollectionViewCell,
         accessibilityIdentifier = a11yId
 
         if !tabModel.isFxHomeTab, let tabURL = tabModel.url?.absoluteString {
+#if TOTUS
+            // TOTUS: the favicon of the tab's profile (D20).
+            favicon.setFavicon(FaviconImageViewModel(siteURLString: tabURL, totusScope: tabModel.totusImageScope))
+#else
             favicon.setFavicon(FaviconImageViewModel(siteURLString: tabURL))
+#endif
         }
 
         updateUIForSelectedState(tabModel.isSelected,
@@ -142,6 +151,11 @@ final class TabCell: UICollectionViewCell,
                                  theme: theme)
 
         configureScreenshot(tabModel: tabModel)
+#if TOTUS
+        totusProfileBadge.show(tabModel.totusProfileMark, in: backgroundHolder)
+        accessibilityLabel = TotusTabProfileBadgeView.accessibilityLabel(accessibilityLabel,
+                                                                         with: tabModel.totusProfileMark)
+#endif
 
         if let theme {
             applyTheme(theme: theme)
@@ -235,7 +249,13 @@ final class TabCell: UICollectionViewCell,
             screenshotView.image = nil
 
             if let tabURL = tabModel.url?.absoluteString {
+#if TOTUS
+                // TOTUS: the favicon of the tab's profile (D20).
+                smallFaviconView.setFavicon(FaviconImageViewModel(siteURLString: tabURL,
+                                                                  totusScope: tabModel.totusImageScope))
+#else
                 smallFaviconView.setFavicon(FaviconImageViewModel(siteURLString: tabURL))
+#endif
             }
         }
     }

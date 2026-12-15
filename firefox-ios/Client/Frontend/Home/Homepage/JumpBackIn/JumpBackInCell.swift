@@ -25,6 +25,10 @@ final class JumpBackInCell: UICollectionViewCell,
     var notificationCenter: NotificationProtocol = NotificationCenter.default
     private var websiteIconFirstBaselineConstraint: NSLayoutConstraint?
     private var websiteIconCenterConstraint: NSLayoutConstraint?
+#if TOTUS
+    // TOTUS: the profile the cell's images are fetched and kept for, set before it is configured (D20).
+    var totusImageScope: SiteImageScope?
+#endif
 
     // MARK: - UI Elements
 
@@ -93,12 +97,23 @@ final class JumpBackInCell: UICollectionViewCell,
     // MARK: - Helpers
 
     func configure(config: JumpBackInTabConfiguration, theme: Theme) {
+#if TOTUS
+        // TOTUS: the images of the tab's profile (D20).
+        var heroImageViewModel = HomepageHeroImageViewModel(urlStringRequest: config.siteURL,
+                                                            generalCornerRadius: UX.heroImageCornerRadius,
+                                                            heroImageSize: UX.heroImageSize)
+        heroImageViewModel.totusScope = totusImageScope
+        heroImage.setHeroImage(heroImageViewModel)
+
+        let faviconViewModel = FaviconImageViewModel(siteURLString: config.siteURL, totusScope: totusImageScope)
+#else
         let heroImageViewModel = HomepageHeroImageViewModel(urlStringRequest: config.siteURL,
                                                             generalCornerRadius: UX.heroImageCornerRadius,
                                                             heroImageSize: UX.heroImageSize)
         heroImage.setHeroImage(heroImageViewModel)
 
         let faviconViewModel = FaviconImageViewModel(siteURLString: config.siteURL)
+#endif
         websiteImage.setFavicon(faviconViewModel)
 
         itemTitle.text = config.titleText

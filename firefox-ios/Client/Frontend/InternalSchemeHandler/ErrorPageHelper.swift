@@ -299,6 +299,16 @@ final class ErrorPageHandler: InternalSchemeResponse, FeatureFlaggable {
                 "<p><a id='\(UserScriptManager.appIdToken)__firefox__visitOnce' href='#'>\(String.ErrorPagesVisitOnceButton)</a></p>"
         }
 
+#if TOTUS
+        // TOTUS: a page that could not load while the profile list blocked every connection says why, and opens
+        // once the list can be read again (TotusProfileListBlockedPage).
+        if components.valueForQuery("domain") == TotusProfileListBlockedPage.errorDomain {
+            let content = TotusProfileListBlockedPage.content(for: TotusProfileManager.shared.listState)
+            variables["error_title"] = content.title
+            variables["short_description"] = content.message
+            if content.opensOriginalPage { actions += "<script>reloader()</script>" }
+        }
+#endif
         htmlVariables["actions"] = actions
 
         let response = InternalSchemeHandler.response(forUrl: originalUrl)

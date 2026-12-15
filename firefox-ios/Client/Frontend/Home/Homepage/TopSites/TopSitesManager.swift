@@ -298,7 +298,12 @@ final class TopSitesManager: TopSitesManagerInterface, UserFeaturePreferenceProv
     }
 
     func pinTopSite(_ site: Site) {
+#if TOTUS
+        // TOTUS: the pinned sites of the profile in front.
+        profile.totusPinnedSites(inWindow: nil).addPinnedTopSite(site)
+#else
         profile.pinnedSites.addPinnedTopSite(site)
+#endif
     }
 
     func unpinTopSite(_ site: Site) async {
@@ -310,7 +315,13 @@ final class TopSitesManager: TopSitesManagerInterface, UserFeaturePreferenceProv
         topSiteHistoryManager.removeDefaultTopSitesTile(site: site)
         // We make sure to remove all history for URL so it doesn't show anymore in the
         // top sites, this is the approach that Android takes too.
-        profile.places.deleteVisitsFor(url: site.url).uponQueue(.main) { [weak self] _ in
+#if TOTUS
+        // TOTUS: the history of the profile in front.
+        let places = profile.totusHistory
+#else
+        let places = profile.places
+#endif
+        places.deleteVisitsFor(url: site.url).uponQueue(.main) { [weak self] _ in
             self?.notification.post(name: .TopSitesUpdated, withObject: nil)
         }
     }

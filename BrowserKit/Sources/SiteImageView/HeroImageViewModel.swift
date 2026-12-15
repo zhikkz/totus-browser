@@ -13,7 +13,17 @@ public protocol HeroImageViewModel {
     var heroImageSize: CGSize { get }
     var fallbackFaviconSize: CGSize { get }
     var ignoresAspectRatio: Bool { get }
+#if TOTUS
+    // TOTUS: the profile the image is shown for; without one, nothing is fetched (D20).
+    var totusScope: SiteImageScope? { get }
+#endif
 }
+
+#if TOTUS
+public extension HeroImageViewModel {
+    var totusScope: SiteImageScope? { nil }
+}
+#endif
 
 public struct DefaultHeroImageViewModel: HeroImageViewModel {
     public var urlStringRequest: String
@@ -24,6 +34,9 @@ public struct DefaultHeroImageViewModel: HeroImageViewModel {
     public var heroImageSize: CGSize
     public var fallbackFaviconSize: CGSize
     public var ignoresAspectRatio: Bool
+#if TOTUS
+    public var totusScope: SiteImageScope?
+#endif
 
     public init(
         urlStringRequest: String,

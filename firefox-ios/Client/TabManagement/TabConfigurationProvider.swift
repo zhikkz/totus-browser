@@ -5,6 +5,10 @@
 import WebEngine
 import Shared
 import WebKit
+#if TOTUS
+// TOTUS: for the site images of private tabs.
+import SiteImageView
+#endif
 
 @MainActor
 class TabConfigurationProvider {
@@ -47,7 +51,25 @@ class TabConfigurationProvider {
 
     func endPrivateBrowsingSession() {
         configurationProvider.endPrivateBrowsingSession()
+#if TOTUS
+        TotusWebsiteDataStores.shared.endPrivateBrowsing()
+        TotusSiteImageStores.shared.endPrivateBrowsing()
+        TotusRequestCaches.shared.endPrivateBrowsing()
+#endif
     }
+
+#if TOTUS
+    // TOTUS: each profile has its own website data and proxy, in a store for normal and one for private tabs, and
+    // its own fraudulent website warning setting.
+    func configuration(for tab: Tab, profiles: TotusProfileManager = .shared) -> WKEngineConfiguration {
+        let engineConfiguration = configuration(isPrivate: tab.isPrivate)
+        engineConfiguration.webViewConfiguration.websiteDataStore =
+            TotusWebsiteDataStores.shared.store(forProfile: tab.profileID, isPrivate: tab.isPrivate)
+        engineConfiguration.webViewConfiguration.preferences.isFraudulentWebsiteWarningEnabled =
+            profiles.warnsOfFraudulentWebsites(inProfile: tab.profileID)
+        return engineConfiguration
+    }
+#endif
 
     private func configuration(from profile: Profile, isPrivate: Bool) -> WKEngineConfiguration {
         let blockPopups = profile.prefs.boolForKey(PrefsKeys.KeyBlockPopups) ?? true

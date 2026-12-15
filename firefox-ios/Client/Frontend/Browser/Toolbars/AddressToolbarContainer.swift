@@ -288,7 +288,12 @@ final class AddressToolbarContainer: UIView,
             setupSkeletonAddressBarsLayout(isBottomSearchBar: true)
         }
 
+#if TOTUS
+        // TOTUS: only the tabs of the window's current profile (D10).
+        let tabs = tabManager.totusCurrentProfileTabs(isPrivate: selectedTab.isPrivate)
+#else
         let tabs = selectedTab.isPrivate ? tabManager.privateTabs : tabManager.normalTabs
+#endif
         guard let index = tabs.firstIndex(where: { $0 === selectedTab }) else { return }
 
         let previousTab = tabs[safe: index-1]

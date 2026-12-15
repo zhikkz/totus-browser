@@ -81,7 +81,7 @@ class NimbusOnboardingKitFeatureLayer: NimbusOnboardingFeatureLayerProtocol {
         // Filter out cards that are not relevant for the current device type and browser state.
         .filter { viewModel in
             #if TOTUS
-            guard !isSyncSignInCard(viewModel) else { return false }
+            guard !isSyncSignInCard(viewModel), !isDefaultBrowserCard(viewModel) else { return false }
             #endif
             return shouldShowToolbarPositionCardForIpad(viewModel) &&
                    shouldShowWelcomeCardForDefaultBrowser(viewModel)
@@ -92,6 +92,12 @@ class NimbusOnboardingKitFeatureLayer: NimbusOnboardingFeatureLayerProtocol {
     /// Totus has no accounts or sync.
     private func isSyncSignInCard(_ viewModel: OnboardingKitCardInfoModel) -> Bool {
         return [viewModel.buttons.primary.action, viewModel.buttons.secondary?.action].contains(.syncSignIn)
+    }
+
+    /// Totus cannot be the default browser: it does not have the entitlement.
+    private func isDefaultBrowserCard(_ viewModel: OnboardingKitCardInfoModel) -> Bool {
+        let actions = [viewModel.buttons.primary.action, viewModel.buttons.secondary?.action]
+        return actions.contains(.setDefaultBrowser) || actions.contains(.openInstructionsPopup)
     }
     #endif
 

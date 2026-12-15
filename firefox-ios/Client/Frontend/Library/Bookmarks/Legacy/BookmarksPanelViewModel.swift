@@ -79,6 +79,12 @@ final class BookmarksPanelViewModel: BookmarksPanelViewModelProtocol, FeatureFla
     }
 
     var bookmarksHandler: BookmarksHandler
+#if TOTUS
+    // TOTUS: the window whose profile's bookmarks and pinned sites the panel shows; without one, the profile in use.
+    var totusWindow: WindowUUID?
+
+    private var totusPinnedSites: PinnedSites { profile.totusPinnedSites(inWindow: totusWindow) }
+#endif
     private var bookmarksSaver: BookmarksSaver
     private var quickActions: QuickActions
     private var hasDesktopFolders = false
@@ -187,9 +193,14 @@ final class BookmarksPanelViewModel: BookmarksPanelViewModelProtocol, FeatureFla
         successHandler: @escaping @MainActor (String) -> Void
     ) {
         let logger = self.logger
+#if TOTUS
+        let pinnedSites = totusPinnedSites
+#else
+        let pinnedSites = profile.pinnedSites
+#endif
         let action = isPinned
-        ? profile.pinnedSites.removeFromPinnedTopSites(site)
-        : profile.pinnedSites.addPinnedTopSite(site)
+        ? pinnedSites.removeFromPinnedTopSites(site)
+        : pinnedSites.addPinnedTopSite(site)
 
         action.uponQueue(.main) { result in
             // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
@@ -385,7 +396,12 @@ final class BookmarksPanelViewModel: BookmarksPanelViewModelProtocol, FeatureFla
         _ url: String,
         completion: @escaping @MainActor  (Bool) -> Void
     ) {
-        profile.pinnedSites.isPinnedTopSite(url)
+#if TOTUS
+        let pinnedSites = totusPinnedSites
+#else
+        let pinnedSites = profile.pinnedSites
+#endif
+        pinnedSites.isPinnedTopSite(url)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
@@ -455,7 +471,12 @@ final class BookmarksPanelViewModel: BookmarksPanelViewModelProtocol, FeatureFla
 
                 // Remove this bookmark out of recent places
                 if let recentBookmarkFolderGuid = self.profile.prefs.stringForKey(PrefsKeys.RecentBookmarkFolder) {
-                    self.profile.places.getBookmark(guid: recentBookmarkFolderGuid).uponQueue(.main) { node in
+#if TOTUS
+                    let places = self.profile.totusBookmarks(inWindow: self.totusWindow)
+#else
+                    let places = self.profile.places
+#endif
+                    places.getBookmark(guid: recentBookmarkFolderGuid).uponQueue(.main) { node in
                         // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                         MainActor.assumeIsolated {
                             guard let nodeValue = node.successValue, nodeValue == nil else {

@@ -125,6 +125,20 @@ public final class Store<State: StateType & Sendable>: DefaultDispatchStore {
         // Middlewares are all given an opportunity to respond to the action. This is only done once
         // per middleware, regardless of how many active windows or screen states there are. (This
         // differs slightly from reducers, which are called once for each screen.)
+#if TOTUS
+        // TOTUS: what a middleware reads of the profile in use, there or in a task it starts, is the profile of
+        // the action's window.
+        TotusWindowContext.$window.withValue(windowUUID) {
+            middlewares.forEach { middleware in
+                switch action {
+                case .legacy(let legacyAction):
+                    middleware.legacyMiddleware(newState, legacyAction)
+                case .modern(let modernAction):
+                    middleware.modernMiddleware(newState, modernAction, windowUUID)
+                }
+            }
+        }
+#else
         middlewares.forEach { middleware in
             switch action {
             case .legacy(let legacyAction):
@@ -133,6 +147,7 @@ public final class Store<State: StateType & Sendable>: DefaultDispatchStore {
                 middleware.modernMiddleware(newState, modernAction, windowUUID)
             }
         }
+#endif
 
         state = newState
     }

@@ -22,6 +22,11 @@ public struct SiteImageModel: Sendable {
     // FIXME: FXIOS-14017 This property prevents SiteImageModel from being truly Sendable
     nonisolated(unsafe) var siteResource: SiteResource?
 
+#if TOTUS
+    // TOTUS: the profile the image is shown for; without one, nothing is fetched (D20).
+    public internal(set) var totusScope: SiteImageScope?
+#endif
+
     public init(id: UUID,
                 imageType: SiteImageType,
                 siteURL: URL,

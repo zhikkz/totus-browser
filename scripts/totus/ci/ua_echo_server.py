@@ -5,13 +5,20 @@
 
 """Serves a page that reports the browser's User-Agent, so CI can compare Totus with Safari.
 
-GET /page/<label>    records the User-Agent request header under <label> and returns a page that reports
-                     navigator.userAgent and navigator.platform back to /report/<label>
-GET /report/<label>  records what the page saw, on the latest visit to <label>
+GET /page/<label>    records the User-Agent request header under <label> as a new visit and returns a page that
+                     reports navigator.userAgent and navigator.platform back to /report/<label> with the visit's
+                     number
+GET /report/<label>  records what the page saw, on the visit it names (the latest visit if it names none). A
+                     request the app makes for the page outside its web views (to find the site's icon) is a
+                     visit the page never reports on.
+GET /attempt/<device> marks where a run of the test on <device> (iphone or ipad) starts. xcodebuild runs a failed
+                     test again, and the earlier runs' visits stay in the results.
 GET /results         returns every visit as JSON: {label: [{"header", "js", "platform"}, ...]}
 
 Usage: ua_echo_server.py PORT RESULTS.json
-Every change is also written to RESULTS.json.
+Every change is also written to RESULTS.json, which also has the marks under ATTEMPTS:
+{device: {"runs": N, "starts": {label: number of visits before the last run}}}. Every request but /results, which
+the UI test polls, is logged to stderr with its UTC time.
 """
 
 import html
@@ -19,10 +26,14 @@ import json
 import re
 import sys
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 LABEL = re.compile(r"^[a-z0-9-]{1,40}$")
+DEVICE = re.compile(r"^[a-z0-9]{1,20}$")
+# Not a valid label, so it cannot clash with one.
+ATTEMPTS = "_attempts"
 
 PAGE = """<!DOCTYPE html>
 <html>
@@ -36,7 +47,7 @@ PAGE = """<!DOCTYPE html>
 <p><a href="/page/{label}">{label}</a></p>
 <script>
 document.getElementById("ua").textContent = navigator.userAgent;
-new Image().src = "/report/{label}?ua=" + encodeURIComponent(navigator.userAgent)
+new Image().src = "/report/{label}?visit={visit}&ua=" + encodeURIComponent(navigator.userAgent)
     + "&platform=" + encodeURIComponent(navigator.platform) + "&t=" + Date.now();
 </script>
 </body>
@@ -49,18 +60,34 @@ class Results:
         self.path = path
         self.lock = threading.Lock()
         self.visits = {}
+        self.attempts = {}
 
-    def visit(self, label, header):
+    def start_attempt(self, device):
+        """Marks the start of a run of the test on `device`: its Safari and Totus visits so far belong to earlier runs."""
         with self.lock:
-            self.visits.setdefault(label, []).append({"header": header})
+            runs = self.attempts.get(device, {}).get("runs", 0) + 1
+            starts = {label: len(self.visits.get(label, [])) for label in (f"{device}-safari", f"{device}-totus")}
+            self.attempts[device] = {"runs": runs, "starts": starts}
             self._save()
 
-    def report(self, label, user_agent, platform):
+    def visit(self, label, header):
+        """Records a visit and returns its number, counted from 1 for each label."""
         with self.lock:
             visits = self.visits.setdefault(label, [])
-            if not visits or "js" in visits[-1]:
-                visits.append({})
-            visits[-1].update({"js": user_agent, "platform": platform})
+            visits.append({"header": header})
+            self._save()
+            return len(visits)
+
+    def report(self, label, user_agent, platform, number=None):
+        with self.lock:
+            visits = self.visits.setdefault(label, [])
+            if number is not None and 1 <= number <= len(visits):
+                visit = visits[number - 1]
+            else:
+                if not visits or "js" in visits[-1]:
+                    visits.append({})
+                visit = visits[-1]
+            visit.update({"js": user_agent, "platform": platform})
             self._save()
 
     def snapshot(self):
@@ -68,8 +95,11 @@ class Results:
             return json.dumps(self.visits, indent=2, sort_keys=True)
 
     def _save(self):
+        saved = dict(self.visits)
+        if self.attempts:
+            saved[ATTEMPTS] = self.attempts
         with open(self.path, "w", encoding="utf-8") as file:
-            file.write(json.dumps(self.visits, indent=2, sort_keys=True))
+            file.write(json.dumps(saved, indent=2, sort_keys=True))
 
 
 def make_handler(results):
@@ -80,11 +110,16 @@ def make_handler(results):
             if parts == ["results"]:
                 self._send(200, "application/json", results.snapshot())
             elif len(parts) == 2 and parts[0] == "page" and LABEL.match(parts[1]):
-                results.visit(parts[1], self.headers.get("User-Agent", ""))
-                self._send(200, "text/html; charset=utf-8", PAGE.format(label=html.escape(parts[1])))
+                number = results.visit(parts[1], self.headers.get("User-Agent", ""))
+                self._send(200, "text/html; charset=utf-8", PAGE.format(label=html.escape(parts[1]), visit=number))
             elif len(parts) == 2 and parts[0] == "report" and LABEL.match(parts[1]):
                 query = parse_qs(url.query)
-                results.report(parts[1], query.get("ua", [""])[0], query.get("platform", [""])[0])
+                number = query.get("visit", [""])[0]
+                results.report(parts[1], query.get("ua", [""])[0], query.get("platform", [""])[0],
+                               int(number) if number.isdigit() else None)
+                self._send(204, "text/plain", "")
+            elif len(parts) == 2 and parts[0] == "attempt" and DEVICE.match(parts[1]):
+                results.start_attempt(parts[1])
                 self._send(204, "text/plain", "")
             else:
                 self._send(404, "text/plain", "not found")
@@ -99,7 +134,10 @@ def make_handler(results):
             self.wfile.write(data)
 
         def log_message(self, format, *args):
-            sys.stderr.write("%s %s\n" % (self.address_string(), format % args))
+            if urlsplit(self.path).path == "/results":
+                return
+            time = datetime.now(timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+            sys.stderr.write("%s %s %s\n" % (time, self.address_string(), format % args))
 
     return Handler
 

@@ -8,7 +8,19 @@ protocol FaviconURLHandler: Sendable {
     func getFaviconURL(model: SiteImageModel) async throws -> URL
     func cacheFaviconURL(cacheKey: String, faviconURL: URL)
     func clearCache()
+#if TOTUS
+    // TOTUS: kept for the profile the favicon is shown for (D20).
+    func cacheFaviconURL(cacheKey: String, faviconURL: URL, totusScope: SiteImageScope?)
+#endif
 }
+
+#if TOTUS
+extension FaviconURLHandler {
+    func cacheFaviconURL(cacheKey: String, faviconURL: URL, totusScope: SiteImageScope?) {
+        cacheFaviconURL(cacheKey: cacheKey, faviconURL: faviconURL)
+    }
+}
+#endif
 
 struct DefaultFaviconURLHandler: FaviconURLHandler {
     private let urlFetcher: FaviconURLFetcher

@@ -15,6 +15,9 @@ import typealias MozillaAppServices.NimbusErrorReporter
 import protocol MozillaAppServices.NimbusEventStore
 import protocol MozillaAppServices.NimbusInterface
 import protocol MozillaAppServices.NimbusMessagingHelperProtocol
+#if TOTUS
+import class MozillaAppServices.NilVariables
+#endif
 
 private let nimbusAppName = "firefox_ios"
 private let NIMBUS_URL_KEY = "NimbusURL"
@@ -154,7 +157,9 @@ enum Experiments {
     /// TODO FXIOS-12602 This global property is not concurrency safe
     nonisolated(unsafe) static var shared: NimbusInterface = {
         #if TOTUS
-        // No experiments or rollouts: every feature uses the defaults built into the app.
+        // No experiments or rollouts: every feature uses the defaults built into the app. Their text is looked up in
+        // the bundles Nimbus would use; otherwise the onboarding shows each text's table and key.
+        NilVariables.instance.set(bundles: totusStringBundles)
         return NimbusDisabled.shared
         #else
         let defaults = UserDefaults.standard
@@ -185,6 +190,17 @@ enum Experiments {
                            isFirstRun: isFirstRun)
         #endif
     }()
+
+    #if TOTUS
+    /// The bundles the text of Nimbus features is looked up in.
+    static var totusStringBundles: [Bundle] {
+        [
+            Bundle.main,
+            Strings.bundle,
+            Strings.bundle.fallbackTranslationBundle(language: "en-US"),
+        ].compactMap { $0 }
+    }
+    #endif
 
     private static func getAppSettings(isFirstRun: Bool) -> NimbusAppSettings {
         let isPhone = UIDeviceDetails.userInterfaceIdiom == .phone

@@ -153,6 +153,23 @@ class AppSettingsTableViewControllerTests: XCTestCase {
         XCTAssertFalse(children.contains { $0 is ExperimentsSettings })
         XCTAssertFalse(children.contains { $0 is ForceRSSyncSetting })
     }
+
+    func testAIControls_areLeftOut_whenTheDeviceHasNoAIFeature() {
+        let summarizer = MockSummarizerNimbusUtils()
+        let subject = createSubject(summarizerNimbusUtils: summarizer)
+        subject.settings = subject.generateSettings()
+
+        XCTAssertFalse(subject.settings.flatMap { $0.children }.contains { $0 is AIControlsSetting })
+    }
+
+    func testAIControls_areShown_whenTheOnDeviceSummaryIsAvailable() {
+        let summarizer = MockSummarizerNimbusUtils()
+        summarizer.isSummarizeFeatureEnabled = true
+        let subject = createSubject(summarizerNimbusUtils: summarizer)
+        subject.settings = subject.generateSettings()
+
+        XCTAssertTrue(subject.settings.flatMap { $0.children }.contains { $0 is AIControlsSetting })
+    }
     #endif
 
     #if MOZ_CHANNEL_beta || MOZ_CHANNEL_developer
@@ -298,7 +315,9 @@ class AppSettingsTableViewControllerTests: XCTestCase {
     #endif
 
     // MARK: - Helper
-    private func createSubject() -> AppSettingsTableViewController {
+    private func createSubject(
+        summarizerNimbusUtils: SummarizerNimbusUtils = DefaultSummarizerNimbusUtils()
+    ) -> AppSettingsTableViewController {
         let subject = AppSettingsTableViewController(
             with: profile,
             and: tabManager,
@@ -306,7 +325,8 @@ class AppSettingsTableViewControllerTests: XCTestCase {
             parentCoordinator: mockParentCoordinator,
             gleanUsageReportingMetricsService: mockGleanUsageReportingMetricsService,
             appAuthenticator: appAuthenticator,
-            applicationHelper: applicationHelper
+            applicationHelper: applicationHelper,
+            summarizerNimbusUtils: summarizerNimbusUtils
         )
         trackForMemoryLeaks(subject)
         return subject

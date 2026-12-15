@@ -555,14 +555,25 @@ class BrowserViewController: UIViewController,
         self.searchEnginesManager = searchEnginesManager
         self.googleLensTelemetry = GoogleLensTelemetry(gleanWrapper: gleanWrapper)
         self.contextMenuTelemetry = ContextMenuTelemetry(gleanWrapper: gleanWrapper)
+#if TOTUS
+        // TOTUS: the bookmarks the window's profile uses.
+        self.bookmarksSaver = DefaultBookmarksSaver(profile: profile, totusWindow: tabManager.windowUUID)
+        self.bookmarksHandler = TotusWindowBookmarks(profile: profile, window: tabManager.windowUUID)
+#else
         self.bookmarksSaver = DefaultBookmarksSaver(profile: profile)
         self.bookmarksHandler = profile.places
+#endif
         self.zoomManager = ZoomPageManager(windowUUID: tabManager.windowUUID)
         self.tabsPanelTelemetry = TabsPanelTelemetry(gleanWrapper: gleanWrapper, logger: logger)
         self.toolbarTelemetry = ToolbarTelemetry(gleanWrapper: gleanWrapper)
         self.vpnTelemetry = DefaultVPNTelemetry(gleanWrapper: gleanWrapper)
         self.userInitiatedQueue = userInitiatedQueue
+#if TOTUS
+        // TOTUS: each tab's visits go to the history of its profile.
+        self.recordVisitManager = recordVisitManager ?? TotusProfileVisitRecorder(profile: profile)
+#else
         self.recordVisitManager = recordVisitManager ?? RecordVisitObservationManager(historyHandler: profile.places)
+#endif
         self.relayController = (UIApplication.shared.delegate as? AppDelegate)?.relayController ?? RelayController()
         self.swipeGestureFeatureFlagProvider = SwipeGestureFeatureFlagProvider()
 
@@ -1436,6 +1447,10 @@ class BrowserViewController: UIViewController,
             onSettingsDismissed()
         case .ReadingListUpdated:
             updateReaderModeBar()
+#if TOTUS
+        case TotusProfileManager.didSwitchWindowProfileNotification:
+            totusSayProfileSwitch(notificationWindowUUID: windowUUID)
+#endif
         default: break
         }
     }
@@ -1466,6 +1481,14 @@ class BrowserViewController: UIViewController,
                 .ReadingListUpdated
             ]
         )
+#if TOTUS
+        // TOTUS: says which profile the window switched to from the tab tray (D10).
+        startObservingNotifications(
+            withNotificationCenter: notificationCenter,
+            forObserver: self,
+            observing: [TotusProfileManager.didSwitchWindowProfileNotification]
+        )
+#endif
     }
 
     private func onSettingsDismissed() {
@@ -2312,9 +2335,17 @@ class BrowserViewController: UIViewController,
 
         let isPrivate = tabManager.selectedTab?.isPrivate ?? false
 
+#if TOTUS
+        // TOTUS: trending and recent searches of this window's profile.
+        let trendingClient = TrendingSearchClient(window: windowUUID)
+        let recentSearchProvider = DefaultRecentSearchProvider(
+            historyStorage: TotusActiveProfileHistory(profile: profile, window: windowUUID)
+        )
+#else
         let trendingClient = TrendingSearchClient()
 
         let recentSearchProvider = DefaultRecentSearchProvider(historyStorage: profile.places)
+#endif
 
         searchTelemetry.resetSearchSessionState()
         let searchViewModel = SearchViewModel(
@@ -2337,6 +2368,10 @@ class BrowserViewController: UIViewController,
             profile: profile,
             autocompleteView: addressToolbarContainer
         )
+#if TOTUS
+        // TOTUS: history suggestions of this window's profile.
+        searchLoader.totusWindow = windowUUID
+#endif
         searchLoader.addListener(searchViewModel)
         self.searchLoader = searchLoader
 
@@ -2477,7 +2512,12 @@ class BrowserViewController: UIViewController,
     }
 
     func removeBookmark(urlString: String, title: String?, site: Site? = nil) {
-        profile.places.deleteBookmarksWithURL(url: urlString)
+#if TOTUS
+        let places = totusBookmarks
+#else
+        let places = profile.places
+#endif
+        places.deleteBookmarksWithURL(url: urlString)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
@@ -2494,8 +2534,13 @@ class BrowserViewController: UIViewController,
             // Special case for mobile folder since it's title is "mobile" and we want to display it as "Bookmarks"
             if let recentBookmarkFolderGuid = profile.prefs.stringForKey(PrefsKeys.RecentBookmarkFolder),
                recentBookmarkFolderGuid != BookmarkRoots.MobileFolderGUID {
+#if TOTUS
+                let places = totusBookmarks
+#else
+                let places = profile.places
+#endif
                 // Ensure the recentBookmarkFolderGuid exists in the places db
-                profile.places.getBookmark(guid: recentBookmarkFolderGuid)
+                places.getBookmark(guid: recentBookmarkFolderGuid)
                     .uponQueue(.main) { result in
                         // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                         MainActor.assumeIsolated {
@@ -2541,14 +2586,19 @@ class BrowserViewController: UIViewController,
         let bookmarksTelemetry = BookmarksTelemetry()
         bookmarksTelemetry.editBookmark(eventLabel: .addBookmarkToast)
 
-        profile.places.getBookmarksWithURL(url: urlString)
+#if TOTUS
+        let places = totusBookmarks
+#else
+        let places = profile.places
+#endif
+        places.getBookmarksWithURL(url: urlString)
             .uponQueue(.main) { result in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                 MainActor.assumeIsolated {
                     guard let bookmarkItem = result.successValue?.first,
                           let parentGuid = bookmarkItem.parentGUID else { return }
 
-                    self.profile.places.getBookmark(guid: parentGuid)
+                    places.getBookmark(guid: parentGuid)
                         .uponQueue(.main) { result in
                             // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
                             MainActor.assumeIsolated {
@@ -3234,7 +3284,12 @@ class BrowserViewController: UIViewController,
             return false
         }
 
-        let result = profile.readingList.createRecordWithURL(
+#if TOTUS
+        let readingList = totusReadingList
+#else
+        let readingList = profile.readingList
+#endif
+        let result = readingList.createRecordWithURL(
             url.absoluteString,
             title: tab.title ?? "",
             addedBy: UIDevice.current.name
@@ -3693,6 +3748,13 @@ class BrowserViewController: UIViewController,
         let visitType = getVisitTypeForTab(tab, navigation: navigation) ?? .link
         let url = tab.url?.displayURL?.description ?? ""
         let visitObservation = VisitObservation(url: url, title: tab.title, visitType: visitType)
+#if TOTUS
+        // TOTUS: in the history of the tab's profile.
+        if let recorder = recordVisitManager as? TotusProfileVisitRecorder {
+            recorder.recordVisit(visitObservation: visitObservation, isPrivateTab: tab.isPrivate, profileID: tab.profileID)
+            return
+        }
+#endif
         recordVisitManager.recordVisit(visitObservation: visitObservation, isPrivateTab: tab.isPrivate)
     }
 
@@ -4947,6 +5009,12 @@ extension BrowserViewController: TabManagerDelegate {
            previousTab != nil && previousTab?.isPrivate != selectedTab.isPrivate {
             privateModeButton.setSelected(selectedTab.isPrivate, animated: true)
         }
+#if TOTUS
+        // TOTUS: the top tabs are those of the selected tab's profile (D10).
+        if let previousTab, previousTab.totusProfileKey != selectedTab.totusProfileKey {
+            topTabsViewController?.refreshTabs()
+        }
+#endif
         readerModeCache = selectedTab.isPrivate ? MemoryReaderModeCache.shared : DiskReaderModeCache.shared
         ReaderModeHandlers.setCache(readerModeCache)
 
@@ -5026,9 +5094,17 @@ extension BrowserViewController: TabManagerDelegate {
 
     func tabManager(_ tabManager: TabManager, didRemoveTab tab: Tab, isRestoring: Bool) {
         if let url = tab.lastKnownUrl, !(InternalURL(url)?.isAboutURL ?? false), !tab.isPrivate {
+#if TOTUS
+            // TOTUS: recorded with the tab's profile, whose list it joins.
+            profile.recentlyClosedTabs.addTab(url as URL,
+                                              title: tab.lastTitle,
+                                              lastExecutedTime: tab.lastExecutedTime,
+                                              profileID: tab.profileID)
+#else
             profile.recentlyClosedTabs.addTab(url as URL,
                                               title: tab.lastTitle,
                                               lastExecutedTime: tab.lastExecutedTime)
+#endif
         }
         addressToolbarContainer.updateProgressBar(progress: 0)
         updateTabCountUsingTabManager(tabManager)
@@ -5108,7 +5184,12 @@ extension BrowserViewController: TabManagerDelegate {
 
     func updateTabCountUsingTabManager(_ tabManager: TabManager, animated: Bool = true) {
         if let selectedTab = tabManager.selectedTab {
+#if TOTUS
+            // TOTUS: the tabs of the window's current profile (D10).
+            let count = tabManager.totusCurrentProfileTabs(isPrivate: selectedTab.isPrivate).count
+#else
             let count = selectedTab.isPrivate ? tabManager.privateTabs.count : tabManager.normalTabs.count
+#endif
             updateToolbarTabCount(count)
         }
     }
@@ -5158,9 +5239,15 @@ extension BrowserViewController {
     func getImageData(_ url: URL,
                       success: @escaping @MainActor @Sendable (Data) -> Void,
                       failure: @escaping @MainActor @Sendable () -> Void) {
+#if TOTUS
+        // TOTUS: an image of the page in the selected tab, through the proxy of its profile, with its User-Agent,
+        // cache and the cookies of the page's site.
+        let context = tabManager.selectedTab.map { TotusTabRequestContext(tab: $0, page: $0.url) } ?? .unknown
+#else
         let session = makeURLSession(
             userAgent: UserAgent.fxaUserAgent,
             configuration: URLSessionConfiguration.defaultMPTCP.withVPNProxy())
+#endif
         let completion: @Sendable (Data?, URLResponse?, Error?) -> Void = { (data, response, error) in
             if validatedHTTPResponse(response, statusCode: 200..<300) != nil,
                let data = data {
@@ -5174,8 +5261,15 @@ extension BrowserViewController {
             }
         }
 #if TOTUS
-        // TOTUS: sent with the web views' User-Agent, and not at all without it.
-        session.totusDataTask(with: URLRequest(url: url), completionHandler: completion)
+        // TOTUS: sent with the tab's User-Agent, and not at all without it.
+        Task {
+            do {
+                let (data, response) = try await TotusTabRequests.shared.data(for: URLRequest(url: url), context: context)
+                completion(data, response, nil)
+            } catch {
+                completion(nil, nil, error)
+            }
+        }
 #else
         session.dataTask(with: url, completionHandler: completion).resume()
 #endif

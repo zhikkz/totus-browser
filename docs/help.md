@@ -9,10 +9,13 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [追踪保护 / Tracking protection](#tracking-protection)
 - [广告拦截 / Ad blocking](#block-ads)
 - [无痕浏览 / Private browsing](#private-browsing)
+- [配置文件和代理 / Profiles and proxies](#profiles)
 - [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
 - [开发者工具 / Developer tools](#developer-tools)
+- [AI 功能 / AI features](#ai-features)
 - [“连接不安全”提示 / “Connection not secure”](#connection-not-secure)
+- [已知限制 / Known limitations](#known-limitations)
 
 <a id="tracking-protection"></a>
 ## 追踪保护 / Tracking protection
@@ -48,6 +51,86 @@ The ad blocker is off by default; turn it on in Settings → Browsing. It uses t
 
 Switch to Private in the tab list to open private tabs. They are not added to your history, and once all of them are closed Totus discards their cookies, site data and cache. Private browsing does **not** make you anonymous: the sites you visit, your network provider and your employer's or school's network can still see your traffic; sites still know who you are once you sign in; and downloads and bookmarks you create are kept.
 
+<a id="profiles"></a>
+## 配置文件和代理 / Profiles and proxies
+
+在“设置 → 配置文件”里可以新建、编辑、复制和删除配置文件，也可以直接在某个配置文件里打开新标签页。每个配置文件有自己的：
+
+- Cookie、网站数据和缓存，以及无痕标签的存储（无痕标签也用它所在配置文件的代理）；
+- 浏览历史、最近搜索、主页上的常用网站和“最近关闭的标签页”；
+- 网站图标和网站图片的缓存（无痕标签的只放在内存里，无痕浏览结束时清掉）；
+- 代理（HTTP、HTTPS 或 SOCKS5，可以带用户名和密码）；
+- “欺诈网站警告”开关；
+- 书签、固定的常用网站和阅读列表（默认如此，见下面的“书签和固定网站”）。
+
+保存的密码、银行卡和地址、下载的文件、跟踪保护例外和所有设置由所有配置文件共用。所以在一个配置文件里保存的密码，在其他配置文件的网站上也会提示填充。
+
+**书签和固定网站**：默认配置文件以外的每个配置文件，在编辑页里有“书签和固定网站”一项，可以选“独立”（默认）或“与默认配置文件共用”。默认配置文件始终用自己的书签。
+
+- 独立：这个配置文件有自己的书签、固定的常用网站和阅读列表，从空开始，不从别的配置文件复制。
+- 共用：这个配置文件显示并修改默认配置文件的书签、固定网站和阅读列表。
+- 来回切换不会合并或丢失任何东西：改成共用后，它自己的书签还在，只是不显示；改回独立后重新显示。
+- 书签面板、主页上的书签和常用网站、地址栏的书签建议、阅读模式的“加入阅读列表”和长按菜单里的“加入书签”“固定”都按当前窗口的配置文件走。有两个以上配置文件时，书签面板顶部写明当前用的是哪一份：“本配置文件独立的书签”“与默认配置文件共用的书签”或“默认配置文件的书签”。
+- 删除配置文件时，如果它有自己的书签、固定网站或阅读列表，确认框里会写明各有几项，会一起删掉。复制配置文件只复制这个设置，不复制书签。导出和导入配置文件时带上这个设置，不带书签内容。
+- 从其他浏览器导入的书签，以及在别的 App 里用“分享”加入的书签和阅读列表，放进默认配置文件。
+
+**书签和常用网站的图标**：显示书签和固定网站时，Totus 先用这个配置文件自己的图标缓存。缓存里没有时，只有这个配置文件的历史里访问过同一个网站（主机名完全相同），才经过它的代理去取图标，而且只请求网站的根地址（比如 `https://example.com/`），不请求书签的完整网址；否则显示首字母图标。这样共用的书签不会让一个配置文件去访问它从没去过的网站，或者请求另一个身份专属的网址。访问过这个网站以后，下次显示时就会换成网站自己的图标。
+
+新标签页属于最后选中的标签页所在的配置文件。iPad 上每个窗口分别记住自己的配置文件。默认配置文件就是安装 Totus 以来原有的数据，不能删除。删除其他配置文件时，它的标签页、网站数据、网站图标、历史、自己的书签、固定网站和阅读列表以及代理密码都会从设备上删除。
+
+**代理**：这个配置文件的网页，以及 Totus 替它发出的请求（搜索建议、网站图标、下载、长按保存图片等），都经过代理，网站的域名也交给代理解析，Totus 不在本机查询。代理连不上、密码错误或设置不完整时，网页和请求会失败，**不会改用直接连接**。代理的用户名和密码只存在这台设备的钥匙串里，不同步，导出配置文件时也不包含。
+
+Totus 替某个标签页发的请求（下载、打开链接里的文档和 PDF、Wallet 卡券、长按图片保存/分享/复制、连接详情页的证书、开发者工具的原始 HTML）用这个标签页的 Cookie、UA 和它所在配置文件的缓存，服务器在响应里设置或删除的 Cookie 会写回这个标签页，和网页自己请求时一样。长按图片只带网页所在网站的 Cookie。无痕标签页的这些缓存只在内存里，无痕浏览结束时清掉；清除某个配置文件的缓存或删除配置文件时，它的这些缓存也一起删除。
+
+改了代理后，这个配置文件已经打开的网页会关掉再重新加载，避免旧连接绕过新代理。正在进行的下载继续用改之前的代理下完；暂停后再继续的下载改用新的代理。
+
+**标签页列表**：有两个以上配置文件时，标签页列表顶部显示当前配置文件的颜色和名字，列表里只有这个配置文件的标签页（无痕标签页也一样）。点开它可以换成别的配置文件，当前窗口随之切换到那个配置文件（选中它最近用过的标签页，没有就新开一个）；也可以选“全部”，列出所有配置文件的标签页，每个标签页角上标着所属配置文件的颜色和名字，点开别的配置文件的标签页时窗口切换过去，并提示“已切换到配置文件 X”。工具栏和 iPad 顶部标签栏上的标签数、在地址栏上左右滑动、切换标签页的快捷键都只算当前配置文件的标签页。“关闭全部”和“关闭较早的标签页”只关列表里显示的标签页；关掉一个配置文件的最后一个标签页时，会在这个配置文件里新开一个。在只显示一个配置文件时拖动排序，位置按所有标签页的顺序调整。
+
+**清除数据**：“设置 → 数据管理”顶部的“清除范围”默认是当前窗口的配置文件，可以改成其他配置文件或“所有配置文件”。历史、缓存、Cookie 和网站数据只清所选配置文件的，清除浏览历史时也清掉这个配置文件的网站图标；下载的文件和跟踪保护例外由所有配置文件共用，只在选“所有配置文件”时出现。确认框里会列出要清除的配置文件。“网站数据”页顶部也可以选择配置文件。
+
+**导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注、代理服务器、“欺诈网站警告”和“书签和固定网站”两项设置，不含书签内容）。代理的用户名和密码从不导出，导入后需要重新填写；只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
+
+<a id="profile-list"></a>
+**配置文件列表读不出来时**：配置文件列表记着每个配置文件用哪个代理。Totus 读不出这个列表时，就不知道网页该走哪个代理，所以所有网页都暂停加载，不会不经代理直接连网。这期间打开的网页显示 Totus 自己的说明页，不显示普通的网络错误。重新打开 Totus 时，恢复的标签页可能还显示着缓存里上次的内容，这些内容没有联网加载；刷新或打开链接时同样显示说明页。列表能读出来以后，说明页会自动打开原来的网页。Totus 每次回到前台时都会再读一次列表。分三种情况：
+
+- **设备重启后还没解锁过**：设备第一次解锁前读不到列表。Totus 不弹提示，网页保持暂停，解锁后自动恢复。
+- **列表来自更新版本的 Totus**（比如装回了旧版本）：提示“配置文件列表来自更新版本的 Totus，请安装新版本”，只有“重试”，不能重置，以免删掉新版本的数据。装回新版本后一切照旧。
+- **列表确实损坏**：提示说明为了避免不经代理直接连网，所有网页都已暂停加载，可以“重试”或“重置配置文件…”。重置前会再确认一次：重置后只剩默认配置文件，它不使用代理，网页会直接连网；其他配置文件连同它们的数据（Cookie、历史、书签、代理密码）都会删除。读不出来的列表文件改名为 `profiles-unreadable-<时间>.json` 留在 Totus 的数据里，便于排查。
+
+Totus 更新后如果列表的格式变了，旧格式的列表会自动转换，转换前原文件另存为 `profiles-v<版本>-<时间>.json`。
+
+需要知道的限制：
+
+- **WebRTC 目前仍可能向网页暴露你的真实 IP 地址**：WebRTC 的 STUN 请求不经过代理。这个问题修好之前，不会发布带配置文件和代理功能的版本。
+- **欺诈网站警告不经过代理**：检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不走配置文件的代理。不想让这些检查从你的真实网络发出，可以在配置文件里关掉“欺诈网站警告”。
+- 日历文件（.ics）和描述文件（.mobileconfig）要交给 Safari 打开，而 Safari 不经过 Totus 的代理，所以在用代理的配置文件里，Totus 不会把它们交给 Safari，会提示“无法在 Safari 中打开”。要安装描述文件，请换一个不使用代理的配置文件打开这个链接。以后的版本会在 Totus 里直接处理日历文件，经过配置文件的代理下载。
+- 设置里打开的帮助页等网页不保存任何数据，走当前窗口的配置文件的代理。
+- 配置文件把网站数据和代理分开，但不改变设备本身的特征。网站仍然可以用屏幕尺寸、系统版本、字体等信息把不同配置文件联系起来。
+
+In Settings → Profiles you can add, edit, duplicate and delete profiles, or open a new tab in one directly. Each profile has its own cookies, site data and cache (private tabs get their own store too, and use the profile's proxy); its own history, recent searches, top sites on the home page and recently closed tabs; its own cache of site icons and images (private tabs keep theirs in memory only, until private browsing ends); its own proxy (HTTP, HTTPS or SOCKS5, with an optional username and password); its own Fraudulent Website Warning switch; and, unless set otherwise, its own bookmarks, pinned top sites and reading list. Saved passwords, cards and addresses, downloaded files, tracking protection exceptions and all settings are shared, so a password saved in one profile is offered on that site in every profile. A new tab belongs to the profile of the last selected tab; on iPad each window remembers its own profile. The default profile is the data you had before profiles existed and cannot be deleted; deleting another profile removes its tabs, site data, site icons, history, its own bookmarks, pinned sites and reading list, and its proxy password from the device.
+
+**Bookmarks and pinned sites**: every profile other than the default has a “Bookmarks and Pinned Sites” choice in its editor: Separate (the default) or Shared with Default Profile. The default profile always uses its own. A separate profile has its own bookmarks, pinned top sites and reading list, which start empty: nothing is copied from another profile. A shared profile shows and changes the default profile's. Switching never merges or loses anything: while a profile shares, its own bookmarks stay but are hidden, and they show again when it is set back to Separate. The bookmarks panel, the bookmarks and top sites on the home page, bookmark suggestions in the address bar, Add to Reading List in reader mode, and Add Bookmark and Pin in the long-press menus all follow the window's profile; with more than one profile, the top of the bookmarks panel says which bookmarks it shows (“This profile’s own bookmarks”, “Bookmarks shared with the default profile” or “The default profile’s bookmarks”). When you delete a profile with bookmarks, pinned sites or a reading list of its own, the confirmation says how many of each are deleted with it. Duplicating a profile copies the choice but no bookmarks; exporting and importing a profile carries the choice but no bookmarks. Bookmarks imported from another browser, and bookmarks and reading list items added from other apps with Share, go to the default profile.
+
+**Icons of bookmarks and top sites**: the icon of a bookmark or a pinned site comes from the profile's own icon cache. When it is not there, Totus fetches it through the profile's proxy only if the profile's history has a visit to the same host (the exact host name), and then only from the site's root address (such as `https://example.com/`), never the bookmarked address; otherwise the site gets a letter. A shared bookmark therefore never makes a profile contact a site it has never been to, or request an address that belongs to another identity. Once the profile has visited the site, its own icon shows the next time.
+
+**Proxy**: the profile's pages, and the requests Totus makes for it (search suggestions, site icons, downloads, saving images and so on), go through its proxy, which also resolves the site names; Totus does not look them up on the device. When the proxy cannot be reached, rejects the password or is not fully set up, pages and requests fail and **never fall back to a direct connection**. The proxy's username and password are kept only in this device's keychain, are not synced and are never exported. The requests Totus makes for a tab (downloads, documents and PDFs opened from links, Wallet passes, saving, sharing or copying an image, the certificates on the connection details page, the original HTML in the developer tools) use the tab's cookies and User-Agent and its profile's cache, and the cookies the server sets or deletes in its response go back to the tab, as when the page makes the request itself. Saving an image sends only the cookies of the page's site. For private tabs this cache is kept in memory only, until private browsing ends; clearing a profile's cache or deleting the profile deletes it too. After a proxy change, the profile's open pages are closed and loaded again so that no old connection bypasses the new proxy. A download in progress finishes through the proxy it started with; a paused download uses the new proxy when it resumes.
+
+**Tab tray**: with more than one profile, the top of the tab tray shows the current profile's color and name, and lists only that profile's tabs (private tabs too). Tap it to pick another profile, which switches the window to it (its most recently used tab is selected, or a new tab opens), or All Profiles, which lists every profile's tabs with the profile's color and name on each; opening a tab of another profile switches the window to it and says “Switched to profile X”. The tab count on the toolbar and on the iPad tab bar, swiping on the address bar and the tab shortcuts only count the current profile's tabs. Close All and closing older tabs close only the tabs listed; closing the last tab of a profile opens a new one in it. Dragging a tab while one profile is listed moves it among all the tabs.
+
+**Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles, and clearing history also clears the profile's site icons; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
+
+**Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note, proxy server, and the Fraudulent Website Warning and Bookmarks and Pinned Sites choices, but no bookmarks). Proxy usernames and passwords are never exported and must be entered again after import. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
+
+**When the profile list can't be read**: the profile list records which proxy each profile uses. While Totus cannot read it, it cannot tell which proxy a page must use, so every page is paused rather than loaded without a proxy. A page opened meanwhile shows a Totus page that says why, not an ordinary network error, and opens the page it stands for once the list can be read again. Totus reads the list again each time it comes back to the foreground. There are three cases:
+
+- **The device has not been unlocked since it restarted**: the list cannot be read before the first unlock. Totus shows no prompt, keeps pages paused and carries on by itself after the unlock.
+- **The list comes from a newer version of Totus** (for example after going back to an older version): Totus says “The profile list comes from a newer version of Totus. Please install the new version.” and offers only Try Again, never a reset, so the newer version's data is not deleted. Everything works again once the newer version is installed.
+- **The list is damaged**: Totus says that every page is paused so that nothing connects without a proxy, and offers Try Again and Reset Profiles…. Resetting asks first: afterwards only the default profile is left, it uses no proxy and pages connect directly; every other profile is deleted with its data (cookies, history, bookmarks, proxy passwords). The unreadable list is kept in Totus's data as `profiles-unreadable-<time>.json`, to help find out what happened.
+
+When an update changes the list's format, Totus converts the older list by itself, after saving the original as `profiles-v<version>-<time>.json`.
+
+Limitations: **WebRTC may still reveal your real IP address to pages**, because its STUN requests do not go through the proxy; no version with profiles and proxies will be published until this is fixed. **The Fraudulent Website Warning does not use the proxy**: the checks are made by the system's Safe Browsing service, as in Safari, so turn the warning off in the profile if they must not leave from your own network. Calendar files (.ics) and configuration profiles (.mobileconfig) must be opened by Safari, which does not use Totus's proxies, so profiles with a proxy do not hand them to Safari and say “Can’t Open in Safari” instead. To install a configuration profile, open its link in a profile that doesn't use a proxy. A later version will handle calendar files in Totus itself, downloading them through the profile's proxy. Help and other pages opened from Settings keep no data and use the proxy of the window's profile. Profiles separate site data and proxies but do not change the device itself: sites can still link profiles through the screen size, system version, fonts and similar details.
+
 <a id="passwords"></a>
 ## 密码与自动填充 / Passwords and autofill
 
@@ -77,7 +160,12 @@ Tap a download link, or long-press a link and choose to download it, and the fil
 - **存储**：localStorage、sessionStorage 和 IndexedDB（每个对象仓库最多显示 50 条）；localStorage 和 sessionStorage 的条目可以修改和删除。
 - **运行 JavaScript**：在网页自己的环境里运行代码，和 Safari 的控制台一样；写表达式会显示它的值，写语句可以用 `return` 和 `await`。代码只运行一次。
 
-面板里的“在页面中显示 Eruda”会在网页里打开 [Eruda](https://github.com/liriliri/eruda)，它有控制台、元素、网络、资源、源代码等面板，另有一个 Totus 面板列出主文档的响应和页面资源的计时。打开过 Eruda 的标签页，之后打开的网页也会自动启动它，直到关闭这个标签页或退出 Totus。连接键盘时，⌘⌥I 显示或隐藏 Eruda。
+面板里的“在页面中显示 Eruda”会在网页里打开 [Eruda](https://github.com/liriliri/eruda)，它有控制台、元素、网络、资源、源代码等面板，另有一个 Totus 面板列出主文档的响应和页面资源的计时。打开过 Eruda 的标签页，之后打开的网页也会自动启动它，直到在面板里关闭 Eruda、关闭这个标签页或退出 Totus。连接键盘时，⌘⌥I 显示或隐藏 Eruda。
+
+Eruda 在当前标签页运行时，面板里还有两个操作：
+
+- **隐藏 Eruda 面板**：收起网页里的 Eruda 面板，Eruda 仍在运行。关掉“显示悬浮按钮”又没接键盘时，用它收起面板。
+- **关闭 Eruda**：把 Eruda 从当前网页移除，并把它替换过的 `console`、`fetch`、`XMLHttpRequest` 等恢复原样；这个标签页之后的网页不再自动启动它，直到再次手动打开。有没能恢复的（例如网页在 Eruda 运行期间又包装了 `console`），Totus 会列出来并重新加载网页。打开了“在每个网页启动”时，关闭只对当前标签页有效，其他标签页照常启动；App 重新启动后也恢复成每个网页都启动。
 
 “设置 → 开发者工具”里有三个开关：
 
@@ -91,13 +179,29 @@ Tap a download link, or long-press a link and choose to download it, and the fil
 - Eruda 随 App 打包，不从网上加载任何东西。它的界面是英文的，设置只在当前页面有效，换页后恢复默认。
 - 有内容安全策略（CSP）的网站上，Eruda 的样式会经过特别处理才能显示；网站如果收集 CSP 违规报告，可能会收到 Eruda 的内联样式产生的报告。所以主文档的 CSP（包括只报告不拦截的）带 `report-uri` 或 `report-to` 时，Eruda 不随网页自动启动；手动打开前会提示“这个网站可能会收到违规报告”，确认后才打开，只对当前这个网页有效。这个判断只看响应头里的 CSP，不保证网站收不到报告，也不能让网站完全察觉不到 Eruda。
 - 网页拿不到资源的响应内容和部分状态码，所以 Eruda 的网络面板只显示它能看到的请求；Totus 面板里的资源列表来自浏览器的资源计时。主文档的响应头里，设置 Cookie 的头不交给网页里的 Eruda，只在原生面板里显示。
-- 网页不能调用 Totus：只有 Totus 调用网页里的 Eruda，入口是一个每次启动随机命名、不可枚举的属性。原生面板读取 DOM、存储和 Cookie 时在 Totus 自己的脚本环境里进行，网页的脚本改变不了读到的内容。
+- 网页不能调用 Totus：只有 Totus 调用网页里的 Eruda，入口是一个每次启动随机命名、不可枚举的属性，关闭 Eruda 时一并删除。原生面板读取 DOM、存储和 Cookie 时在 Totus 自己的脚本环境里进行，网页的脚本改变不了读到的内容。
 
 Open the main menu on a web page and choose Developer Tools to see, for the current page of this tab: the **Response** (address, status, MIME type and all headers of the main document); the **Page Source**, either the current DOM or the original HTML, which Totus requests again with this tab's cookies and user agent (this visits the page again, so do not use it on pages that change data when opened); **Cookies**, including HttpOnly ones the page's scripts cannot read, which you can edit, delete and add; **Storage** (localStorage, sessionStorage, and up to 50 records of each IndexedDB object store); and **Run JavaScript**, which runs code once in the page's own environment like Safari's console: an expression shows its value, and statements can use `return` and `await`.
 
-Show Eruda in Page opens [Eruda](https://github.com/liriliri/eruda) inside the page, with console, elements, network, resources and sources panels, plus a Totus panel listing the main document's response and the timing of the page's resources. Once opened in a tab, Eruda starts on the next pages of that tab too, until the tab is closed or Totus quits. With a keyboard, ⌘⌥I shows or hides it. Settings → Developer Tools has three switches: **Start on Every Page** (off by default) starts Eruda as each page begins to load, so its console records the earliest output; **Show Floating Button** (on) shows Eruda's button on pages where it runs; **Allow Web Inspector** (off) lets Safari on a connected Mac inspect Totus's pages from its Develop menu.
+Show Eruda in Page opens [Eruda](https://github.com/liriliri/eruda) inside the page, with console, elements, network, resources and sources panels, plus a Totus panel listing the main document's response and the timing of the page's resources. Once opened in a tab, Eruda starts on the next pages of that tab too, until you close it in the panel, close the tab or quit Totus. With a keyboard, ⌘⌥I shows or hides it. While Eruda runs in the current tab, the panel also has **Hide Eruda Panel**, which folds Eruda's panel away while it keeps running (use it when the floating button is off and there is no keyboard), and **Close Eruda**, which removes Eruda from the page, puts back the `console`, `fetch`, `XMLHttpRequest` and other functions it replaced, and stops the tab's next pages from starting it until you open it again. If something cannot be put back (for example the page wrapped `console` while Eruda ran), Totus lists it and reloads the page. With Start on Every Page on, closing applies to the current tab only, until the app restarts; other tabs keep starting Eruda. Settings → Developer Tools has three switches: **Start on Every Page** (off by default) starts Eruda as each page begins to load, so its console records the earliest output; **Show Floating Button** (on) shows Eruda's button on pages where it runs; **Allow Web Inspector** (off) lets Safari on a connected Mac inspect Totus's pages from its Develop menu.
 
-Limitations: Eruda runs inside the page, so **pages can detect it**; open it only when you need it. It is bundled with the app and loads nothing from the network. Its interface is in English and its settings last only for the current page. On sites with a Content Security Policy, Eruda's styles need special handling to show, and a site that collects CSP violation reports may receive reports caused by Eruda's inline styles. So when the main document's CSP (report-only included) has `report-uri` or `report-to`, Eruda does not start with the page, and opening it asks first ("This Site May Receive Violation Reports"); the answer holds for that page only. Only the CSP response headers are checked, so this does not guarantee that no report is sent. Pages cannot read response bodies or some status codes, so Eruda's network panel shows only what it can see, and the Totus panel's resource list comes from the browser's resource timing; cookie-setting headers of the main document are kept from Eruda and shown only in the native panel. Pages cannot call into Totus: only Totus calls Eruda, through a non-enumerable property with a random name for each launch, and the native panel reads the DOM, storage and cookies from Totus's own script environment, which the page's scripts cannot change.
+Limitations: Eruda runs inside the page, so **pages can detect it**; open it only when you need it. It is bundled with the app and loads nothing from the network. Its interface is in English and its settings last only for the current page. On sites with a Content Security Policy, Eruda's styles need special handling to show, and a site that collects CSP violation reports may receive reports caused by Eruda's inline styles. So when the main document's CSP (report-only included) has `report-uri` or `report-to`, Eruda does not start with the page, and opening it asks first ("This Site May Receive Violation Reports"); the answer holds for that page only. Only the CSP response headers are checked, so this does not guarantee that no report is sent. Pages cannot read response bodies or some status codes, so Eruda's network panel shows only what it can see, and the Totus panel's resource list comes from the browser's resource timing; cookie-setting headers of the main document are kept from Eruda and shown only in the native panel. Pages cannot call into Totus: only Totus calls Eruda, through a non-enumerable property with a random name for each launch, which closing Eruda deletes, and the native panel reads the DOM, storage and cookies from Totus's own script environment, which the page's scripts cannot change.
+
+<a id="ai-features"></a>
+## AI 功能 / AI features
+
+Totus 没有云端 AI：上游的云端页面摘要和快问快答，以及要从网上下载模型的翻译，都已关闭，网页内容不会发到任何服务器。
+
+唯一的 AI 功能是系统的端侧页面摘要：在网页的主菜单里选“生成页面摘要”（也可以左右摇动设备），iOS 自带的 Apple Intelligence 模型在本机生成摘要。需要：
+
+- 支持 Apple Intelligence 的设备和语言，并且在系统设置里打开了 Apple Intelligence；
+- 网页是英语、法语、德语、西班牙语、意大利语、葡萄牙语或日语的；其他语言（包括中文）的网页目前不能摘要。
+
+摘要只用网页上已经加载的文字，生成摘要的指令随 App 打包，Totus 不为摘要发出任何网络请求。模型本身由系统下载和更新，不经过 Totus。
+
+关掉它的方法：“设置 → 页面摘要”里可以关掉页面摘要或者只关掉摇动手势；“设置 → AI 控制”里打开“屏蔽 AI 增强功能”，页面摘要会关掉，入口也隐藏。设备上没有可用的 AI 功能时，设置里不显示“AI 控制”。
+
+Totus has no cloud AI: upstream's cloud page summaries and quick answers, and translation, which downloads its models from the network, are turned off, and page content is never sent to a server. The only AI feature is the system's on-device page summary: choose Summarize Page in a page's main menu (or shake the device), and the Apple Intelligence model built into iOS writes the summary on the device. It needs a device and language that support Apple Intelligence, with Apple Intelligence turned on in the system settings, and a page in English, French, German, Spanish, Italian, Portuguese or Japanese; pages in other languages, Chinese included, cannot be summarized yet. The summary uses only the text the page has loaded, its instructions are bundled with the app, and Totus makes no network request for it; the model itself is downloaded and updated by the system, not by Totus. To turn it off, use Settings → Page Summaries (for the summary or just the shake gesture), or turn on Block AI Enhancements in Settings → AI Controls, which turns the summary off and hides it. When the device has no AI feature available, Settings does not show AI Controls.
 
 <a id="connection-not-secure"></a>
 ## “连接不安全”提示 / “Connection not secure”
@@ -107,3 +211,19 @@ Limitations: Eruda runs inside the page, so **pages can detect it**; open it onl
 通常的处理办法：检查设备的日期和时间是否正确；换一个网络（例如从公共 Wi-Fi 换到移动数据）再试；稍后再访问。不要在这样的页面上输入密码或银行卡信息。
 
 Totus shows “Connection not secure” instead of loading a page when the site's certificate cannot be verified: it has expired, is for another domain, was issued by an untrusted authority, or someone is intercepting the connection. Check that the device date and time are correct, try another network (for example mobile data instead of public Wi-Fi), or try again later. Do not enter passwords or card details on such a page.
+
+<a id="known-limitations"></a>
+## 已知限制 / Known limitations
+
+Totus 以未签名的安装包发布，由你用自己的 Apple ID 签名安装，拿不到只有 App Store 浏览器才有的系统权限，所以：
+
+- **不能设为默认浏览器**：其他 App 里的链接仍会用系统的默认浏览器打开。
+- **网页不能使用 Service Worker**：网页里没有 `navigator.serviceWorker`，靠它的离线使用、网页推送通知和“添加到主屏幕”后的离线应用都不能用；只用它做缓存的网站一般仍能打开。网站可以通过这一点察觉到你用的不是 Safari。
+- **不支持系统的通行密钥（Passkey）**：iOS 只允许 App 为自己关联的域名使用通行密钥。以后可以用密码管理器的浏览器扩展在网页里提供通行密钥。
+
+其他限制：
+
+- 开着代理时 WebRTC 可能暴露真实 IP，欺诈网站警告的检查不经过代理，见[配置文件和代理](#profiles)。
+- 网页由系统的 WebKit 渲染，WebKit 自己的限制（例如支持的视频格式）在 Totus 里同样存在。
+
+Totus is published as an unsigned app that you sign with your own Apple ID, so it cannot get the system permissions reserved for browsers distributed on the App Store. As a result, **it cannot be the default browser**: links in other apps still open in the system's default browser. **Pages cannot use Service Workers**: `navigator.serviceWorker` is missing, so offline use, web push notifications and offline home-screen web apps do not work; sites that use Service Workers only for caching usually still load. Sites can tell from this that you are not using Safari. **System passkeys are not available**: iOS allows an app to use passkeys only for its own associated domains; a password manager's browser extension may provide passkeys in pages in a later version. With a proxy, WebRTC may reveal your real IP address and the Fraudulent Website Warning's checks do not use the proxy; see [Profiles and proxies](#profiles). Pages are rendered by the system's WebKit, so WebKit's own limits (such as the video formats it plays) apply in Totus too.

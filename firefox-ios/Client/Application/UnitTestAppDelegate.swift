@@ -31,6 +31,8 @@ final class UnitTestAppDelegate: UIResponder, UIApplicationDelegate {
         // TOTUS: requests outside web views take their User-Agent from `TotusNetwork`. Here it answers at once, so
         // tests of the request clients do not wait for WebKit; TotusUserAgentTests cover the app's reader.
         TotusNetwork.shared.setIdentity(UnitTestRequestIdentity())
+        // TOTUS: only the default profile, without a proxy, and nothing written to disk.
+        TotusProfileManager.shared.start(store: UnitTestProfileStore())
 #endif
         return true
     }
@@ -52,5 +54,17 @@ private struct UnitTestRequestIdentity: TotusRequestIdentity {
     func mobileUserAgent() async throws -> String {
         return UserAgent.mobileUserAgent()
     }
+
+    func standardUserAgent() async throws -> String {
+        return UserAgent.mobileUserAgent()
+    }
+}
+
+private struct UnitTestProfileStore: TotusProfileStoring {
+    func load() -> TotusProfileList { .initial }
+    func save(_ list: TotusProfileList) throws {}
+    func removeData(for profileID: UUID) throws {}
+    func profileIDsWithData() throws -> [UUID] { [] }
+    func moveListAside() throws {}
 }
 #endif

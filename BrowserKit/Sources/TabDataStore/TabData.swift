@@ -16,7 +16,32 @@ public struct TabData: Codable, Sendable {
     public let lastUsedTime: Date
     public let createdAtTime: Date
     public let temporaryDocumentSession: TemporaryDocumentSession?
+#if TOTUS
+    // TOTUS: the profile the tab belongs to; nil (and tabs saved before profiles) is the default profile.
+    public let profileID: UUID?
+#endif
 
+#if TOTUS
+    public init(id: UUID,
+                title: String?,
+                siteUrl: String,
+                faviconURL: String?,
+                isPrivate: Bool,
+                lastUsedTime: Date,
+                createdAtTime: Date,
+                temporaryDocumentSession: TemporaryDocumentSession,
+                profileID: UUID? = nil) {
+        self.id = id
+        self.title = title
+        self.siteUrl = siteUrl
+        self.faviconURL = faviconURL
+        self.isPrivate = isPrivate
+        self.lastUsedTime = lastUsedTime
+        self.createdAtTime = createdAtTime
+        self.temporaryDocumentSession = temporaryDocumentSession
+        self.profileID = profileID
+    }
+#else
     public init(id: UUID,
                 title: String?,
                 siteUrl: String,
@@ -34,4 +59,5 @@ public struct TabData: Codable, Sendable {
         self.createdAtTime = createdAtTime
         self.temporaryDocumentSession = temporaryDocumentSession
     }
+#endif
 }

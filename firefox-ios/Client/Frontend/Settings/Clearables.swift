@@ -37,7 +37,22 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
     let tabManager: TabManager
     let siteImageHandler: SiteImageHandler
     private let logger: Logger
+#if TOTUS
+    // TOTUS: the Totus profile whose history is cleared; nil is the default profile.
+    let totusProfileID: UUID?
 
+    init(profile: Profile,
+         tabManager: TabManager,
+         totusProfileID: UUID? = nil,
+         siteImageHandler: SiteImageHandler = DefaultSiteImageHandler.factory(),
+         logger: Logger = DefaultLogger.shared) {
+        self.profile = profile
+        self.tabManager = tabManager
+        self.totusProfileID = totusProfileID
+        self.siteImageHandler = siteImageHandler
+        self.logger = logger
+    }
+#else
     init(profile: Profile,
          tabManager: TabManager,
          siteImageHandler: SiteImageHandler = DefaultSiteImageHandler.factory(),
@@ -47,6 +62,7 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
         self.siteImageHandler = siteImageHandler
         self.logger = logger
     }
+#endif
 
     var label: String { .ClearableHistory }
 
@@ -56,6 +72,16 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
         Tab.ChangeUserAgent.clear()
 
         // Clear everything in places
+#if TOTUS
+        // TOTUS: the profile's history.
+        return profile.totusHistory(forProfile: totusProfileID).deleteEverythingHistory()
+            .bindQueue(.main) { success in
+                // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
+                MainActor.assumeIsolated {
+                    return self.clearAfterHistory(success: success)
+                }
+            }
+#else
         return profile.places.deleteEverythingHistory()
             .bindQueue(.main) { success in
                 // FXIOS-13228 It should be safe to assumeIsolated here because of `.main` queue above
@@ -63,22 +89,41 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
                     return self.clearAfterHistory(success: success)
                 }
             }
+#endif
     }
 
     @MainActor
     func clearAfterHistory(success: Maybe<Void>) -> Success {
+#if TOTUS
+        // TOTUS: only the site images kept for the profile whose history is cleared (D20).
+        // Clear image data from Site Image Helper
+        TotusSiteImageStores.shared.clear(profileID: totusProfileID)
+#else
         // Clear image data from Site Image Helper
         siteImageHandler.clearAllCaches()
+#endif
 
+#if TOTUS
+        // TOTUS: the profile's closed tabs and history metadata.
+        self.profile.recentlyClosedTabs.clearTabs(forProfile: totusProfileID)
+        let places = self.profile.totusHistory(forProfile: totusProfileID)
+        places.deleteHistoryMetadataOlderThan(olderThan: INT64_MAX).uponQueue(.global()) { _ in }
+#else
         self.profile.recentlyClosedTabs.clearTabs()
         self.profile.places.deleteHistoryMetadataOlderThan(olderThan: INT64_MAX).uponQueue(.global()) { _ in }
+#endif
         CSSearchableIndex.default().deleteAllSearchableItems()
         NotificationCenter.default.post(name: .PrivateDataClearedHistory, object: nil)
         logger.log("HistoryClearable succeeded: \(success).",
                    level: .debug,
                    category: .storage)
 
+#if TOTUS
+        // TOTUS: only the back and forward lists of the profile's tabs.
+        (self.tabManager as? TotusProfileTabHosting)?.totusClearTabsHistory(ofProfile: totusProfileID)
+#else
         self.tabManager.clearAllTabsHistory()
+#endif
 
         return Deferred(value: success)
     }
@@ -89,14 +134,38 @@ final class HistoryClearable: Clearable, @unchecked Sendable {
 class CacheClearable: Clearable {
     var label: String { .ClearableCache }
     private let logger: Logger
+#if TOTUS
+    // TOTUS: the website data store whose cache is cleared, as the cookie and site data clearables have, and the
+    // profile whose requests made for its tabs are cleared from their cache; nil is the default profile.
+    private let dataStore: WKWebsiteDataStore
+    let totusProfileID: UUID?
+    private let requestCaches: TotusRequestCaches
 
+    @MainActor
+    init(logger: Logger = DefaultLogger.shared,
+         dataStore: WKWebsiteDataStore = .default(),
+         totusProfileID: UUID? = nil,
+         requestCaches: TotusRequestCaches = .shared) {
+        self.logger = logger
+        self.dataStore = dataStore
+        self.totusProfileID = totusProfileID
+        self.requestCaches = requestCaches
+    }
+#else
     init(logger: Logger = DefaultLogger.shared) {
         self.logger = logger
     }
+#endif
 
     func clear() -> Success {
         let dataTypes = Set([WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache])
+#if TOTUS
+        // TOTUS: its store, and the cache of the requests made for the profile's tabs.
+        dataStore.removeData(ofTypes: dataTypes, modifiedSince: .distantPast, completionHandler: {})
+        requestCaches.clear(profileID: totusProfileID)
+#else
         WKWebsiteDataStore.default().removeData(ofTypes: dataTypes, modifiedSince: .distantPast, completionHandler: {})
+#endif
 
         // Clear in-memory reader cache (private browsing content etc.)
         MemoryReaderModeCache.shared.clear()

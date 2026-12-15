@@ -8,10 +8,13 @@ import Shared
 /// its built-in defaults.
 enum TotusFeature: String, CaseIterable, Sendable {
     case developerTools
+    /// The profiles page in Settings. Turned off, it is hidden, but tabs of existing profiles keep their data
+    /// and proxy.
+    case profiles
 
     var isEnabledByDefault: Bool {
         switch self {
-        case .developerTools: return true
+        case .developerTools, .profiles: return true
         }
     }
 }

@@ -112,7 +112,11 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
     private var resumeData: Data?
 #if TOTUS
-    private var userAgent: String?
+    // TOTUS: the tab the download comes from, whose proxy, cookies, cache and User-Agent it uses; until it is set
+    // the download cannot connect.
+    var totusContext = TotusTabRequestContext.unknown
+    // TOTUS: the route, cookies and User-Agent of the current session.
+    private var totusSetup: TotusTabRequestSetup?
 #endif
 
     init?(originWindow: WindowUUID,
@@ -170,19 +174,11 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
     override func resume() {
 #if TOTUS
-        // TOTUS: the download is requested with the web views' User-Agent, and not at all without it.
-        guard let userAgent else {
-            Task { @MainActor [self] in
-                do {
-                    userAgent = try await TotusNetwork.shared.mobileUserAgent()
-                    resume()
-                } catch {
-                    delegate?.download(self, didCompleteWithError: error)
-                }
-            }
-            return
+        // TOTUS: through the proxy of the tab's profile, with its cookies, cache and User-Agent.
+        Task { @MainActor [self] in
+            await totusResume()
         }
-#endif
+#else
         cookieStore.getAllCookies { [self] cookies in
             // A paused download gets a fresh session so it picks up the current VPN proxy stack.
             if self.resumeData != nil {
@@ -201,13 +197,7 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
             guard let resumeData = self.resumeData else {
                 if task == nil {
-#if TOTUS
-                    var request = self.request
-                    request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-                    task = session?.downloadTask(with: request)
-#else
                     task = session?.downloadTask(with: self.request)
-#endif
                 }
                 self.task?.resume()
                 return
@@ -217,11 +207,19 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
             self.resumeData = nil
             self.task?.resume()
         }
+#endif
     }
 
     // MARK: - URLSessionTaskDelegate
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+#if TOTUS
+        // TOTUS: the cookies the server set go back to the tab, also when the download is paused.
+        let cookies = totusSetup?.cookies
+        Task { @MainActor in
+            await cookies?.writeBack()
+        }
+#endif
         // Don't bubble up cancellation as an error if the
         // error is `.cancelled` and we have resume data.
         if let urlError = error as? URLError,
@@ -273,6 +271,44 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
         }
     }
 }
+
+#if TOTUS
+extension HTTPDownload {
+    /// TOTUS: a paused download gets a new session, so it uses the profile's current proxy and the tab's current
+    /// cookies. The session is created lazily: URLSession retains its delegate until it is invalidated.
+    @MainActor
+    fileprivate func totusResume() async {
+        if resumeData != nil {
+            session?.finishTasksAndInvalidate()
+            session = nil
+        }
+        if session == nil {
+            let configuration = URLSessionConfiguration.ephemeralMPTCP
+            totusSetup = await TotusTabRequests.shared.configure(configuration, for: totusContext)
+            session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
+        }
+        guard let resumeData else {
+            if task == nil {
+                do {
+                    guard let setup = totusSetup else { return }
+                    let request = try await setup.prepare(request)
+                    task = session?.downloadTask(with: request)
+                } catch {
+                    session?.finishTasksAndInvalidate()
+                    session = nil
+                    delegate?.download(self, didCompleteWithError: error)
+                    return
+                }
+            }
+            task?.resume()
+            return
+        }
+        task = session?.downloadTask(withResumeData: resumeData)
+        self.resumeData = nil
+        task?.resume()
+    }
+}
+#endif
 
 class BlobDownload: Download {
     let data: Data
