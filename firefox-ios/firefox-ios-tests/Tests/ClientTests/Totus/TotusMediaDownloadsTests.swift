@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
 import XCTest
 
 @testable import Client
@@ -11,6 +12,7 @@ final class TotusMediaDownloadsTests: XCTestCase {
     private static let site = URL(string: "https://media.example.com/show/")!
     private var directory = FileManager.default.temporaryDirectory
     private var gate = TotusFetchGate()
+    private let notifications = NotificationCenter()
 
     override func setUp() async throws {
         try await super.setUp()
@@ -30,10 +32,12 @@ final class TotusMediaDownloadsTests: XCTestCase {
         let downloads = makeDownloads()
         downloads.load()
         await gate.open()
+        let announced = expectation(forNotification: .FileDidDownload, object: nil, notificationCenter: notifications)
 
         downloads.add(task())
         try await waitUntil { downloads.tasks.isEmpty }
 
+        await fulfillment(of: [announced], timeout: 5)
         let file = try XCTUnwrap(downloads.lastFinished)
         XCTAssertEqual(file.lastPathComponent, "Show.mp4")
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
@@ -196,7 +200,7 @@ final class TotusMediaDownloadsTests: XCTestCase {
             gate: gate
         )
         let downloadsFolder = directory.appendingPathComponent("Downloads", isDirectory: true)
-        return TotusMediaDownloads(store: store) { _, folder in
+        return TotusMediaDownloads(store: store, notificationCenter: notifications) { _, folder in
             let runner = TotusMediaTaskRunner(read: { try await fetcher.data(for: TotusMediaResource(url: $0)) },
                                               fetcher: fetcher,
                                               folder: folder,

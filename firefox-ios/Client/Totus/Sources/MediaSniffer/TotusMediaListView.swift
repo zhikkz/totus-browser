@@ -8,6 +8,7 @@ import SwiftUI
 struct TotusMediaListView: View {
     @ObservedObject var model: TotusMediaListModel
     let onDownload: (TotusMediaCandidate) -> Void
+    let onDownloadStream: (TotusMediaCandidate, TotusMediaOption) -> Void
     let onCopyLink: (URL) -> Void
     let onDone: () -> Void
 
@@ -50,7 +51,8 @@ struct TotusMediaListView: View {
                 TotusMediaRow(candidate: candidate,
                               status: model.status(of: candidate),
                               onRead: { Task { await model.read(candidate) } },
-                              onDownload: { onDownload(candidate) })
+                              onDownload: { onDownload(candidate) },
+                              onDownloadStream: { onDownloadStream(candidate, $0) })
                 .contextMenu {
                     Button {
                         onCopyLink(candidate.url)
@@ -70,6 +72,7 @@ private struct TotusMediaRow: View {
     let status: TotusMediaListModel.Status
     let onRead: () -> Void
     let onDownload: () -> Void
+    let onDownloadStream: (TotusMediaOption) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -98,12 +101,18 @@ private struct TotusMediaRow: View {
             }
             .buttonStyle(.bordered)
         case let .read(.options(options, duration)):
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
                 ForEach(options.indices, id: \.self) { index in
-                    Text(TotusMediaListFormat.describe(options[index], duration: duration))
-                        .font(.footnote)
+                    Button {
+                        onDownloadStream(options[index])
+                    } label: {
+                        Label(TotusMediaListFormat.describe(options[index], duration: duration),
+                              systemImage: "arrow.down.circle")
+                            .font(.footnote)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                Text(TotusStrings.Media.streamsLater)
+                Text(TotusStrings.Media.streamNote)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

@@ -698,9 +698,6 @@
 /* Video list: shown for a stream whose audio is a separate playlist. */
 "Media.List.SeparateAudio" = "画面和声音分开提供";
 
-/* Video list: note under a stream's versions, which can't be downloaded yet. */
-"Media.List.StreamsLater" = "暂时还不能下载视频流。";
-
 /* Video list: note at the bottom of the list. */
 "Media.List.Footer" = "点“读取清晰度”或“下载”之前不会发出任何请求。请求经过这个标签页的配置文件：它的代理、Cookie 和 UA。";
 
@@ -709,6 +706,105 @@
 
 /* Accessibility label of the button that opens the video list when the page uses DRM. */
 "Media.Button.Accessibility.Protected" = "这个页面的视频受保护";
+
+/* Video list: note under a stream's versions, each of which is a download button. */
+"Media.List.StreamNote" = "点一个清晰度开始下载。分段会合并成一个文件，放在“下载”里。只在 Totus 开着时下载。";
+
+/* Toast after a stream was added to the video downloads. */
+"Media.Added" = "已加入视频下载任务";
+
+/* Button on the toast after a stream was added to the video downloads; it opens Downloads. */
+"Media.Added.Show" = "查看";
+
+/* Title of the reminder shown before the first video download. */
+"Media.Notice.Title" = "下载视频之前";
+
+/* Text of the reminder shown before the first video download. */
+"Media.Notice.Message" = "只下载你有权保存的视频。很多网站的条款和版权法不允许下载，请先确认。受保护（DRM）的视频一律不下载。下载经过这个标签页的配置文件：它的代理、Cookie 和 UA。";
+
+/* Button of the reminder before the first video download that goes on with the download. */
+"Media.Notice.Continue" = "继续";
+
+/* Button of the reminder before the first video download that doesn't download. */
+"Media.Notice.Cancel" = "取消";
+
+/* Downloads panel: heading of the video download tasks. */
+"Media.Tasks.Title" = "视频下载任务";
+
+/* Downloads panel: note under the video download tasks. */
+"Media.Tasks.Footer" = "视频只在 Totus 开着时下载，停下后从停下的地方接着下载。无痕标签页的任务在结束无痕浏览时删除。";
+
+/* Downloads panel: a video download that waits for another one to finish, or for the app to be open. */
+"Media.Task.Waiting" = "等待中";
+
+/* Downloads panel: a video download that is reading its playlist. */
+"Media.Task.Starting" = "正在开始";
+
+/* Downloads panel: a video download in progress. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.Downloading" = "正在下载 · %ld/%ld 个分段";
+
+/* Downloads panel: a paused video download. */
+"Media.Task.Paused" = "已暂停";
+
+/* Downloads panel: a paused video download. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.PausedAt" = "已暂停 · %ld/%ld 个分段";
+
+/* Downloads panel: a video download whose segments are being joined. */
+"Media.Task.Joining" = "正在合并成一个文件";
+
+/* Downloads panel: a video download that failed. %@ says why. */
+"Media.Task.Failed" = "下载失败：%@";
+
+/* Downloads panel: added to the status of a video download from a private tab. */
+"Media.Task.Private" = "无痕";
+
+/* Downloads panel: button that pauses a video download. */
+"Media.Task.Pause" = "暂停";
+
+/* Downloads panel: button that resumes a paused video download. */
+"Media.Task.Resume" = "继续";
+
+/* Downloads panel: button that tries a failed video download again. */
+"Media.Task.Retry" = "重试";
+
+/* Downloads panel: action that deletes a video download and what it downloaded. */
+"Media.Task.Delete" = "删除";
+
+/* Downloads panel: accessibility label of the menu of a video download. */
+"Media.Task.More" = "更多";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.ProfileGone" = "它的配置文件已删除";
+
+/* Downloads panel: why a video download failed. %ld is the segment's number, %@ the reason. */
+"Media.Failed.Segment" = "第 %ld 个分段下载不了（%@）";
+
+/* Downloads panel: why a video download failed. %ld is the HTTP status code. */
+"Media.Failed.Status" = "服务器返回 %ld";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.CannotCombine" = "画面和声音无法合成一个文件";
+
+/* Downloads panel: why a video download failed. %@ is a technical detail. */
+"Media.Failed.Unsupported" = "不支持（%@）";
+
+/* Video player: action that shares the video. */
+"Media.Player.Share" = "分享";
+
+/* Video player: action that saves the video to the photo library. */
+"Media.Player.SaveToPhotos" = "存到相册";
+
+/* Video player: action that saves a copy of the video with the Files app. */
+"Media.Player.SaveToFiles" = "存到“文件”";
+
+/* Video player: shown once the video was saved to the photo library. */
+"Media.Player.Saved" = "已存到相册";
+
+/* Video player: shown when the video couldn't be saved to the photo library. */
+"Media.Player.SaveFailed" = "无法存到相册。请在“设置”里确认允许 Totus 添加照片。";
+
+/* Video player: accessibility label of the menu with share and save actions. */
+"Media.Player.Actions" = "操作";
 
 /* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
 "Extensions.Compat.BlockingWebRequest" = "它不能用 webRequest 拦截或修改请求。依赖它的广告拦截扩展不能用；基于 declarativeNetRequest 的可以。";

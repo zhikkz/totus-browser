@@ -698,9 +698,6 @@
 /* Video list: shown for a stream whose audio is a separate playlist. */
 "Media.List.SeparateAudio" = "Picture and sound come separately";
 
-/* Video list: note under a stream's versions, which can't be downloaded yet. */
-"Media.List.StreamsLater" = "Downloading streams isn’t available yet.";
-
 /* Video list: note at the bottom of the list. */
 "Media.List.Footer" = "Nothing is requested until you tap Read Versions or Download. Requests go through this tab’s profile: its proxy, cookies and User-Agent.";
 
@@ -709,6 +706,105 @@
 
 /* Accessibility label of the button that opens the video list when the page uses DRM. */
 "Media.Button.Accessibility.Protected" = "This page’s videos are protected";
+
+/* Video list: note under a stream's versions, each of which is a download button. */
+"Media.List.StreamNote" = "Tap a version to download it. Its segments are joined into one file in Downloads. Downloading runs only while Totus is open.";
+
+/* Toast after a stream was added to the video downloads. */
+"Media.Added" = "Added to video downloads";
+
+/* Button on the toast after a stream was added to the video downloads; it opens Downloads. */
+"Media.Added.Show" = "Show";
+
+/* Title of the reminder shown before the first video download. */
+"Media.Notice.Title" = "Before You Download Videos";
+
+/* Text of the reminder shown before the first video download. */
+"Media.Notice.Message" = "Only download videos you have the right to keep. Many sites’ terms and copyright law don’t allow it, so check first. Protected (DRM) videos are never downloaded. Downloads go through this tab’s profile: its proxy, cookies and User-Agent.";
+
+/* Button of the reminder before the first video download that goes on with the download. */
+"Media.Notice.Continue" = "Continue";
+
+/* Button of the reminder before the first video download that doesn't download. */
+"Media.Notice.Cancel" = "Cancel";
+
+/* Downloads panel: heading of the video download tasks. */
+"Media.Tasks.Title" = "Video Downloads";
+
+/* Downloads panel: note under the video download tasks. */
+"Media.Tasks.Footer" = "Videos download only while Totus is open, and carry on from where they stopped. Tasks from private tabs are deleted when private browsing ends.";
+
+/* Downloads panel: a video download that waits for another one to finish, or for the app to be open. */
+"Media.Task.Waiting" = "Waiting";
+
+/* Downloads panel: a video download that is reading its playlist. */
+"Media.Task.Starting" = "Starting";
+
+/* Downloads panel: a video download in progress. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.Downloading" = "Downloading · %ld of %ld segments";
+
+/* Downloads panel: a paused video download. */
+"Media.Task.Paused" = "Paused";
+
+/* Downloads panel: a paused video download. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.PausedAt" = "Paused · %ld of %ld segments";
+
+/* Downloads panel: a video download whose segments are being joined. */
+"Media.Task.Joining" = "Joining into one file";
+
+/* Downloads panel: a video download that failed. %@ says why. */
+"Media.Task.Failed" = "Failed: %@";
+
+/* Downloads panel: added to the status of a video download from a private tab. */
+"Media.Task.Private" = "Private";
+
+/* Downloads panel: button that pauses a video download. */
+"Media.Task.Pause" = "Pause";
+
+/* Downloads panel: button that resumes a paused video download. */
+"Media.Task.Resume" = "Resume";
+
+/* Downloads panel: button that tries a failed video download again. */
+"Media.Task.Retry" = "Retry";
+
+/* Downloads panel: action that deletes a video download and what it downloaded. */
+"Media.Task.Delete" = "Delete";
+
+/* Downloads panel: accessibility label of the menu of a video download. */
+"Media.Task.More" = "More";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.ProfileGone" = "Its profile was deleted";
+
+/* Downloads panel: why a video download failed. %ld is the segment's number, %@ the reason. */
+"Media.Failed.Segment" = "Segment %ld couldn’t be downloaded (%@)";
+
+/* Downloads panel: why a video download failed. %ld is the HTTP status code. */
+"Media.Failed.Status" = "The server answered %ld";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.CannotCombine" = "Its picture and sound can’t be put together in one file";
+
+/* Downloads panel: why a video download failed. %@ is a technical detail. */
+"Media.Failed.Unsupported" = "Not supported (%@)";
+
+/* Video player: action that shares the video. */
+"Media.Player.Share" = "Share";
+
+/* Video player: action that saves the video to the photo library. */
+"Media.Player.SaveToPhotos" = "Save to Photos";
+
+/* Video player: action that saves a copy of the video with the Files app. */
+"Media.Player.SaveToFiles" = "Save to Files";
+
+/* Video player: shown once the video was saved to the photo library. */
+"Media.Player.Saved" = "Saved to Photos";
+
+/* Video player: shown when the video couldn't be saved to the photo library. */
+"Media.Player.SaveFailed" = "Couldn’t save to Photos. Check in Settings that Totus may add photos.";
+
+/* Video player: accessibility label of the menu with share and save actions. */
+"Media.Player.Actions" = "Actions";
 
 /* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
 "Extensions.Compat.BlockingWebRequest" = "It can’t block or change requests with webRequest. Ad blockers that depend on it won’t work; ones built on declarativeNetRequest do.";

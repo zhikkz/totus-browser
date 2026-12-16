@@ -282,6 +282,8 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | --- | --- |
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 启动 `TotusMediaDownloads`：配置文件列表读出来以后读任务列表，接着跑没跑完的任务；进入后台时停下，回到前台再接着跑 |
 | `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 结束无痕浏览时删掉无痕标签页的下载任务和它们下载的分片 |
+| `firefox-ios/Client/Frontend/Library/Downloads/DownloadsPanel.swift` | 有视频下载任务时，在文件列表上面（表格的 `tableHeaderView`）显示“视频下载任务”：进度、暂停、继续、重试、删除；有任务时不显示“没有下载”的空白页 |
+| `firefox-ios/Client/Coordinators/Library/DownloadsCoordinator.swift` | 点下载的 MP4、M4V、MOV 时用 App 里的播放器（`AVPlayerViewController`）播放，播放器里可以分享、存到相册、存到“文件”；其他文件照旧 |
 
 ### M5：浏览器扩展
 

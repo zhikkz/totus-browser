@@ -35,6 +35,10 @@ class DownloadsPanel: UIViewController,
     var shouldBeInPrivateTheme: Bool { return false }
 
     private lazy var emptyStateOverlayView: UIView = self.createEmptyStateOverlayView()
+#if TOTUS
+    // TOTUS: the video download tasks, above the files (M7).
+    private var totusMediaTasks: TotusMediaTasksHeader?
+#endif
 
     private lazy var tableView: UITableView = .build({ tableView in
         tableView.register(TwoLineImageOverlayCell.self,
@@ -102,6 +106,13 @@ class DownloadsPanel: UIViewController,
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+
+#if TOTUS
+        // TOTUS: the video download tasks show as the table's header while there are any (M7).
+        let mediaTasks = TotusMediaTasksHeader(tableView: tableView, parent: self)
+        mediaTasks.onHasTasksChange = { [weak self] in self?.updateEmptyPanelState() }
+        totusMediaTasks = mediaTasks
+#endif
 
         listenForThemeChanges(withNotificationCenter: notificationCenter)
         applyTheme()
@@ -241,6 +252,13 @@ class DownloadsPanel: UIViewController,
 
     // MARK: - Empty State
     private func updateEmptyPanelState() {
+#if TOTUS
+        // TOTUS: video download tasks show even before any file is downloaded (M7).
+        if totusMediaTasks?.hasTasks == true {
+            emptyStateOverlayView.removeFromSuperview()
+            return
+        }
+#endif
         if !viewModel.hasDownloadedFiles {
             if emptyStateOverlayView.superview == nil {
                 view.addSubview(emptyStateOverlayView)

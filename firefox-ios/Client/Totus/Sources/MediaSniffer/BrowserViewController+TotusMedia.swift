@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
+import Shared
 import SwiftUI
 import UIKit
 import WebKit
@@ -42,7 +44,17 @@ extension BrowserViewController {
             onDownload: { [weak self, weak tab] candidate in
                 guard let self, let tab else { return }
                 self.dismiss(animated: true) {
-                    self.totusDownloadMedia(candidate, from: tab, page: pageURL)
+                    self.totusConfirmMediaNotice {
+                        self.totusDownloadMedia(candidate, from: tab, page: pageURL)
+                    }
+                }
+            },
+            onDownloadStream: { [weak self, weak tab] candidate, option in
+                guard let self, let tab else { return }
+                self.dismiss(animated: true) {
+                    self.totusConfirmMediaNotice {
+                        self.totusDownloadStream(candidate, option: option, from: tab, page: pageURL)
+                    }
                 }
             },
             onCopyLink: { UIPasteboard.general.url = $0 },
@@ -65,6 +77,58 @@ extension BrowserViewController {
         else { return }
         download.totusContext = TotusTabRequestContext(tab: tab)
         downloadQueue.enqueue(download)
+    }
+
+    private func totusDownloadStream(_ candidate: TotusMediaCandidate,
+                                     option: TotusMediaOption,
+                                     from tab: Tab,
+                                     page: URL?) {
+        guard let task = TotusMediaTask(candidate: candidate,
+                                        option: option,
+                                        page: page,
+                                        title: tab.title,
+                                        context: TotusTabRequestContext(tab: tab))
+        else { return }
+        TotusMediaDownloads.shared.add(task)
+        let viewModel = ButtonToastViewModel(labelText: TotusStrings.Media.added,
+                                             imageName: StandardImageIdentifiers.Large.download,
+                                             buttonText: TotusStrings.Media.addedShow)
+        let toast = ButtonToast(viewModel: viewModel, theme: currentTheme()) { [weak self] buttonPressed in
+            guard buttonPressed else { return }
+            self?.showLibrary(panel: .downloads)
+        }
+        show(toast: toast)
+    }
+
+    /// Before the first video download, says what may be downloaded; `then` runs once the person goes on.
+    private func totusConfirmMediaNotice(then proceed: @escaping () -> Void) {
+        let prefs = profile.prefs
+        guard TotusMediaNotice.isNeeded(prefs: prefs) else {
+            proceed()
+            return
+        }
+        let alert = UIAlertController(title: TotusStrings.Media.noticeTitle,
+                                      message: TotusStrings.Media.noticeMessage,
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: TotusStrings.Media.noticeCancel, style: .cancel))
+        alert.addAction(UIAlertAction(title: TotusStrings.Media.noticeContinue, style: .default) { _ in
+            TotusMediaNotice.markShown(prefs: prefs)
+            proceed()
+        })
+        present(alert, animated: true)
+    }
+}
+
+/// The reminder shown before the first video download, once per install.
+enum TotusMediaNotice {
+    static let prefKey = "totus.media.downloadNoticeShown"
+
+    static func isNeeded(prefs: Prefs) -> Bool {
+        !(prefs.boolForKey(prefKey) ?? false)
+    }
+
+    static func markShown(prefs: Prefs) {
+        prefs.setBool(true, forKey: prefKey)
     }
 }
 

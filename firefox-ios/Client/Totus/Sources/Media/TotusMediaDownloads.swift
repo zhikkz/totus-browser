@@ -3,11 +3,12 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Combine
+import Common
 import Foundation
 
 /// The video downloads (M7). One task runs at a time, only while the app is in the foreground: going to the
 /// background stops it, and it carries on from its downloaded segments when the app comes back or starts again.
-/// Every change is saved.
+/// Every change is saved. A finished file is announced like any other download (`.FileDidDownload`).
 @MainActor
 final class TotusMediaDownloads: ObservableObject {
     /// What runs a task, and what to do once it ended.
@@ -30,6 +31,7 @@ final class TotusMediaDownloads: ObservableObject {
     @Published private(set) var lastFinished: URL?
 
     private let store: TotusMediaTaskStore
+    private let notificationCenter: NotificationCenter
     private let makeRunner: MakeRunner
     private var running: Running?
     /// Runs stopped but maybe not ended yet: a task starts again only once its last run ended.
@@ -39,8 +41,11 @@ final class TotusMediaDownloads: ObservableObject {
     private var canSave = true
     private var isInForeground = true
 
-    init(store: TotusMediaTaskStore, makeRunner: @escaping MakeRunner) {
+    init(store: TotusMediaTaskStore,
+         notificationCenter: NotificationCenter = .default,
+         makeRunner: @escaping MakeRunner) {
         self.store = store
+        self.notificationCenter = notificationCenter
         self.makeRunner = makeRunner
     }
 
@@ -175,6 +180,7 @@ final class TotusMediaDownloads: ObservableObject {
             tasks.removeAll { $0.id == task.id }
             try? FileManager.default.removeItem(at: store.folder(of: task.id))
             lastFinished = file
+            notificationCenter.post(name: .FileDidDownload, object: file)
         case .failure(let error):
             if isCurrent {
                 update(task.id) { $0.phase = Self.phase(for: error) }
@@ -213,7 +219,27 @@ final class TotusMediaDownloads: ObservableObject {
         if case TotusMediaError.protectedContent(let marker) = error {
             return .protected(marker)
         }
-        return .failed(String(String(describing: error).prefix(300)))
+        return .failed(String(failureReason(error).prefix(300)))
+    }
+
+    /// What went wrong, as the tasks section says it.
+    static func failureReason(_ error: Error) -> String {
+        switch error {
+        case AppError.profileGone:
+            return TotusStrings.Media.failedProfileGone
+        case TotusSegmentDownloader.Error.failed(let segment, _, let reason) where segment >= 0:
+            return String(format: TotusStrings.Media.failedSegment, segment + 1, reason)
+        case TotusTabSegmentFetcher.Error.status(let code):
+            return String(format: TotusStrings.Media.failedStatus, code)
+        case TotusMediaTaskRunner.Error.cannotCombine:
+            return TotusStrings.Media.failedCannotCombine
+        case TotusMediaError.unsupported(let detail):
+            return String(format: TotusStrings.Media.failedUnsupported, detail)
+        case let error as URLError:
+            return error.localizedDescription
+        default:
+            return String(describing: error)
+        }
     }
 
     // MARK: - Tasks

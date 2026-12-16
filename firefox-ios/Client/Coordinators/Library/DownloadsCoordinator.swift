@@ -42,6 +42,15 @@ class DownloadsCoordinator: BaseCoordinator,
     // MARK: - DownloadsNavigationHandler
 
     func handleFile(_ file: DownloadedFile, sourceView: UIView) {
+#if TOTUS
+        // TOTUS: videos play in the app's player, which shares them and saves them to Photos or Files (M7).
+        if TotusVideoPlayerViewController.canPlay(file.path) {
+            router.present(TotusVideoPlayerViewController.navigationController(for: file.path),
+                           animated: true,
+                           completion: nil)
+            return
+        }
+#endif
         guard file.canShowInWebView
         else {
             startShare(file: file, sourceView: sourceView)

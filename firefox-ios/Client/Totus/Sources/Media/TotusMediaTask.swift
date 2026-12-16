@@ -90,6 +90,35 @@ struct TotusMediaTask: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+extension TotusMediaTask {
+    /// A task for one version of a stream picked in the video list, with the tab's profile and User-Agent. nil for a
+    /// whole file, which downloads like any other file.
+    init?(candidate: TotusMediaCandidate,
+          option: TotusMediaOption,
+          page: URL?,
+          title: String?,
+          context: TotusTabRequestContext) {
+        let kind: Kind
+        switch candidate.kind {
+        case .hls: kind = .hls
+        case .dash: kind = .dash
+        case .file: return nil
+        }
+        var customUserAgent: String?
+        if case .tab(let userAgent) = context.userAgent {
+            customUserAgent = userAgent
+        }
+        self.init(kind: kind,
+                  source: candidate.url,
+                  option: option,
+                  page: page,
+                  name: Self.name(title: title, source: candidate.url),
+                  profileID: context.profileID,
+                  isPrivate: context.isPrivate,
+                  customUserAgent: customUserAgent)
+    }
+}
+
 struct TotusMediaTaskList: Codable, Equatable, Sendable {
     static let currentVersion = 1
 

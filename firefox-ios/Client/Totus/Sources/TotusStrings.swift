@@ -1223,11 +1223,6 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Picture and sound come separately",
             comment: "Video list: shown for a stream whose audio is a separate playlist.")
-        static let streamsLater = NSLocalizedString(
-            "Media.List.StreamsLater",
-            tableName: TotusStrings.table,
-            value: "Downloading streams isn’t available yet.",
-            comment: "Video list: note under a stream's versions, which can't be downloaded yet.")
         static let footer = NSLocalizedString(
             "Media.List.Footer",
             tableName: TotusStrings.table,
@@ -1243,6 +1238,171 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "This page’s videos are protected",
             comment: "Accessibility label of the button that opens the video list when the page uses DRM.")
+        static let streamNote = NSLocalizedString(
+            "Media.List.StreamNote",
+            tableName: TotusStrings.table,
+            value: "Tap a version to download it. Its segments are joined into one file in Downloads. Downloading runs only while Totus is open.",
+            comment: "Video list: note under a stream's versions, each of which is a download button.")
+        static let added = NSLocalizedString(
+            "Media.Added",
+            tableName: TotusStrings.table,
+            value: "Added to video downloads",
+            comment: "Toast after a stream was added to the video downloads.")
+        static let addedShow = NSLocalizedString(
+            "Media.Added.Show",
+            tableName: TotusStrings.table,
+            value: "Show",
+            comment: "Button on the toast after a stream was added to the video downloads; it opens Downloads.")
+        static let noticeTitle = NSLocalizedString(
+            "Media.Notice.Title",
+            tableName: TotusStrings.table,
+            value: "Before You Download Videos",
+            comment: "Title of the reminder shown before the first video download.")
+        static let noticeMessage = NSLocalizedString(
+            "Media.Notice.Message",
+            tableName: TotusStrings.table,
+            value: "Only download videos you have the right to keep. Many sites’ terms and copyright law don’t allow it, so check first. Protected (DRM) videos are never downloaded. Downloads go through this tab’s profile: its proxy, cookies and User-Agent.",
+            comment: "Text of the reminder shown before the first video download.")
+        static let noticeContinue = NSLocalizedString(
+            "Media.Notice.Continue",
+            tableName: TotusStrings.table,
+            value: "Continue",
+            comment: "Button of the reminder before the first video download that goes on with the download.")
+        static let noticeCancel = NSLocalizedString(
+            "Media.Notice.Cancel",
+            tableName: TotusStrings.table,
+            value: "Cancel",
+            comment: "Button of the reminder before the first video download that doesn't download.")
+        static let tasksTitle = NSLocalizedString(
+            "Media.Tasks.Title",
+            tableName: TotusStrings.table,
+            value: "Video Downloads",
+            comment: "Downloads panel: heading of the video download tasks.")
+        static let tasksFooter = NSLocalizedString(
+            "Media.Tasks.Footer",
+            tableName: TotusStrings.table,
+            value: "Videos download only while Totus is open, and carry on from where they stopped. Tasks from private tabs are deleted when private browsing ends.",
+            comment: "Downloads panel: note under the video download tasks.")
+        static let taskWaiting = NSLocalizedString(
+            "Media.Task.Waiting",
+            tableName: TotusStrings.table,
+            value: "Waiting",
+            comment: "Downloads panel: a video download that waits for another one to finish, or for the app to be open.")
+        static let taskStarting = NSLocalizedString(
+            "Media.Task.Starting",
+            tableName: TotusStrings.table,
+            value: "Starting",
+            comment: "Downloads panel: a video download that is reading its playlist.")
+        static let taskDownloading = NSLocalizedString(
+            "Media.Task.Downloading",
+            tableName: TotusStrings.table,
+            value: "Downloading · %ld of %ld segments",
+            comment: "Downloads panel: a video download in progress. The first %ld is the segments downloaded, the second all segments.")
+        static let taskPaused = NSLocalizedString(
+            "Media.Task.Paused",
+            tableName: TotusStrings.table,
+            value: "Paused",
+            comment: "Downloads panel: a paused video download.")
+        static let taskPausedAt = NSLocalizedString(
+            "Media.Task.PausedAt",
+            tableName: TotusStrings.table,
+            value: "Paused · %ld of %ld segments",
+            comment: "Downloads panel: a paused video download. The first %ld is the segments downloaded, the second all segments.")
+        static let taskJoining = NSLocalizedString(
+            "Media.Task.Joining",
+            tableName: TotusStrings.table,
+            value: "Joining into one file",
+            comment: "Downloads panel: a video download whose segments are being joined.")
+        static let taskFailed = NSLocalizedString(
+            "Media.Task.Failed",
+            tableName: TotusStrings.table,
+            value: "Failed: %@",
+            comment: "Downloads panel: a video download that failed. %@ says why.")
+        static let taskPrivate = NSLocalizedString(
+            "Media.Task.Private",
+            tableName: TotusStrings.table,
+            value: "Private",
+            comment: "Downloads panel: added to the status of a video download from a private tab.")
+        static let taskPause = NSLocalizedString(
+            "Media.Task.Pause",
+            tableName: TotusStrings.table,
+            value: "Pause",
+            comment: "Downloads panel: button that pauses a video download.")
+        static let taskResume = NSLocalizedString(
+            "Media.Task.Resume",
+            tableName: TotusStrings.table,
+            value: "Resume",
+            comment: "Downloads panel: button that resumes a paused video download.")
+        static let taskRetry = NSLocalizedString(
+            "Media.Task.Retry",
+            tableName: TotusStrings.table,
+            value: "Retry",
+            comment: "Downloads panel: button that tries a failed video download again.")
+        static let taskDelete = NSLocalizedString(
+            "Media.Task.Delete",
+            tableName: TotusStrings.table,
+            value: "Delete",
+            comment: "Downloads panel: action that deletes a video download and what it downloaded.")
+        static let taskMore = NSLocalizedString(
+            "Media.Task.More",
+            tableName: TotusStrings.table,
+            value: "More",
+            comment: "Downloads panel: accessibility label of the menu of a video download.")
+        static let failedProfileGone = NSLocalizedString(
+            "Media.Failed.ProfileGone",
+            tableName: TotusStrings.table,
+            value: "Its profile was deleted",
+            comment: "Downloads panel: why a video download failed.")
+        static let failedSegment = NSLocalizedString(
+            "Media.Failed.Segment",
+            tableName: TotusStrings.table,
+            value: "Segment %ld couldn’t be downloaded (%@)",
+            comment: "Downloads panel: why a video download failed. %ld is the segment's number, %@ the reason.")
+        static let failedStatus = NSLocalizedString(
+            "Media.Failed.Status",
+            tableName: TotusStrings.table,
+            value: "The server answered %ld",
+            comment: "Downloads panel: why a video download failed. %ld is the HTTP status code.")
+        static let failedCannotCombine = NSLocalizedString(
+            "Media.Failed.CannotCombine",
+            tableName: TotusStrings.table,
+            value: "Its picture and sound can’t be put together in one file",
+            comment: "Downloads panel: why a video download failed.")
+        static let failedUnsupported = NSLocalizedString(
+            "Media.Failed.Unsupported",
+            tableName: TotusStrings.table,
+            value: "Not supported (%@)",
+            comment: "Downloads panel: why a video download failed. %@ is a technical detail.")
+        static let playerShare = NSLocalizedString(
+            "Media.Player.Share",
+            tableName: TotusStrings.table,
+            value: "Share",
+            comment: "Video player: action that shares the video.")
+        static let playerSaveToPhotos = NSLocalizedString(
+            "Media.Player.SaveToPhotos",
+            tableName: TotusStrings.table,
+            value: "Save to Photos",
+            comment: "Video player: action that saves the video to the photo library.")
+        static let playerSaveToFiles = NSLocalizedString(
+            "Media.Player.SaveToFiles",
+            tableName: TotusStrings.table,
+            value: "Save to Files",
+            comment: "Video player: action that saves a copy of the video with the Files app.")
+        static let playerSavedToPhotos = NSLocalizedString(
+            "Media.Player.Saved",
+            tableName: TotusStrings.table,
+            value: "Saved to Photos",
+            comment: "Video player: shown once the video was saved to the photo library.")
+        static let playerSaveToPhotosFailed = NSLocalizedString(
+            "Media.Player.SaveFailed",
+            tableName: TotusStrings.table,
+            value: "Couldn’t save to Photos. Check in Settings that Totus may add photos.",
+            comment: "Video player: shown when the video couldn't be saved to the photo library.")
+        static let playerActions = NSLocalizedString(
+            "Media.Player.Actions",
+            tableName: TotusStrings.table,
+            value: "Actions",
+            comment: "Video player: accessibility label of the menu with share and save actions.")
     }
 
     enum Extensions {
