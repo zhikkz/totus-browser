@@ -148,7 +148,7 @@
 - BrowserKit 里的 `Totus*` 模块：XCTest 单元测试，CI 用 `xcodebuild test -scheme BrowserKit-Package` 运行。纯逻辑的部分（M3U8 和 MPD 解析、CRX 解包、指纹一致性）我在 Linux 上也会用 swift 工具链先跑一遍。
 - `ClientTests` 里新增 `TotusTests` 组：配置文件隔离、桥接令牌校验、搜索引擎列表、Viaduct 和 Glean 没有被初始化。
 - 注入脚本：用 Node 加 jsdom 写单元测试（`npm run test:totus`），覆盖 toString 伪装、时区一致性、DRM 检测等。
-- 端到端：CI 模拟器里的 XCUITest 冒烟测试，加上 M1 的抓包验证。真机部分附清单由你执行。
+- 端到端：CI 模拟器里的 XCUITest 冒烟测试，加上 M1 的抓包验证。真机部分附清单由你执行：M3–M7 统一做一次的清单见 [DEVICE-TEST.md](DEVICE-TEST.md)。
 - **CI 分三层**（D31）。每次运行都有 Linux 上的脚本检查（脚本单元测试、SwiftLint、品牌名扫描、上游补丁的编译开关、测试名单），模拟器那一步按层级跑：
   - 快速检查：推送到开发分支时自动运行。编译 App 和测试，跑 Totus 自己的单元测试（`Totus*Tests` 类，加上上游测试类里 `#if TOTUS` 的测试）。目标是 30 分钟内出结果，不算排队等运行器的时间。同一分支有新的推送时，正在跑的快速检查会被取消。
   - 针对性测试：手动运行（Actions → Totus CI → Run workflow，层级选 `targeted`）。可以指定单元测试（`all`、`none`，或者 `totus` 和类名、`类名/测试名`，Swift Testing 的测试组和测试也行）、抓包的部分（`launch` 是两次启动，`onboarding` 是引导页，场景测试写测试名如 `test9Proxy`，或者 `all`）和做 UA 对照的设备。写的名字要在源码里找得到，跑完还要检查每个名字都真的跑了测试；选了会打开公共网站的场景，抓包照样要求看到这些网站的域名查询。改了测试或 CI 脚本，先用它单独验证受影响的测试。屏蔽列表的更新工作流用它跑 Totus 单元测试、读这些列表的上游测试（`TPStatsBlocklistsTests`、`RemoteDataTypeTests`）和 `test7TrackerBlocking`。
