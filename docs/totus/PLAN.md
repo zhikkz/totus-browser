@@ -128,7 +128,7 @@
 ### M8 README、侧载源、v0.1.0
 
 - 中英文 README，包括安装、限制、隐私、视频下载使用提醒、指纹功能的能力和局限、扩展兼容性表格。
-- AltStore 格式的源文件 `altstore/source.json`，由 Release 工作流自动更新后提交回仓库。已实现：只收正式版本（标签里没有 `-`），提交到默认分支；默认分支要是设了保护规则不让工作流推送，这一步会失败，需要手动合并。README 已更新到 M7，扩展兼容性表格等 `extension_checks` 的结果出来后补上。
+- AltStore 格式的源文件 `altstore/source.json`，由 Release 工作流自动更新后提交回仓库。已实现：只收正式版本（标签里没有 `-`），提交到默认分支；默认分支要是设了保护规则不让工作流推送，这一步会失败，需要手动合并。README 已更新到 M7，扩展兼容性表格已按 `extension_checks` 的结果（运行 49754141390）补上：uBlock Origin Lite、Dark Reader、SponsorBlock 两个商店的版本都能安装和启动；Bitwarden 的 Chrome 版不能安装、Firefox 版后台启动出错；1Password 能装上但后台缺 `chrome.notifications` 报错。密码管理器的兼容性留到 v0.1.0 之后再看。检查的第一轮（运行 49745328253）发现第 2 版扩展的常驻后台在 iOS 上不能启动、Chrome 网上应用店对要求新版 Chrome 的扩展返回空内容，都已修好。
 
 ### M9 外部 Agent 控制（MCP）（v0.1.0 之后）
 
