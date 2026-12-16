@@ -67,9 +67,13 @@ final class TotusExtensionInstallerTests: XCTestCase {
 
         let draft = try await makeInstaller().prepare(package: package, source: .firefoxAddons, storeID: nil)
 
-        XCTAssertEqual(draft.compatibility.notes, [.blockingWebRequest])
+        XCTAssertEqual(draft.compatibility.notes, [.blockingWebRequest, .backgroundStopsWhenIdle])
         XCTAssertTrue(draft.compatibility.canInstall)
         XCTAssertTrue(draft.hostPatterns.contains("<all_urls>"), "\(draft.hostPatterns)")
+        let written = try Data(contentsOf: draft.folder.appendingPathComponent("manifest.json"))
+        let background = try XCTUnwrap(JSONSerialization.jsonObject(with: written) as? [String: Any])["background"]
+        XCTAssertEqual((background as? [String: Any])?["persistent"] as? Bool, false)
+        XCTAssertEqual((background as? [String: Any])?["scripts"] as? [String], ["background.js"])
     }
 
     func testPrepare_withoutAManifest_leavesNothing() async throws {
