@@ -55,6 +55,10 @@ on:
           - fingerprint
           - all
         default: none
+      extension_checks:
+        description: "Targeted: let TotusExtensionStoreChecks install extensions from the stores and print how each loads (name it in client_tests)"
+        type: boolean
+        default: false
 
 # A push to a branch other than main stops that branch's quick run in progress, or waiting. Runs on main, and runs
 # started by hand or by the schedule, are never stopped: start one by hand to see a run through.
@@ -643,6 +647,7 @@ jobs:
         env:
           CLIENT_ONLY: ${{ steps.plan.outputs.client_tests }}
           CLIENT_STEP: ${{ steps.plan.outputs.client_step }}
+          TEST_RUNNER_TOTUS_EXTENSION_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.extension_checks && '1' || '' }}
         run: |
           set +e
           read -r -a ONLY <<< "$CLIENT_ONLY"
