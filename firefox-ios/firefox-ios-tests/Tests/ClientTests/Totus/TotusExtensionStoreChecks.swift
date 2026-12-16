@@ -167,13 +167,18 @@ final class TotusExtensionStoreChecks: XCTestCase {
         return outcome.text
     }
 
-    /// What the page shows a few seconds after it loads, with the extension's controller or without one.
+    /// What the page shows a few seconds after it loads, with the extension's controller or without one. With one, the
+    /// page is an open and active tab, as in the app, so the extension's content scripts can reach its background.
     private func pageSummary(with controller: WKWebExtensionController?) async -> String {
         guard let page = Self.page else { return "no page" }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.webExtensionController = controller
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
+        let tab = TotusStoreCheckTab(webView: webView)
+        controller?.didOpenTab(tab)
+        controller?.didActivateTab(tab, previousActiveTab: nil)
+        defer { controller?.didCloseTab(tab, windowIsClosing: false) }
         webView.load(URLRequest(url: page))
         for _ in 0..<40 where webView.isLoading {
             try? await Task.sleep(for: .milliseconds(500))
@@ -199,4 +204,34 @@ final class TotusExtensionStoreChecks: XCTestCase {
 @MainActor
 private final class TotusStoreCheckOutcome {
     var text = "did not finish in 30 seconds"
+}
+
+/// The page of a check, as the one selected tab.
+@MainActor
+private final class TotusStoreCheckTab: NSObject, WKWebExtensionTab {
+    private let webView: WKWebView
+
+    init(webView: WKWebView) {
+        self.webView = webView
+    }
+
+    func webView(for context: WKWebExtensionContext) -> WKWebView? {
+        webView
+    }
+
+    func title(for context: WKWebExtensionContext) -> String? {
+        webView.title
+    }
+
+    func url(for context: WKWebExtensionContext) -> URL? {
+        webView.url
+    }
+
+    func isLoadingComplete(for context: WKWebExtensionContext) -> Bool {
+        !webView.isLoading
+    }
+
+    func isSelected(for context: WKWebExtensionContext) -> Bool {
+        true
+    }
 }
