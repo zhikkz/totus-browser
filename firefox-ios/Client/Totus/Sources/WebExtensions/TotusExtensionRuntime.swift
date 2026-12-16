@@ -223,6 +223,31 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
         actionsDidChange()
     }
 
+    /// Saves an extension whose files were replaced by a newer version. The web views of the profiles it runs in
+    /// come back with the new version.
+    func replace(_ updated: TotusInstalledExtension, webExtension: WKWebExtension) async throws {
+        guard let index = list.extensions.firstIndex(where: { $0.id == updated.id }) else {
+            throw TotusExtensionInstallError.notInstalled
+        }
+        var changed = list
+        changed.extensions[index] = updated
+        try registry.save(changed)
+        await reloadProfiles(Self.profilesRunning(updated)) {
+            list = changed
+            webExtensions[updated.id] = webExtension
+            loadErrors[updated.id] = nil
+        }
+        actionsDidChange()
+    }
+
+    /// The address of the extension's options page, when it has one and is loaded.
+    func optionsPageURL(of id: UUID) -> URL? {
+        guard let installed = list.installed(withID: id),
+              let webExtension = webExtensions[id],
+              webExtension.hasOptionsPage else { return nil }
+        return Self.context(for: installed, webExtension: webExtension).optionsPageURL
+    }
+
     /// Removes the extension: from the list, what it stored in each of the profiles, and its files.
     func remove(_ id: UUID, storedInProfiles profileIDs: Set<UUID>) async throws {
         guard let installed = list.installed(withID: id) else { return }

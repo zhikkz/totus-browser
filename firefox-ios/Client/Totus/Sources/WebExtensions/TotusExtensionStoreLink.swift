@@ -34,6 +34,21 @@ enum TotusExtensionStoreLink: Equatable, Sendable {
         }
     }
 
+    /// The store page an installed extension came from, to look for a newer version.
+    init?(source: TotusInstalledExtension.Source, storeID: String?) {
+        guard let storeID else { return nil }
+        switch source {
+        case .chromeWebStore:
+            guard Self.isChromeID(storeID) else { return nil }
+            self = .chromeWebStore(id: storeID)
+        case .firefoxAddons:
+            guard !storeID.isEmpty, storeID.unicodeScalars.allSatisfy(Self.isSlugCharacter) else { return nil }
+            self = .firefoxAddons(slug: storeID)
+        case .file:
+            return nil
+        }
+    }
+
     /// For the Chrome Web Store, the package itself; for Firefox Add-ons, the add-on's details, which name the file.
     var requestURL: URL? {
         switch self {

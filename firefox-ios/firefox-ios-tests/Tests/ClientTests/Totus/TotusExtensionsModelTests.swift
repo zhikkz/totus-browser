@@ -15,6 +15,10 @@ final class TotusExtensionsModelTests: XCTestCase {
     private var directory = FileManager.default.temporaryDirectory
     private var registry = TotusExtensionRegistry(directory: FileManager.default.temporaryDirectory)
     private var reloads: [Set<UUID>] = []
+    private var served = Data()
+    private var fetched: [URL] = []
+    private var openedPages: [URL] = []
+    private var openedInProfiles: [UUID] = []
     private let work = UUID()
     private let home = UUID()
 
@@ -24,6 +28,10 @@ final class TotusExtensionsModelTests: XCTestCase {
             .appendingPathComponent("TotusExtensionsModel-\(UUID().uuidString)", isDirectory: true)
         registry = TotusExtensionRegistry(directory: directory)
         reloads = []
+        served = Data()
+        fetched = []
+        openedPages = []
+        openedInProfiles = []
     }
 
     override func tearDown() async throws {
@@ -131,6 +139,109 @@ final class TotusExtensionsModelTests: XCTestCase {
         XCTAssertNil(model.failure)
     }
 
+    func testRevokePermission_takesItBack() async throws {
+        var granted = installed(named: "Granted", in: [work])
+        granted.grantedPermissions = ["storage", "tabs"]
+        try save([granted])
+        let model = await makeModel()
+
+        await model.revokePermission("tabs", for: granted.id)
+
+        XCTAssertEqual(model.installed(withID: granted.id)?.grantedPermissions, ["storage"])
+        XCTAssertEqual(try registry.load().extensions.first?.grantedPermissions, ["storage"])
+        XCTAssertEqual(reloads, [[work]])
+    }
+
+    func testRevokeSite_ofAllSites_takesBackEveryPatternShownAsIt() async throws {
+        var granted = installed(named: "Granted", in: [work])
+        granted.grantedHostPatterns = ["<all_urls>", "*://*/*", "https://example.com/*"]
+        try save([granted])
+        let model = await makeModel()
+        XCTAssertEqual(model.sites(of: granted), [Strings.allSites, "https://example.com/*"].sorted())
+
+        await model.revokeSite(Strings.allSites, for: granted.id)
+
+        XCTAssertEqual(model.installed(withID: granted.id)?.grantedHostPatterns, ["https://example.com/*"])
+    }
+
+    func testOptionsPage_opensInTheCurrentProfileWhenItRunsThere() async throws {
+        let withOptions = installed(named: "Options", in: [work, home])
+        try save([withOptions], options: true)
+        let model = await makeModel(loadExtension: { try await WKWebExtension(resourceBaseURL: $0) })
+
+        model.openOptionsPage(of: withOptions.id)
+
+        XCTAssertEqual(model.optionsProfile(of: withOptions.id), home)
+        XCTAssertEqual(openedInProfiles, [home])
+        XCTAssertEqual(openedPages.first?.scheme, "webkit-extension")
+        XCTAssertEqual(openedPages.first?.host, withOptions.contextIdentifier)
+        XCTAssertEqual(openedPages.first?.path, "/options.html")
+    }
+
+    func testOptionsPage_otherwiseOpensInTheFirstProfileItRunsIn() async throws {
+        let withOptions = installed(named: "Options", in: [work])
+        try save([withOptions], options: true)
+        let model = await makeModel(loadExtension: { try await WKWebExtension(resourceBaseURL: $0) })
+
+        XCTAssertEqual(model.optionsProfile(of: withOptions.id), work)
+    }
+
+    func testOptionsPage_ofAnExtensionWithoutOne_isNotOffered() async throws {
+        let withoutOptions = installed(named: "No options", in: [home])
+        try save([withoutOptions], options: false)
+        let model = await makeModel(loadExtension: { try await WKWebExtension(resourceBaseURL: $0) })
+
+        model.openOptionsPage(of: withoutOptions.id)
+
+        XCTAssertNil(model.optionsProfile(of: withoutOptions.id))
+        XCTAssertEqual(openedPages, [])
+    }
+
+    func testCanCheckForUpdate_onlyForAnExtensionFromAStore() async throws {
+        let fromFile = installed(named: "File")
+        let fromStore = installed(named: "Store", source: .chromeWebStore, storeID: Self.chromeID)
+        try save([fromFile, fromStore])
+        let model = await makeModel()
+
+        XCTAssertFalse(model.canCheckForUpdate(fromFile.id))
+        XCTAssertTrue(model.canCheckForUpdate(fromStore.id))
+    }
+
+    func testCheckForUpdate_ofTheVersionInstalled_saysItIsUpToDate() async throws {
+        let fromStore = installed(named: "Picked", in: [work], source: .chromeWebStore, storeID: Self.chromeID)
+        try save([fromStore])
+        served = try package(version: "1.0")
+        let model = await makeModel()
+
+        await model.checkForUpdate(of: fromStore.id)
+
+        XCTAssertEqual(model.update?.phase, .upToDate)
+        XCTAssertEqual(fetched.map(\.host), ["clients2.google.com"])
+        let staged = (try? FileManager.default.contentsOfDirectory(atPath: registry.stagingDirectory.path)) ?? []
+        XCTAssertEqual(staged, [])
+    }
+
+    func testCheckForUpdate_ofANewerVersion_updatesItOnceConfirmed() async throws {
+        let fromStore = installed(named: "Picked", in: [work], source: .chromeWebStore, storeID: Self.chromeID)
+        try save([fromStore])
+        served = try package(version: "2.0")
+        let model = await makeModel()
+
+        await model.checkForUpdate(of: fromStore.id)
+        let update = try XCTUnwrap(model.update)
+        XCTAssertEqual(update.phase, .ready)
+        XCTAssertEqual(update.details?.version, "2.0")
+        XCTAssertTrue(update.canAdd)
+        await update.add()
+        model.updateClosed()
+
+        XCTAssertEqual(update.phase, .installed)
+        XCTAssertNil(model.update)
+        XCTAssertEqual(model.extensions.map(\.id), [fromStore.id])
+        XCTAssertEqual(model.extensions.first?.version, "2.0")
+        XCTAssertEqual(model.extensions.first?.profileIDs, [work])
+    }
+
     func testImportFile_showsTheInstallSheetForThePackage() async throws {
         let model = await makeModel()
         let file = directory.appendingPathComponent("picked.zip")
@@ -171,10 +282,14 @@ final class TotusExtensionsModelTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeModel() async -> TotusExtensionsModel {
+    private static let chromeID = String(repeating: "b", count: 32)
+
+    private func makeModel(
+        loadExtension: @escaping TotusExtensionRuntime.LoadExtension = { _ in throw TotusExtensionInstallError.noManifest }
+    ) async -> TotusExtensionsModel {
         let runtime = TotusExtensionRuntime(
             registry: registry,
-            loadExtension: { _ in throw TotusExtensionInstallError.noManifest },
+            loadExtension: loadExtension,
             profileSetup: { _ in
                 TotusExtensionProfileSetup(dataStore: .nonPersistent(), preferences: WKPreferences(), switchesLeftOn: [])
             },
@@ -190,14 +305,27 @@ final class TotusExtensionsModelTests: XCTestCase {
             runtime: runtime,
             profiles: [.init(id: work, name: "Work"), .init(id: home, name: "Home")],
             currentProfile: home,
+            fetch: { [unowned self] request in
+                let url = request.url ?? URL(fileURLWithPath: "/")
+                fetched.append(url)
+                let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+                return (served, response ?? URLResponse())
+            },
+            openPage: { [unowned self] url, profileID in
+                openedPages.append(url)
+                openedInProfiles.append(profileID)
+            },
             makeInstaller: { [registry] in TotusExtensionInstaller(registry: registry, runtime: runtime) }
         )
     }
 
-    private func installed(named name: String, in profiles: Set<UUID> = []) -> TotusInstalledExtension {
+    private func installed(named name: String,
+                           in profiles: Set<UUID> = [],
+                           source: TotusInstalledExtension.Source = .file,
+                           storeID: String? = nil) -> TotusInstalledExtension {
         TotusInstalledExtension(id: UUID(),
-                                source: .file,
-                                storeID: nil,
+                                source: source,
+                                storeID: storeID,
                                 name: name,
                                 version: "1.0",
                                 manifestVersion: 3,
@@ -209,22 +337,38 @@ final class TotusExtensionsModelTests: XCTestCase {
                                 installedAt: Date(timeIntervalSince1970: 1_800_000_000))
     }
 
-    private func save(_ extensions: [TotusInstalledExtension]) throws {
+    /// Saves the list and gives each extension a folder; with `options`, the extension's files, and an options page
+    /// when it is true.
+    private func save(_ extensions: [TotusInstalledExtension], options: Bool? = nil) throws {
         try registry.save(TotusExtensionList(version: 1, extensions: extensions))
         for installed in extensions {
-            try FileManager.default.createDirectory(at: registry.folder(of: installed.id), withIntermediateDirectories: true)
+            let folder = registry.folder(of: installed.id)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard let options else { continue }
+            for (path, contents) in try files(name: installed.name, version: installed.version, options: options) {
+                try Data(contents.utf8).write(to: folder.appendingPathComponent(path))
+            }
         }
     }
 
-    private func package() throws -> Data {
-        let manifest: [String: Any] = [
+    private func package(version: String = "1.0") throws -> Data {
+        TotusTestZip(files: try files(name: "Picked", version: version, options: false)).build()
+    }
+
+    private func files(name: String, version: String, options: Bool) throws -> [String: String] {
+        var manifest: [String: Any] = [
             "manifest_version": 3,
-            "name": "Picked",
-            "version": "1.0",
+            "name": name,
+            "version": version,
             "permissions": ["storage"],
             "background": ["scripts": ["background.js"]]
         ]
-        let json = String(decoding: try JSONSerialization.data(withJSONObject: manifest), as: UTF8.self)
-        return TotusTestZip(files: ["manifest.json": json, "background.js": "1;\n"]).build()
+        var files = ["background.js": "1;\n"]
+        if options {
+            manifest["options_ui"] = ["page": "options.html"]
+            files["options.html"] = "<!DOCTYPE html><title>Options</title>\n"
+        }
+        files["manifest.json"] = String(decoding: try JSONSerialization.data(withJSONObject: manifest), as: UTF8.self)
+        return files
     }
 }

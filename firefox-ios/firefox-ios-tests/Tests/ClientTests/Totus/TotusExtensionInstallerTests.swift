@@ -150,6 +150,81 @@ final class TotusExtensionInstallerTests: XCTestCase {
         XCTAssertEqual(controller.extensionContexts.map(\.uniqueIdentifier), [installed.contextIdentifier])
     }
 
+    func testUpdate_replacesTheFilesAndKeepsItsIDWhereItRunsAndItsGrants() async throws {
+        let runtime = makeRuntime()
+        await runtime.start().value
+        let installer = makeInstaller(runtime: runtime)
+        var installed = try await install(version: "1.2", permissions: ["storage"], with: installer)
+        installed.grantedHostPatterns = ["https://example.com/*"]
+        let draft = try await installer.prepare(package: try package(version: "1.3", permissions: ["storage", "tabs"]),
+                                                source: .chromeWebStore,
+                                                storeID: "store-id")
+
+        let updated = try await installer.update(installed, with: draft)
+
+        XCTAssertEqual(updated.id, installed.id)
+        XCTAssertEqual(updated.version, "1.3")
+        XCTAssertEqual(updated.profileIDs, [profile])
+        XCTAssertEqual(updated.installedAt, installed.installedAt)
+        XCTAssertEqual(updated.grantedPermissions, Set(installed.grantedPermissions).union(draft.permissions).sorted())
+        XCTAssertTrue(updated.grantedPermissions.contains("tabs"))
+        XCTAssertEqual(updated.grantedHostPatterns, ["https://example.com/*"])
+        XCTAssertEqual(try registry.load().extensions, [updated])
+        XCTAssertEqual(runtime.list.extensions, [updated])
+        XCTAssertEqual(try installedVersion(of: installed.id), "1.3")
+        XCTAssertEqual(try stagedFolders(), [])
+        XCTAssertEqual(reloads, [[profile], [profile]])
+        let controller = try XCTUnwrap(runtime.controller(forProfile: profile))
+        XCTAssertEqual(controller.extensionContexts.map(\.uniqueIdentifier), [installed.contextIdentifier])
+        XCTAssertEqual(controller.extensionContexts.first?.webExtension.displayVersion, "1.3")
+    }
+
+    func testUpdate_thatCannotLoad_keepsThePreviousVersion() async throws {
+        let runtime = makeRuntime()
+        await runtime.start().value
+        let installed = try await install(version: "1.2", permissions: ["storage"], with: makeInstaller(runtime: runtime))
+        let destination = registry.folder(of: installed.id).standardizedFileURL.path
+        let installer = makeInstaller(runtime: runtime) { url in
+            guard url.standardizedFileURL.path != destination else { throw CocoaError(.fileReadCorruptFile) }
+            return try await WKWebExtension(resourceBaseURL: url)
+        }
+        let draft = try await installer.prepare(package: try package(version: "1.3", permissions: ["storage"]),
+                                                source: .chromeWebStore,
+                                                storeID: "store-id")
+
+        do {
+            try await installer.update(installed, with: draft)
+            XCTFail("An update that could not be loaded was saved")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileReadCorruptFile)
+        }
+
+        XCTAssertEqual(try registry.load().extensions, [installed])
+        XCTAssertEqual(try installedVersion(of: installed.id), "1.2")
+        XCTAssertEqual(try stagedFolders(), [])
+        XCTAssertEqual(reloads, [[profile]])
+    }
+
+    func testUpdate_ofAnExtensionRemovedMeanwhile_keepsNothing() async throws {
+        let runtime = makeRuntime()
+        await runtime.start().value
+        let installer = makeInstaller(runtime: runtime)
+        let installed = try await install(version: "1.2", permissions: ["storage"], with: installer)
+        let draft = try await installer.prepare(package: try package(version: "1.3", permissions: ["storage"]),
+                                                source: .chromeWebStore,
+                                                storeID: "store-id")
+        try await runtime.remove(installed.id, storedInProfiles: [profile])
+
+        do {
+            try await installer.update(installed, with: draft)
+            XCTFail("An update of a removed extension was saved")
+        } catch {
+            XCTAssertEqual(error as? TotusExtensionInstallError, .notInstalled)
+        }
+
+        XCTAssertEqual(try registry.load(), .empty)
+    }
+
     func testDiscard_deletesTheUnpackedFiles() async throws {
         let package = TotusTestZip(files: ["manifest.json": try manifest([:])]).build()
         let installer = makeInstaller()
@@ -200,6 +275,30 @@ final class TotusExtensionInstallerTests: XCTestCase {
         var manifest: [String: Any] = ["manifest_version": 3, "name": "Installer check", "version": "1.2"]
         manifest.merge(values) { $1 }
         return String(decoding: try JSONSerialization.data(withJSONObject: manifest), as: UTF8.self)
+    }
+
+    @discardableResult
+    private func install(version: String,
+                         permissions: [String],
+                         with installer: TotusExtensionInstaller) async throws -> TotusInstalledExtension {
+        let draft = try await installer.prepare(package: try package(version: version, permissions: permissions),
+                                                source: .chromeWebStore,
+                                                storeID: "store-id")
+        return try await installer.install(draft, inProfiles: [profile], runsInPrivateTabs: false)
+    }
+
+    private func package(version: String, permissions: [String]) throws -> Data {
+        TotusTestZip(files: [
+            "manifest.json": try manifest(["version": version,
+                                           "background": ["scripts": ["background.js"]],
+                                           "permissions": permissions]),
+            "background.js": "1;\n"
+        ]).build()
+    }
+
+    private func installedVersion(of id: UUID) throws -> String? {
+        let data = try Data(contentsOf: registry.folder(of: id).appendingPathComponent("manifest.json"))
+        return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["version"] as? String
     }
 
     private func stagedFolders() throws -> [String] {

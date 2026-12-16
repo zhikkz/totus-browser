@@ -54,6 +54,17 @@ final class TotusExtensionStoreLinkTests: XCTestCase {
         }
     }
 
+    func testInit_fromAnInstalledExtension_isItsStorePage() {
+        XCTAssertEqual(TotusExtensionStoreLink(source: .chromeWebStore, storeID: chromeID), .chromeWebStore(id: chromeID))
+        XCTAssertEqual(TotusExtensionStoreLink(source: .firefoxAddons, storeID: "ublock-origin"),
+                       .firefoxAddons(slug: "ublock-origin"))
+        XCTAssertNil(TotusExtensionStoreLink(source: .file, storeID: chromeID))
+        XCTAssertNil(TotusExtensionStoreLink(source: .chromeWebStore, storeID: nil))
+        XCTAssertNil(TotusExtensionStoreLink(source: .chromeWebStore, storeID: "not-an-id"))
+        XCTAssertNil(TotusExtensionStoreLink(source: .firefoxAddons, storeID: ""))
+        XCTAssertNil(TotusExtensionStoreLink(source: .firefoxAddons, storeID: "../../evil"))
+    }
+
     func testRequestURL_forTheChromeWebStoreAsksGooglesUpdateServiceForTheCRX() throws {
         let url = try XCTUnwrap(TotusExtensionStoreLink.chromeWebStore(id: chromeID).requestURL)
         XCTAssertEqual(

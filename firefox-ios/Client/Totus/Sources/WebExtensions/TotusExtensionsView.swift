@@ -15,6 +15,8 @@ enum TotusExtensionsIdentifiers {
     static let privateTabs = "TotusExtensions.PrivateTabs"
     static let remove = "TotusExtensions.Remove"
     static let removeConfirm = "TotusExtensions.RemoveConfirm"
+    static let options = "TotusExtensions.Options"
+    static let checkForUpdate = "TotusExtensions.CheckForUpdate"
 }
 
 /// The Settings row that opens the extensions page.
@@ -48,20 +50,35 @@ final class TotusExtensionsSetting: Setting {
 }
 
 extension AppSettingsTableViewController {
-    /// Settings > Extensions, while extensions run. A new extension runs in the window's current profile.
+    /// Settings > Extensions, while extensions run. A new extension runs in the window's current profile, and an
+    /// update check goes through that profile's network settings, without cookies.
     func totusExtensionSettings() -> [SettingSection] {
         guard TotusExtensionRuntime.shared.isRunning else { return [] }
         let manager = TotusProfileManager.shared
         let window = tabManager?.windowUUID
-        let setting = TotusExtensionsSetting(theme: currentTheme()) {
-            TotusExtensionsModel(
+        let setting = TotusExtensionsSetting(theme: currentTheme()) { [weak self] in
+            let tabProfileID = window.flatMap { manager.currentProfileID(in: $0) }
+            let context = TotusTabRequestContext(profileID: tabProfileID,
+                                                 isPrivate: false,
+                                                 cookieStore: nil,
+                                                 userAgent: .standard,
+                                                 page: nil)
+            return TotusExtensionsModel(
                 profiles: manager.profiles.map {
                     TotusExtensionInstallModel.ProfileChoice(id: $0.id, name: TotusProfilesModel.displayName(of: $0))
                 },
-                currentProfile: window.flatMap { manager.currentProfileID(in: $0) } ?? TotusProfile.defaultID
+                currentProfile: tabProfileID ?? TotusProfile.defaultID,
+                fetch: { try await TotusTabRequests.shared.data(for: $0, context: context) },
+                openPage: { [weak self] url, profileID in self?.totusOpenExtensionPage(url, inProfile: profileID) }
             )
         }
         return [SettingSection(children: [setting])]
+    }
+
+    private func totusOpenExtensionPage(_ url: URL, inProfile profileID: UUID) {
+        let tabProfileID = TotusProfileManager.shared.profiles.first { $0.id == profileID }?.tabProfileID
+        tabManager?.totusOpenNewTab(inProfile: tabProfileID, request: URLRequest(url: url))
+        settingsDelegate?.didFinish()
     }
 }
 
@@ -111,6 +128,11 @@ struct TotusExtensionsView: View {
                 NavigationStack {
                     TotusExtensionDetailView(model: model, id: selection) { self.selection = nil }
                 }
+                .sheet(isPresented: isUpdating, onDismiss: { model.updateClosed() }) {
+                    if let update = model.update {
+                        TotusExtensionInstallView(model: update) { model.updateClosed() }
+                    }
+                }
             }
         }
         .alert(model.failure ?? "", isPresented: isFailing) {
@@ -134,6 +156,10 @@ struct TotusExtensionsView: View {
 
     private var isInstalling: Binding<Bool> {
         Binding(get: { model.install != nil }, set: { if !$0 { model.installClosed() } })
+    }
+
+    private var isUpdating: Binding<Bool> {
+        Binding(get: { model.update != nil }, set: { if !$0 { model.updateClosed() } })
     }
 
     private var isShowingDetail: Binding<Bool> {
@@ -173,8 +199,13 @@ struct TotusExtensionDetailView: View {
         Form {
             aboutSection(for: installed)
             profilesSection(for: installed)
-            list(Strings.permissionsHeader, installed.grantedPermissions)
-            list(Strings.sitesHeader, model.sites(of: installed))
+            grantsSection(Strings.permissionsHeader, installed.grantedPermissions, footer: nil) { permission in
+                await model.revokePermission(permission, for: id)
+            }
+            grantsSection(Strings.sitesHeader, model.sites(of: installed), footer: Strings.settingsGrantsFooter) { site in
+                await model.revokeSite(site, for: id)
+            }
+            updateSection
             Section {
                 Button(Strings.settingsRemove, role: .destructive) { isConfirmingRemoval = true }
                     .accessibilityIdentifier(TotusExtensionsIdentifiers.remove)
@@ -212,6 +243,21 @@ struct TotusExtensionDetailView: View {
                 Text(Strings.settingsLoadFailed)
                     .foregroundStyle(.red)
             }
+            if model.optionsProfile(of: id) != nil {
+                Button(Strings.settingsOptions) { model.openOptionsPage(of: id) }
+                    .accessibilityIdentifier(TotusExtensionsIdentifiers.options)
+            }
+        }
+    }
+
+    @ViewBuilder private var updateSection: some View {
+        if model.canCheckForUpdate(id) {
+            Section {
+                Button(Strings.settingsCheckForUpdate) { Task { await model.checkForUpdate(of: id) } }
+                    .accessibilityIdentifier(TotusExtensionsIdentifiers.checkForUpdate)
+            } footer: {
+                Text(Strings.settingsUpdateFooter)
+            }
         }
     }
 
@@ -234,11 +280,28 @@ struct TotusExtensionDetailView: View {
         .disabled(!installed.isEnabled)
     }
 
+    /// What it was granted, each with a button that takes it back.
     @ViewBuilder
-    private func list(_ title: String, _ items: [String]) -> some View {
+    private func grantsSection(_ title: String,
+                               _ items: [String],
+                               footer: String?,
+                               revoke: @escaping @MainActor (String) async -> Void) -> some View {
         if !items.isEmpty {
-            Section(title) {
-                ForEach(items, id: \.self) { Text($0) }
+            Section {
+                ForEach(items, id: \.self) { item in
+                    HStack {
+                        Text(item)
+                        Spacer()
+                        Button(Strings.settingsRevoke, role: .destructive) { Task { await revoke(item) } }
+                            .buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text(title)
+            } footer: {
+                if let footer {
+                    Text(footer)
+                }
             }
         }
     }

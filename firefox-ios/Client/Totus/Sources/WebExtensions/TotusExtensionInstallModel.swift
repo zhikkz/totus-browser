@@ -6,7 +6,8 @@ import Combine
 import Foundation
 
 /// The install sheet (M5): the package is fetched and checked, what it asks for is listed, and it is added to the
-/// profiles the person picks once they tap Add. Closing the sheet before that adds nothing.
+/// profiles the person picks once they tap Add. Closing the sheet before that adds nothing. Updating an installed
+/// extension uses the same sheet without the choice of profiles.
 @MainActor
 final class TotusExtensionInstallModel: ObservableObject {
     enum Phase: Equatable {
@@ -15,6 +16,8 @@ final class TotusExtensionInstallModel: ObservableObject {
         case ready
         case installing
         case installed
+        /// The version found is the one installed.
+        case upToDate
         case failed(String)
     }
 
@@ -37,6 +40,8 @@ final class TotusExtensionInstallModel: ObservableObject {
     @Published var selectedProfiles: Set<UUID>
     @Published var runsInPrivateTabs = false
     let profiles: [ProfileChoice]
+    /// The installed extension the package would update, or nil to install a new one.
+    let updating: TotusInstalledExtension?
 
     private let installer: TotusExtensionInstaller
     private var draft: TotusExtensionDraft?
@@ -45,11 +50,20 @@ final class TotusExtensionInstallModel: ObservableObject {
     init(installer: TotusExtensionInstaller, profiles: [ProfileChoice], selectedProfile: UUID) {
         self.installer = installer
         self.profiles = profiles
+        updating = nil
         selectedProfiles = profiles.contains { $0.id == selectedProfile } ? [selectedProfile] : []
     }
 
+    init(installer: TotusExtensionInstaller, updating installed: TotusInstalledExtension) {
+        self.installer = installer
+        profiles = []
+        updating = installed
+        selectedProfiles = installed.profileIDs
+        runsInPrivateTabs = installed.runsInPrivateTabs
+    }
+
     var canAdd: Bool {
-        phase == .ready && details?.canInstall == true && !selectedProfiles.isEmpty
+        phase == .ready && details?.canInstall == true && (updating != nil || !selectedProfiles.isEmpty)
     }
 
     func load(source: TotusInstalledExtension.Source,
@@ -71,8 +85,13 @@ final class TotusExtensionInstallModel: ObservableObject {
                 installer.discard(draft)
                 return
             }
-            self.draft = draft
             details = Details(draft: draft)
+            if draft.version == updating?.version {
+                installer.discard(draft)
+                phase = .upToDate
+                return
+            }
+            self.draft = draft
             phase = .ready
         } catch {
             phase = .failed(Self.message(for: error))
@@ -83,11 +102,15 @@ final class TotusExtensionInstallModel: ObservableObject {
         guard canAdd, let draft else { return }
         phase = .installing
         do {
-            try await installer.install(draft, inProfiles: selectedProfiles, runsInPrivateTabs: runsInPrivateTabs)
+            if let updating {
+                try await installer.update(updating, with: draft)
+            } else {
+                try await installer.install(draft, inProfiles: selectedProfiles, runsInPrivateTabs: runsInPrivateTabs)
+            }
             self.draft = nil
             phase = .installed
         } catch {
-            phase = .failed(TotusStrings.Extensions.installFailed)
+            phase = .failed(updating == nil ? TotusStrings.Extensions.installFailed : TotusStrings.Extensions.updateFailed)
         }
     }
 

@@ -33,6 +33,8 @@ enum TotusExtensionInstallError: Error, Equatable {
     case noManifest
     /// The compatibility check found it cannot run in Totus.
     case cannotRun
+    /// It was removed before its update was saved.
+    case notInstalled
 }
 
 /// Installs extension packages from the Chrome Web Store, Firefox Add-ons or a file (M5): `prepare` unpacks and
@@ -135,6 +137,39 @@ final class TotusExtensionInstaller {
             throw error
         }
         return installed
+    }
+
+    /// Replaces an installed extension's files with the draft's, a version from the same store. It keeps its ID, and
+    /// so what it stored, where it runs, and what the person granted; what the new version requires is granted too.
+    /// When the update cannot be saved, the previous files come back.
+    @discardableResult
+    func update(_ installed: TotusInstalledExtension,
+                with draft: TotusExtensionDraft) async throws -> TotusInstalledExtension {
+        guard draft.compatibility.canInstall else { throw TotusExtensionInstallError.cannotRun }
+        guard runtime.list.installed(withID: installed.id) != nil else { throw TotusExtensionInstallError.notInstalled }
+        let destination = registry.folder(of: installed.id)
+        let previous = registry.stagingDirectory
+            .appendingPathComponent("\(installed.id.uuidString)-previous", isDirectory: true)
+        try? fileManager.removeItem(at: previous)
+        try fileManager.createDirectory(at: registry.stagingDirectory, withIntermediateDirectories: true)
+        try fileManager.moveItem(at: destination, to: previous)
+        var updated = installed
+        updated.name = draft.name
+        updated.version = draft.version
+        updated.manifestVersion = draft.manifest.manifestVersion
+        updated.grantedPermissions = Set(installed.grantedPermissions).union(draft.permissions).sorted()
+        updated.grantedHostPatterns = Set(installed.grantedHostPatterns).union(draft.hostPatterns).sorted()
+        do {
+            try fileManager.moveItem(at: draft.folder, to: destination)
+            let webExtension = try await loadExtension(destination)
+            try await runtime.replace(updated, webExtension: webExtension)
+        } catch {
+            try? fileManager.removeItem(at: destination)
+            try? fileManager.moveItem(at: previous, to: destination)
+            throw error
+        }
+        try? fileManager.removeItem(at: previous)
+        return updated
     }
 
     func discard(_ draft: TotusExtensionDraft) {

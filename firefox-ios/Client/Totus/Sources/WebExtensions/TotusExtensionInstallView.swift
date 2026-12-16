@@ -13,7 +13,7 @@ enum TotusExtensionInstallIdentifiers {
     static let status = "TotusExtensionInstall.Status"
 }
 
-/// What adding an extension means, for the person to confirm (M5).
+/// What adding or updating an extension means, for the person to confirm (M5).
 struct TotusExtensionInstallView: View {
     private typealias Strings = TotusStrings.Extensions
     private typealias Identifiers = TotusExtensionInstallIdentifiers
@@ -26,7 +26,7 @@ struct TotusExtensionInstallView: View {
             Form {
                 content
             }
-            .navigationTitle(Strings.installTitle)
+            .navigationTitle(model.updating == nil ? Strings.installTitle : Strings.updateTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }
@@ -47,7 +47,16 @@ struct TotusExtensionInstallView: View {
             }
         case .installed:
             Section {
-                Label(String(format: Strings.added, model.details?.name ?? ""), systemImage: "checkmark.circle")
+                Label(String(format: model.updating == nil ? Strings.added : Strings.updated, model.details?.name ?? ""),
+                      systemImage: "checkmark.circle")
+                    .accessibilityIdentifier(Identifiers.status)
+            }
+        case .upToDate:
+            if let details = model.details {
+                nameSection(details)
+            }
+            Section {
+                Label(Strings.upToDate, systemImage: "checkmark.circle")
                     .accessibilityIdentifier(Identifiers.status)
             }
         case .ready, .installing:
@@ -59,28 +68,27 @@ struct TotusExtensionInstallView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            if model.phase != .installed {
+            if model.phase != .installed && model.phase != .upToDate {
                 Button(Strings.cancel, action: onClose)
                     .accessibilityIdentifier(Identifiers.cancel)
             }
         }
         ToolbarItem(placement: .confirmationAction) {
-            if model.phase == .installed {
+            if model.phase == .installed || model.phase == .upToDate {
                 Button(Strings.done, action: onClose)
                     .accessibilityIdentifier(Identifiers.done)
             } else if model.phase == .installing {
                 ProgressView()
                     .accessibilityLabel(Strings.installing)
             } else {
-                Button(Strings.add) { Task { await model.add() } }
+                Button(model.updating == nil ? Strings.add : Strings.update) { Task { await model.add() } }
                     .disabled(!model.canAdd)
                     .accessibilityIdentifier(Identifiers.add)
             }
         }
     }
 
-    @ViewBuilder
-    private func detailSections(_ details: TotusExtensionInstallModel.Details) -> some View {
+    private func nameSection(_ details: TotusExtensionInstallModel.Details) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text(details.name).font(.headline)
@@ -90,6 +98,11 @@ struct TotusExtensionInstallView: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    @ViewBuilder
+    private func detailSections(_ details: TotusExtensionInstallModel.Details) -> some View {
+        nameSection(details)
         if !details.notes.isEmpty {
             Section(Strings.notesHeader) {
                 ForEach(details.notes, id: \.self) { note in
@@ -107,7 +120,7 @@ struct TotusExtensionInstallView: View {
                 ForEach(details.sites, id: \.self) { Text($0) }
             }
         }
-        if details.canInstall {
+        if details.canInstall && model.updating == nil {
             profileSection
         }
     }

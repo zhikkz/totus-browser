@@ -1489,6 +1489,56 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Couldn’t save the change.",
             comment: "Settings > Extensions: a change couldn't be saved.")
+        static let updateTitle = NSLocalizedString(
+            "Extensions.Update.Title",
+            tableName: TotusStrings.table,
+            value: "Update Extension",
+            comment: "Extension update sheet: title.")
+        static let update = NSLocalizedString(
+            "Extensions.Update.Update",
+            tableName: TotusStrings.table,
+            value: "Update",
+            comment: "Extension update sheet: button that installs the version found.")
+        static let updated = NSLocalizedString(
+            "Extensions.Update.Updated",
+            tableName: TotusStrings.table,
+            value: "“%@” was updated.",
+            comment: "Extension update sheet: shown once the extension is updated. %@ is its name.")
+        static let upToDate = NSLocalizedString(
+            "Extensions.Update.UpToDate",
+            tableName: TotusStrings.table,
+            value: "This is the version you have.",
+            comment: "Extension update sheet: the store has the version already installed.")
+        static let updateFailed = NSLocalizedString(
+            "Extensions.Update.Error",
+            tableName: TotusStrings.table,
+            value: "Couldn’t update the extension. The version you had is kept.",
+            comment: "Extension update sheet: updating failed and the previous version stays.")
+        static let settingsCheckForUpdate = NSLocalizedString(
+            "Extensions.Settings.CheckForUpdate",
+            tableName: TotusStrings.table,
+            value: "Check for Update",
+            comment: "Settings > Extensions > an extension: looks for a newer version in the store it came from.")
+        static let settingsUpdateFooter = NSLocalizedString(
+            "Extensions.Settings.CheckForUpdate.Footer",
+            tableName: TotusStrings.table,
+            value: "Totus connects to the extension store only when you tap it, through the current profile’s network settings.",
+            comment: "Settings > Extensions > an extension: footer under Check for Update.")
+        static let settingsOptions = NSLocalizedString(
+            "Extensions.Settings.Options",
+            tableName: TotusStrings.table,
+            value: "Open Options Page",
+            comment: "Settings > Extensions > an extension: opens the extension's options page in a new tab.")
+        static let settingsRevoke = NSLocalizedString(
+            "Extensions.Settings.Revoke",
+            tableName: TotusStrings.table,
+            value: "Revoke",
+            comment: "Settings > Extensions > an extension: takes back a permission or site it was granted.")
+        static let settingsGrantsFooter = NSLocalizedString(
+            "Extensions.Settings.Grants.Footer",
+            tableName: TotusStrings.table,
+            value: "If it needs something you revoked, it can ask again.",
+            comment: "Settings > Extensions > an extension: footer under the sites it was granted.")
     }
 }
 // swiftlint:enable line_length

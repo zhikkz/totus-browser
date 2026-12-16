@@ -5,8 +5,8 @@
 import Combine
 import Foundation
 
-/// Settings > Extensions (M5): what is installed, whether it is on, where it runs, and removing it. Installing from a
-/// file opens the install sheet.
+/// Settings > Extensions (M5): what is installed, whether it is on, where it runs, what it was granted, its options
+/// page, updates, and removing it. Installing from a file and updating open the install sheet.
 @MainActor
 final class TotusExtensionsModel: ObservableObject {
     @Published private(set) var extensions: [TotusInstalledExtension] = []
@@ -14,20 +14,29 @@ final class TotusExtensionsModel: ObservableObject {
     @Published var failure: String?
     @Published var isImporting = false
     @Published var install: TotusExtensionInstallModel?
+    @Published var update: TotusExtensionInstallModel?
     let profiles: [TotusExtensionInstallModel.ProfileChoice]
 
     private let runtime: TotusExtensionRuntime
     private let currentProfile: UUID
+    private let fetch: TotusExtensionDownload.Fetch
+    private let openPage: @MainActor (URL, UUID) -> Void
     private let makeInstaller: @MainActor () -> TotusExtensionInstaller
 
-    /// `currentProfile` is the one a new extension runs in unless the person picks others.
+    /// `currentProfile` is the one a new extension runs in unless the person picks others, and the options page
+    /// opens in when the extension runs there. `fetch` sends the requests of an update check. `openPage` opens an
+    /// address in a new tab of a profile.
     init(runtime: TotusExtensionRuntime = .shared,
          profiles: [TotusExtensionInstallModel.ProfileChoice],
          currentProfile: UUID,
+         fetch: @escaping TotusExtensionDownload.Fetch,
+         openPage: @escaping @MainActor (URL, UUID) -> Void,
          makeInstaller: @escaping @MainActor () -> TotusExtensionInstaller = { TotusExtensionInstaller() }) {
         self.runtime = runtime
         self.profiles = profiles
         self.currentProfile = currentProfile
+        self.fetch = fetch
+        self.openPage = openPage
         self.makeInstaller = makeInstaller
         refresh()
     }
@@ -75,6 +84,52 @@ final class TotusExtensionsModel: ObservableObject {
 
     func setRunsInPrivateTabs(_ runs: Bool, for id: UUID) async {
         await change(id) { $0.runsInPrivateTabs = runs }
+    }
+
+    func revokePermission(_ permission: String, for id: UUID) async {
+        await change(id) { $0.grantedPermissions.removeAll { $0 == permission } }
+    }
+
+    /// Takes back the patterns shown as `site`, as `sites(of:)` lists them.
+    func revokeSite(_ site: String, for id: UUID) async {
+        await change(id) { installed in
+            installed.grantedHostPatterns.removeAll { TotusExtensionInstallModel.Details.sites(of: [$0]) == [site] }
+        }
+    }
+
+    /// The profile its options page opens in: the current one if it runs there, otherwise the first it runs in.
+    func optionsProfile(of id: UUID) -> UUID? {
+        guard let installed = installed(withID: id), runtime.optionsPageURL(of: id) != nil else { return nil }
+        if installed.runs(inProfile: currentProfile) { return currentProfile }
+        return profiles.first { installed.runs(inProfile: $0.id) }?.id
+    }
+
+    func openOptionsPage(of id: UUID) {
+        guard let profileID = optionsProfile(of: id), let url = runtime.optionsPageURL(of: id) else { return }
+        openPage(url, profileID)
+    }
+
+    /// Whether it came from a store, which can have a newer version.
+    func canCheckForUpdate(_ id: UUID) -> Bool {
+        installed(withID: id).flatMap { TotusExtensionStoreLink(source: $0.source, storeID: $0.storeID) } != nil
+    }
+
+    /// Fetches the store's current version and shows the update sheet for it.
+    func checkForUpdate(of id: UUID) async {
+        guard let installed = installed(withID: id),
+              let link = TotusExtensionStoreLink(source: installed.source, storeID: installed.storeID) else { return }
+        let model = TotusExtensionInstallModel(installer: makeInstaller(), updating: installed)
+        update = model
+        await model.load(source: link.source, storeID: link.storeID) { [fetch] in
+            try await TotusExtensionDownload.package(for: link, fetch: fetch)
+        }
+    }
+
+    /// The update sheet closed: an update shows in the list.
+    func updateClosed() {
+        update?.close()
+        update = nil
+        refresh()
     }
 
     /// Removes it, with what it stored in every profile.

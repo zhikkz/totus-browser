@@ -844,3 +844,33 @@
 
 /* Settings > Extensions: a change couldn't be saved. */
 "Extensions.Settings.SaveFailed" = "无法保存更改。";
+
+/* Extension update sheet: title. */
+"Extensions.Update.Title" = "更新扩展";
+
+/* Extension update sheet: button that installs the version found. */
+"Extensions.Update.Update" = "更新";
+
+/* Extension update sheet: shown once the extension is updated. %@ is its name. */
+"Extensions.Update.Updated" = "“%@”已更新。";
+
+/* Extension update sheet: the store has the version already installed. */
+"Extensions.Update.UpToDate" = "已是最新版本。";
+
+/* Extension update sheet: updating failed and the previous version stays. */
+"Extensions.Update.Error" = "无法更新扩展，已保留原来的版本。";
+
+/* Settings > Extensions > an extension: looks for a newer version in the store it came from. */
+"Extensions.Settings.CheckForUpdate" = "检查更新";
+
+/* Settings > Extensions > an extension: footer under Check for Update. */
+"Extensions.Settings.CheckForUpdate.Footer" = "只在点按时连接扩展商店，经过当前配置文件的网络设置。";
+
+/* Settings > Extensions > an extension: opens the extension's options page in a new tab. */
+"Extensions.Settings.Options" = "打开选项页";
+
+/* Settings > Extensions > an extension: takes back a permission or site it was granted. */
+"Extensions.Settings.Revoke" = "撤销";
+
+/* Settings > Extensions > an extension: footer under the sites it was granted. */
+"Extensions.Settings.Grants.Footer" = "撤销后，扩展需要时可以再次询问。";

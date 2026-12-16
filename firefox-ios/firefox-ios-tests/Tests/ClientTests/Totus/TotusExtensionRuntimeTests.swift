@@ -229,6 +229,41 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.controller(forProfile: profile)?.extensionContexts.count, 1)
     }
 
+    func testUpdate_revokingASite_isNotGrantedInTheNextController() async throws {
+        var granting = installed(in: [profile])
+        granting.grantedHostPatterns = ["*://example.com/*"]
+        try save([granting])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        let pattern = try WKWebExtension.MatchPattern(string: "*://example.com/*")
+        let first = try XCTUnwrap(runtime.controller(forProfile: profile)?.extensionContexts.first)
+        XCTAssertEqual(first.permissionStatus(for: pattern), .grantedExplicitly)
+        var changed = granting
+        changed.grantedHostPatterns = []
+        changed.grantedPermissions = ["nativeMessaging"]
+
+        try await runtime.update(changed)
+        await runtime.totusTearDownWebViews(ofProfile: profile)
+
+        let next = try XCTUnwrap(runtime.controller(forProfile: profile)?.extensionContexts.first)
+        XCTAssertNotEqual(next.permissionStatus(for: pattern), .grantedExplicitly)
+        XCTAssertNotEqual(next.permissionStatus(for: .storage), .grantedExplicitly)
+        XCTAssertEqual(next.permissionStatus(for: .nativeMessaging), .grantedExplicitly)
+    }
+
+    func testOptionsPageURL_isOnTheExtensionsAddress() async throws {
+        let withOptions = installed(in: [profile], options: true)
+        let without = installed(in: [profile])
+        try save([withOptions, without])
+        let runtime = makeRuntime()
+        await runtime.start().value
+
+        let url = try XCTUnwrap(runtime.optionsPageURL(of: withOptions.id))
+
+        XCTAssertEqual(url.absoluteString, "webkit-extension://\(withOptions.contextIdentifier)/options.html")
+        XCTAssertNil(runtime.optionsPageURL(of: without.id))
+    }
+
     func testUpdate_ofAnExtensionNotInstalled_changesNothing() async throws {
         let runtime = makeRuntime()
         await runtime.start().value
@@ -360,7 +395,9 @@ final class TotusExtensionRuntimeTests: XCTestCase {
                               actionsDidChange: { [unowned self] in actionChanges += 1 })
     }
 
-    private func installed(in profiles: Set<UUID>, background: String = "") -> TotusInstalledExtension {
+    private func installed(in profiles: Set<UUID>,
+                           background: String = "",
+                           options: Bool = false) -> TotusInstalledExtension {
         TotusInstalledExtension(id: UUID(),
                                 source: .file,
                                 storeID: nil,
@@ -373,7 +410,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
                                 grantedPermissions: ["storage", "nativeMessaging"],
                                 grantedHostPatterns: [],
                                 installedAt: Date(timeIntervalSince1970: 1_800_000_000))
-            .withBackground(background, registry: registry)
+            .withBackground(background, options: options, registry: registry)
     }
 
     private func save(_ extensions: [TotusInstalledExtension]) throws {
@@ -382,10 +419,11 @@ final class TotusExtensionRuntimeTests: XCTestCase {
 }
 
 private extension TotusInstalledExtension {
-    /// Writes the extension's files into its folder, with `background` as its background script.
-    func withBackground(_ background: String, registry: TotusExtensionRegistry) -> TotusInstalledExtension {
+    /// Writes the extension's files into its folder, with `background` as its background script, and an options
+    /// page when `options` is true.
+    func withBackground(_ background: String, options: Bool, registry: TotusExtensionRegistry) -> TotusInstalledExtension {
         let folder = registry.folder(of: id)
-        let manifest: [String: Any] = [
+        var manifest: [String: Any] = [
             "manifest_version": 3,
             "name": name,
             "version": version,
@@ -393,10 +431,16 @@ private extension TotusInstalledExtension {
             "host_permissions": ["*://example.com/*"],
             "background": ["scripts": ["background.js"], "persistent": false],
         ]
+        if options {
+            manifest["options_ui"] = ["page": "options.html"]
+        }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: manifest).write(to: folder.appendingPathComponent("manifest.json"))
             try Data(background.utf8).write(to: folder.appendingPathComponent("background.js"))
+            if options {
+                try Data("<!DOCTYPE html>\n".utf8).write(to: folder.appendingPathComponent("options.html"))
+            }
         } catch {
             XCTFail("Could not write the extension: \(error)")
         }

@@ -844,3 +844,33 @@
 
 /* Settings > Extensions: a change couldn't be saved. */
 "Extensions.Settings.SaveFailed" = "Couldn’t save the change.";
+
+/* Extension update sheet: title. */
+"Extensions.Update.Title" = "Update Extension";
+
+/* Extension update sheet: button that installs the version found. */
+"Extensions.Update.Update" = "Update";
+
+/* Extension update sheet: shown once the extension is updated. %@ is its name. */
+"Extensions.Update.Updated" = "“%@” was updated.";
+
+/* Extension update sheet: the store has the version already installed. */
+"Extensions.Update.UpToDate" = "This is the version you have.";
+
+/* Extension update sheet: updating failed and the previous version stays. */
+"Extensions.Update.Error" = "Couldn’t update the extension. The version you had is kept.";
+
+/* Settings > Extensions > an extension: looks for a newer version in the store it came from. */
+"Extensions.Settings.CheckForUpdate" = "Check for Update";
+
+/* Settings > Extensions > an extension: footer under Check for Update. */
+"Extensions.Settings.CheckForUpdate.Footer" = "Totus connects to the extension store only when you tap it, through the current profile’s network settings.";
+
+/* Settings > Extensions > an extension: opens the extension's options page in a new tab. */
+"Extensions.Settings.Options" = "Open Options Page";
+
+/* Settings > Extensions > an extension: takes back a permission or site it was granted. */
+"Extensions.Settings.Revoke" = "Revoke";
+
+/* Settings > Extensions > an extension: footer under the sites it was granted. */
+"Extensions.Settings.Grants.Footer" = "If it needs something you revoked, it can ask again.";
