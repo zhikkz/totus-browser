@@ -14,6 +14,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
     private var registry = TotusExtensionRegistry(directory: FileManager.default.temporaryDirectory)
     private var setups: [UUID: TotusExtensionProfileSetup] = [:]
     private var actionChanges = 0
+    private var reloads: [Set<UUID>] = []
     private let profile = UUID()
     private let otherProfile = UUID()
 
@@ -24,6 +25,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         registry = TotusExtensionRegistry(directory: directory)
         setups = [:]
         actionChanges = 0
+        reloads = []
     }
 
     override func tearDown() async throws {
@@ -177,6 +179,96 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         XCTAssertEqual(other.permissionStatus(for: pattern), .grantedExplicitly)
     }
 
+    // MARK: - Changes
+
+    func testUpdate_savesItAndReloadsTheProfilesItRanAndRunsIn() async throws {
+        let moving = installed(in: [profile])
+        try save([moving])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        var changed = moving
+        changed.profileIDs = [otherProfile]
+
+        try await runtime.update(changed)
+
+        XCTAssertEqual(reloads, [[profile, otherProfile]])
+        XCTAssertEqual(runtime.list.extensions, [changed])
+        XCTAssertEqual(try registry.load().extensions, [changed])
+        XCTAssertEqual(actionChanges, 2)
+        XCTAssertNil(runtime.controller(forProfile: profile))
+        XCTAssertEqual(runtime.controller(forProfile: otherProfile)?.extensionContexts.count, 1)
+    }
+
+    func testUpdate_turningItOff_reloadsOnlyWhereItRan() async throws {
+        let running = installed(in: [profile])
+        try save([running])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        var changed = running
+        changed.isEnabled = false
+
+        try await runtime.update(changed)
+
+        XCTAssertEqual(reloads, [[profile]])
+        XCTAssertNil(runtime.controller(forProfile: profile))
+    }
+
+    func testUpdate_turningOnAnExtensionThatWasOff_loadsIt() async throws {
+        var off = installed(in: [profile])
+        off.isEnabled = false
+        try save([off])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        var changed = off
+        changed.isEnabled = true
+
+        try await runtime.update(changed)
+
+        XCTAssertEqual(reloads, [[profile]])
+        XCTAssertEqual(runtime.loadErrors, [:])
+        XCTAssertEqual(runtime.controller(forProfile: profile)?.extensionContexts.count, 1)
+    }
+
+    func testUpdate_ofAnExtensionNotInstalled_changesNothing() async throws {
+        let runtime = makeRuntime()
+        await runtime.start().value
+
+        try await runtime.update(installed(in: [profile]))
+
+        XCTAssertEqual(reloads, [])
+        XCTAssertEqual(runtime.list, .empty)
+    }
+
+    func testRemove_deletesItsEntryFilesAndWhatItStored() async throws {
+        let storing = installed(in: [profile], background: Self.storingBackground)
+        let staying = installed(in: [profile])
+        try save([storing, staying])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        let controller = try XCTUnwrap(runtime.controller(forProfile: profile))
+        let storingContext = try XCTUnwrap(controller.extensionContexts.first {
+            $0.uniqueIdentifier == storing.contextIdentifier
+        })
+        let firstRead = await readBack(in: controller, context: storingContext)
+        XCTAssertEqual(firstRead, "(empty)")
+        let storedBefore = await storedSize(of: storing, in: profile)
+        XCTAssertGreaterThan(storedBefore, 0)
+        await runtime.totusTearDownWebViews(ofProfile: profile)
+
+        try await runtime.remove(storing.id, storedInProfiles: [profile, otherProfile])
+
+        XCTAssertEqual(reloads, [[profile]])
+        XCTAssertEqual(runtime.list.extensions, [staying])
+        XCTAssertEqual(try registry.load().extensions, [staying])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: registry.folder(of: storing.id).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: registry.folder(of: staying.id).path))
+        XCTAssertEqual(actionChanges, 2)
+        let storedAfter = await storedSize(of: storing, in: profile)
+        XCTAssertEqual(storedAfter, 0)
+        XCTAssertEqual(runtime.controller(forProfile: profile)?.extensionContexts.map(\.uniqueIdentifier),
+                       [staying.contextIdentifier])
+    }
+
     func testTearDown_dropsTheControllerAndTheNextOneIsNew() async throws {
         try save([installed(in: [profile])])
         let runtime = makeRuntime()
@@ -228,6 +320,12 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         return collector.messages.first?["read"] as? String
     }
 
+    private func storedSize(of installed: TotusInstalledExtension, in profileID: UUID) async -> Int {
+        let controller = WKWebExtensionController(configuration: .init(identifier: profileID))
+        let records = await controller.dataRecords(ofTypes: TotusExtensionRuntime.dataTypes)
+        return records.first { $0.uniqueIdentifier == installed.contextIdentifier }?.totalSizeInBytes ?? 0
+    }
+
     private func printRecords(of profileID: UUID, label: String) async {
         let controller = WKWebExtensionController(configuration: .init(identifier: profileID))
         let records = await controller.dataRecords(ofTypes: TotusExtensionRuntime.dataTypes)
@@ -253,6 +351,10 @@ final class TotusExtensionRuntimeTests: XCTestCase {
                                   setups[profileID] ?? TotusExtensionProfileSetup(dataStore: .nonPersistent(),
                                                                                   preferences: WKPreferences(),
                                                                                   switchesLeftOn: [])
+                              },
+                              reloadProfiles: { [unowned self] profileIDs, change in
+                                  reloads.append(profileIDs)
+                                  change()
                               },
                               delegate: nil,
                               actionsDidChange: { [unowned self] in actionChanges += 1 })

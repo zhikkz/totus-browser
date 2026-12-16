@@ -808,3 +808,39 @@
 
 /* Prompt when an extension asks for permissions: refuses them. */
 "Extensions.Prompt.DontAllow" = "Don’t Allow";
+
+/* Settings: title of the extensions page and its row. */
+"Extensions.Settings.Title" = "Extensions";
+
+/* Settings > Extensions: shown when nothing is installed. */
+"Extensions.Settings.Empty" = "No extensions yet. Open an extension’s page in its store and tap “Add to Totus” at the bottom of the page, or install one from a file.";
+
+/* Settings > Extensions: picks a .zip, .crx or .xpi package to install. */
+"Extensions.Settings.InstallFromFile" = "Install from File…";
+
+/* Settings > Extensions: an extension that is turned off. */
+"Extensions.Settings.Off" = "Off";
+
+/* Settings > Extensions: an extension that is on but runs in no profile. */
+"Extensions.Settings.NoProfiles" = "Not running in any profile";
+
+/* Settings > Extensions > an extension: turns it on or off. */
+"Extensions.Settings.Enabled" = "Enabled";
+
+/* Settings > Extensions > an extension: its manifest version, 2 or 3. */
+"Extensions.Settings.ManifestVersion" = "Manifest V%ld";
+
+/* Settings > Extensions: an extension WebKit couldn't load. */
+"Extensions.Settings.LoadFailed" = "This extension couldn’t be loaded. You can remove it and add it again.";
+
+/* Settings > Extensions > an extension: removes it. */
+"Extensions.Settings.Remove" = "Remove Extension";
+
+/* Settings > Extensions: confirmation before removing an extension. %@ is its name. */
+"Extensions.Settings.RemoveTitle" = "Remove “%@”?";
+
+/* Settings > Extensions: what removing an extension deletes. */
+"Extensions.Settings.RemoveMessage" = "What it stored in every profile is deleted with it.";
+
+/* Settings > Extensions: a change couldn't be saved. */
+"Extensions.Settings.SaveFailed" = "Couldn’t save the change.";

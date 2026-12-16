@@ -1417,6 +1417,78 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Don’t Allow",
             comment: "Prompt when an extension asks for permissions: refuses them.")
+
+        static let settingsTitle = NSLocalizedString(
+            "Extensions.Settings.Title",
+            tableName: TotusStrings.table,
+            value: "Extensions",
+            comment: "Settings: title of the extensions page and its row.")
+
+        static let settingsEmpty = NSLocalizedString(
+            "Extensions.Settings.Empty",
+            tableName: TotusStrings.table,
+            value: "No extensions yet. Open an extension’s page in its store and tap “Add to Totus” at the bottom of the page, or install one from a file.",
+            comment: "Settings > Extensions: shown when nothing is installed.")
+
+        static let settingsInstallFromFile = NSLocalizedString(
+            "Extensions.Settings.InstallFromFile",
+            tableName: TotusStrings.table,
+            value: "Install from File…",
+            comment: "Settings > Extensions: picks a .zip, .crx or .xpi package to install.")
+
+        static let settingsOff = NSLocalizedString(
+            "Extensions.Settings.Off",
+            tableName: TotusStrings.table,
+            value: "Off",
+            comment: "Settings > Extensions: an extension that is turned off.")
+
+        static let settingsNoProfiles = NSLocalizedString(
+            "Extensions.Settings.NoProfiles",
+            tableName: TotusStrings.table,
+            value: "Not running in any profile",
+            comment: "Settings > Extensions: an extension that is on but runs in no profile.")
+
+        static let settingsEnabled = NSLocalizedString(
+            "Extensions.Settings.Enabled",
+            tableName: TotusStrings.table,
+            value: "Enabled",
+            comment: "Settings > Extensions > an extension: turns it on or off.")
+
+        static let settingsManifestVersion = NSLocalizedString(
+            "Extensions.Settings.ManifestVersion",
+            tableName: TotusStrings.table,
+            value: "Manifest V%ld",
+            comment: "Settings > Extensions > an extension: its manifest version, 2 or 3.")
+
+        static let settingsLoadFailed = NSLocalizedString(
+            "Extensions.Settings.LoadFailed",
+            tableName: TotusStrings.table,
+            value: "This extension couldn’t be loaded. You can remove it and add it again.",
+            comment: "Settings > Extensions: an extension WebKit couldn't load.")
+
+        static let settingsRemove = NSLocalizedString(
+            "Extensions.Settings.Remove",
+            tableName: TotusStrings.table,
+            value: "Remove Extension",
+            comment: "Settings > Extensions > an extension: removes it.")
+
+        static let settingsRemoveTitle = NSLocalizedString(
+            "Extensions.Settings.RemoveTitle",
+            tableName: TotusStrings.table,
+            value: "Remove “%@”?",
+            comment: "Settings > Extensions: confirmation before removing an extension. %@ is its name.")
+
+        static let settingsRemoveMessage = NSLocalizedString(
+            "Extensions.Settings.RemoveMessage",
+            tableName: TotusStrings.table,
+            value: "What it stored in every profile is deleted with it.",
+            comment: "Settings > Extensions: what removing an extension deletes.")
+
+        static let settingsSaveFailed = NSLocalizedString(
+            "Extensions.Settings.SaveFailed",
+            tableName: TotusStrings.table,
+            value: "Couldn’t save the change.",
+            comment: "Settings > Extensions: a change couldn't be saved.")
     }
 }
 // swiftlint:enable line_length

@@ -206,6 +206,49 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
         actionsDidChange()
     }
 
+    /// Saves a change to an installed extension, such as turning it off or where it runs. The web views of the
+    /// profiles it ran in and runs in now come back with the change.
+    func update(_ changed: TotusInstalledExtension) async throws {
+        guard let index = list.extensions.firstIndex(where: { $0.id == changed.id }) else { return }
+        let previous = list.extensions[index]
+        var updated = list
+        updated.extensions[index] = changed
+        try registry.save(updated)
+        if !Self.profilesRunning(changed).isEmpty, webExtensions[changed.id] == nil {
+            await load(changed.id)
+        }
+        await reloadProfiles(Self.profilesRunning(previous).union(Self.profilesRunning(changed))) {
+            list = updated
+        }
+        actionsDidChange()
+    }
+
+    /// Removes the extension: from the list, what it stored in each of the profiles, and its files.
+    func remove(_ id: UUID, storedInProfiles profileIDs: Set<UUID>) async throws {
+        guard let installed = list.installed(withID: id) else { return }
+        var updated = list
+        updated.extensions.removeAll { $0.id == id }
+        try registry.save(updated)
+        await reloadProfiles(Self.profilesRunning(installed)) {
+            list = updated
+            webExtensions[id] = nil
+            loadErrors[id] = nil
+        }
+        for profileID in profileIDs.union(installed.profileIDs) {
+            let controller = controllers[profileID] ?? WKWebExtensionController(configuration: .init(identifier: profileID))
+            let records = await controller.dataRecords(ofTypes: Self.dataTypes)
+                .filter { $0.uniqueIdentifier == installed.contextIdentifier }
+            guard !records.isEmpty else { continue }
+            await controller.removeData(ofTypes: Self.dataTypes, from: records)
+        }
+        try? fileManager.removeItem(at: registry.folder(of: id))
+        actionsDidChange()
+    }
+
+    private static func profilesRunning(_ installed: TotusInstalledExtension) -> Set<UUID> {
+        installed.isEnabled ? installed.profileIDs : []
+    }
+
     // MARK: - TotusProfileTabHosting
 
     func totusTearDownWebViews(ofProfile profileID: UUID?) async {
@@ -243,17 +286,22 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
     private func prepareExtensions() async {
         for installed in list.extensions where installed.isEnabled && !installed.profileIDs.isEmpty {
             guard webExtensions[installed.id] == nil else { continue }
-            do {
-                webExtensions[installed.id] = try await loadExtension(registry.folder(of: installed.id))
-            } catch {
-                loadErrors[installed.id] = String(describing: error)
-                logger.log("Could not load an extension: \(error)", level: .warning, category: .webview)
-            }
+            await load(installed.id)
         }
         for (profileID, controller) in controllers {
             loadContexts(into: controller, profileID: profileID)
         }
         actionsDidChange()
+    }
+
+    private func load(_ id: UUID) async {
+        do {
+            webExtensions[id] = try await loadExtension(registry.folder(of: id))
+            loadErrors[id] = nil
+        } catch {
+            loadErrors[id] = String(describing: error)
+            logger.log("Could not load an extension: \(error)", level: .warning, category: .webview)
+        }
     }
 
     private func loadContexts(into controller: WKWebExtensionController, profileID: UUID) {
