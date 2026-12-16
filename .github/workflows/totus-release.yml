@@ -10,6 +10,7 @@
 # TOTUS_VERSION, and the build number is this workflow's run number, which only grows. A tag also needs the
 # bundled block lists to match Remote Settings: run the "Totus update block lists" workflow first.
 # No tag is published while scripts/totus/release-blockers.txt lists an open blocker.
+# A release tag (no "-") is then added to altstore/source.json, which is committed to the default branch.
 
 name: Totus release
 
@@ -244,3 +245,48 @@ jobs:
             gh release create "$TAG" "out/$IPA" "out/$IPA.sha256" --repo "$GITHUB_REPOSITORY" \
               --verify-tag --title "Totus ${TAG#v}" --notes-file notes.md "${PRERELEASE[@]}"
           fi
+
+  altstore:
+    name: Update the AltStore source
+    needs: [ipa, release]
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+
+      - name: Download IPA
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: totus-ipa-${{ github.run_number }}
+          path: out
+
+      - name: Add the release to altstore/source.json
+        env:
+          IPA: ${{ needs.ipa.outputs.ipa }}
+        run: |
+          set -euo pipefail
+          SHA=$(cut -d ' ' -f 1 "out/$IPA.sha256")
+          python3 scripts/totus/ci/altstore_source.py --tag "$GITHUB_REF_NAME" --ipa "out/$IPA" --sha256 "$SHA" \
+            --build "$GITHUB_RUN_NUMBER" --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY"
+
+      - name: Commit the source
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add altstore/source.json
+          if git diff --cached --quiet; then
+            echo "The source already lists $GITHUB_REF_NAME."
+            exit 0
+          fi
+          git commit -m "Add $GITHUB_REF_NAME to the AltStore source"
+          git push origin "HEAD:$BRANCH"

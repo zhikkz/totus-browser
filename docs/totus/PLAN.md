@@ -128,7 +128,7 @@
 ### M8 README、侧载源、v0.1.0
 
 - 中英文 README，包括安装、限制、隐私、视频下载使用提醒、指纹功能的能力和局限、扩展兼容性表格。
-- AltStore 格式的源文件 `altstore/source.json`，由 Release 工作流自动更新后提交回仓库。
+- AltStore 格式的源文件 `altstore/source.json`，由 Release 工作流自动更新后提交回仓库。已实现：只收正式版本（标签里没有 `-`），提交到默认分支；默认分支要是设了保护规则不让工作流推送，这一步会失败，需要手动合并。README 已更新到 M7，扩展兼容性表格等 `extension_checks` 的结果出来后补上。
 
 ### M9 外部 Agent 控制（MCP）（v0.1.0 之后）
 

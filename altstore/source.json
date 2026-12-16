@@ -1,0 +1,38 @@
+{
+  "name": "Totus",
+  "identifier": "io.github.zhikkz.totus.source",
+  "subtitle": "Totus 浏览器的侧载源 / Sideloading source for the Totus browser",
+  "description": "Totus 的正式版本，由发布工作流在每次发布后更新。安装包没有签名，由 AltStore 用你的 Apple ID 签名。Totus 基于 Firefox for iOS 源码修改，与 Mozilla 无关联。\n\nReleases of Totus, updated by the release workflow after each release. The app is unsigned; AltStore signs it with your Apple ID. Totus is modified from the Firefox for iOS source code and is not affiliated with Mozilla.",
+  "website": "https://github.com/zhikkz/totus-browser",
+  "iconURL": "https://raw.githubusercontent.com/zhikkz/totus-browser/main/firefox-ios/Client/Assets/Images.xcassets/TotusAppIcon.appiconset/totus-icon.png",
+  "tintColor": "#2D5EAF",
+  "apps": [
+    {
+      "name": "Totus",
+      "bundleIdentifier": "io.github.zhikkz.totus",
+      "developerName": "zhikkz",
+      "subtitle": "WebKit 浏览器：配置文件、代理、开发者工具、扩展 / A WebKit browser with profiles, proxies, developer tools and extensions",
+      "localizedDescription": "Totus 是 iPhone 和 iPad 上的浏览器，网页由系统的 WebKit 渲染。每个配置文件有自己的网站数据、历史和代理，代理连不上时不直连；带开发者工具、浏览器扩展和视频下载（受 DRM 保护的内容不支持下载）。没有遥测、崩溃上报和广告。需要 iOS 18.4 及以上。基于 Firefox for iOS 源码修改，与 Mozilla 无关联。\n\nTotus is a browser for iPhone and iPad whose pages are rendered by the system's WebKit. Each profile has its own website data, history and proxy, and never connects directly when its proxy cannot be reached. It has developer tools, browser extensions and video downloads (DRM-protected content cannot be downloaded). No telemetry, crash reports or ads. Requires iOS 18.4 or later. Modified from the Firefox for iOS source code; not affiliated with Mozilla.",
+      "iconURL": "https://raw.githubusercontent.com/zhikkz/totus-browser/main/firefox-ios/Client/Assets/Images.xcassets/TotusAppIcon.appiconset/totus-icon.png",
+      "tintColor": "#2D5EAF",
+      "category": "utilities",
+      "screenshots": [],
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups",
+          "keychain-access-groups"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "Totus can use your camera to scan QR codes or take photos and video.",
+          "NSFaceIDUsageDescription": "Totus requires Face ID to access your saved passwords and payment methods.",
+          "NSLocationWhenInUseUsageDescription": "Websites you visit may request your location.",
+          "NSMicrophoneUsageDescription": "Totus uses your microphone to record and upload audio.",
+          "NSPhotoLibraryAddUsageDescription": "This lets you save photos.",
+          "NSSpeechRecognitionUsageDescription": "This lets Totus transcribe your audio."
+        }
+      }
+    }
+  ],
+  "news": []
+}
