@@ -127,7 +127,11 @@ final class TotusExtensionStoreChecks: XCTestCase {
         report["webKitErrors"] = Self.describe(draft.webExtension.errors)
         guard draft.compatibility.canInstall else {
             installer.discard(draft)
-            report["install"] = "refused: cannot run"
+            let reasons = draft.compatibility.notes.compactMap { note -> String? in
+                guard case .backgroundCannotRun(let error) = note else { return nil }
+                return String(String(describing: error).prefix(300))
+            }
+            report["install"] = "refused: cannot run (\(reasons.joined(separator: " | ")))"
             return
         }
         do {
