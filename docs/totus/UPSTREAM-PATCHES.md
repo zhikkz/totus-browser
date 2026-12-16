@@ -265,7 +265,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### M6：视频嗅探
 
-新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，网页上的悬浮按钮在 `Sources/PageButton/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认关闭，关着时下面几处什么都不做，悬浮按钮也不出现。悬浮按钮放在内容区（`contentContainer`）里网页的上面，主页、错误页盖在它上面，只在选中标签页的页面有视频或受保护时出现，点开是视频列表。扩展开关打开时，扩展商店的扩展详情页上也出现这个按钮，点开是“添加到 Totus”（见 M5）。
+新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，网页上的悬浮按钮在 `Sources/PageButton/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认打开（D45），关着时下面几处什么都不做，悬浮按钮也不显示视频。悬浮按钮放在内容区（`contentContainer`）里网页的上面，主页、错误页盖在它上面，只在选中标签页的页面有视频或受保护时出现，点开是视频列表。扩展开关打开时，扩展商店的扩展详情页上也出现这个按钮，点开是“添加到 Totus”（见 M5）。
 
 | 文件 | 改动 |
 | --- | --- |

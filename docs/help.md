@@ -13,6 +13,7 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [指纹 / Fingerprint](#fingerprint)
 - [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
+- [视频下载 / Video downloads](#video-downloads)
 - [开发者工具 / Developer tools](#developer-tools)
 - [扩展 / Extensions](#extensions)
 - [AI 功能 / AI features](#ai-features)
@@ -168,6 +169,21 @@ When you sign in to a site, Totus offers to save the password and fills it in ne
 在网页上轻点下载链接，或者长按链接选择下载，文件会保存到 Totus 的下载文件夹。在 Totus 的“下载”列表里可以打开、分享和删除文件；在“文件”App 的“我的 iPhone/iPad → Totus”里也能找到它们。无痕标签里下载的文件同样会保留。
 
 Tap a download link, or long-press a link and choose to download it, and the file is saved to the Totus downloads folder. Open, share or delete files from the Downloads list in Totus, or find them in the Files app under On My iPhone/iPad → Totus. Files downloaded in private tabs are kept too.
+
+<a id="video-downloads"></a>
+## 视频下载 / Video downloads
+
+网页播放视频时，右下角出现悬浮按钮，显示这一页找到的视频个数，点开是视频列表。整段的视频文件点“下载”，和其他下载一样保存；HLS、DASH 视频流先点“读取清晰度”，再点要下载的清晰度。第一次下载前会提醒：只下载你有权保存的视频，很多网站的条款和版权法不允许下载，请先确认。
+
+**受保护的内容**：网页用了 DRM（FairPlay、Widevine、PlayReady 等，或者用了 EME），或者播放列表用了标准 AES-128 以外的加密，这一页只显示“受保护内容，不支持下载”，Totus 不读取也不下载它的视频。直播不支持下载。
+
+**请求**：点“读取清晰度”或下载之前不发任何请求。读取和下载都经过视频所在标签页的配置文件：它的代理、Cookie 和 UA，并带上网页会带的 Referer。代理连不上时下载失败，不会改成直连。
+
+**任务**：视频流的下载放在“下载”页上方的“视频下载任务”里，可以暂停、继续、重试和删除。一次下载一个，只在 Totus 开着（在前台）时下载；切到后台会停下，回来后从停下的地方接着下载，关掉 App 再打开也一样。无痕标签页的任务不写进任务列表，结束无痕浏览时连同下载的分段一起删除；删除配置文件时，它的任务也一起删除。
+
+**文件**：分段下载完后合并成一个文件放进“下载”。fMP4 分段直接拼接；TS 分段里的 H.264、HEVC 和 AAC 原样写进 MP4，不重新编码；画面和声音分开的合成一个 MP4。其他编码（例如 MP3、AC-3）或有多路声音的 TS 存成 `.ts` 文件，Totus 的播放器放不了，可以分享给别的 App。在“下载”里点 MP4、M4V、MOV 文件，用 Totus 的播放器播放，右上角可以分享、存到相册或存到“文件”。
+
+When a page plays a video, a floating button at its bottom right shows how many videos Totus found on the page; tap it for the video list. Download a whole video file with Download, like any other download. For an HLS or DASH stream, tap Read Versions, then the version to download. Before the first download Totus reminds you to download only videos you have the right to keep: many sites' terms and copyright law do not allow it. **Protected content**: on a page that uses DRM (FairPlay, Widevine, PlayReady and the like, or EME), or whose playlist uses encryption other than standard AES-128, the list only says that protected content cannot be downloaded; Totus neither reads nor downloads its videos. Live streams cannot be downloaded. **Requests**: nothing is requested until you tap Read Versions or a download. Reading and downloading go through the profile of the video's tab, with its proxy, cookies and User-Agent and the Referer the page would send; when the proxy cannot be reached the download fails rather than connecting directly. **Tasks**: stream downloads are listed under Video Downloads at the top of Downloads, where you can pause, resume, retry and delete them. One downloads at a time, only while Totus is open in the foreground; it stops in the background and carries on from where it stopped when you come back, also after the app was closed. Tasks from private tabs are not saved and are deleted with their segments when private browsing ends; deleting a profile deletes its tasks. **Files**: the downloaded segments are joined into one file in Downloads. fMP4 segments are put one after the other; H.264, HEVC and AAC in TS segments are written into an MP4 without re-encoding; separate picture and sound are combined into one MP4. TS streams in other codecs (such as MP3 or AC-3) or with several audio tracks are saved as one `.ts` file, which Totus's player cannot play; share it to another app. Tap an MP4, M4V or MOV file in Downloads to play it in Totus's player, which can share it or save it to Photos or Files.
 
 <a id="developer-tools"></a>
 ## 开发者工具 / Developer tools

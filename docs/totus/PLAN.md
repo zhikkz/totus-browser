@@ -110,7 +110,7 @@
 - 嗅探脚本放在隔离 world 运行，负责扫描 DOM 和 MutationObserver、PerformanceObserver。改写 `fetch`、`XMLHttpRequest.open`、`HTMLMediaElement.src`、`MediaSource`/`SourceBuffer.appendBuffer`、`requestMediaKeySystemAccess` 的钩子必须在页面环境，通过带令牌的桥接把结果传给隔离 world。
 - 原生层：在 `navigationResponse` 里按 MIME 类型把视频主文档直接交给下载器；网页右下角的浮动按钮显示视频数量（D39）。
 - 受保护内容：页面调用了 EME、出现 `WebKitMediaKeys`，或者 m3u8 里有 `KEYFORMAT="com.apple.streamingkeydelivery"` 或其他非 AES-128 的 `#EXT-X-KEY`，就标记为“受保护内容，不支持下载”，并立即停止对这个页面的收集。
-- 嗅探已完成第一步（6cb43205ae，功能开关 `mediaSniffing` 默认关闭，还没有界面）。已知情况：
+- 嗅探已完成（功能开关 `mediaSniffing` 默认打开，D45）。已知情况：
   - 网页只是查询 EME（`requestMediaKeySystemAccess`、`WebKitMediaKeys.isTypeSupported`）、并没有真的播放加密内容，也会被标为受保护。这是有意从严，可能误判一些只做能力检测的播放器；
   - 上一个页面发出、在换页时还没送到的消息，可能记到新页面上（很少见，只影响列表，不影响受保护判断）。
 - `TotusMedia` 模块：M3U8 解析（主播放列表、媒体播放列表、`EXT-X-MAP`、`EXT-X-KEY`、`EXT-X-BYTERANGE`、`ENDLIST`）、MPD 解析（SegmentTemplate、SegmentList、SegmentBase）、标准 AES-128-CBC 解密（CommonCrypto）、分片调度（并发数可调、重试、进度持久化）、fMP4 拼接。所有解析器都有单元测试。
@@ -121,9 +121,9 @@
   - DASH：`S@n` 忽略；`EssentialProperty` 忽略；xlink 一律不支持。只在初始化段或分片里声明的加密，下载器会在 MP4 盒子里查到（`pssh`、`encv`、`enca`、`sinf`、`tenc`、`senc` 等）并停止，按受保护内容处理；
   - 调用方下载结束后要调用 Cookie 的 `writeBack()`。
 - 直链：后台 `URLSession`，用 resumeData 断点续传。HLS 和 DASH 在前台下载；每个分片写完就记录进度，App 回到前台后接着下。
-- 封装（D40）：fMP4 分片直接拼接；画面和声音分开时用 `AVAssetWriter` 合成；TS 分片用 Swift 解复用 H.264、HEVC 和 AAC，再由 `AVAssetWriter` 原样写进 MP4，其他编码按原样拼成 `.ts` 保存。TS 的解复用（`TotusTSDemuxer`）和转封装（`TotusTSRemuxer`）已写好，还没接到下载流程上：只收一路 H.264 或 HEVC 画面和一路 AAC 声音，有 MP3、AC-3 等其他编码、两路以上声音，或者开头几个分片之后才出现的声音或画面，都拒绝转封装，由调用方改存 `.ts`；遇到 `EXT-X-DISCONTINUITY` 时，后面的分片接在前面的结尾之后，参数集变了就换新的格式描述（写入器不接受时同样改存 `.ts`）；某一路长时间没有数据（例如插播的广告没有声音）时写入器可能停住，30 秒没进展就判为失败。测试用 ffmpeg 生成的 64×64 小分片（H.264 两段、HEVC 一段），只放在测试代码里。
+- 封装（D40）：fMP4 分片直接拼接；画面和声音分开时用 `AVAssetWriter` 合成；TS 分片用 Swift 解复用 H.264、HEVC 和 AAC，再由 `AVAssetWriter` 原样写进 MP4，其他编码按原样拼成 `.ts` 保存。TS 的解复用（`TotusTSDemuxer`）和转封装（`TotusTSRemuxer`）已接到下载流程上（`TotusMediaTaskRunner`）：只收一路 H.264 或 HEVC 画面和一路 AAC 声音，有 MP3、AC-3 等其他编码、两路以上声音，或者开头几个分片之后才出现的声音或画面，都拒绝转封装，由调用方改存 `.ts`；遇到 `EXT-X-DISCONTINUITY` 时，后面的分片接在前面的结尾之后，参数集变了就换新的格式描述（写入器不接受时同样改存 `.ts`）；某一路长时间没有数据（例如插播的广告没有声音）时写入器可能停住，30 秒没进展就判为失败。测试用 ffmpeg 生成的 64×64 小分片（H.264 两段、HEVC 一段），只放在测试代码里。
 - 日历文件（`.ics`，见 D19）：在 App 里处理，所有配置文件都一样。用该标签页的代理、Cookie 和 UA 下载，解析后用 `EKEventEditViewController` 让用户确认添加（iOS 17 起不需要日历权限）。文件里有多个事件时，先列出来让用户选，再逐个确认。解析失败就提示，并提供“存储到文件”。不再交给 Safari 视图。
-- 下载管理页：在上游 `DownloadsPanel` 的基础上加一个“任务”分区，支持暂停、继续、重试、删除；内置 AVPlayer 播放；可以导出到“文件”、存到相册、分享。第一次使用时弹出使用提醒。
+- 下载管理页：在上游 `DownloadsPanel` 的基础上加一个“任务”分区，支持暂停、继续、重试、删除；内置 AVPlayer 播放；可以导出到“文件”、存到相册、分享。第一次使用时弹出使用提醒。已实现（D45）：任务放在“下载”页文件列表的上面；只在前台下载，一次一个。
 
 ### M8 README、侧载源、v0.1.0
 
@@ -203,6 +203,7 @@
 | D42 扩展包的解压（2026-12-16，M5） | 你让我自己决定。基于系统 Compression 框架自己写最小的 ZIP 读取器：只支持“存储”和 Deflate，检查中央目录、本地文件头和大小上限，拒绝绝对路径、`..` 和符号链接，不引入第三方库、不改工程文件 |
 | D43 网页 Service Worker 的替代（2026-12-16） | 不做替代实现。没有 `web-browser` 权限时网页没有 Service Worker（D16），帮助页和 README 写明影响；扩展的后台按 M5 改写成后台脚本 |
 | D44 扩展的窗口、权限和管理页（2026-12-16，M5） | 你让我自己决定。App 的一个窗口在扩展看来是普通和无痕两个窗口，扩展要求新窗口时在当前窗口里开标签页（iPhone 上没有多窗口，iPad 的新窗口要经过系统场景，扩展无法控制）。扩展运行中请求的权限和网站，允许后记进扩展列表，下次启动和这个扩展所在的其他配置文件都生效；管理页可以逐项撤销，扩展需要时可以再次询问。选项页在新标签页里打开：扩展在当前配置文件里运行就用当前配置文件，否则用它运行的第一个配置文件。手动检查更新只用于从扩展商店安装的扩展，只在点按时连接商店，经过当前窗口的配置文件的代理，不带 Cookie；商店的版本号和已装的相同就提示已是最新，不同就弹出确认页（列出新版本的权限和网站），确认后替换文件：ID、存储、运行的配置文件和已授予的权限都保留，新版本必需的权限一并授予；保存失败时恢复原来的文件。管理页不显示扩展来自哪个商店。安装和管理的入口都有了，功能开关 `webExtensions` 改为默认打开（没装扩展时网页里没有扩展接口） |
+| D45 视频下载任务和界面（2026-12-16，M7） | 你让我自己决定。视频流在视频列表里按清晰度下载，下载前第一次提醒只下载有权保存的内容。任务一次跑一个，只在前台跑：切到后台停下，回到前台或重新启动后从已下载的分片接着下（不用后台 `URLSession`，分片多且要转封装）。每个请求经过任务所在配置文件的代理和 Cookie，带标签页的 UA 和网页会带的 Referer；配置文件被删除时任务一起删除，代理连不上就失败，不改直连。任务列表存在 `Application Support/Totus/MediaDownloads/tasks.json`（版本 1，不进备份）；无痕标签页的任务不写进列表，结束无痕浏览时删除。设备第一次解锁前读不到列表时不删任何分片，之后再读；列表损坏时从空列表重新开始。“下载”页把任务放在文件列表上面（表格的头部视图，比在上游的分区里插一个分区改动少）；MP4、M4V、MOV 用 App 里的 `AVPlayerViewController` 播放，可以分享、存到相册（只请求“添加照片”权限）、存到“文件”。`.ts` 文件照旧交给分享。界面都有了，功能开关 `mediaSniffing` 改为默认打开 |
 
 协议约束的补充：不引入 GPL 协议的**代码**依赖；过滤列表这类随附的**数据文件**可以是 GPL 或 CC 协议，但要单独存放并写明协议。
 

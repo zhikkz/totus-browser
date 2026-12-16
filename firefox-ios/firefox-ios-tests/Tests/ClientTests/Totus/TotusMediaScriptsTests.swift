@@ -70,10 +70,11 @@ final class TotusMediaScriptsTests: XCTestCase {
 
     func testInject_onlyWhileTheFeatureIsOn() {
         let prefs = MockProfilePrefs()
+        prefs.setBool(false, forKey: TotusFeatureFlags.key(for: .mediaSniffing))
         let scripts = makeScripts(prefs: prefs)
         let webView = WKWebView()
 
-        XCTAssertFalse(TotusFeatureFlags(prefs: nil).isEnabled(.mediaSniffing), "Off by default")
+        XCTAssertTrue(TotusFeatureFlags(prefs: nil).isEnabled(.mediaSniffing), "On by default")
         scripts.injectIfNeeded(into: webView)
         XCTAssertTrue(webView.configuration.userContentController.userScripts.isEmpty)
 
