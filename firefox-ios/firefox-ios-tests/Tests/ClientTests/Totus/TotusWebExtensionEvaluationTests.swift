@@ -53,7 +53,12 @@ final class TotusWebExtensionEvaluationTests: XCTestCase {
         XCTAssertEqual(againMessage["read"] as? String, "first", "The same identifier reads what it stored before")
     }
 
+    /// A service worker background never finishes loading without the `web-browser` entitlement (D16), and the
+    /// load it leaves behind can stall the next controller's background, so this report runs only in a CI run started
+    /// by hand with `extension_checks`.
     func testBackground_reportsWhetherAServiceWorkerBackgroundStarts() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOTUS_EXTENSION_CHECKS"] == "1",
+                          "Leaves a background load that never finishes: only in a CI run started with extension_checks")
         let outcome = try await run(makeExtension(background: .serviceWorker, value: "worker"), controller: UUID())
         print("TOTUS-EXTENSION-SERVICE-WORKER \(outcome.summary)")
     }

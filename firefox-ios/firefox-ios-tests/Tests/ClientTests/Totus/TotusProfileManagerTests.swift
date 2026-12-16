@@ -1099,6 +1099,8 @@ final class TotusProfileManagerTests: XCTestCase {
         let preferences = TotusWebPreferences(logger: MockLogger())
         let flagOn = MockProfilePrefs()
         flagOn.setBool(true, forKey: TotusFeatureFlags.key(for: .fingerprint))
+        let flagOff = MockProfilePrefs()
+        flagOff.setBool(false, forKey: TotusFeatureFlags.key(for: .fingerprint))
         let pools = TotusTimeZonePools()
         let workTab = Tab(profile: profile, windowUUID: .XCTestDefaultUUID)
         workTab.profileID = work.id
@@ -1114,7 +1116,7 @@ final class TotusProfileManagerTests: XCTestCase {
 
         XCTAssertEqual(timeZone(of: workTab, prefs: flagOn), "Asia/Kathmandu")
         XCTAssertNil(timeZone(of: defaultTab, prefs: flagOn))
-        XCTAssertNil(timeZone(of: workTab, prefs: MockProfilePrefs()), "Not while the fingerprint feature is off")
+        XCTAssertNil(timeZone(of: workTab, prefs: flagOff), "Not while the fingerprint feature is off")
         XCTAssertNil(TotusTimeZonePools.timeZone(of: provider.configuration(isPrivate: false).webViewConfiguration))
     }
 

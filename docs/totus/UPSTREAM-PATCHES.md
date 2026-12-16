@@ -276,7 +276,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### M5：浏览器扩展
 
-新代码在 `firefox-ios/Client/Totus/Sources/WebExtensions/`。功能开关 `webExtensions` 默认关闭，关着时不读已安装的扩展，任何配置文件都没有扩展控制器。
+新代码在 `firefox-ios/Client/Totus/Sources/WebExtensions/`。功能开关 `webExtensions` 默认打开；关掉时不读已安装的扩展，任何配置文件都没有扩展控制器，商店页的按钮和设置里的“扩展”也不显示。
 
 | 文件 | 改动 |
 | --- | --- |

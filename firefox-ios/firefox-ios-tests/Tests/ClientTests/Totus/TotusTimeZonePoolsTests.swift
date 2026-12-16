@@ -65,6 +65,8 @@ final class TotusTimeZonePoolsTests: XCTestCase {
         let prefs = MockProfilePrefs()
         prefs.setBool(true, forKey: TotusFeatureFlags.key(for: .fingerprint))
         let fingerprint = TotusFingerprint(prefs: prefs)
+        let flagOff = MockProfilePrefs()
+        flagOff.setBool(false, forKey: TotusFeatureFlags.key(for: .fingerprint))
         let policy = TotusPagePolicy(warnsOfFraudulentWebsites: true,
                                      allowsWebRTC: true,
                                      usesProxy: false,
@@ -90,7 +92,7 @@ final class TotusTimeZonePoolsTests: XCTestCase {
         XCTAssertNil(TotusPageRefusal(webView: WKWebView(),
                                       url: page,
                                       policy: policy,
-                                      fingerprint: TotusFingerprint(prefs: MockProfilePrefs())),
+                                      fingerprint: TotusFingerprint(prefs: flagOff)),
                      "With the fingerprint feature off the profile has no time zone")
     }
 

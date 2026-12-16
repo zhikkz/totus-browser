@@ -14,6 +14,7 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
 - [开发者工具 / Developer tools](#developer-tools)
+- [扩展 / Extensions](#extensions)
 - [AI 功能 / AI features](#ai-features)
 - [“连接不安全”提示 / “Connection not secure”](#connection-not-secure)
 - [已知限制 / Known limitations](#known-limitations)
@@ -206,6 +207,28 @@ Show Eruda in Page opens [Eruda](https://github.com/liriliri/eruda) inside the p
 
 Limitations: Eruda runs inside the page, so **pages can detect it**; open it only when you need it. It is bundled with the app and loads nothing from the network. Its interface is in English and its settings last only for the current page. On sites with a Content Security Policy, Eruda's styles need special handling to show, and a site that collects CSP violation reports may receive reports caused by Eruda's inline styles. So when the main document's CSP (report-only included) has `report-uri` or `report-to`, Eruda does not start with the page, and opening it asks first ("This Site May Receive Violation Reports"); the answer holds for that page only. Only the CSP response headers are checked, so this does not guarantee that no report is sent. Pages cannot read response bodies or some status codes, so Eruda's network panel shows only what it can see, and the Totus panel's resource list comes from the browser's resource timing; cookie-setting headers of the main document are kept from Eruda and shown only in the native panel. Pages cannot call into Totus: only Totus calls Eruda, through a non-enumerable property with a random name for each launch, which closing Eruda deletes, and the native panel reads the DOM, storage and cookies from Totus's own script environment, which the page's scripts cannot change.
 
+<a id="extensions"></a>
+## 扩展 / Extensions
+
+Totus 可以安装 Chrome 和 Firefox 的浏览器扩展，能用的功能以 iOS 的 WebKit 支持的为准。
+
+**安装**：在 Chrome 网上应用店或 Firefox 附加组件网站上打开扩展的详情页，点网页右下角的“添加到 Totus”；也可以在“设置 → 扩展”里从文件安装（`.zip`、`.crx`、`.xpi`）。确认页列出扩展要求的权限和网站、在 Totus 里不能用的功能，并让你选在哪些配置文件里运行、是否在无痕标签里运行，点“添加”才安装。只有点了按钮才会连接扩展商店，下载经过当前标签页的配置文件（代理）。
+
+**使用**：扩展的按钮放在网页右下角的悬浮按钮里，只有一个扩展时点一下就执行，有多个时是菜单。扩展运行中要更多权限或网站时会弹窗询问，允许后记住。
+
+**配置文件**：每个配置文件里的扩展互相分开：扩展存的数据按配置文件分开；扩展自己的页面（后台、弹出页、选项页）用这个配置文件的代理和网站数据；扩展只看到这个配置文件的标签页。扩展默认不在无痕标签里运行。修改代理或网页设置、开关扩展时，相关配置文件已打开的网页会重新加载。
+
+**管理**：在“设置 → 扩展”里点开一个扩展，可以开关它、选运行的配置文件和无痕标签、逐项撤销已授予的权限和网站（扩展需要时可以再次询问）、打开选项页、检查更新和删除。删除时扩展在各个配置文件里存的数据一起删掉。从扩展商店安装的扩展只能手动检查更新：点“检查更新”才连接商店，经过当前配置文件的代理，不带 Cookie；更新后扩展存的数据和设置都保留。从文件安装的扩展不能检查更新，可以删除后安装新文件。
+
+需要知道的限制：
+
+- Totus 没有 App Store 浏览器才有的系统权限，Chrome 扩展的 Service Worker 后台在安装时改成后台页面运行。依赖 Service Worker 特有功能的扩展可能不正常；用字符串以外的方式加载脚本的后台不能安装。
+- WebKit 不支持阻塞式 `webRequest`，靠它拦截请求的扩展不能拦截；广告拦截请用基于 `declarativeNetRequest` 的版本（例如 uBlock Origin Lite）。
+- 扩展能读取和修改你允许的网站上的内容，也可能连接它自己的服务器，这由扩展决定，不由 Totus 控制。只安装你信任的扩展。
+- 有的密码管理器扩展会在网页里提供通行密钥。同一时间只启用一个密码管理器扩展，两个同时开会互相争抢网页的通行密钥接口。
+
+Totus can install Chrome and Firefox browser extensions, with the features iOS's WebKit supports. **Installing**: open an extension's page in the Chrome Web Store or on Firefox Add-ons and tap Add to Totus at the bottom right of the page, or install a file (`.zip`, `.crx`, `.xpi`) from Settings → Extensions. The sheet lists the permissions and sites it asks for and what will not work in Totus, and lets you pick the profiles it runs in and whether it runs in private tabs; nothing is installed until you tap Add. Totus connects to the store only when you tap the button, and downloads through the current tab's profile and proxy. **Using**: extensions' buttons are in the floating button at the bottom right of the page; with one extension a tap runs it, with several it is a menu. When an extension asks for more permissions or sites while it runs, Totus asks you and remembers what you allow. **Profiles**: extensions are kept apart in each profile: what they store is separate for each profile, their own pages (background, popup, options) use the profile's proxy and website data, and they see only the profile's tabs. Extensions do not run in private tabs by default. Changing a profile's proxy or page settings, or turning an extension on or off, reloads the open pages of the profiles concerned. **Managing**: in Settings → Extensions, open an extension to turn it on or off, choose its profiles and private tabs, revoke permissions and sites one by one (it can ask again when it needs them), open its options page, check for an update, or remove it, which deletes what it stored in every profile. Extensions from a store are only updated when you tap Check for Update, which connects to the store through the current profile's proxy, without cookies; an update keeps what the extension stored and its settings. Extensions installed from a file cannot check for updates: remove them and install the new file. Limitations: Totus lacks the system permissions of App Store browsers, so the Service Worker background of Chrome extensions is turned into a background page on install; extensions that rely on what only Service Workers can do may not work, and backgrounds that load scripts other than by literal names cannot be installed. WebKit does not support blocking `webRequest`, so extensions that block requests with it cannot block; for ad blocking use a `declarativeNetRequest` version such as uBlock Origin Lite. Extensions can read and change the sites you allow and may contact their own servers; that is up to the extension, not Totus, so install only extensions you trust. Some password manager extensions provide passkeys in pages; enable only one password manager extension at a time, as two would compete for the page's passkey interface.
+
 <a id="ai-features"></a>
 ## AI 功能 / AI features
 
@@ -238,11 +261,11 @@ Totus 以未签名的安装包发布，由你用自己的 Apple ID 签名安装�
 
 - **不能设为默认浏览器**：其他 App 里的链接仍会用系统的默认浏览器打开。
 - **网页不能使用 Service Worker**：网页里没有 `navigator.serviceWorker`，靠它的离线使用、网页推送通知和“添加到主屏幕”后的离线应用都不能用；只用它做缓存的网站一般仍能打开。网站可以通过这一点察觉到你用的不是 Safari。
-- **不支持系统的通行密钥（Passkey）**：iOS 只允许 App 为自己关联的域名使用通行密钥。以后可以用密码管理器的浏览器扩展在网页里提供通行密钥。
+- **不支持系统的通行密钥（Passkey）**：iOS 只允许 App 为自己关联的域名使用通行密钥。有的密码管理器扩展可以在网页里提供通行密钥，见[扩展](#extensions)。
 
 其他限制：
 
 - 用代理的配置文件里网页没有 WebRTC 和 WebTransport（网页视频通话用不了），欺诈网站警告的检查不经过代理，见[配置文件和代理](#profiles)。
 - 网页由系统的 WebKit 渲染，WebKit 自己的限制（例如支持的视频格式）在 Totus 里同样存在。
 
-Totus is published as an unsigned app that you sign with your own Apple ID, so it cannot get the system permissions reserved for browsers distributed on the App Store. As a result, **it cannot be the default browser**: links in other apps still open in the system's default browser. **Pages cannot use Service Workers**: `navigator.serviceWorker` is missing, so offline use, web push notifications and offline home-screen web apps do not work; sites that use Service Workers only for caching usually still load. Sites can tell from this that you are not using Safari. **System passkeys are not available**: iOS allows an app to use passkeys only for its own associated domains; a password manager's browser extension may provide passkeys in pages in a later version. Pages of a profile with a proxy have no WebRTC or WebTransport (video calls in web pages do not work there), and the Fraudulent Website Warning's checks do not use the proxy; see [Profiles and proxies](#profiles). Pages are rendered by the system's WebKit, so WebKit's own limits (such as the video formats it plays) apply in Totus too.
+Totus is published as an unsigned app that you sign with your own Apple ID, so it cannot get the system permissions reserved for browsers distributed on the App Store. As a result, **it cannot be the default browser**: links in other apps still open in the system's default browser. **Pages cannot use Service Workers**: `navigator.serviceWorker` is missing, so offline use, web push notifications and offline home-screen web apps do not work; sites that use Service Workers only for caching usually still load. Sites can tell from this that you are not using Safari. **System passkeys are not available**: iOS allows an app to use passkeys only for its own associated domains; some password manager extensions can provide passkeys in pages; see [Extensions](#extensions). Pages of a profile with a proxy have no WebRTC or WebTransport (video calls in web pages do not work there), and the Fraudulent Website Warning's checks do not use the proxy; see [Profiles and proxies](#profiles). Pages are rendered by the system's WebKit, so WebKit's own limits (such as the video formats it plays) apply in Totus too.
