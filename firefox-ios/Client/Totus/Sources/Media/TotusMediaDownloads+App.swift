@@ -71,10 +71,11 @@ extension TotusMediaDownloads {
         let setup = await TotusTabRequests.shared.configure(configuration, for: context)
         let session = URLSession(configuration: configuration)
         let fetcher = TotusTabSegmentFetcher(session: session, setup: setup, page: task.page)
+        let downloads = try downloadsFolder()
         let runner = TotusMediaTaskRunner(read: { try await fetcher.data(for: TotusMediaResource(url: $0)) },
                                           fetcher: fetcher,
                                           folder: folder,
-                                          downloads: try downloadsFolder())
+                                          downloads: downloads)
         return Prepared(runner: runner) {
             await setup.cookies.writeBack()
             session.finishTasksAndInvalidate()

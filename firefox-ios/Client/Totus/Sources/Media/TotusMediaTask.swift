@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import Common
 import Foundation
 
 /// A download of an HLS or DASH stream (M7). It is kept until it finishes and its file is in Downloads, or until the
