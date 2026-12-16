@@ -105,33 +105,121 @@ struct TotusMediaTaskRunner: Sendable {
     }
 }
 
-/// Puts the video of one file and the audio of another into one MP4, as they are, keeping how far apart they start.
+/// Puts the video of one file and the audio of another into one MP4, as they are, keeping how far apart they start:
+/// the samples are read and written again without being decoded.
 enum TotusMP4Combiner {
     enum Error: Swift.Error, Equatable, Sendable {
         case missingTrack(String)
-        case exportUnavailable
+        case readerFailed(String)
+        case writerFailed(String)
     }
 
+    static let stallLimit = Duration.seconds(30)
+
     static func combine(video: URL, audio: URL, into output: URL) async throws {
-        let composition = AVMutableComposition()
-        var parts: [(track: AVAssetTrack, range: CMTimeRange)] = []
-        for (url, type) in [(video, AVMediaType.video), (audio, AVMediaType.audio)] {
-            guard let track = try await AVURLAsset(url: url).loadTracks(withMediaType: type).first else {
-                throw Error.missingTrack(type.rawValue)
-            }
-            parts.append((track, try await track.load(.timeRange)))
-        }
-        let start = parts.map { $0.range.start }.min() ?? .zero
-        for part in parts {
-            guard let track = composition.addMutableTrack(withMediaType: part.track.mediaType,
-                                                          preferredTrackID: kCMPersistentTrackID_Invalid)
-            else { throw Error.missingTrack(part.track.mediaType.rawValue) }
-            try track.insertTimeRange(part.range, of: part.track, at: part.range.start - start)
-        }
         try? FileManager.default.removeItem(at: output)
-        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
-            throw Error.exportUnavailable
+        let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
+        var tracks: [TotusMP4CombinedTrack] = []
+        for (url, type) in [(video, AVMediaType.video), (audio, AVMediaType.audio)] {
+            tracks.append(try await TotusMP4CombinedTrack(url: url, type: type, writer: writer))
         }
-        try await export.export(to: output, as: .mp4)
+        guard writer.startWriting() else { throw Error.writerFailed(describe(writer)) }
+        var earliest: CMTime?
+        for track in tracks {
+            guard let first = try track.startReading() else { continue }
+            earliest = earliest.map { CMTimeMinimum($0, first) } ?? first
+        }
+        guard let start = earliest else { throw Error.missingTrack("samples") }
+        writer.startSession(atSourceTime: start)
+
+        var lastProgress = ContinuousClock.now
+        while tracks.contains(where: { !$0.isFinished }) {
+            var progressed = false
+            for track in tracks where !track.isFinished && track.input.isReadyForMoreMediaData {
+                guard try track.appendNext() else { throw Error.writerFailed(describe(writer)) }
+                progressed = true
+            }
+            guard writer.status != .failed else { throw Error.writerFailed(describe(writer)) }
+            if progressed {
+                lastProgress = .now
+            } else {
+                guard ContinuousClock.now - lastProgress < stallLimit else {
+                    throw Error.writerFailed("the writer took no sample for \(stallLimit)")
+                }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        await writer.finishWriting()
+        guard writer.status == .completed else { throw Error.writerFailed(describe(writer)) }
+    }
+
+    static func describe(_ writer: AVAssetWriter) -> String {
+        writer.error.map { String(describing: $0) } ?? "status \(writer.status.rawValue)"
+    }
+}
+
+/// One track of a file being combined: read as it is, and written to the new file's input of the same type.
+private final class TotusMP4CombinedTrack {
+    let input: AVAssetWriterInput
+    private let reader: AVAssetReader
+    private let output: AVAssetReaderTrackOutput
+    private var pending: CMSampleBuffer?
+    private(set) var isFinished = false
+
+    init(url: URL, type: AVMediaType, writer: AVAssetWriter) async throws {
+        let asset = AVURLAsset(url: url)
+        guard let track = try await asset.loadTracks(withMediaType: type).first else {
+            throw TotusMP4Combiner.Error.missingTrack(type.rawValue)
+        }
+        let format = try await track.load(.formatDescriptions).first
+        var transform: CGAffineTransform?
+        if type == .video {
+            transform = try await track.load(.preferredTransform)
+        }
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { throw TotusMP4Combiner.Error.readerFailed("cannot read the \(type.rawValue)") }
+        reader.add(output)
+        let input = AVAssetWriterInput(mediaType: type, outputSettings: nil, sourceFormatHint: format)
+        input.expectsMediaDataInRealTime = false
+        if let transform {
+            input.transform = transform
+        }
+        guard writer.canAdd(input) else { throw TotusMP4Combiner.Error.writerFailed("cannot add the \(type.rawValue)") }
+        writer.add(input)
+        self.reader = reader
+        self.output = output
+        self.input = input
+    }
+
+    /// Starts reading; returns when the first sample is shown, nil when the track has none.
+    func startReading() throws -> CMTime? {
+        guard reader.startReading() else { throw TotusMP4Combiner.Error.readerFailed(describeReader()) }
+        pending = try next()
+        return pending.map(CMSampleBufferGetPresentationTimeStamp)
+    }
+
+    /// Appends the next sample, or marks the input finished once there is none. False when the writer refused it.
+    func appendNext() throws -> Bool {
+        guard let buffer = try pending ?? next() else {
+            input.markAsFinished()
+            isFinished = true
+            return true
+        }
+        pending = nil
+        return input.append(buffer)
+    }
+
+    private func next() throws -> CMSampleBuffer? {
+        while let buffer = output.copyNextSampleBuffer() {
+            if CMSampleBufferGetNumSamples(buffer) > 0 { return buffer }
+        }
+        guard reader.status != .failed else { throw TotusMP4Combiner.Error.readerFailed(describeReader()) }
+        return nil
+    }
+
+    private func describeReader() -> String {
+        reader.error.map { String(describing: $0) } ?? "status \(reader.status.rawValue)"
     }
 }

@@ -81,6 +81,26 @@ final class TotusMediaTaskTests: XCTestCase {
         XCTAssertEqual(duration, 2.0, accuracy: 0.2)
     }
 
+    func testCombiner_writesTheVideoOfOneFileAndTheAudioOfAnotherIntoOne() async throws {
+        let video = directory.appendingPathComponent("video.mp4")
+        let audio = directory.appendingPathComponent("audio.mp4")
+        try (TotusMediaFixtures.fragmentedVideoInit + TotusMediaFixtures.fragmentedVideo
+             + TotusMediaFixtures.fragmentedVideoSecond).write(to: video)
+        try (TotusMediaFixtures.fragmentedAudioInit + TotusMediaFixtures.fragmentedAudio
+             + TotusMediaFixtures.fragmentedAudioSecond).write(to: audio)
+        let output = directory.appendingPathComponent("joined.mp4")
+
+        try await TotusMP4Combiner.combine(video: video, audio: audio, into: output)
+
+        let asset = AVURLAsset(url: output)
+        let videos = try await asset.loadTracks(withMediaType: .video)
+        let audios = try await asset.loadTracks(withMediaType: .audio)
+        XCTAssertEqual(videos.count, 1)
+        XCTAssertEqual(audios.count, 1)
+        let duration = try await asset.load(.duration).seconds
+        XCTAssertEqual(duration, 2.0, accuracy: 0.2)
+    }
+
     func testCodecsAnMP4CannotHold_areKeptAsOneTSFile() async throws {
         var stream = TotusTestTransportStream()
         stream.addTables(streams: [(0x1B, 0x100), (0x03, 0x101)])
