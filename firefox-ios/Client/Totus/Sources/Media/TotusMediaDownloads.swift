@@ -34,6 +34,8 @@ final class TotusMediaDownloads: ObservableObject {
     private let notificationCenter: NotificationCenter
     private let makeRunner: MakeRunner
     private var running: Running?
+    /// Called with the file once a task finishes; kept only while the app runs.
+    private var finishHandlers: [UUID: @MainActor (URL) -> Void] = [:]
     /// Runs stopped but maybe not ended yet: a task starts again only once its last run ended.
     private var stopping: [UUID: Task<Void, Never>] = [:]
     private var isLoaded = false
@@ -78,8 +80,10 @@ final class TotusMediaDownloads: ObservableObject {
         startNext()
     }
 
-    func add(_ task: TotusMediaTask) {
+    /// Adds a task; `onFinish` gets its file in Downloads if it finishes before the app stops.
+    func add(_ task: TotusMediaTask, onFinish: (@MainActor (URL) -> Void)? = nil) {
         tasks.append(task)
+        finishHandlers[task.id] = onFinish
         save()
         startNext()
     }
@@ -104,6 +108,7 @@ final class TotusMediaDownloads: ObservableObject {
     func delete(_ id: UUID) {
         stop(id)
         tasks.removeAll { $0.id == id }
+        finishHandlers[id] = nil
         let folder = store.folder(of: id)
         let previous = stopping.removeValue(forKey: id)
         Task {
@@ -181,6 +186,7 @@ final class TotusMediaDownloads: ObservableObject {
             try? FileManager.default.removeItem(at: store.folder(of: task.id))
             lastFinished = file
             notificationCenter.post(name: .FileDidDownload, object: file)
+            finishHandlers.removeValue(forKey: task.id)?(file)
         case .failure(let error):
             if isCurrent {
                 update(task.id) { $0.phase = Self.phase(for: error) }

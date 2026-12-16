@@ -34,10 +34,14 @@ final class TotusMediaDownloadsTests: XCTestCase {
         await gate.open()
         let announced = expectation(forNotification: .FileDidDownload, object: nil, notificationCenter: notifications)
 
-        downloads.add(task())
+        let finished = expectation(description: "The task's own handler hears it finished")
+        downloads.add(task()) { file in
+            XCTAssertEqual(file.lastPathComponent, "Show.mp4")
+            finished.fulfill()
+        }
         try await waitUntil { downloads.tasks.isEmpty }
 
-        await fulfillment(of: [announced], timeout: 5)
+        await fulfillment(of: [announced, finished], timeout: 5)
         let file = try XCTUnwrap(downloads.lastFinished)
         XCTAssertEqual(file.lastPathComponent, "Show.mp4")
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))

@@ -89,7 +89,9 @@ extension BrowserViewController {
                                         title: tab.title,
                                         context: TotusTabRequestContext(tab: tab))
         else { return }
-        TotusMediaDownloads.shared.add(task)
+        TotusMediaDownloads.shared.add(task) { [weak self] file in
+            self?.presentDownloadCompletedToast(filename: file.lastPathComponent)
+        }
         let viewModel = ButtonToastViewModel(labelText: TotusStrings.Media.added,
                                              imageName: StandardImageIdentifiers.Large.download,
                                              buttonText: TotusStrings.Media.addedShow)
