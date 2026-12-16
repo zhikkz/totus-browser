@@ -625,6 +625,11 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "The latitude must be from −90 to 90 and the longitude from −180 to 180.",
             comment: "Settings > Profiles > profile editor: error under a fixed location that is out of range.")
+        static let noise = NSLocalizedString(
+            "Profiles.Fingerprint.Noise",
+            tableName: TotusStrings.table,
+            value: "Canvas, WebGL and Audio Noise",
+            comment: "Settings > Profiles > profile editor: switch that adds noise to canvas, WebGL and audio data.")
         static let newNoise = NSLocalizedString(
             "Profiles.Fingerprint.NewNoise",
             tableName: TotusStrings.table,
@@ -633,7 +638,7 @@ enum TotusStrings {
         static let fingerprintFooter = NSLocalizedString(
             "Profiles.Fingerprint.Footer",
             tableName: TotusStrings.table,
-            value: "With the fingerprint on, this profile’s pages, their frames and workers read the time zone chosen here, and canvas, WebGL and audio data with noise that stays the same for this profile. The screen, User-Agent, language and graphics chip stay this device’s own, because pages could tell they were changed. Sites can still notice the fingerprint: workers read canvas data without the noise. It is for privacy and compatibility testing and does not make the profile undetectable.",
+            value: "With the fingerprint on, this profile’s pages, their frames and workers read the time zone and location chosen here. WebKit sets the time zone, so the page, its frames and workers all read the same one, but sites can still compare it with where your IP address is. Noise changes canvas, WebGL and audio data in a way that stays the same for this profile, and sites can notice it: workers read the canvas without it, and the changed functions can be detected. The screen, User-Agent, language and graphics chip stay this device’s own. It is for privacy and compatibility testing and does not make the profile undetectable.",
             comment: "Settings > Profiles > profile editor: note under the fingerprint settings.")
         static let bookmarks = NSLocalizedString(
             "Profiles.Bookmarks",
@@ -951,7 +956,7 @@ enum TotusStrings {
         static let valuesNote = NSLocalizedString(
             "SelfCheck.Values.Note",
             tableName: TotusStrings.table,
-            value: "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the fingerprint is on. Everything else stays this device’s own.",
+            value: "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the profile adds noise. Everything else stays this device’s own.",
             comment: "Privacy self-check page: note above the table that compares what the page and a worker read.")
         static let valuesLimits = NSLocalizedString(
             "SelfCheck.Values.Limits",

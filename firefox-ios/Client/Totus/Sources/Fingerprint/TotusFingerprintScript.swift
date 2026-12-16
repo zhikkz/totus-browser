@@ -24,11 +24,14 @@ struct TotusFingerprintScript {
         /// What the script answers when a frame asks whether it already has it.
         var token: String
         var seed: UInt32
+        /// Whether canvas, WebGL and audio data get noise.
+        var noise: Bool
         var geolocation: Geolocation?
 
         init(settings: TotusFingerprintSettings, token: String) {
             self.token = token
             seed = settings.seed
+            noise = settings.addsNoise
             let location = settings.geolocation
             switch location.mode {
             case .ask:

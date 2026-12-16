@@ -45,9 +45,10 @@ final class TotusFingerprint {
         isEnabled ? policy.fingerprint?.validTimeZone : nil
     }
 
-    /// The script for pages with these settings; nil when they read the real values.
+    /// The script for pages with these settings; nil when they read the real values or need only the time zone.
     func userScript(for settings: TotusFingerprintSettings?) -> WKUserScript? {
-        guard isEnabled, let settings, settings.isEnabled, let source = source(for: settings) else { return nil }
+        guard isEnabled, let settings, settings.isEnabled, settings.needsScript,
+              let source = source(for: settings) else { return nil }
         return WKUserScript.createInPageContentWorld(source: source,
                                                      injectionTime: .atDocumentStart,
                                                      forMainFrameOnly: false)

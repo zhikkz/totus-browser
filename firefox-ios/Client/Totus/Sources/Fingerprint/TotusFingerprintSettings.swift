@@ -16,17 +16,21 @@ struct TotusFingerprintSettings: Codable, Equatable, Sendable {
     /// An IANA time zone identifier. Nil keeps the system's.
     var timeZone: String?
     var geolocation: TotusGeolocationSetting
+    /// Whether canvas, WebGL and audio data get the seed's noise. Sites can notice it, so new profiles start without.
+    var addsNoise: Bool
 
     init(isEnabled: Bool = true,
          templateID: String,
          seed: UInt32,
          timeZone: String? = nil,
-         geolocation: TotusGeolocationSetting = TotusGeolocationSetting()) {
+         geolocation: TotusGeolocationSetting = TotusGeolocationSetting(),
+         addsNoise: Bool = true) {
         self.isEnabled = isEnabled
         self.templateID = templateID
         self.seed = seed
         self.timeZone = timeZone
         self.geolocation = geolocation
+        self.addsNoise = addsNoise
     }
 
     init(from decoder: Decoder) throws {
@@ -37,16 +41,26 @@ struct TotusFingerprintSettings: Codable, Equatable, Sendable {
         timeZone = try container.decodeIfPresent(String.self, forKey: .timeZone)
         geolocation = try container.decodeIfPresent(TotusGeolocationSetting.self, forKey: .geolocation)
             ?? TotusGeolocationSetting()
+        // Settings saved before noise had its own switch always added it.
+        addsNoise = try container.decodeIfPresent(Bool.self, forKey: .addsNoise) ?? true
     }
 
-    /// Settings for a new profile: a random template of the same family and screen as `device`, and a random seed.
+    /// Settings for a new profile: a random template of the same family and screen as `device`, a random seed, the
+    /// system's time zone, the location asked for, and no noise (D41).
     static func random<Generator: RandomNumberGenerator>(
         for device: TotusDeviceDescription,
         using generator: inout Generator
     ) -> TotusFingerprintSettings {
         let template = TotusDeviceTemplate.matching(device).randomElement(using: &generator)
         return TotusFingerprintSettings(templateID: template?.id ?? TotusDeviceTemplate.thisDeviceID,
-                                        seed: UInt32.random(in: .min ... .max, using: &generator))
+                                        seed: UInt32.random(in: .min ... .max, using: &generator),
+                                        addsNoise: false)
+    }
+
+    /// Whether pages need the fingerprint script: for noise or a location other than the one asked for. The time
+    /// zone needs none, WebKit sets it.
+    var needsScript: Bool {
+        addsNoise || geolocation.mode != .ask
     }
 
     /// The time zone pages read, if it is one the system knows.

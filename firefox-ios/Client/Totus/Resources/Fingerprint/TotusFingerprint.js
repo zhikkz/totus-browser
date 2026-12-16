@@ -31,6 +31,7 @@
 
   const TOKEN = String(CONFIG.token);
   const SEED = CONFIG.seed >>> 0;
+  const NOISE = CONFIG.noise !== false;
   const GEOLOCATION = CONFIG.geolocation && (CONFIG.geolocation.mode === "deny" || CONFIG.geolocation.mode === "fixed")
     ? CONFIG.geolocation : null;
 
@@ -169,9 +170,11 @@
     }
     const realm = { win: win, functionPrototype: win.Function.prototype };
     patchToString(realm);
-    attempt(patchCanvas, realm);
-    attempt(patchWebGL, realm);
-    attempt(patchAudio, realm);
+    if (NOISE) {
+      attempt(patchCanvas, realm);
+      attempt(patchWebGL, realm);
+      attempt(patchAudio, realm);
+    }
     attempt(patchGeolocation, realm);
     attempt(patchFrames, realm);
   }

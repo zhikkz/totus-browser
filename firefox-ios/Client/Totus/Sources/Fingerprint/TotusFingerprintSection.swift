@@ -10,6 +10,7 @@ enum TotusFingerprintIdentifiers {
     static let location = "TotusProfiles.Fingerprint.Location"
     static let latitude = "TotusProfiles.Fingerprint.Latitude"
     static let longitude = "TotusProfiles.Fingerprint.Longitude"
+    static let noise = "TotusProfiles.Fingerprint.Noise"
     static let newNoise = "TotusProfiles.Fingerprint.NewNoise"
 
     static func timeZoneRow(_ identifier: String?) -> String {
@@ -44,8 +45,12 @@ struct TotusFingerprintSection: View {
                     coordinate(Strings.latitude, \.geolocation.latitude, TotusFingerprintIdentifiers.latitude)
                     coordinate(Strings.longitude, \.geolocation.longitude, TotusFingerprintIdentifiers.longitude)
                 }
-                Button(Strings.newNoise) { draft.renewNoise() }
-                    .accessibilityIdentifier(TotusFingerprintIdentifiers.newNoise)
+                Toggle(Strings.noise, isOn: setting(\.addsNoise, otherwise: false).animation())
+                    .accessibilityIdentifier(TotusFingerprintIdentifiers.noise)
+                if draft.fingerprint?.addsNoise == true {
+                    Button(Strings.newNoise) { draft.renewNoise() }
+                        .accessibilityIdentifier(TotusFingerprintIdentifiers.newNoise)
+                }
             }
         } footer: {
             VStack(alignment: .leading, spacing: 8) {

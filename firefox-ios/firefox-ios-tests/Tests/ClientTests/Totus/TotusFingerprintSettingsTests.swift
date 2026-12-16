@@ -43,6 +43,8 @@ final class TotusFingerprintSettingsTests: XCTestCase {
             XCTAssertTrue(settings.isEnabled)
             XCTAssertNil(settings.timeZone)
             XCTAssertEqual(settings.geolocation.mode, .ask)
+            XCTAssertFalse(settings.addsNoise, "Sites can notice the noise, so new profiles start without it")
+            XCTAssertFalse(settings.needsScript)
             let template = try XCTUnwrap(TotusDeviceTemplate.template(withID: settings.templateID))
             XCTAssertEqual(template.device, Self.iPhone15)
             picked.insert(template.id)
@@ -123,6 +125,21 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         XCTAssertEqual(settings, TotusFingerprintSettings(templateID: "iphone-16", seed: 5, timeZone: "Europe/Paris"))
         let saved = try XCTUnwrap(String(data: JSONEncoder.totusProfiles.encode(settings), encoding: .utf8))
         XCTAssertFalse(saved.contains("languages") || saved.contains("webGL"), saved)
+    }
+
+    func testFingerprint_savedBeforeTheNoiseSwitch_keepsItsNoise() throws {
+        let json = #"{"isEnabled":true,"templateID":"iphone-16","seed":5}"#
+        let earlier = try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: Data(json.utf8))
+        XCTAssertTrue(earlier.addsNoise)
+        XCTAssertTrue(earlier.needsScript)
+
+        var withoutNoise = earlier
+        withoutNoise.addsNoise = false
+        let saved = try JSONEncoder.totusProfiles.encode(withoutNoise)
+        XCTAssertEqual(try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: saved), withoutNoise)
+        XCTAssertFalse(withoutNoise.needsScript)
+        withoutNoise.geolocation.mode = .fixed
+        XCTAssertTrue(withoutNoise.needsScript)
     }
 
     func testValidTimeZone_isOnlyOneTheSystemKnows() {

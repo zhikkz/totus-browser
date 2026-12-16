@@ -350,11 +350,14 @@
 /* Settings > Profiles > profile editor: error under a fixed location that is out of range. */
 "Profiles.Fingerprint.InvalidLocation" = "纬度要在 −90 到 90 之间，经度要在 −180 到 180 之间。";
 
+/* Settings > Profiles > profile editor: switch that adds noise to canvas, WebGL and audio data. */
+"Profiles.Fingerprint.Noise" = "画布、WebGL 和音频噪声";
+
 /* Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise. */
 "Profiles.Fingerprint.NewNoise" = "重新生成噪声";
 
 /* Settings > Profiles > profile editor: note under the fingerprint settings. */
-"Profiles.Fingerprint.Footer" = "打开后，这个配置文件的网页（包括其中的 frame 和 Worker）读到这里选的时区；画布、WebGL 和音频数据加上这个配置文件固定不变的噪声。屏幕、User-Agent、语言和图形芯片名称保持本机的真实值，因为改了反而容易被网页看出来。网站仍可能察觉指纹被改过，比如 Worker 读到的画布数据没有噪声。仅供隐私和兼容性测试使用，不能保证不被识别。";
+"Profiles.Fingerprint.Footer" = "打开后，这个配置文件的网页（包括其中的 frame 和 Worker）读到这里选的时区和位置。时区由 WebKit 设定，页面、frame 和 Worker 读到的一致，但网站仍可以拿它和 IP 地址所在地比较。噪声会给画布、WebGL 和音频数据加上这个配置文件固定不变的改动，网站能察觉：Worker 读到的画布没有噪声，被替换的函数也能被识别。屏幕、User-Agent、语言和图形芯片名称保持本机的真实值。仅供隐私和兼容性测试使用，不能保证不被识别。";
 
 /* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
 "Profiles.Bookmarks" = "书签和固定网站";
@@ -573,7 +576,7 @@
 "SelfCheck.Values.Heading" = "页面和 Worker 读到的值";
 
 /* Privacy self-check page: note above the table that compares what the page and a worker read. */
-"SelfCheck.Values.Note" = "指纹脚本会在页面和 Worker 之间比较这些值。配置文件的指纹只改两边读到一样的项：时区。画布噪声只加在页面和它的框架里，Worker 读到的是真实画布，所以开着指纹时画布这一行会不一致。其他各项都保持本机的真实值。";
+"SelfCheck.Values.Note" = "指纹脚本会在页面和 Worker 之间比较这些值。配置文件的指纹只改两边读到一样的项：时区。画布噪声只加在页面和它的框架里，Worker 读到的是真实画布，所以开着噪声时画布这一行会不一致。其他各项都保持本机的真实值。";
 
 /* Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change. */
 "SelfCheck.Values.Limits" = "网站还能从 Totus 改不了的地方区分设备和浏览器：TLS 和 HTTP/2 的握手特征、IP 地址和 DNS 由系统和网络决定；网页里没有 Service Worker（navigator.serviceWorker），网站很容易察觉。";

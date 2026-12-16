@@ -304,12 +304,12 @@ final class TotusProfilesModelTests: XCTestCase {
         XCTAssertFalse(TotusFeatureFlags(prefs: prefs).isEnabled(.profiles))
     }
 
-    func testFingerprintFeatureFlag_isOffByDefault() {
+    func testFingerprintFeatureFlag_isOnByDefault() {
         let prefs = MockProfilePrefs()
-        XCTAssertFalse(TotusFeatureFlags(prefs: prefs).isEnabled(.fingerprint))
-        XCTAssertFalse(TotusFeatureFlags(prefs: nil).isEnabled(.fingerprint))
-        prefs.setBool(true, forKey: TotusFeatureFlags.key(for: .fingerprint))
         XCTAssertTrue(TotusFeatureFlags(prefs: prefs).isEnabled(.fingerprint))
+        XCTAssertTrue(TotusFeatureFlags(prefs: nil).isEnabled(.fingerprint))
+        prefs.setBool(false, forKey: TotusFeatureFlags.key(for: .fingerprint))
+        XCTAssertFalse(TotusFeatureFlags(prefs: prefs).isEnabled(.fingerprint))
     }
 
     private func makeModel() -> TotusProfilesModel {

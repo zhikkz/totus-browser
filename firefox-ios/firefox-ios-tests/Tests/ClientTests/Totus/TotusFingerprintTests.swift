@@ -16,15 +16,16 @@ final class TotusFingerprintTests: XCTestCase {
 
     // MARK: - Settings in the script
 
-    func testConfig_givesTheScriptOnlyTheSeedAndTheLocation() throws {
+    func testConfig_givesTheScriptOnlyTheSeedTheNoiseSwitchAndTheLocation() throws {
         let settings = TotusFingerprintSettings(templateID: "ipad-pro-11-m4", seed: 7, timeZone: Self.newYork)
 
         let config = config(settings)
 
         XCTAssertEqual(config.seed, 7)
+        XCTAssertTrue(config.noise)
         XCTAssertNil(config.geolocation)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
-        XCTAssertEqual(Set(json.keys), ["seed", "token"], "WebKit sets the time zone; the rest stays real")
+        XCTAssertEqual(Set(json.keys), ["noise", "seed", "token"], "WebKit sets the time zone; the rest stays real")
     }
 
     func testConfig_refusesALocationOutOfRangeRatherThanGivingTheRealOne() {
@@ -46,7 +47,7 @@ final class TotusFingerprintTests: XCTestCase {
 
         let source = try script.source(config: config(TotusFingerprintSettings(templateID: "iphone-16", seed: 9)))
 
-        XCTAssertEqual(source, #"const CONFIG = {"seed":9,"token":"token"};"#)
+        XCTAssertEqual(source, #"const CONFIG = {"noise":true,"seed":9,"token":"token"};"#)
         let empty = config(TotusFingerprintSettings(templateID: "", seed: 0))
         XCTAssertThrowsError(try TotusFingerprintScript(template: "none").source(config: empty)) {
             XCTAssertEqual($0 as? TotusFingerprintScript.BuildError,
@@ -76,6 +77,16 @@ final class TotusFingerprintTests: XCTestCase {
         settings.isEnabled = false
         XCTAssertNil(fingerprint.userScript(for: settings))
         XCTAssertNil(fingerprint.userScript(for: nil))
+    }
+
+    func testUserScript_withoutNoiseOrALocation_isNone() throws {
+        let fingerprint = makeFingerprint()
+        var settings = TotusFingerprintSettings(templateID: "iphone-16", seed: 3, timeZone: Self.newYork, addsNoise: false)
+
+        XCTAssertNil(fingerprint.userScript(for: settings), "WebKit sets the time zone without a script")
+        settings.geolocation.mode = .deny
+        let script = try XCTUnwrap(fingerprint.userScript(for: settings))
+        XCTAssertTrue(script.source.contains(#""noise":false"#))
     }
 
     func testUserScript_withTheFeatureOff_isNone() {
@@ -166,6 +177,25 @@ final class TotusFingerprintTests: XCTestCase {
         XCTAssertEqual(firstVisit["plainAreaIsAsDrawn"] as? Bool, true)
         XCTAssertEqual(real["plainAreaIsAsDrawn"] as? Bool, true)
         XCTAssertGreaterThan(firstVisit["blobSize"] as? Int ?? 0, 0)
+    }
+
+    func testCanvasWebGLAndAudio_withoutNoise_readTheRealValues() async throws {
+        let settings = TotusFingerprintSettings(templateID: "iphone-16",
+                                                seed: 31,
+                                                geolocation: .init(mode: .deny),
+                                                addsNoise: false)
+
+        let realCanvas = try await evaluate(Self.canvasProbe, settings: nil)
+        let canvas = try await evaluate(Self.canvasProbe, settings: settings)
+        let realWebGL = try await evaluate(Self.webGLProbe, settings: nil)
+        let webGL = try await evaluate(Self.webGLProbe, settings: settings)
+        let realAudio = try await evaluate(Self.audioProbe, settings: nil)
+        let audio = try await evaluate(Self.audioProbe, settings: settings)
+
+        XCTAssertEqual(canvas["image"] as? String, realCanvas["image"] as? String)
+        XCTAssertEqual(canvas["pixels"] as? String, realCanvas["pixels"] as? String)
+        XCTAssertEqual(webGL["pixels"] as? String, realWebGL["pixels"] as? String)
+        XCTAssertEqual(audio["sum"] as? String, realAudio["sum"] as? String)
     }
 
     func testWebGL_keepsTheRealRendererAndAddsTheProfilesNoise() async throws {

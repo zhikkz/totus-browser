@@ -11,9 +11,8 @@ enum TotusFeature: String, CaseIterable, Sendable {
     /// The profiles page in Settings. Turned off, it is hidden, but tabs of existing profiles keep their data
     /// and proxy.
     case profiles
-    /// Fingerprint settings in profiles. Turned off, no page gets a fingerprint, the settings are hidden and new
-    /// profiles get none, but profiles keep theirs. Off until the settings are narrowed to what pages, workers and
-    /// request headers can agree on.
+    /// Fingerprint settings in profiles: time zone, location and opt-in noise (D41). Turned off, no page gets a
+    /// fingerprint, the settings are hidden and new profiles get none, but profiles keep theirs.
     case fingerprint
     /// Calendar files (`.ics`) a page offers are downloaded through the tab's profile and their events added with
     /// the system's event editor (D19). Turned off, they go to Safari as upstream does, which a profile with a proxy
@@ -27,8 +26,8 @@ enum TotusFeature: String, CaseIterable, Sendable {
 
     var isEnabledByDefault: Bool {
         switch self {
-        case .developerTools, .profiles, .calendarFiles: return true
-        case .fingerprint, .mediaSniffing, .webExtensions: return false
+        case .developerTools, .profiles, .calendarFiles, .fingerprint: return true
+        case .mediaSniffing, .webExtensions: return false
         }
     }
 }
