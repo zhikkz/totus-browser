@@ -89,7 +89,7 @@
 - 每个配置文件一个 `WKWebExtensionController`，用 `WKWebExtensionController.Configuration(identifier: profileID)` 建持久化配置，让扩展自己的存储也按配置文件隔离。这一点需要先在模拟器上写一个小测试确认：两个控制器加载同一个扩展，`storage.local` 是否真的分开。已确认（快速检查 49534856120，`TotusWebExtensionEvaluationTests`）：标识不同的两个控制器加载同一个扩展（上下文标识相同），第二个读不到第一个写的 `storage.local`；用第一个标识重新建控制器能读回原来的值，所以存储按控制器标识分开并且持久。控制器已实现（`TotusExtensionRuntime`，功能开关 `webExtensions` 默认关闭）：只给启用了扩展的配置文件建；扩展页面用这个配置文件的数据存储（带代理）和 WebRTC、WebTransport 开关，关不掉时不运行扩展；扩展的 `uniqueIdentifier` 和页面地址用安装时生成的 ID，更新和重启后存储不变；改代理或网页设置时控制器重建，删除配置文件时用控制器的数据记录接口删掉扩展为它存的数据。快速检查 49618253317 确认：删除后用同一配置文件重新加载扩展，后台读不回原来存的值（`storage.local` 从 13 字节变为 0 字节）；WebKit 仍保留一条 0 字节的数据记录（扩展的状态），不含存储内容。
 - 让 `Tab` 实现 `WKWebExtensionTab`，用一个窗口适配器实现 `WKWebExtensionWindow`；标签打开、关闭、激活、加载完成时调用控制器的 `didOpenTab`、`didCloseTab`、`didActivateTab`、`didChangeTabProperties`。实现 `WKWebExtensionControllerDelegate` 处理新建标签、打开选项页、显示弹出页和权限请求。
 - 安装：`.zip`、`.xpi` 直接解压，`.crx` 去掉 CRX2 或 CRX3 文件头再解压，然后解析 manifest、检查兼容性（列出不支持的接口，例如阻塞式 `webRequest`），弹出权限确认，解压到 `Application Support/Totus/Extensions/<id>/`，再用 `WKWebExtension(resourceBaseURL:)` 加载。
-- 商店：识别 Chrome 应用商店（`chromewebstore.google.com/detail/*/<id>`）和 Firefox 附加组件网站（`addons.mozilla.org/*/addon/<slug>`）的详情页，在地址栏旁显示“添加到 Totus”。CRX 从 Google 公开的 `clients2.google.com/service/update2/crx` 地址下载；XPI 先通过 AMO 公开 API 查到下载地址再下载。这些都只在用户点了按钮之后才发请求。
+- 商店：识别 Chrome 应用商店（`chromewebstore.google.com/detail/*/<id>`）和 Firefox 附加组件网站（`addons.mozilla.org/*/addon/<slug>`）的详情页，在网页右下角的浮动按钮里显示“添加到 Totus”（D39）。CRX 从 Google 公开的 `clients2.google.com/service/update2/crx` 地址下载；XPI 先通过 AMO 公开 API 查到下载地址再下载。这些都只在用户点了按钮之后才发请求。
 - 扩展管理页：启用或停用、按配置文件启用、查看和修改权限、选项页、删除、显示 MV2 或 MV3。扩展默认不在隐私标签中运行。只做手动检查更新。
 - 后台（见 D16，Totus 没有 `web-browser` 权限，扩展的 Service Worker 后台很可能起不来）：
   - 安装来源优先用 Firefox 附加组件网站上的版本，它们的后台是 `background.scripts`（事件页），不受 Service Worker 限制；
@@ -108,7 +108,7 @@
 ### M6 视频嗅探和直链下载 / M7 HLS、DASH 和下载管理
 
 - 嗅探脚本放在隔离 world 运行，负责扫描 DOM 和 MutationObserver、PerformanceObserver。改写 `fetch`、`XMLHttpRequest.open`、`HTMLMediaElement.src`、`MediaSource`/`SourceBuffer.appendBuffer`、`requestMediaKeySystemAccess` 的钩子必须在页面环境，通过带令牌的桥接把结果传给隔离 world。
-- 原生层：在 `navigationResponse` 里按 MIME 类型把视频主文档直接交给下载器；地址栏旁显示视频数量角标。
+- 原生层：在 `navigationResponse` 里按 MIME 类型把视频主文档直接交给下载器；网页右下角的浮动按钮显示视频数量（D39）。
 - 受保护内容：页面调用了 EME、出现 `WebKitMediaKeys`，或者 m3u8 里有 `KEYFORMAT="com.apple.streamingkeydelivery"` 或其他非 AES-128 的 `#EXT-X-KEY`，就标记为“受保护内容，不支持下载”，并立即停止对这个页面的收集。
 - 嗅探已完成第一步（6cb43205ae，功能开关 `mediaSniffing` 默认关闭，还没有界面）。已知情况：
   - 网页只是查询 EME（`requestMediaKeySystemAccess`、`WebKitMediaKeys.isTypeSupported`）、并没有真的播放加密内容，也会被标为受保护。这是有意从严，可能误判一些只做能力检测的播放器；
@@ -121,7 +121,7 @@
   - DASH：`S@n` 忽略；`EssentialProperty` 忽略；xlink 一律不支持。只在初始化段或分片里声明的加密，下载器会在 MP4 盒子里查到（`pssh`、`encv`、`enca`、`sinf`、`tenc`、`senc` 等）并停止，按受保护内容处理；
   - 调用方下载结束后要调用 Cookie 的 `writeBack()`。
 - 直链：后台 `URLSession`，用 resumeData 断点续传。HLS 和 DASH 在前台下载；每个分片写完就记录进度，App 回到前台后接着下。
-- 封装：分片是 TS 时，用自己编译的 LGPL FFmpeg（动态 xcframework，只启用 mpegts、mov、mp4、hls、dash 的解封装和封装，以及 aac、h264、hevc 的 parser；`--disable-gpl --disable-nonfree`），只做 `-c copy` 转封装。FFmpeg 的编译脚本、源码地址和协议都随仓库提供（满足 LGPL 的要求）。
+- 封装（D40）：fMP4 分片直接拼接；画面和声音分开时用 `AVAssetWriter` 合成；TS 分片用 Swift 解复用 H.264、HEVC 和 AAC，再由 `AVAssetWriter` 原样写进 MP4，其他编码按原样拼成 `.ts` 保存。
 - 日历文件（`.ics`，见 D19）：在 App 里处理，所有配置文件都一样。用该标签页的代理、Cookie 和 UA 下载，解析后用 `EKEventEditViewController` 让用户确认添加（iOS 17 起不需要日历权限）。文件里有多个事件时，先列出来让用户选，再逐个确认。解析失败就提示，并提供“存储到文件”。不再交给 Safari 视图。
 - 下载管理页：在上游 `DownloadsPanel` 的基础上加一个“任务”分区，支持暂停、继续、重试、删除；内置 AVPlayer 播放；可以导出到“文件”、存到相册、分享。第一次使用时弹出使用提醒。
 
@@ -166,7 +166,7 @@
 | D5 Rust 组件包 | 镜像到本仓库的 Release，`Package.swift` 的 url 改为镜像地址、checksum 不变；用脚本完成“读取 url 和 checksum → 下载 → 校验 → 上传 → 改写 url”，每次合并上游后重跑；THIRD_PARTY_NOTICES 记录 application-services 版本和源码地址 |
 | D6 仓库 | 已公开，Actions 已开启 |
 | D7 依赖 Mozilla 服务的功能 | 用开关隐藏，代码保留；除了隐藏入口，还要在源头关掉后台请求（如首页故事预取、壁纸元数据拉取），以抓包为准 |
-| D8 FFmpeg | M7 再定细节；倾向自己写脚本编译最小化 LGPL 版：从 `--disable-everything` 开始，只开 TS、MP4 的解封装器和封装器、相关解析器和 `aac_adtstoasc` 等比特流过滤器，不带编码器，不加 `--enable-gpl`/`--enable-nonfree`，脚本进仓库、CI 可复现 |
+| D8 FFmpeg | 已由 D40 取代：不引入 FFmpeg。原来的记录：M7 再定细节；倾向自己写脚本编译最小化 LGPL 版：从 `--disable-everything` 开始，只开 TS、MP4 的解封装器和封装器、相关解析器和 `aac_adtstoasc` 等比特流过滤器，不带编码器，不加 `--enable-gpl`/`--enable-nonfree`，脚本进仓库、CI 可复现 |
 | D9 main 分支（2026-12-11） | main 建在 M2 验收时的提交 `cceacfde0d`，之后只通过 PR 修改；每个里程碑验收后开 PR 用普通合并并入 main，不用 Squash 和 Rebase |
 | D10 标签托盘（2026-12-11，补充 D3） | 托盘顶部显示当前配置文件（颜色点和名称），点开可选其他配置文件或“全部”；选某个配置文件就切换当前窗口的配置文件。“全部”视图里每个标签用颜色区分，点开别的配置文件的标签时把当前窗口切换到那个配置文件，并短暂提示“已切换到配置文件 X”。无痕标签用同样的筛选；工具栏的标签数和 iPad 顶部标签栏只算当前配置文件；筛选状态下拖动排序按全局顺序调整。新建标签、在地址栏上左右滑动切换标签都只针对当前配置文件 |
 | D11 清除数据（2026-12-11） | “清除私人数据”页顶部显示清除范围，默认是当前窗口的配置文件并写明名字，可以改成“所有配置文件”，确认框里列出会被清除的配置文件；已下载的文件不属于某个配置文件，只在选“所有配置文件”时出现。“网站数据”页顶部可以选配置文件，默认是当前窗口的 |
@@ -197,6 +197,11 @@
 | D36 M3 单独合并和 0.1.0-alpha.2（2026-12-15） | 按你的答复，M3 用内部测试包 #8 对应的提交（35c434198a，完整 CI 运行 49234493041 通过）单独开 PR #2，普通合并到 main（合并提交 0b6f7fb4de），不含 M4 的改动。0.1.0-alpha.2 = M3 加 D34 的 WebRTC 部分；指纹功能的开关在这个版本默认关闭，新建的配置文件也不带指纹，等 D37 的收窄和评估做完再打开 |
 | D37 指纹的收窄（2026-12-15，M4） | 只改能在页面脚本、CSS、Worker 和请求头之间保持一致的项，做不到一致的保持真实值。模板只用和本机同类的（iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 可以用桌面版 UA）；不做 Mac、Android、Chrome、Windows 模板。屏幕尺寸和像素比、UA 里的 Safari 和系统版本、WebGL 厂商和渲染器都保持真实值。语言：Accept-Language 不能按配置文件改就不单独改 `navigator.language`，跟随 App 的语言。时区和噪声要覆盖 Worker（包括 OffscreenCanvas），做不到的在自检页把页面和 Worker 读到的值并排列出。只有新建的配置文件默认打开，默认配置文件始终不改，迁移来的默认关闭。另外评估 WebKit 自带的高级指纹保护能不能按配置文件打开、噪声能不能按配置文件固定，CreepJS 的结果报给你再定默认开哪些项 |
 | D38 指纹的评估结果（2026-12-15，M4） | ① 语言：WebKit 的 Accept-Language 由网络进程按它自己的语言生成，所有配置文件共用一个网络进程，`setOverrideLanguages` 只在 Linux 端口（SOUP）传给网络进程，所以不能按配置文件改；`navigator.language` 也不改，网页语言跟随 App。App 在 iOS 设置里单独设语言后请求头会不会跟着变，CI 的 `proxy/language` 和 `proxy/language-app` 两段在模拟器上比对（用 `-AppleLanguages` 启动参数代替设置）：App 语言为英语时请求头 `en-US,en;q=0.9`，网页和 Worker 读到 `en-US`；App 单独设成简体中文后请求头变成 `zh-CN,zh-Hans;q=0.9`，网页和 Worker 读到 `zh-CN`，两处一起变（run 49445355295）。已写进帮助页，真机验收再确认一次。② 时区：WebKit 进程池配置的私有属性 `timeZoneOverride`（iOS 16 起）让这个池启动的网页进程里 `Date` 和 `Intl` 都用这个时区，页面、所有 frame、专用 Worker 和共享 Worker（共享 Worker 跑在发起页面的进程池里）一致。所以时区改由引擎设定：每个时区一个进程池，设了时区的配置文件的标签页用对应的池，脚本里改写 `Date` 和 `Intl` 的代码删掉。方法不存在或没生效时，这个配置文件不加载网页并提示原因（失败即关闭），CI 在当前系统版本上找不到这个方法时直接失败。③ 噪声（Canvas、WebGL 读像素、音频）：WebKit 没有往 Worker 里注入脚本的接口；把 `Worker` 构造函数换成带补丁的 blob 会改变 Worker 的地址、弄坏相对路径的 `importScripts`，也容易被识别，所以不做。Worker 里的 OffscreenCanvas 读到的是真实画布，自检页把页面和 Worker 并排列出。④ WebKit 的高级指纹保护（Safari 无痕浏览那套）：噪声的盐（`Page::noiseInjectionHashSaltForDomain`）按页面、按域名随机生成，不能按配置文件固定，只记结论，不用。⑤ `hardwareConcurrency` 在 Worker 里也读得到，脚本改不了 Worker，所以保持真实值；去掉语言、WebGL 厂商和渲染器的设置。⑥ 结果：同类设备之间网页能读到的差别都不能一致地改，模板实际上只剩名字；指纹现在实际改的是时区、页面和框架里的噪声、地理位置。CreepJS 的结果报给你，再定新建配置文件默认开哪些项、模板这一层还要不要。⑦ CreepJS（CI 运行 49482563935，模拟器，带指纹的配置文件固定种子、时区 America/New_York）：默认配置文件和 Safari 基本一致，差别是多报一个摄像头、没有 Service Worker（navigator 少一个属性，window 少 5 个键）、存储配额不同。带指纹的配置文件：时区在页面和 Worker 里都是 America/New_York，CreepJS 没看出矛盾；但画布被标成“1% rgba noise”，音频的 trap 值从 0.09 变成 15.3（噪声被察觉），headless 从 0% 变成 33%、stealth 从 0% 变成 20%，还报告检测到扩展；屏幕、字体、DOMRect、SVGRect 读到的值不变，哈希却变了（CreepJS 认为这些接口被改过）。结论：引擎层设的时区看不出破绽，脚本加的噪声和替换的函数能被识别 |
+| D39 网页上的入口（2026-12-16，M5、M6） | 你让我自己决定。视频列表、扩展商店页的“添加到 Totus”和以后扩展的按钮，都放在网页右下角的浮动按钮里，不放进地址栏：上游地址栏的状态由宏生成 `copy()`，`#if TOTUS` 里加的字段每次状态更新都会被清掉，放进地址栏只能复制约 380 行上游代码或不加开关直接改上游。按钮只在这一页有视频、页面受保护或是扩展商店的详情页时出现，带数量；全是 Totus 自己的代码，上游只加一处挂载 |
+| D40 TS 分片的转封装（2026-12-16，M7，取代 D8 里 FFmpeg 的倾向） | 不引入 FFmpeg。TS 用 Swift 自己解复用（PAT、PMT、PES，H.264 和 HEVC 从 Annex B 转成长度前缀并取出参数集，AAC 去掉 ADTS 头并生成 AudioSpecificConfig），再交给系统的 `AVAssetWriter` 原样写进 MP4，不重新编码。fMP4 的 HLS、DASH 直接拼接；画面和声音分开的也用 `AVAssetWriter` 合成。其他编码（MP3、AC-3 等）不转，按原样把分片拼成 `.ts` 保存并说明。理由：不带第三方二进制，不需要 LGPL 的动态库、重新链接说明和工程文件改动，App 不变大；代码全部可以单元测试 |
+| D41 新建配置文件的指纹默认值（2026-12-16，M4，#79） | 你让我自己决定。CreepJS 证实脚本加的噪声和替换过的函数能被识别，引擎层设的时区看不出破绽（D38）。所以：噪声改成每个配置文件单独的开关，新建的配置文件默认关，打开时说明网站可能察觉；时区默认跟随本机，位置默认“询问”（和 Safari 一样），都由你按需改；设备模板不出现在界面上（只剩名字，数据里保留）。早先保存过指纹设置的配置文件保留噪声（读入时没有这一项按打开处理）。指纹功能的开关改为默认打开 |
+| D42 扩展包的解压（2026-12-16，M5） | 你让我自己决定。基于系统 Compression 框架自己写最小的 ZIP 读取器：只支持“存储”和 Deflate，检查中央目录、本地文件头和大小上限，拒绝绝对路径、`..` 和符号链接，不引入第三方库、不改工程文件 |
+| D43 网页 Service Worker 的替代（2026-12-16） | 不做替代实现。没有 `web-browser` 权限时网页没有 Service Worker（D16），帮助页和 README 写明影响；扩展的后台按 M5 改写成后台脚本 |
 
 协议约束的补充：不引入 GPL 协议的**代码**依赖；过滤列表这类随附的**数据文件**可以是 GPL 或 CC 协议，但要单独存放并写明协议。
 
