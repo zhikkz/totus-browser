@@ -432,6 +432,7 @@ final class TotusProfileManager {
         libraryStores.removeProfile(profileID)
         siteImages.clear(profileID: profileID)
         requestCaches.clear(profileID: profileID)
+        TotusMediaDownloads.shared.removeTasks(ofProfile: profileID)
         do {
             try store.removeData(for: profileID)
         } catch {

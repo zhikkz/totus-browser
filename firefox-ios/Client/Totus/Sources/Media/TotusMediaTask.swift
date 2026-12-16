@@ -15,6 +15,8 @@ struct TotusMediaTask: Codable, Equatable, Identifiable, Sendable {
         /// The segments are being joined into one file.
         case joining
         case failed(String)
+        /// 受保护内容，不支持下载: the playlist or a segment showed DRM when the task ran.
+        case protected(String)
     }
 
     enum Kind: String, Codable, Sendable {
@@ -68,6 +70,12 @@ struct TotusMediaTask: Codable, Equatable, Identifiable, Sendable {
 
     var isActive: Bool {
         phase == .downloading || phase == .joining
+    }
+
+    /// Failed, so it can be tried again.
+    var isFailed: Bool {
+        if case .failed = phase { return true }
+        return false
     }
 
     /// The file name for a stream picked on a page: the page's title, else the last part of the stream's path,

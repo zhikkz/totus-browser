@@ -274,6 +274,15 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`（`totusAddMediaSniffer(to:)`），它的消息处理只在 `totusMedia` 内容世界里注册。网页上的悬浮按钮（D39）：加一个属性 `totusPageButton`；换选中的标签页、内容区换成网页或主页（`embedContent`、`frontEmbeddedContent`）、网址变了（`updateUIForReaderHomeStateForTab`，包括网页自己用 pushState 换地址）时更新按钮，换主题时给按钮换颜色 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记；导航响应（`navigationResponse`）的 MIME 类型说明框架的文档本身是视频、播放列表或清单时，交给 `TotusMediaSniffer`（主框架的等页面提交后再加入） |
 
+### M7：视频下载
+
+新代码在 `firefox-ios/Client/Totus/Sources/Media/`。下载任务一次只跑一个，只在 App 在前台时跑；无痕标签页的任务不写进任务列表。
+
+| 文件 | 改动 |
+| --- | --- |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 启动 `TotusMediaDownloads`：配置文件列表读出来以后读任务列表，接着跑没跑完的任务；进入后台时停下，回到前台再接着跑 |
+| `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 结束无痕浏览时删掉无痕标签页的下载任务和它们下载的分片 |
+
 ### M5：浏览器扩展
 
 新代码在 `firefox-ios/Client/Totus/Sources/WebExtensions/`。功能开关 `webExtensions` 默认打开；关掉时不读已安装的扩展，任何配置文件都没有扩展控制器，商店页的按钮和设置里的“扩展”也不显示。

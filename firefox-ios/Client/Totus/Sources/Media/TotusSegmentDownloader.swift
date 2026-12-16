@@ -11,7 +11,7 @@ protocol TotusSegmentFetching: Sendable {
 }
 
 /// Fetches through a session `TotusTabRequests` configured for the tab: its profile's proxy and cookies, and the tab's
-/// User-Agent. Asks for the byte range when there is one.
+/// User-Agent, with the Referer WebKit would send from the page. Asks for the byte range when there is one.
 struct TotusTabSegmentFetcher: TotusSegmentFetching {
     enum Error: Swift.Error, Equatable, Sendable {
         case notHTTP
@@ -21,13 +21,15 @@ struct TotusTabSegmentFetcher: TotusSegmentFetching {
 
     let session: URLSession
     let setup: TotusTabRequestSetup
-    /// Sent with every request, such as the page's `Referer`.
-    let headers: [String: String]
+    /// The page that plays the media.
+    let page: URL?
 
     func data(for resource: TotusMediaResource) async throws -> Data {
         guard TotusMediaURL.isFetchable(resource.url) else { throw Error.notHTTP }
         var request = URLRequest(url: resource.url)
-        headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+        if let referer = TotusMediaInspector.referer(page: page, target: resource.url) {
+            request.setValue(referer, forHTTPHeaderField: "Referer")
+        }
         if let range = resource.byteRange {
             request.setValue(range.httpRangeHeaderValue, forHTTPHeaderField: "Range")
         }

@@ -43,6 +43,7 @@ firefox-ios/Client/Totus/Sources/WebExtensions/TotusExtensionsView.swift | via f
 firefox-ios/Client/Totus/Sources/Media/TotusSegmentDownloader.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | video segments, keys and initialization sections (M7), in a session TotusTabRequests set up for the tab; joins the downloaded files
 firefox-ios/Client/Totus/Sources/Media/TotusTSRemuxer.swift | local | downloaded MPEG-TS segments, read to write them into one MP4 (M7)
 firefox-ios/Client/Totus/Sources/Media/TotusMediaTask.swift | local | the saved list of video downloads (M7)
+firefox-ios/Client/Totus/Sources/Media/TotusMediaDownloads+App.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | a video download's playlists and segments (M7), in a session TotusTabRequests set up for the task's profile, with the tab's User-Agent and the page's Referer
 
 # Off in Totus
 BrowserKit/Sources/LLMKit/LiteLLMClient.swift | off | hosted summarizer and Quick Answers on Mozilla's LLM service: flags off in TotusPolicy, no endpoint or key in Info.plist
