@@ -166,7 +166,8 @@ class BrowserViewController: UIViewController,
     lazy var totusPageButton = TotusPageButtonPresenter(
         host: contentContainer,
         showsWebPage: { [weak self] in self?.contentContainer.hasWebView == true },
-        onTap: { [weak self] action in self?.totusPageButtonTapped(action) }
+        onTap: { [weak self] action in self?.totusPageButtonTapped(action) },
+        image: { [weak self] action in self?.totusPageButtonImage(action) }
     )
 #endif
 
@@ -651,6 +652,10 @@ class BrowserViewController: UIViewController,
     private func didInit() {
         tabManager.addDelegate(self)
         tabManager.setNavigationDelegate(self)
+#if TOTUS
+        // TOTUS: extensions see the window's tabs, and show their popups here.
+        TotusExtensionTabs.shared.observe(tabManager, presenter: self)
+#endif
         downloadQueue.addDelegate(self)
         self.searchEnginesManager.delegate = self
         let tabWindowUUID = tabManager.windowUUID

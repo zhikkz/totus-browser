@@ -282,6 +282,10 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | --- | --- |
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 读出配置文件列表之后、恢复标签页之前，`TotusExtensionRuntime` 读已安装扩展的列表，再在后台加载扩展 |
 | `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | `configuration(for:)` 给有扩展的配置文件的标签页配上这个配置文件的扩展控制器（`webExtensionController`），没有扩展的配置文件不配 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | `didInit()` 里把窗口的 `tabManager` 交给 `TotusExtensionTabs`，让扩展看到这个窗口的标签页、在这个窗口里弹出扩展的弹出页和权限询问；悬浮按钮的菜单显示扩展按钮的图标（`totusPageButtonImage`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 导航决定里，带扩展控制器的网页视图允许打开 `webkit-extension://` 页面（扩展的选项页等），其他网页视图照旧 |
+
+扩展看到的标签页和窗口（`TotusExtensionTabs`）：每个配置文件的控制器只看到这个配置文件的标签页，App 的一个窗口在扩展看来是两个窗口（普通标签页和无痕标签页，各自有标签页时才有），正在用的窗口排在最前。标签页打开、关闭、切换、网址或标题变化时告诉对应配置文件的控制器（上游的 `TabManagerDelegate` 和 `TabEventHandler`，不改上游代码）。
 
 `TotusProfileManager.windowTabHosts()` 在各窗口的标签页之后加上 `TotusExtensionRuntime`：配置文件改代理或网页设置时，它的扩展控制器跟标签页一起关掉，下一个标签页用新设置建新的控制器；删除配置文件时删掉扩展为它存的数据。
 

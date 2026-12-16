@@ -90,6 +90,8 @@ final class TotusProfileManager {
     private let logger: Logger
     private let tabHosts: @MainActor () -> [TotusProfileTabHosting]
     private var currentProfileIDs: [WindowUUID: UUID] = [:]
+    /// The window that became active last.
+    private(set) var activeWindow: WindowUUID?
     private var traysShowingAllProfiles: Set<WindowUUID> = []
     private var unreadableCredentials: Set<UUID> = []
     private var observers: [NSObjectProtocol] = []
@@ -257,10 +259,12 @@ final class TotusProfileManager {
 
     /// The window's profile becomes the active one, for requests and data no window can be found for.
     func windowDidBecomeActive(_ window: WindowUUID) {
+        activeWindow = window
         routes.activateWindow(window)
     }
 
     func windowDidClose(_ window: WindowUUID) {
+        if activeWindow == window { activeWindow = nil }
         currentProfileIDs[window] = nil
         traysShowingAllProfiles.remove(window)
         routes.removeWindow(window)

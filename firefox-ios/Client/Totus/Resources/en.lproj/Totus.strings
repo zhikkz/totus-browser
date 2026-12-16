@@ -790,3 +790,21 @@
 
 /* Extension install sheet: adding the extension failed. */
 "Extensions.Install.Error.Install" = "Couldn’t add the extension.";
+
+/* Page button: label of the button when it lists the actions of several extensions. */
+"Extensions.PageButton.Extensions" = "Extensions";
+
+/* Prompt when an extension asks for permissions while it runs. %@ is the extension's name. */
+"Extensions.Prompt.Title" = "“%@” asks for more access";
+
+/* Prompt when an extension asks for permissions: the permissions, separated by commas. */
+"Extensions.Prompt.Permissions" = "Permissions: %@";
+
+/* Prompt when an extension asks for permissions: the sites, separated by commas. */
+"Extensions.Prompt.Sites" = "Sites: %@";
+
+/* Prompt when an extension asks for permissions: grants them. */
+"Extensions.Prompt.Allow" = "Allow";
+
+/* Prompt when an extension asks for permissions: refuses them. */
+"Extensions.Prompt.DontAllow" = "Don’t Allow";

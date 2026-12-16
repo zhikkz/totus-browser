@@ -1381,6 +1381,42 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Couldn’t add the extension.",
             comment: "Extension install sheet: adding the extension failed.")
+
+        static let pageButtonExtensions = NSLocalizedString(
+            "Extensions.PageButton.Extensions",
+            tableName: TotusStrings.table,
+            value: "Extensions",
+            comment: "Page button: label of the button when it lists the actions of several extensions.")
+
+        static let promptTitle = NSLocalizedString(
+            "Extensions.Prompt.Title",
+            tableName: TotusStrings.table,
+            value: "“%@” asks for more access",
+            comment: "Prompt when an extension asks for permissions while it runs. %@ is the extension's name.")
+
+        static let promptPermissions = NSLocalizedString(
+            "Extensions.Prompt.Permissions",
+            tableName: TotusStrings.table,
+            value: "Permissions: %@",
+            comment: "Prompt when an extension asks for permissions: the permissions, separated by commas.")
+
+        static let promptSites = NSLocalizedString(
+            "Extensions.Prompt.Sites",
+            tableName: TotusStrings.table,
+            value: "Sites: %@",
+            comment: "Prompt when an extension asks for permissions: the sites, separated by commas.")
+
+        static let promptAllow = NSLocalizedString(
+            "Extensions.Prompt.Allow",
+            tableName: TotusStrings.table,
+            value: "Allow",
+            comment: "Prompt when an extension asks for permissions: grants them.")
+
+        static let promptDontAllow = NSLocalizedString(
+            "Extensions.Prompt.DontAllow",
+            tableName: TotusStrings.table,
+            value: "Don’t Allow",
+            comment: "Prompt when an extension asks for permissions: refuses them.")
     }
 }
 // swiftlint:enable line_length

@@ -180,7 +180,9 @@ final class TotusExtensionInstallerTests: XCTestCase {
             reloadProfiles: { [unowned self] profileIDs, change in
                 reloads.append(profileIDs)
                 change()
-            }
+            },
+            delegate: nil,
+            actionsDidChange: {}
         )
     }
 

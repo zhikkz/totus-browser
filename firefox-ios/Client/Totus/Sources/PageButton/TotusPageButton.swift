@@ -5,8 +5,8 @@
 import Common
 import UIKit
 
-/// What the floating button over the web page offers for the selected tab (D39): the page's videos, and adding the
-/// extension of a store page. With both, it opens a menu.
+/// What the floating button over the web page offers for the selected tab (D39): the page's videos, adding the
+/// extension of a store page, and the actions of the profile's extensions. With more than one, it opens a menu.
 struct TotusPageButtonState: Equatable, Sendable {
     enum Media: Equatable, Sendable {
         case none
@@ -17,20 +17,32 @@ struct TotusPageButtonState: Equatable, Sendable {
     enum Action: Equatable, Sendable {
         case addExtension
         case videos
+        /// The action of the extension with this context identifier.
+        case extensionAction(String)
+    }
+
+    /// An extension's action for the tab.
+    struct ExtensionItem: Equatable, Sendable {
+        let id: String
+        let title: String
+        let badge: String
+        let isEnabled: Bool
     }
 
     static let hidden = TotusPageButtonState(media: .none)
 
     var media: Media
     var offersExtension: Bool
+    var extensionItems: [ExtensionItem]
 
-    init(media: Media, offersExtension: Bool = false) {
+    init(media: Media, offersExtension: Bool = false, extensionItems: [ExtensionItem] = []) {
         self.media = media
         self.offersExtension = offersExtension
+        self.extensionItems = extensionItems
     }
 
     /// A page that only feeds a player through MediaSource has no videos to offer.
-    init(page: TotusPageMedia, offersExtension: Bool = false) {
+    init(page: TotusPageMedia, offersExtension: Bool = false, extensionItems: [ExtensionItem] = []) {
         if page.isProtected {
             media = .protected
         } else if page.candidates.isEmpty {
@@ -39,10 +51,13 @@ struct TotusPageButtonState: Equatable, Sendable {
             media = .videos(page.candidates.count)
         }
         self.offersExtension = offersExtension
+        self.extensionItems = extensionItems
     }
 
     var actions: [Action] {
-        (offersExtension ? [.addExtension] : []) + (media == .none ? [] : [.videos])
+        (offersExtension ? [.addExtension] : [])
+            + (media == .none ? [] : [.videos])
+            + extensionItems.map { .extensionAction($0.id) }
     }
 
     var isVisible: Bool {
@@ -50,22 +65,31 @@ struct TotusPageButtonState: Equatable, Sendable {
     }
 
     var symbolName: String? {
-        guard actions.first != .addExtension else { return "puzzlepiece.extension.fill" }
-        switch media {
-        case .none: return nil
-        case .videos: return "play.rectangle.fill"
-        case .protected: return "lock.fill"
+        switch actions.first {
+        case .addExtension: return "puzzlepiece.extension.fill"
+        case .extensionAction: return "puzzlepiece.extension"
+        case .videos: return media == .protected ? "lock.fill" : "play.rectangle.fill"
+        case nil: return nil
         }
     }
 
     var title: String? {
-        guard actions.first != .addExtension else { return TotusStrings.Extensions.addToTotus }
-        guard case .videos(let count) = media else { return nil }
-        return count.formatted()
+        switch (actions.first, media) {
+        case (.addExtension, _): return TotusStrings.Extensions.addToTotus
+        case (.videos, .videos(let count)): return count.formatted()
+        default: return nil
+        }
     }
 
     var accessibilityLabel: String? {
-        actions.first.flatMap(label(of:))
+        guard let first = actions.first else { return nil }
+        if case .extensionAction = first, actions.count > 1 { return TotusStrings.Extensions.pageButtonExtensions }
+        return label(of: first)
+    }
+
+    func isEnabled(_ action: Action) -> Bool {
+        guard case .extensionAction(let id) = action else { return true }
+        return extensionItems.first { $0.id == id }?.isEnabled ?? false
     }
 
     /// What the action is called, in the menu and to VoiceOver.
@@ -73,6 +97,9 @@ struct TotusPageButtonState: Equatable, Sendable {
         switch (action, media) {
         case (.addExtension, _):
             return TotusStrings.Extensions.addToTotus
+        case (.extensionAction(let id), _):
+            guard let item = extensionItems.first(where: { $0.id == id }) else { return nil }
+            return item.badge.isEmpty ? item.title : "\(item.title) (\(item.badge))"
         case (.videos, .videos(let count)):
             return String.localizedStringWithFormat(TotusStrings.Media.accessibilityCount, count)
         case (.videos, .protected):
@@ -147,8 +174,8 @@ final class TotusPageButton: UIButton, ThemeApplicable {
     }
 }
 
-/// Keeps the floating page button of a window: it shows while the selected tab's page has videos or is protected and
-/// the web page is what the content area shows, above the page.
+/// Keeps the floating page button of a window: it shows while the selected tab's page offers something and the web
+/// page is what the content area shows, above the page.
 @MainActor
 final class TotusPageButtonPresenter {
     private enum UX {
@@ -158,15 +185,19 @@ final class TotusPageButtonPresenter {
     private weak var host: UIView?
     private let showsWebPage: @MainActor () -> Bool
     private let onTap: @MainActor (TotusPageButtonState.Action) -> Void
+    private let image: @MainActor (TotusPageButtonState.Action) -> UIImage?
     private(set) var button: TotusPageButton?
 
-    /// `host` is the content area; `showsWebPage` says whether it shows the web page now.
+    /// `host` is the content area; `showsWebPage` says whether it shows the web page now; `image` gives the menu's
+    /// icon of an action.
     init(host: UIView,
          showsWebPage: @escaping @MainActor () -> Bool,
-         onTap: @escaping @MainActor (TotusPageButtonState.Action) -> Void) {
+         onTap: @escaping @MainActor (TotusPageButtonState.Action) -> Void,
+         image: @escaping @MainActor (TotusPageButtonState.Action) -> UIImage? = { _ in nil }) {
         self.host = host
         self.showsWebPage = showsWebPage
         self.onTap = onTap
+        self.image = image
     }
 
     var isShowingButton: Bool {
@@ -195,8 +226,10 @@ final class TotusPageButtonPresenter {
         let button = TotusPageButton()
         button.applyTheme(theme: theme)
         button.addAction(UIAction { [weak self, weak button] _ in
-            guard let actions = button?.pageState.actions, actions.count == 1 else { return }
-            self?.onTap(actions[0])
+            guard let state = button?.pageState, state.actions.count == 1, state.isEnabled(state.actions[0]) else {
+                return
+            }
+            self?.onTap(state.actions[0])
         }, for: .primaryActionTriggered)
         host.addSubview(button)
         let safeArea = host.safeAreaLayoutGuide
@@ -208,9 +241,15 @@ final class TotusPageButtonPresenter {
         return button
     }
 
+    /// The page's own actions, then those of the extensions.
     private func menu(for state: TotusPageButtonState) -> UIMenu {
-        UIMenu(children: state.actions.map { action in
-            UIAction(title: state.label(of: action) ?? "") { [weak self] _ in self?.onTap(action) }
-        })
+        let items = state.actions.map { action in
+            UIAction(title: state.label(of: action) ?? "",
+                     image: image(action),
+                     attributes: state.isEnabled(action) ? [] : .disabled) { [weak self] _ in self?.onTap(action) }
+        }
+        let extensionCount = state.extensionItems.count
+        let groups = [Array(items.dropLast(extensionCount)), Array(items.suffix(extensionCount))]
+        return UIMenu(children: groups.filter { !$0.isEmpty }.map { UIMenu(options: .displayInline, children: $0) })
     }
 }

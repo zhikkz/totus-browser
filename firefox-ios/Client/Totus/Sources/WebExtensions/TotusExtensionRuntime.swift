@@ -16,6 +16,24 @@ struct TotusExtensionProfileSetup {
     let switchesLeftOn: [TotusWebKitSwitch]
 }
 
+/// An extension's action for a tab, which its button in the page button performs.
+@MainActor
+struct TotusExtensionAction {
+    let context: WKWebExtensionContext
+    let action: WKWebExtension.Action
+
+    var title: String {
+        action.label.isEmpty ? (context.webExtension.displayName ?? "") : action.label
+    }
+
+    var item: TotusPageButtonState.ExtensionItem {
+        TotusPageButtonState.ExtensionItem(id: context.uniqueIdentifier,
+                                           title: title,
+                                           badge: action.badgeText,
+                                           isEnabled: action.isEnabled)
+    }
+}
+
 /// Runs installed extensions (M5): one `WKWebExtensionController` for each profile with an extension enabled in it,
 /// which keeps the extensions' storage under the profile's ID. A profile without extensions gives its pages none.
 ///
@@ -43,6 +61,8 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
     private let reloadProfiles: ReloadProfiles
     private let fileManager: FileManager
     private let logger: Logger
+    private let delegate: (any WKWebExtensionControllerDelegate)?
+    private let actionsDidChange: @MainActor () -> Void
 
     init(registry: TotusExtensionRegistry = .standard,
          loadExtension: @escaping LoadExtension = { try await WKWebExtension(resourceBaseURL: $0) },
@@ -51,13 +71,17 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
              await TotusProfileManager.shared.reloadWebViews(ofProfiles: profileIDs, after: change)
          },
          fileManager: FileManager = .default,
-         logger: Logger = DefaultLogger.shared) {
+         logger: Logger = DefaultLogger.shared,
+         delegate: (any WKWebExtensionControllerDelegate)? = TotusExtensionControllerDelegate(),
+         actionsDidChange: @escaping @MainActor () -> Void = { TotusExtensionTabs.shared.actionsDidChange() }) {
         self.registry = registry
         self.loadExtension = loadExtension
         self.profileSetup = profileSetup
         self.reloadProfiles = reloadProfiles
         self.fileManager = fileManager
         self.logger = logger
+        self.delegate = delegate
+        self.actionsDidChange = actionsDidChange
     }
 
     /// Reads the list of installed extensions, so that tabs restored next get their profile's controller, and
@@ -99,9 +123,52 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
             return nil
         }
         let controller = WKWebExtensionController(configuration: Self.configuration(for: profileID, setup: setup))
+        controller.delegate = delegate
         controllers[profileID] = controller
         loadContexts(into: controller, profileID: profileID)
         return controller
+    }
+
+    /// The profile's controller if its tabs have one already.
+    func runningController(ofProfile profileID: UUID) -> WKWebExtensionController? {
+        controllers[profileID]
+    }
+
+    /// The extension a context of a controller runs.
+    func installed(withContext context: WKWebExtensionContext) -> TotusInstalledExtension? {
+        list.extensions.first { $0.contextIdentifier == context.uniqueIdentifier }
+    }
+
+    /// Keeps what the person granted an extension when it asked, for every profile it runs in and the next launch.
+    func recordGrants(permissions: Set<String>, hostPatterns: Set<String>, to context: WKWebExtensionContext) {
+        guard let installed = installed(withContext: context),
+              let index = list.extensions.firstIndex(where: { $0.id == installed.id }) else { return }
+        var updated = list
+        var granted = updated.extensions[index]
+        granted.grantedPermissions = (Set(granted.grantedPermissions).union(permissions)).sorted()
+        granted.grantedHostPatterns = (Set(granted.grantedHostPatterns).union(hostPatterns)).sorted()
+        guard granted != installed else { return }
+        updated.extensions[index] = granted
+        do {
+            try registry.save(updated)
+            list = updated
+        } catch {
+            logger.log("Could not save the installed extensions: \(error)", level: .warning, category: .webview)
+        }
+        for controller in controllers.values {
+            guard let other = controller.extensionContexts.first(where: {
+                $0.uniqueIdentifier == context.uniqueIdentifier && $0 !== context
+            }) else { continue }
+            Self.grant(permissions: permissions, hostPatterns: hostPatterns, to: other)
+        }
+    }
+
+    /// The actions for the tab of the extensions of its profile that have one, by name.
+    func actions(for tab: any WKWebExtensionTab, ofProfile profileID: UUID) -> [TotusExtensionAction] {
+        guard let controller = controllers[profileID] else { return [] }
+        return controller.extensionContexts
+            .compactMap { context in context.action(for: tab).map { TotusExtensionAction(context: context, action: $0) } }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     static func configuration(for profileID: UUID,
@@ -136,6 +203,7 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
             list = updated
             webExtensions[installed.id] = webExtension
         }
+        actionsDidChange()
     }
 
     // MARK: - TotusProfileTabHosting
@@ -185,6 +253,7 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
         for (profileID, controller) in controllers {
             loadContexts(into: controller, profileID: profileID)
         }
+        actionsDidChange()
     }
 
     private func loadContexts(into controller: WKWebExtensionController, profileID: UUID) {
@@ -212,14 +281,18 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
         }
         context.hasAccessToPrivateData = installed.runsInPrivateTabs
         context.isInspectable = TotusDevTools.shared.allowsWebInspector
-        for name in installed.grantedPermissions {
+        grant(permissions: Set(installed.grantedPermissions), hostPatterns: Set(installed.grantedHostPatterns), to: context)
+        return context
+    }
+
+    private static func grant(permissions: Set<String>, hostPatterns: Set<String>, to context: WKWebExtensionContext) {
+        for name in permissions {
             context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission(rawValue: name))
         }
-        for pattern in installed.grantedHostPatterns {
+        for pattern in hostPatterns {
             guard let matchPattern = try? WKWebExtension.MatchPattern(string: pattern) else { continue }
             context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
         }
-        return context
     }
 
     private func dropController(ofProfile profileID: UUID) {

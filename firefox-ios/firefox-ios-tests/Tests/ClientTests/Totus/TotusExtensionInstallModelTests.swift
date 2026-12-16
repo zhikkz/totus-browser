@@ -195,7 +195,9 @@ final class TotusExtensionInstallModelTests: XCTestCase {
             profileSetup: { _ in
                 TotusExtensionProfileSetup(dataStore: .nonPersistent(), preferences: WKPreferences(), switchesLeftOn: [])
             },
-            reloadProfiles: { _, change in change() }
+            reloadProfiles: { _, change in change() },
+            delegate: nil,
+            actionsDidChange: {}
         )
         return TotusExtensionInstallModel(
             installer: TotusExtensionInstaller(registry: registry, runtime: runtime),

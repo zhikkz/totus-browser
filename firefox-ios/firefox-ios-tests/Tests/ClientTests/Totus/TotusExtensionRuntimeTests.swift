@@ -13,6 +13,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
     private var directory = FileManager.default.temporaryDirectory
     private var registry = TotusExtensionRegistry(directory: FileManager.default.temporaryDirectory)
     private var setups: [UUID: TotusExtensionProfileSetup] = [:]
+    private var actionChanges = 0
     private let profile = UUID()
     private let otherProfile = UUID()
 
@@ -22,6 +23,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
             .appendingPathComponent("TotusExtensionRuntime-\(UUID().uuidString)", isDirectory: true)
         registry = TotusExtensionRegistry(directory: directory)
         setups = [:]
+        actionChanges = 0
     }
 
     override func tearDown() async throws {
@@ -135,6 +137,46 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         XCTAssertEqual(controller.extensionContexts.count, 1)
     }
 
+    func testRunningController_isOnlyTheOneTabsMade() async throws {
+        try save([installed(in: [profile])])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        XCTAssertNil(runtime.runningController(ofProfile: profile))
+
+        let controller = try XCTUnwrap(runtime.controller(forProfile: profile))
+
+        XCTAssertTrue(runtime.runningController(ofProfile: profile) === controller)
+        XCTAssertNil(runtime.runningController(ofProfile: otherProfile))
+    }
+
+    func testStart_tellsThePageButtonsOnceTheExtensionsLoad() async throws {
+        try save([installed(in: [profile])])
+        let runtime = makeRuntime()
+
+        await runtime.start().value
+
+        XCTAssertEqual(actionChanges, 1)
+    }
+
+    func testRecordGrants_keepsThemAndGrantsThemInTheOtherProfiles() async throws {
+        let granting = installed(in: [profile, otherProfile])
+        try save([granting])
+        let runtime = makeRuntime()
+        await runtime.start().value
+        let asking = try XCTUnwrap(runtime.controller(forProfile: profile)?.extensionContexts.first)
+        let other = try XCTUnwrap(runtime.controller(forProfile: otherProfile)?.extensionContexts.first)
+        let pattern = try WKWebExtension.MatchPattern(string: "*://example.com/*")
+        XCTAssertNotEqual(other.permissionStatus(for: pattern), .grantedExplicitly)
+
+        runtime.recordGrants(permissions: ["storage"], hostPatterns: ["*://example.com/*"], to: asking)
+
+        XCTAssertEqual(runtime.installed(withContext: asking)?.id, granting.id)
+        XCTAssertEqual(runtime.list.extensions.first?.grantedHostPatterns, ["*://example.com/*"])
+        XCTAssertEqual(runtime.list.extensions.first?.grantedPermissions, ["nativeMessaging", "storage"])
+        XCTAssertEqual(try registry.load().extensions.first?.grantedHostPatterns, ["*://example.com/*"])
+        XCTAssertEqual(other.permissionStatus(for: pattern), .grantedExplicitly)
+    }
+
     func testTearDown_dropsTheControllerAndTheNextOneIsNew() async throws {
         try save([installed(in: [profile])])
         let runtime = makeRuntime()
@@ -206,11 +248,14 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         """
 
     private func makeRuntime() -> TotusExtensionRuntime {
-        TotusExtensionRuntime(registry: registry, profileSetup: { [unowned self] profileID in
-            setups[profileID] ?? TotusExtensionProfileSetup(dataStore: .nonPersistent(),
-                                                            preferences: WKPreferences(),
-                                                            switchesLeftOn: [])
-        })
+        TotusExtensionRuntime(registry: registry,
+                              profileSetup: { [unowned self] profileID in
+                                  setups[profileID] ?? TotusExtensionProfileSetup(dataStore: .nonPersistent(),
+                                                                                  preferences: WKPreferences(),
+                                                                                  switchesLeftOn: [])
+                              },
+                              delegate: nil,
+                              actionsDidChange: { [unowned self] in actionChanges += 1 })
     }
 
     private func installed(in profiles: Set<UUID>, background: String = "") -> TotusInstalledExtension {

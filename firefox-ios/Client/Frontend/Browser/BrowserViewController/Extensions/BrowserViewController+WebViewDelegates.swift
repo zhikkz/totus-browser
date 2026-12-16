@@ -716,6 +716,14 @@ extension BrowserViewController: WKNavigationDelegate {
             return
         }
 
+#if TOTUS
+        // TOTUS: the pages of the profile's extensions, such as their options, open in its tabs.
+        if url.scheme == "webkit-extension", webView.configuration.webExtensionController != nil {
+            decisionHandler(.allow)
+            return
+        }
+#endif
+
         // This is the normal case, opening a http or https url, which we handle by loading them in this WKWebView.
         // We always allow this. Additionally, data URIs are also handled just like normal web pages.
         if let scheme = url.scheme, ["http", "https", "blob", "file"].contains(scheme) {

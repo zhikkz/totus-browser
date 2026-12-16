@@ -292,9 +292,13 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertNil(routes.profileID(inWindow: otherWindow))
         manager.windowDidBecomeActive(otherWindow)
         XCTAssertNil(routes.activeProfileID)
+        XCTAssertEqual(manager.activeWindow, otherWindow)
         manager.windowDidClose(window)
         XCTAssertNil(manager.currentProfileID(in: window))
         XCTAssertNil(routes.profileID(inWindow: window), "A closed window falls back to the active profile")
+        XCTAssertEqual(manager.activeWindow, otherWindow)
+        manager.windowDidClose(otherWindow)
+        XCTAssertNil(manager.activeWindow)
     }
 
     func testDidSelectTab_ofAnotherProfile_makesTheHomepageFetchItsBookmarksAndTopSites() {

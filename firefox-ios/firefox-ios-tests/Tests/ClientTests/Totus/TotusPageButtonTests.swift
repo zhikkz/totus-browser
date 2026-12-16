@@ -157,15 +157,69 @@ final class TotusPageButtonTests: XCTestCase {
         let button = try XCTUnwrap(presenter.button)
         XCTAssertEqual(state.actions, [.addExtension, .videos])
         XCTAssertTrue(button.showsMenuAsPrimaryAction)
-        XCTAssertEqual(button.menu?.children.map(\.title),
-                       [TotusStrings.Extensions.addToTotus,
-                        String.localizedStringWithFormat(TotusStrings.Media.accessibilityCount, 2)])
+        XCTAssertEqual(menuTitles(of: button.menu),
+                       [[TotusStrings.Extensions.addToTotus,
+                         String.localizedStringWithFormat(TotusStrings.Media.accessibilityCount, 2)]])
         button.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(taps, [], "The menu chooses")
 
         presenter.update(TotusPageButtonState(media: .videos(2)), theme: LightTheme())
         XCTAssertNil(button.menu)
         XCTAssertFalse(button.showsMenuAsPrimaryAction)
+    }
+
+    func testState_withOneExtensionAction_showsTheExtensionsButton() {
+        let state = TotusPageButtonState(media: .none, extensionItems: [item("a", title: "Blocker", badge: "3")])
+
+        XCTAssertEqual(state.actions, [.extensionAction("a")])
+        XCTAssertEqual(state.symbolName, "puzzlepiece.extension")
+        XCTAssertNil(state.title)
+        XCTAssertEqual(state.accessibilityLabel, "Blocker (3)")
+        XCTAssertNil(state.label(of: .extensionAction("gone")))
+    }
+
+    func testState_withSeveralExtensionActions_isCalledExtensions() {
+        let state = TotusPageButtonState(media: .none, extensionItems: [item("a"), item("b", isEnabled: false)])
+
+        XCTAssertEqual(state.accessibilityLabel, TotusStrings.Extensions.pageButtonExtensions)
+        XCTAssertTrue(state.isEnabled(.extensionAction("a")))
+        XCTAssertFalse(state.isEnabled(.extensionAction("b")))
+        XCTAssertTrue(state.isEnabled(.videos))
+    }
+
+    func testState_withVideosAndExtensions_putsTheVideosFirst() {
+        let state = TotusPageButtonState(media: .videos(1), offersExtension: true, extensionItems: [item("a")])
+
+        XCTAssertEqual(state.actions, [.addExtension, .videos, .extensionAction("a")])
+        XCTAssertEqual(state.symbolName, "puzzlepiece.extension.fill")
+    }
+
+    func testTap_withOneExtensionAction_performsIt_unlessItIsDisabled() throws {
+        let host = UIView()
+        let presenter = makePresenter(host: host)
+        presenter.update(TotusPageButtonState(media: .none, extensionItems: [item("a")]), theme: LightTheme())
+        let button = try XCTUnwrap(presenter.button)
+
+        button.sendActions(for: .primaryActionTriggered)
+        presenter.update(TotusPageButtonState(media: .none, extensionItems: [item("a", isEnabled: false)]),
+                         theme: LightTheme())
+        button.sendActions(for: .primaryActionTriggered)
+
+        XCTAssertEqual(taps, [.extensionAction("a")])
+    }
+
+    func testUpdate_withVideosAndExtensions_groupsTheExtensionsInTheMenu() throws {
+        let host = UIView()
+        let presenter = makePresenter(host: host)
+        let state = TotusPageButtonState(media: .videos(2),
+                                         extensionItems: [item("a", title: "Blocker"), item("b", title: "Reader")])
+
+        presenter.update(state, theme: LightTheme())
+
+        let menu = try XCTUnwrap(presenter.button?.menu)
+        XCTAssertEqual(menuTitles(of: menu),
+                       [[String.localizedStringWithFormat(TotusStrings.Media.accessibilityCount, 2)],
+                        ["Blocker", "Reader"]])
     }
 
     func testApplyTheme_changesTheButtonsColors() throws {
@@ -187,6 +241,20 @@ final class TotusPageButtonTests: XCTestCase {
             showsWebPage: { [unowned self] in self.showsWebPage },
             onTap: { [unowned self] action in self.taps.append(action) }
         )
+    }
+
+    private func item(_ id: String,
+                      title: String = "Extension",
+                      badge: String = "",
+                      isEnabled: Bool = true) -> TotusPageButtonState.ExtensionItem {
+        TotusPageButtonState.ExtensionItem(id: id, title: title, badge: badge, isEnabled: isEnabled)
+    }
+
+    /// The titles of the menu's actions, by section.
+    private func menuTitles(of menu: UIMenu?) -> [[String]] {
+        (menu?.children ?? []).map { section in
+            ((section as? UIMenu)?.children ?? [section]).map(\.title)
+        }
     }
 
     private func page(videos count: Int) throws -> TotusPageMedia {

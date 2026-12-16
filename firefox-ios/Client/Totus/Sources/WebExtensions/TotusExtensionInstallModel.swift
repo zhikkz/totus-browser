@@ -124,11 +124,17 @@ extension TotusExtensionInstallModel.Details {
         name = draft.name
         version = draft.version
         permissions = draft.permissions
-        var seen = Set<String>()
-        sites = draft.hostPatterns
-            .map { Self.allSitesPatterns.contains($0) ? TotusStrings.Extensions.allSites : $0 }
-            .filter { seen.insert($0).inserted }
+        sites = Self.sites(of: draft.hostPatterns)
         notes = draft.compatibility.notes.map(TotusExtensionCompatibility.text(of:))
         canInstall = draft.compatibility.canInstall
+    }
+
+    /// The patterns as the person reads them, sorted: those of every site as one line.
+    static func sites(of patterns: some Sequence<String>) -> [String] {
+        var seen = Set<String>()
+        return patterns
+            .map { allSitesPatterns.contains($0) ? TotusStrings.Extensions.allSites : $0 }
+            .sorted()
+            .filter { seen.insert($0).inserted }
     }
 }

@@ -790,3 +790,21 @@
 
 /* Extension install sheet: adding the extension failed. */
 "Extensions.Install.Error.Install" = "无法添加扩展。";
+
+/* Page button: label of the button when it lists the actions of several extensions. */
+"Extensions.PageButton.Extensions" = "扩展";
+
+/* Prompt when an extension asks for permissions while it runs. %@ is the extension's name. */
+"Extensions.Prompt.Title" = "“%@”请求更多权限";
+
+/* Prompt when an extension asks for permissions: the permissions, separated by commas. */
+"Extensions.Prompt.Permissions" = "权限：%@";
+
+/* Prompt when an extension asks for permissions: the sites, separated by commas. */
+"Extensions.Prompt.Sites" = "网站：%@";
+
+/* Prompt when an extension asks for permissions: grants them. */
+"Extensions.Prompt.Allow" = "允许";
+
+/* Prompt when an extension asks for permissions: refuses them. */
+"Extensions.Prompt.DontAllow" = "不允许";
