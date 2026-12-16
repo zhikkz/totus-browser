@@ -121,7 +121,7 @@
   - DASH：`S@n` 忽略；`EssentialProperty` 忽略；xlink 一律不支持。只在初始化段或分片里声明的加密，下载器会在 MP4 盒子里查到（`pssh`、`encv`、`enca`、`sinf`、`tenc`、`senc` 等）并停止，按受保护内容处理；
   - 调用方下载结束后要调用 Cookie 的 `writeBack()`。
 - 直链：后台 `URLSession`，用 resumeData 断点续传。HLS 和 DASH 在前台下载；每个分片写完就记录进度，App 回到前台后接着下。
-- 封装（D40）：fMP4 分片直接拼接；画面和声音分开时用 `AVAssetWriter` 合成；TS 分片用 Swift 解复用 H.264、HEVC 和 AAC，再由 `AVAssetWriter` 原样写进 MP4，其他编码按原样拼成 `.ts` 保存。
+- 封装（D40）：fMP4 分片直接拼接；画面和声音分开时用 `AVAssetWriter` 合成；TS 分片用 Swift 解复用 H.264、HEVC 和 AAC，再由 `AVAssetWriter` 原样写进 MP4，其他编码按原样拼成 `.ts` 保存。TS 的解复用（`TotusTSDemuxer`）和转封装（`TotusTSRemuxer`）已写好，还没接到下载流程上：只收一路 H.264 或 HEVC 画面和一路 AAC 声音，有 MP3、AC-3 等其他编码、两路以上声音，或者开头几个分片之后才出现的声音或画面，都拒绝转封装，由调用方改存 `.ts`；遇到 `EXT-X-DISCONTINUITY` 时，后面的分片接在前面的结尾之后，参数集变了就换新的格式描述（写入器不接受时同样改存 `.ts`）；某一路长时间没有数据（例如插播的广告没有声音）时写入器可能停住，30 秒没进展就判为失败。测试用 ffmpeg 生成的 64×64 小分片（H.264 两段、HEVC 一段），只放在测试代码里。
 - 日历文件（`.ics`，见 D19）：在 App 里处理，所有配置文件都一样。用该标签页的代理、Cookie 和 UA 下载，解析后用 `EKEventEditViewController` 让用户确认添加（iOS 17 起不需要日历权限）。文件里有多个事件时，先列出来让用户选，再逐个确认。解析失败就提示，并提供“存储到文件”。不再交给 Safari 视图。
 - 下载管理页：在上游 `DownloadsPanel` 的基础上加一个“任务”分区，支持暂停、继续、重试、删除；内置 AVPlayer 播放；可以导出到“文件”、存到相册、分享。第一次使用时弹出使用提醒。
 
