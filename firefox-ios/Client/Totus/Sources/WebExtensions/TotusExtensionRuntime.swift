@@ -82,6 +82,11 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
         return Task { await prepareExtensions() }
     }
 
+    /// Whether extensions run: the feature is on and the list was read.
+    var isRunning: Bool {
+        isStarted
+    }
+
     /// The controller of a profile with an extension enabled in it, for its tabs' web views.
     func controller(forProfile profileID: UUID) -> WKWebExtensionController? {
         guard isStarted, list.extensions.contains(where: { $0.runs(inProfile: profileID) }) else { return nil }

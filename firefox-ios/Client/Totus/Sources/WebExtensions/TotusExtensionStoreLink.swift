@@ -49,6 +49,21 @@ enum TotusExtensionStoreLink: Equatable, Sendable {
         }
     }
 
+    var source: TotusInstalledExtension.Source {
+        switch self {
+        case .chromeWebStore: return .chromeWebStore
+        case .firefoxAddons: return .firefoxAddons
+        }
+    }
+
+    /// The Chrome extension ID or the add-on's slug.
+    var storeID: String {
+        switch self {
+        case .chromeWebStore(let id): return id
+        case .firefoxAddons(let slug): return slug
+        }
+    }
+
     /// A Chrome extension ID: 32 letters from a to p.
     static func isChromeID(_ text: String) -> Bool {
         text.unicodeScalars.count == 32 && text.unicodeScalars.allSatisfy { $0.value >= 0x61 && $0.value <= 0x70 }

@@ -1271,6 +1271,116 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Its background can’t run in Totus, so it can’t be installed.",
             comment: "Extension install confirmation: note when the extension's background can't be made to run.")
+        static let addToTotus = NSLocalizedString(
+            "Extensions.PageButton.Add",
+            tableName: TotusStrings.table,
+            value: "Add to Totus",
+            comment: "Floating button on an extension's store page: adds the extension to Totus.")
+        static let installTitle = NSLocalizedString(
+            "Extensions.Install.Title",
+            tableName: TotusStrings.table,
+            value: "Add Extension",
+            comment: "Extension install sheet: title.")
+        static let downloading = NSLocalizedString(
+            "Extensions.Install.Downloading",
+            tableName: TotusStrings.table,
+            value: "Downloading…",
+            comment: "Extension install sheet: shown while the package downloads.")
+        static let checking = NSLocalizedString(
+            "Extensions.Install.Checking",
+            tableName: TotusStrings.table,
+            value: "Checking…",
+            comment: "Extension install sheet: shown while the package is unpacked and checked.")
+        static let installing = NSLocalizedString(
+            "Extensions.Install.Installing",
+            tableName: TotusStrings.table,
+            value: "Adding…",
+            comment: "Extension install sheet: shown while the extension is added.")
+        static let version = NSLocalizedString(
+            "Extensions.Install.Version",
+            tableName: TotusStrings.table,
+            value: "Version %@",
+            comment: "Extension install sheet: the extension's version. %@ is the version.")
+        static let notesHeader = NSLocalizedString(
+            "Extensions.Install.Notes",
+            tableName: TotusStrings.table,
+            value: "Before You Add It",
+            comment: "Extension install sheet: header of what won't work in Totus.")
+        static let permissionsHeader = NSLocalizedString(
+            "Extensions.Install.Permissions",
+            tableName: TotusStrings.table,
+            value: "Permissions",
+            comment: "Extension install sheet: header of the permissions it gets.")
+        static let sitesHeader = NSLocalizedString(
+            "Extensions.Install.Sites",
+            tableName: TotusStrings.table,
+            value: "Sites It Can Read and Change",
+            comment: "Extension install sheet: header of the sites it gets access to.")
+        static let allSites = NSLocalizedString(
+            "Extensions.Install.AllSites",
+            tableName: TotusStrings.table,
+            value: "All sites",
+            comment: "Extension install sheet: shown for access to every site.")
+        static let profilesHeader = NSLocalizedString(
+            "Extensions.Install.Profiles",
+            tableName: TotusStrings.table,
+            value: "Run in Profiles",
+            comment: "Extension install sheet: header of the profiles to run it in.")
+        static let profilesFooter = NSLocalizedString(
+            "Extensions.Install.Profiles.Footer",
+            tableName: TotusStrings.table,
+            value: "What it stores is kept apart in each profile, and its own pages use the profile’s proxy. Open pages of these profiles load again.",
+            comment: "Extension install sheet: footer under the profiles.")
+        static let privateTabs = NSLocalizedString(
+            "Extensions.Install.PrivateTabs",
+            tableName: TotusStrings.table,
+            value: "Run in Private Tabs",
+            comment: "Extension install sheet: switch that runs it in private tabs too.")
+        static let add = NSLocalizedString(
+            "Extensions.Install.Add",
+            tableName: TotusStrings.table,
+            value: "Add",
+            comment: "Extension install sheet: button that adds the extension.")
+        static let cancel = NSLocalizedString(
+            "Extensions.Install.Cancel",
+            tableName: TotusStrings.table,
+            value: "Cancel",
+            comment: "Extension install sheet: button that closes the sheet without adding.")
+        static let done = NSLocalizedString(
+            "Extensions.Install.Done",
+            tableName: TotusStrings.table,
+            value: "Done",
+            comment: "Extension install sheet: button that closes the sheet after adding.")
+        static let added = NSLocalizedString(
+            "Extensions.Install.Added",
+            tableName: TotusStrings.table,
+            value: "“%@” was added.",
+            comment: "Extension install sheet: shown once the extension is added. %@ is its name.")
+        static let downloadFailed = NSLocalizedString(
+            "Extensions.Install.Error.Download",
+            tableName: TotusStrings.table,
+            value: "Couldn’t download the extension.",
+            comment: "Extension install sheet: the package couldn't be downloaded.")
+        static let tooLarge = NSLocalizedString(
+            "Extensions.Install.Error.TooLarge",
+            tableName: TotusStrings.table,
+            value: "The extension is too large.",
+            comment: "Extension install sheet: the package is over the size limit.")
+        static let checksumMismatch = NSLocalizedString(
+            "Extensions.Install.Error.Checksum",
+            tableName: TotusStrings.table,
+            value: "The download doesn’t match the checksum the store gave, so it wasn’t added.",
+            comment: "Extension install sheet: the package doesn't match its SHA-256.")
+        static let unreadable = NSLocalizedString(
+            "Extensions.Install.Error.Unreadable",
+            tableName: TotusStrings.table,
+            value: "This isn’t an extension Totus can read.",
+            comment: "Extension install sheet: the package or its manifest couldn't be read.")
+        static let installFailed = NSLocalizedString(
+            "Extensions.Install.Error.Install",
+            tableName: TotusStrings.table,
+            value: "Couldn’t add the extension.",
+            comment: "Extension install sheet: adding the extension failed.")
     }
 }
 // swiftlint:enable line_length

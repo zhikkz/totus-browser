@@ -724,3 +724,69 @@
 
 /* Extension install confirmation: note when the extension's background can't be made to run. */
 "Extensions.Compat.BackgroundCannotRun" = "Its background can’t run in Totus, so it can’t be installed.";
+
+/* Floating button on an extension's store page: adds the extension to Totus. */
+"Extensions.PageButton.Add" = "Add to Totus";
+
+/* Extension install sheet: title. */
+"Extensions.Install.Title" = "Add Extension";
+
+/* Extension install sheet: shown while the package downloads. */
+"Extensions.Install.Downloading" = "Downloading…";
+
+/* Extension install sheet: shown while the package is unpacked and checked. */
+"Extensions.Install.Checking" = "Checking…";
+
+/* Extension install sheet: shown while the extension is added. */
+"Extensions.Install.Installing" = "Adding…";
+
+/* Extension install sheet: the extension's version. %@ is the version. */
+"Extensions.Install.Version" = "Version %@";
+
+/* Extension install sheet: header of what won't work in Totus. */
+"Extensions.Install.Notes" = "Before You Add It";
+
+/* Extension install sheet: header of the permissions it gets. */
+"Extensions.Install.Permissions" = "Permissions";
+
+/* Extension install sheet: header of the sites it gets access to. */
+"Extensions.Install.Sites" = "Sites It Can Read and Change";
+
+/* Extension install sheet: shown for access to every site. */
+"Extensions.Install.AllSites" = "All sites";
+
+/* Extension install sheet: header of the profiles to run it in. */
+"Extensions.Install.Profiles" = "Run in Profiles";
+
+/* Extension install sheet: footer under the profiles. */
+"Extensions.Install.Profiles.Footer" = "What it stores is kept apart in each profile, and its own pages use the profile’s proxy. Open pages of these profiles load again.";
+
+/* Extension install sheet: switch that runs it in private tabs too. */
+"Extensions.Install.PrivateTabs" = "Run in Private Tabs";
+
+/* Extension install sheet: button that adds the extension. */
+"Extensions.Install.Add" = "Add";
+
+/* Extension install sheet: button that closes the sheet without adding. */
+"Extensions.Install.Cancel" = "Cancel";
+
+/* Extension install sheet: button that closes the sheet after adding. */
+"Extensions.Install.Done" = "Done";
+
+/* Extension install sheet: shown once the extension is added. %@ is its name. */
+"Extensions.Install.Added" = "“%@” was added.";
+
+/* Extension install sheet: the package couldn't be downloaded. */
+"Extensions.Install.Error.Download" = "Couldn’t download the extension.";
+
+/* Extension install sheet: the package is over the size limit. */
+"Extensions.Install.Error.TooLarge" = "The extension is too large.";
+
+/* Extension install sheet: the package doesn't match its SHA-256. */
+"Extensions.Install.Error.Checksum" = "The download doesn’t match the checksum the store gave, so it wasn’t added.";
+
+/* Extension install sheet: the package or its manifest couldn't be read. */
+"Extensions.Install.Error.Unreadable" = "This isn’t an extension Totus can read.";
+
+/* Extension install sheet: adding the extension failed. */
+"Extensions.Install.Error.Install" = "Couldn’t add the extension.";

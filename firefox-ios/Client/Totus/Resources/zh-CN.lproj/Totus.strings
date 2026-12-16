@@ -724,3 +724,69 @@
 
 /* Extension install confirmation: note when the extension's background can't be made to run. */
 "Extensions.Compat.BackgroundCannotRun" = "它的后台无法在 Totus 里运行，所以不能安装。";
+
+/* Floating button on an extension's store page: adds the extension to Totus. */
+"Extensions.PageButton.Add" = "添加到 Totus";
+
+/* Extension install sheet: title. */
+"Extensions.Install.Title" = "添加扩展";
+
+/* Extension install sheet: shown while the package downloads. */
+"Extensions.Install.Downloading" = "正在下载…";
+
+/* Extension install sheet: shown while the package is unpacked and checked. */
+"Extensions.Install.Checking" = "正在检查…";
+
+/* Extension install sheet: shown while the extension is added. */
+"Extensions.Install.Installing" = "正在添加…";
+
+/* Extension install sheet: the extension's version. %@ is the version. */
+"Extensions.Install.Version" = "版本 %@";
+
+/* Extension install sheet: header of what won't work in Totus. */
+"Extensions.Install.Notes" = "添加前请注意";
+
+/* Extension install sheet: header of the permissions it gets. */
+"Extensions.Install.Permissions" = "权限";
+
+/* Extension install sheet: header of the sites it gets access to. */
+"Extensions.Install.Sites" = "可以读取和修改的网站";
+
+/* Extension install sheet: shown for access to every site. */
+"Extensions.Install.AllSites" = "所有网站";
+
+/* Extension install sheet: header of the profiles to run it in. */
+"Extensions.Install.Profiles" = "在这些配置文件中运行";
+
+/* Extension install sheet: footer under the profiles. */
+"Extensions.Install.Profiles.Footer" = "它在每个配置文件里存的数据是分开的，它自己的页面使用配置文件的代理。这些配置文件里已打开的网页会重新加载。";
+
+/* Extension install sheet: switch that runs it in private tabs too. */
+"Extensions.Install.PrivateTabs" = "在隐私标签页中运行";
+
+/* Extension install sheet: button that adds the extension. */
+"Extensions.Install.Add" = "添加";
+
+/* Extension install sheet: button that closes the sheet without adding. */
+"Extensions.Install.Cancel" = "取消";
+
+/* Extension install sheet: button that closes the sheet after adding. */
+"Extensions.Install.Done" = "完成";
+
+/* Extension install sheet: shown once the extension is added. %@ is its name. */
+"Extensions.Install.Added" = "已添加“%@”。";
+
+/* Extension install sheet: the package couldn't be downloaded. */
+"Extensions.Install.Error.Download" = "无法下载扩展。";
+
+/* Extension install sheet: the package is over the size limit. */
+"Extensions.Install.Error.TooLarge" = "扩展太大了。";
+
+/* Extension install sheet: the package doesn't match its SHA-256. */
+"Extensions.Install.Error.Checksum" = "下载的文件和商店给出的校验值不一致，没有添加。";
+
+/* Extension install sheet: the package or its manifest couldn't be read. */
+"Extensions.Install.Error.Unreadable" = "这不是 Totus 能读取的扩展。";
+
+/* Extension install sheet: adding the extension failed. */
+"Extensions.Install.Error.Install" = "无法添加扩展。";

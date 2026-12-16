@@ -10,7 +10,7 @@ import XCTest
 @MainActor
 final class TotusPageButtonTests: XCTestCase {
     private var showsWebPage = true
-    private var taps = 0
+    private var taps: [TotusPageButtonState.Action] = []
 
     func testState_ofAPageWithoutVideosToOffer_isHidden() {
         var mediaSourceOnly = TotusPageMedia()
@@ -122,7 +122,50 @@ final class TotusPageButtonTests: XCTestCase {
 
         try XCTUnwrap(presenter.button).sendActions(for: .primaryActionTriggered)
 
-        XCTAssertEqual(taps, 1)
+        XCTAssertEqual(taps, [.videos])
+    }
+
+    func testState_ofAStorePage_offersToAddTheExtension() {
+        let state = TotusPageButtonState(page: TotusPageMedia(), offersExtension: true)
+
+        XCTAssertEqual(state.actions, [.addExtension])
+        XCTAssertTrue(state.isVisible)
+        XCTAssertEqual(state.title, TotusStrings.Extensions.addToTotus)
+        XCTAssertEqual(state.symbolName, "puzzlepiece.extension.fill")
+        XCTAssertEqual(state.accessibilityLabel, TotusStrings.Extensions.addToTotus)
+    }
+
+    func testTap_onAStorePage_addsTheExtension() throws {
+        let host = UIView()
+        let presenter = makePresenter(host: host)
+        presenter.update(TotusPageButtonState(media: .none, offersExtension: true), theme: LightTheme())
+
+        let button = try XCTUnwrap(presenter.button)
+        XCTAssertNil(button.menu)
+        button.sendActions(for: .primaryActionTriggered)
+
+        XCTAssertEqual(taps, [.addExtension])
+    }
+
+    func testUpdate_withVideosOnAStorePage_opensAMenuOfBoth() throws {
+        let host = UIView()
+        let presenter = makePresenter(host: host)
+        let state = TotusPageButtonState(media: .videos(2), offersExtension: true)
+
+        presenter.update(state, theme: LightTheme())
+
+        let button = try XCTUnwrap(presenter.button)
+        XCTAssertEqual(state.actions, [.addExtension, .videos])
+        XCTAssertTrue(button.showsMenuAsPrimaryAction)
+        XCTAssertEqual(button.menu?.children.map(\.title),
+                       [TotusStrings.Extensions.addToTotus,
+                        String.localizedStringWithFormat(TotusStrings.Media.accessibilityCount, 2)])
+        button.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(taps, [], "The menu chooses")
+
+        presenter.update(TotusPageButtonState(media: .videos(2)), theme: LightTheme())
+        XCTAssertNil(button.menu)
+        XCTAssertFalse(button.showsMenuAsPrimaryAction)
     }
 
     func testApplyTheme_changesTheButtonsColors() throws {
@@ -142,7 +185,7 @@ final class TotusPageButtonTests: XCTestCase {
         TotusPageButtonPresenter(
             host: host,
             showsWebPage: { [unowned self] in self.showsWebPage },
-            onTap: { [unowned self] in self.taps += 1 }
+            onTap: { [unowned self] action in self.taps.append(action) }
         )
     }
 

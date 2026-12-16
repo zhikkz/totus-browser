@@ -21,17 +21,6 @@ extension BrowserViewController {
         tab.addContentScriptToCustomWorld(sniffer, name: TotusMediaSniffer.name())
     }
 
-    /// Shows the page button for the selected tab's page, or hides it.
-    func totusUpdatePageButton() {
-        let sniffer = tabManager.selectedTab?.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer
-        totusPageButton.update(TotusPageButtonState(page: sniffer?.page ?? TotusPageMedia()), theme: currentTheme())
-    }
-
-    func totusPageButtonTapped() {
-        guard let tab = tabManager.selectedTab else { return }
-        totusPresentMediaList(for: tab)
-    }
-
     func totusPresentMediaList(for tab: Tab) {
         guard let sniffer = tab.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer else { return }
         let pageURL = sniffer.pageURL

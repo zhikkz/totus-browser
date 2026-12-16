@@ -166,7 +166,7 @@ class BrowserViewController: UIViewController,
     lazy var totusPageButton = TotusPageButtonPresenter(
         host: contentContainer,
         showsWebPage: { [weak self] in self?.contentContainer.hasWebView == true },
-        onTap: { [weak self] in self?.totusPageButtonTapped() }
+        onTap: { [weak self] action in self?.totusPageButtonTapped(action) }
     )
 #endif
 
@@ -2833,6 +2833,10 @@ class BrowserViewController: UIViewController,
                 hideReaderModeBar(animated: false)
             }
         }
+#if TOTUS
+        // TOTUS: the page button offers what the new address offers, such as adding a store page's extension.
+        totusUpdatePageButton()
+#endif
     }
 
     func updateReaderModeState(for tab: Tab?, readerModeState: ReaderModeState) {
