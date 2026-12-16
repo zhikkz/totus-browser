@@ -74,7 +74,7 @@ final class TotusPageButton: UIButton, ThemeApplicable {
         static let shadowOffset = CGSize(width: 0, height: 2)
     }
 
-    private(set) var state = TotusPageButtonState.hidden
+    private(set) var pageState = TotusPageButtonState.hidden
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -107,7 +107,7 @@ final class TotusPageButton: UIButton, ThemeApplicable {
     }
 
     func show(_ state: TotusPageButtonState) {
-        self.state = state
+        pageState = state
         let image = state.symbolName.flatMap { UIImage(systemName: $0) }
         configuration?.image = image
         configuration?.title = state.title
