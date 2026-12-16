@@ -162,7 +162,7 @@ final class TotusMediaDownloads: ObservableObject {
     }
 
     private func run(_ task: TotusMediaTask, token: UUID) async {
-        var result: Result<URL, Error>
+        let result: Result<URL, Error>
         var finish: (@MainActor () async -> Void)?
         do {
             let folder = try store.makeFolder(of: task.id)

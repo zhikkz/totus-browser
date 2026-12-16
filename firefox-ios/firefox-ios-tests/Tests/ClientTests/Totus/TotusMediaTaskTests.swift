@@ -104,10 +104,10 @@ final class TotusMediaTaskTests: XCTestCase {
         """
         let option = TotusMediaOption(width: 64, height: 64, bandwidth: 20_000, hasSeparateAudio: false)
 
-        let runner = runner(["master.m3u8": Data(multivariant.utf8)])
+        let withoutTheVersion = runner(["master.m3u8": Data(multivariant.utf8)])
 
         do {
-            _ = try await runner.run(task(source: "master.m3u8", option: option)) { _, _ in }
+            _ = try await withoutTheVersion.run(task(source: "master.m3u8", option: option)) { _, _ in }
             XCTFail("The 64×64 version is gone")
         } catch {
             XCTAssertEqual(error as? TotusMediaError, .unsupported("the chosen version is no longer offered"))
