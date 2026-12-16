@@ -77,6 +77,9 @@ struct TotusExtensionRegistry: Sendable {
 
     var fileURL: URL { directory.appendingPathComponent(Self.fileName) }
 
+    /// Where a package waits, unpacked, until the person confirms installing it.
+    var stagingDirectory: URL { directory.appendingPathComponent(".staging", isDirectory: true) }
+
     func folder(of id: UUID) -> URL {
         directory.appendingPathComponent(id.uuidString, isDirectory: true)
     }

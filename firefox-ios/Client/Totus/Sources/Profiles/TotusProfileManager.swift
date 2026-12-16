@@ -444,6 +444,24 @@ final class TotusProfileManager {
         }
     }
 
+    /// Closes the web views of the profiles, makes the change, and brings back their selected tabs' web views: for a
+    /// change to what runs in their pages, such as their extensions. IDs of profiles that do not exist are skipped.
+    func reloadWebViews(ofProfiles profileIDs: Set<UUID>, after change: () -> Void) async {
+        let profiles = list.profiles.filter { profileIDs.contains($0.id) }
+        let hosts = tabHosts()
+        for profile in profiles {
+            for host in hosts {
+                await host.totusTearDownWebViews(ofProfile: profile.tabProfileID)
+            }
+        }
+        change()
+        for profile in profiles {
+            for host in hosts {
+                host.totusRestoreSelectedTab(ofProfile: profile.tabProfileID)
+            }
+        }
+    }
+
     /// Closes the profile's web views, makes the change, and brings back the selected tabs' web views.
     private func reloadWebViews(of profile: TotusProfile, after change: () -> Void = {}) async {
         let hosts = tabHosts()

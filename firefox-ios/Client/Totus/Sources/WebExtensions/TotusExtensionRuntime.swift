@@ -25,6 +25,8 @@ struct TotusExtensionProfileSetup {
 final class TotusExtensionRuntime: TotusProfileTabHosting {
     typealias LoadExtension = @MainActor (URL) async throws -> WKWebExtension
     typealias ProfileSetup = @MainActor (UUID) -> TotusExtensionProfileSetup
+    /// Closes the web views of the profiles, makes the change, and brings their selected tabs back.
+    typealias ReloadProfiles = @MainActor (Set<UUID>, () -> Void) async -> Void
 
     static let shared = TotusExtensionRuntime()
     static let dataTypes: Set<WKWebExtension.DataType> = [.local, .session, .synchronized]
@@ -38,20 +40,29 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
     private let registry: TotusExtensionRegistry
     private let loadExtension: LoadExtension
     private let profileSetup: ProfileSetup
+    private let reloadProfiles: ReloadProfiles
+    private let fileManager: FileManager
     private let logger: Logger
 
     init(registry: TotusExtensionRegistry = .standard,
          loadExtension: @escaping LoadExtension = { try await WKWebExtension(resourceBaseURL: $0) },
          profileSetup: @escaping ProfileSetup = TotusExtensionRuntime.setup(ofProfile:),
+         reloadProfiles: @escaping ReloadProfiles = { profileIDs, change in
+             await TotusProfileManager.shared.reloadWebViews(ofProfiles: profileIDs, after: change)
+         },
+         fileManager: FileManager = .default,
          logger: Logger = DefaultLogger.shared) {
         self.registry = registry
         self.loadExtension = loadExtension
         self.profileSetup = profileSetup
+        self.reloadProfiles = reloadProfiles
+        self.fileManager = fileManager
         self.logger = logger
     }
 
     /// Reads the list of installed extensions, so that tabs restored next get their profile's controller, and
-    /// loads the extensions in the background. Does nothing while the feature is off.
+    /// loads the extensions in the background. What an install left unfinished is deleted. Does nothing while the
+    /// feature is off.
     @discardableResult
     func start(prefs: Prefs?) -> Task<Void, Never>? {
         guard TotusFeatureFlags(prefs: prefs).isEnabled(.webExtensions) else { return nil }
@@ -60,6 +71,7 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
 
     @discardableResult
     func start() -> Task<Void, Never> {
+        try? fileManager.removeItem(at: registry.stagingDirectory)
         do {
             list = try registry.load()
         } catch {
@@ -106,6 +118,19 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
             preferences: preferences,
             switchesLeftOn: policy.switchesLeftOn(in: preferences)
         )
+    }
+
+    /// Adds an extension just installed, loaded from its folder: the list is saved, and the web views of the
+    /// profiles it runs in come back with it.
+    func add(_ installed: TotusInstalledExtension, webExtension: WKWebExtension) async throws {
+        guard list.installed(withID: installed.id) == nil else { return }
+        var updated = list
+        updated.extensions.append(installed)
+        try registry.save(updated)
+        await reloadProfiles(installed.isEnabled ? installed.profileIDs : []) {
+            list = updated
+            webExtensions[installed.id] = webExtension
+        }
     }
 
     // MARK: - TotusProfileTabHosting

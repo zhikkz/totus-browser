@@ -396,6 +396,23 @@ final class TotusProfileManagerTests: XCTestCase {
         XCTAssertEqual(store.list.profile(withID: work.id)?.proxy, Self.socks)
     }
 
+    func testReloadWebViews_ofSomeProfiles_closesThemAroundTheChange() async throws {
+        let work = TotusProfile(name: "Work", color: .blue)
+        let home = TotusProfile(name: "Home", color: .green)
+        store.list = TotusProfileList(profiles: [work, home])
+        let manager = makeManager()
+        manager.start(store: store)
+        var eventsAtChange: [RecordingTabHost.Event] = []
+
+        await manager.reloadWebViews(ofProfiles: [work.id, TotusProfile.defaultID, UUID()]) {
+            eventsAtChange = host.events
+        }
+
+        let tornDown: [RecordingTabHost.Event] = [.tearDown(nil, proxies: 0), .tearDown(work.id, proxies: 0)]
+        XCTAssertEqual(eventsAtChange, tornDown)
+        XCTAssertEqual(host.events, tornDown + [.restore(nil, proxies: 0), .restore(work.id, proxies: 0)])
+    }
+
     func testSave_withoutAProxyChange_keepsTheWebViews() async throws {
         let work = TotusProfile(name: "Work", color: .blue, proxy: Self.socks)
         store.list = TotusProfileList(profiles: [work])
