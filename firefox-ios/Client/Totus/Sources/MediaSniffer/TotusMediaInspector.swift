@@ -5,7 +5,7 @@
 import Foundation
 
 /// One version of a video to choose: an HLS variant or media playlist, or a DASH video representation.
-struct TotusMediaOption: Equatable, Sendable {
+struct TotusMediaOption: Codable, Equatable, Sendable {
     let width: Int?
     let height: Int?
     /// Bits per second; 0 when the playlist does not say.

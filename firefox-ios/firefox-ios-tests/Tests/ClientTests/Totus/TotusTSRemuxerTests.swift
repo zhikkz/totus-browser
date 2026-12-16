@@ -25,7 +25,7 @@ final class TotusTSRemuxerTests: XCTestCase {
     func testFixtures_demuxIntoTheirFramesAndParameterSets() throws {
         var demuxer = TotusTSDemuxer()
 
-        let samples = try demuxer.feed(TotusTSFixtures.h264First) + demuxer.finish()
+        let samples = try demuxer.feed(TotusMediaFixtures.h264First) + demuxer.finish()
 
         let videoPID = try XCTUnwrap(demuxer.streams.first { $0.codec == .h264 }?.pid)
         let video = samples.filter { $0.pid == videoPID }
@@ -40,7 +40,7 @@ final class TotusTSRemuxerTests: XCTestCase {
     }
 
     func testH264AndAAC_becomeOneMP4ThatPlays() async throws {
-        let output = try await remux([(TotusTSFixtures.h264First, false), (TotusTSFixtures.h264Second, false)])
+        let output = try await remux([(TotusMediaFixtures.h264First, false), (TotusMediaFixtures.h264Second, false)])
         let asset = AVURLAsset(url: output)
 
         let duration = try await asset.load(.duration).seconds
@@ -64,7 +64,7 @@ final class TotusTSRemuxerTests: XCTestCase {
     }
 
     func testHEVC_keepsItsCodec() async throws {
-        let output = try await remux([(TotusTSFixtures.hevc, false)])
+        let output = try await remux([(TotusMediaFixtures.hevc, false)])
         let asset = AVURLAsset(url: output)
 
         let duration = try await asset.load(.duration).seconds
@@ -77,7 +77,7 @@ final class TotusTSRemuxerTests: XCTestCase {
     }
 
     func testDiscontinuity_carriesOnFromTheEndOfTheSegmentsBefore() async throws {
-        let output = try await remux([(TotusTSFixtures.h264Second, false), (TotusTSFixtures.h264First, true)])
+        let output = try await remux([(TotusMediaFixtures.h264Second, false), (TotusMediaFixtures.h264First, true)])
         let asset = AVURLAsset(url: output)
 
         let duration = try await asset.load(.duration).seconds
