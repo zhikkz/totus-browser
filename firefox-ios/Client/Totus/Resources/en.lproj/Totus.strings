@@ -818,6 +818,9 @@
 /* Extension install confirmation: note when the extension's service worker background is run as a background page. */
 "Extensions.Compat.BackgroundAsPage" = "Its background runs as a background page instead of a service worker. Most extensions work the same; some may not.";
 
+/* Extension install confirmation: note when the extension's background was made to keep running, and on iOS stops when idle. */
+"Extensions.Compat.BackgroundStopsWhenIdle" = "Its background was made to keep running; on iOS it stops when idle and starts again when needed. Most extensions work the same; ones that keep data only in memory may lose it.";
+
 /* Extension install confirmation: note when the extension's background can't be made to run. */
 "Extensions.Compat.BackgroundCannotRun" = "Its background can’t run in Totus, so it can’t be installed.";
 
@@ -880,6 +883,9 @@
 
 /* Extension install sheet: the package doesn't match its SHA-256. */
 "Extensions.Install.Error.Checksum" = "The download doesn’t match the checksum the store gave, so it wasn’t added.";
+
+/* Extension install sheet: the store answered without a package to download. */
+"Extensions.Install.Error.NothingOffered" = "The store didn’t offer a version of this extension to download. Try again later, or install it from a file.";
 
 /* Extension install sheet: the package or its manifest couldn't be read. */
 "Extensions.Install.Error.Unreadable" = "This isn’t an extension Totus can read.";

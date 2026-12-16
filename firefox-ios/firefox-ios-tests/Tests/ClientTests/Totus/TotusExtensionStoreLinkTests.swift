@@ -69,7 +69,7 @@ final class TotusExtensionStoreLinkTests: XCTestCase {
         let url = try XCTUnwrap(TotusExtensionStoreLink.chromeWebStore(id: chromeID).requestURL)
         XCTAssertEqual(
             url.absoluteString,
-            "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.0.0"
+            "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=160.0.0.0"
                 + "&acceptformat=crx2,crx3&x=id%3D\(chromeID)%26uc"
         )
     }

@@ -818,6 +818,9 @@
 /* Extension install confirmation: note when the extension's service worker background is run as a background page. */
 "Extensions.Compat.BackgroundAsPage" = "它的后台改为以后台页面方式运行，而不是 Service Worker。大多数扩展不受影响，个别可能不正常。";
 
+/* Extension install confirmation: note when the extension's background was made to keep running, and on iOS stops when idle. */
+"Extensions.Compat.BackgroundStopsWhenIdle" = "它的后台原本设计成一直运行；在 iOS 上，后台空闲时会停下，需要时再启动。大多数扩展不受影响，只把数据放在内存里的扩展可能会丢失这些数据。";
+
 /* Extension install confirmation: note when the extension's background can't be made to run. */
 "Extensions.Compat.BackgroundCannotRun" = "它的后台无法在 Totus 里运行，所以不能安装。";
 
@@ -880,6 +883,9 @@
 
 /* Extension install sheet: the package doesn't match its SHA-256. */
 "Extensions.Install.Error.Checksum" = "下载的文件和商店给出的校验值不一致，没有添加。";
+
+/* Extension install sheet: the store answered without a package to download. */
+"Extensions.Install.Error.NothingOffered" = "扩展商店没有提供这个扩展可下载的版本。请稍后再试，或者从文件安装。";
 
 /* Extension install sheet: the package or its manifest couldn't be read. */
 "Extensions.Install.Error.Unreadable" = "这不是 Totus 能读取的扩展。";

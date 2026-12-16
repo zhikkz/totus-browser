@@ -11,7 +11,7 @@ enum TotusExtensionStoreLink: Equatable, Sendable {
     case firefoxAddons(slug: String)
 
     /// The Chrome version the update service is told, so that it serves packages for current Chrome.
-    static let chromeVersion = "131.0.0.0"
+    static let chromeVersion = "160.0.0.0"
 
     init?(url: URL) {
         guard url.scheme == "https", let host = url.host?.lowercased() else { return nil }

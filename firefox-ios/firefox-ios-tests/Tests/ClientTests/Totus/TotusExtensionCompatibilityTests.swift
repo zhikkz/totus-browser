@@ -36,6 +36,17 @@ final class TotusExtensionCompatibilityTests: XCTestCase {
         XCTAssertEqual(preferenceDropped.notes, [])
     }
 
+    func testABackgroundMadeToKeepRunning_saysItStopsWhenIdle() throws {
+        let rewritten = Rewrite.Result(manifest: Data(), addedFiles: [:], scripts: ["a.js"], madeNonPersistent: true)
+
+        let compatibility = TotusExtensionCompatibility(manifest: try Self.manifest(permissions: "[]"),
+                                                        recognizedPermissions: [],
+                                                        rewrite: .success(rewritten))
+
+        XCTAssertEqual(compatibility.notes, [.backgroundStopsWhenIdle])
+        XCTAssertTrue(compatibility.canInstall)
+    }
+
     func testABackgroundThatCannotRun_cannotBeInstalled() throws {
         let error = Rewrite.Error.dynamicImport(file: "sw.js", call: "path")
 
@@ -54,6 +65,8 @@ final class TotusExtensionCompatibilityTests: XCTestCase {
                                            "debugger" + TotusStrings.Extensions.listSeparator + "proxy"))
         XCTAssertEqual(TotusExtensionCompatibility.text(of: .blockingWebRequest), TotusStrings.Extensions.blockingWebRequest)
         XCTAssertEqual(TotusExtensionCompatibility.text(of: .backgroundAsPage), TotusStrings.Extensions.backgroundAsPage)
+        XCTAssertEqual(TotusExtensionCompatibility.text(of: .backgroundStopsWhenIdle),
+                       TotusStrings.Extensions.backgroundStopsWhenIdle)
         XCTAssertEqual(TotusExtensionCompatibility.text(of: .backgroundCannotRun(.tooManyImports)),
                        TotusStrings.Extensions.backgroundCannotRun)
     }

@@ -8,7 +8,9 @@ import Foundation
 /// extension service workers (D16): the worker's file becomes the last of `background.scripts`, after a script that
 /// gives the page the worker globals extensions call at start (`importScripts`, `skipWaiting`, `clients.claim`) and
 /// after every file the worker imports with `importScripts` and string literals, in the order it imports them. When
-/// the manifest has `background.scripts` too, only a preference for the service worker is dropped.
+/// the manifest has `background.scripts` too, only a preference for the service worker is dropped. iOS only runs
+/// backgrounds that stop when idle, so one made to keep running (`persistent` true, or left out in manifest version 2)
+/// is marked as not persistent.
 enum TotusExtensionBackgroundRewrite {
     enum Error: Swift.Error, Equatable, Sendable {
         case notJSON
@@ -26,6 +28,8 @@ enum TotusExtensionBackgroundRewrite {
         let addedFiles: [String: Data]
         /// The background scripts, in the order they run.
         let scripts: [String]
+        /// The background was made to keep running, and now stops when idle.
+        var madeNonPersistent = false
     }
 
     static let shimPath = "_totus/background-shim.js"
@@ -66,9 +70,17 @@ enum TotusExtensionBackgroundRewrite {
             worker = path
         case .serviceWorker, .serviceWorkerScripts:
             background["preferred_environment"] = nil
+            let madeNonPersistent = makeNonPersistent(&background, manifestVersion: parsed.manifestVersion)
             manifest["background"] = background
-            return Result(manifest: try encode(manifest), addedFiles: [:], scripts: scripts)
-        case .none, .page, .scripts:
+            return Result(manifest: try encode(manifest),
+                          addedFiles: [:],
+                          scripts: scripts,
+                          madeNonPersistent: madeNonPersistent)
+        case .page, .scripts:
+            guard makeNonPersistent(&background, manifestVersion: parsed.manifestVersion) else { return nil }
+            manifest["background"] = background
+            return Result(manifest: try encode(manifest), addedFiles: [:], scripts: scripts, madeNonPersistent: true)
+        case .none:
             return nil
         }
 
@@ -87,6 +99,14 @@ enum TotusExtensionBackgroundRewrite {
         background["preferred_environment"] = nil
         manifest["background"] = background
         return Result(manifest: try encode(manifest), addedFiles: [shimPath: Data(shim.utf8)], scripts: pageScripts)
+    }
+
+    /// Marks a background that would keep running as not persistent; returns whether it did.
+    private static func makeNonPersistent(_ background: inout [String: Any], manifestVersion: Int) -> Bool {
+        let isPersistent = (background["persistent"] as? Bool) ?? (manifestVersion == 2)
+        guard isPersistent else { return false }
+        background["persistent"] = false
+        return true
     }
 
     /// The files `path` imports, depth first, each once and before the file that imports it first.

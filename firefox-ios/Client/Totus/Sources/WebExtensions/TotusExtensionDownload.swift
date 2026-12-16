@@ -16,6 +16,9 @@ enum TotusExtensionDownload {
         case failed
         case tooLarge
         case checksumMismatch
+        /// The store answered without a package, as the Chrome Web Store does for an extension that needs a newer
+        /// Chrome than the one it was told.
+        case nothingOffered
     }
 
     static let maxPackageSize = 256 << 20
@@ -41,6 +44,7 @@ enum TotusExtensionDownload {
             throw Error.failed
         }
         guard data.count <= maxSize else { throw Error.tooLarge }
+        guard !data.isEmpty else { throw Error.nothingOffered }
         return data
     }
 

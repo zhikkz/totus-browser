@@ -6,6 +6,7 @@ Totus 的所有重要变更都记录在这里。格式参考 [Keep a Changelog](
 
 ### M8：README 和侧载源（进行中）
 
+- 扩展兼容性检查（CI 运行 49745328253，五个扩展各从两个商店下载）发现并修好两个问题：第 2 版扩展的后台默认一直运行，iOS 的 WebKit 不加载这样的扩展（Firefox 附加组件里的 Dark Reader、Bitwarden、1Password 因此装不上），安装时改成空闲时停下的后台，确认页注明；Chrome 网上应用店对要求更新版 Chrome 的扩展返回空内容（Bitwarden、1Password），告诉它的 Chrome 版本从 131 改为 160，空内容时提示“商店没有提供可下载的版本”，不再说文件读不出来。扩展启动失败时记下 WebKit 错误的说明，不只是类名。
 - README 更新到 M7：各功能的状态、视频下载使用提醒、指纹功能的能力和局限，以及 AltStore 源的地址。
 - AltStore 源 `altstore/source.json`：发布工作流在正式版本（标签里没有 `-`）发布后，用 `scripts/totus/ci/altstore_source.py` 把这个版本（下载地址、大小、SHA-256、构建号、最低 iOS 18.4）加进源里，再提交到默认分支；测试版不进源。脚本有单元测试，并检查源里的 Bundle ID、权限说明和 entitlements 跟 App 一致。
 

@@ -128,6 +128,7 @@ final class TotusExtensionInstallModel: ObservableObject {
             case .failed: return TotusStrings.Extensions.downloadFailed
             case .tooLarge: return TotusStrings.Extensions.tooLarge
             case .checksumMismatch: return TotusStrings.Extensions.checksumMismatch
+            case .nothingOffered: return TotusStrings.Extensions.nothingOffered
             }
         }
         if error is URLError || error is TotusFirefoxAddonFile.Error {

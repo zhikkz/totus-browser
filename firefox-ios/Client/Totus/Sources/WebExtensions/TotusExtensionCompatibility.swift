@@ -14,6 +14,8 @@ struct TotusExtensionCompatibility: Equatable, Sendable {
         case unsupportedPermissions([String])
         /// The service worker background runs as a background page (D16).
         case backgroundAsPage
+        /// The background was made to keep running; on iOS it stops when idle.
+        case backgroundStopsWhenIdle
         /// The background cannot be made to run, so the extension is not installed.
         case backgroundCannotRun(TotusExtensionBackgroundRewrite.Error)
     }
@@ -46,6 +48,9 @@ struct TotusExtensionCompatibility: Equatable, Sendable {
             if let result, result.scripts.contains(TotusExtensionBackgroundRewrite.shimPath) {
                 notes.append(.backgroundAsPage)
             }
+            if result?.madeNonPersistent == true {
+                notes.append(.backgroundStopsWhenIdle)
+            }
         case .failure(let error):
             notes.append(.backgroundCannotRun(error))
         }
@@ -61,6 +66,8 @@ struct TotusExtensionCompatibility: Equatable, Sendable {
                           permissions.joined(separator: TotusStrings.Extensions.listSeparator))
         case .backgroundAsPage:
             return TotusStrings.Extensions.backgroundAsPage
+        case .backgroundStopsWhenIdle:
+            return TotusStrings.Extensions.backgroundStopsWhenIdle
         case .backgroundCannotRun:
             return TotusStrings.Extensions.backgroundCannotRun
         }

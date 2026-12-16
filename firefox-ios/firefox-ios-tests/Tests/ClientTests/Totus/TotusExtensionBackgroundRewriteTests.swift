@@ -72,6 +72,23 @@ final class TotusExtensionBackgroundRewriteTests: XCTestCase {
         XCTAssertNil(try rewrite(Self.manifest(background: nil), [:]))
     }
 
+    func testRewrite_aBackgroundMadeToKeepRunning_stopsWhenIdle() throws {
+        let leftOut = Self.manifest(background: #"{"scripts": ["a.js"]}"#, version: 2)
+        let page = Self.manifest(background: #"{"page": "background.html", "persistent": true}"#, version: 2)
+        let workerWithScripts = Self.manifest(background: #"{"scripts": ["a.js"], "persistent": true}"#)
+
+        for manifest in [leftOut, page, workerWithScripts] {
+            let result = try XCTUnwrap(rewrite(manifest, [:]))
+            XCTAssertTrue(result.madeNonPersistent)
+            XCTAssertEqual(try backgroundOf(result.manifest)["persistent"] as? Bool, false)
+            XCTAssertEqual(result.addedFiles, [:])
+        }
+        let scripts = try XCTUnwrap(rewrite(leftOut, [:]))
+        XCTAssertEqual(scripts.scripts, ["a.js"])
+        XCTAssertEqual(try backgroundOf(scripts.manifest)["scripts"] as? [String], ["a.js"])
+        XCTAssertNil(try rewrite(Self.manifest(background: #"{"scripts": ["a.js"], "persistent": false}"#, version: 2), [:]))
+    }
+
     func testRewrite_whatCannotRun_isAnError() {
         let manifest = Self.manifest(background: #"{"service_worker": "sw.js"}"#)
 
@@ -136,8 +153,8 @@ final class TotusExtensionBackgroundRewriteTests: XCTestCase {
         return try XCTUnwrap(object?["background"] as? [String: Any])
     }
 
-    private static func manifest(background: String?) -> Data {
+    private static func manifest(background: String?, version: Int = 3) -> Data {
         let backgroundEntry = background.map { #", "background": \#($0)"# } ?? ""
-        return Data(#"{"manifest_version": 3, "name": "Test", "version": "1.0"\#(backgroundEntry)}"#.utf8)
+        return Data(#"{"manifest_version": \#(version), "name": "Test", "version": "1.0"\#(backgroundEntry)}"#.utf8)
     }
 }

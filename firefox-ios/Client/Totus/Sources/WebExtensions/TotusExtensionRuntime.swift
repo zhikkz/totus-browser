@@ -324,7 +324,7 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
             webExtensions[id] = try await loadExtension(registry.folder(of: id))
             loadErrors[id] = nil
         } catch {
-            loadErrors[id] = String(describing: error)
+            loadErrors[id] = Self.describe(error)
             logger.log("Could not load an extension: \(error)", level: .warning, category: .webview)
         }
     }
@@ -338,10 +338,16 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
             do {
                 try controller.load(context)
             } catch {
-                loadErrors[installed.id] = String(describing: error)
+                loadErrors[installed.id] = Self.describe(error)
                 logger.log("Could not start an extension: \(error)", level: .warning, category: .webview)
             }
         }
+    }
+
+    /// The error's domain, code and description: WebKit's errors describe themselves only by their class.
+    static func describe(_ error: Error) -> String {
+        let nsError = error as NSError
+        return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
     }
 
     /// The extension's pages keep the same address across launches, so what they keep for their origin stays.

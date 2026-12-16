@@ -1426,6 +1426,11 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Its background runs as a background page instead of a service worker. Most extensions work the same; some may not.",
             comment: "Extension install confirmation: note when the extension's service worker background is run as a background page.")
+        static let backgroundStopsWhenIdle = NSLocalizedString(
+            "Extensions.Compat.BackgroundStopsWhenIdle",
+            tableName: TotusStrings.table,
+            value: "Its background was made to keep running; on iOS it stops when idle and starts again when needed. Most extensions work the same; ones that keep data only in memory may lose it.",
+            comment: "Extension install confirmation: note when the extension's background was made to keep running, and on iOS stops when idle.")
         static let backgroundCannotRun = NSLocalizedString(
             "Extensions.Compat.BackgroundCannotRun",
             tableName: TotusStrings.table,
@@ -1531,6 +1536,11 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "The download doesn’t match the checksum the store gave, so it wasn’t added.",
             comment: "Extension install sheet: the package doesn't match its SHA-256.")
+        static let nothingOffered = NSLocalizedString(
+            "Extensions.Install.Error.NothingOffered",
+            tableName: TotusStrings.table,
+            value: "The store didn’t offer a version of this extension to download. Try again later, or install it from a file.",
+            comment: "Extension install sheet: the store answered without a package to download.")
         static let unreadable = NSLocalizedString(
             "Extensions.Install.Error.Unreadable",
             tableName: TotusStrings.table,

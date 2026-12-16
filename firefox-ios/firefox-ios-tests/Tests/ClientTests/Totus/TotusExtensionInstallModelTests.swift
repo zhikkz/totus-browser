@@ -48,6 +48,13 @@ final class TotusExtensionInstallModelTests: XCTestCase {
         await assertDownload(link, fetcher: fetcher, throws: TotusExtensionDownload.Error.failed)
     }
 
+    func testDownload_anAnswerWithoutAPackage_saysNothingWasOffered() async throws {
+        let link = TotusExtensionStoreLink.chromeWebStore(id: String(repeating: "a", count: 32))
+        let fetcher = FakeFetcher(responses: [try XCTUnwrap(link.requestURL): (204, Data())])
+
+        await assertDownload(link, fetcher: fetcher, throws: TotusExtensionDownload.Error.nothingOffered)
+    }
+
     func testDownload_largerThanTheLimit_fails() async throws {
         let link = TotusExtensionStoreLink.chromeWebStore(id: String(repeating: "a", count: 32))
         let fetcher = FakeFetcher(responses: [try XCTUnwrap(link.requestURL): (200, Data(count: 11))])
@@ -182,6 +189,8 @@ final class TotusExtensionInstallModelTests: XCTestCase {
         XCTAssertEqual(TotusExtensionInstallModel.message(for: TotusExtensionDownload.Error.checksumMismatch),
                        Strings.checksumMismatch)
         XCTAssertEqual(TotusExtensionInstallModel.message(for: TotusExtensionDownload.Error.tooLarge), Strings.tooLarge)
+        XCTAssertEqual(TotusExtensionInstallModel.message(for: TotusExtensionDownload.Error.nothingOffered),
+                       Strings.nothingOffered)
         XCTAssertEqual(TotusExtensionInstallModel.message(for: TotusZipArchive.Error.tooLarge), Strings.tooLarge)
         XCTAssertEqual(TotusExtensionInstallModel.message(for: URLError(.notConnectedToInternet)), Strings.downloadFailed)
         XCTAssertEqual(TotusExtensionInstallModel.message(for: TotusExtensionInstallError.noManifest), Strings.unreadable)
