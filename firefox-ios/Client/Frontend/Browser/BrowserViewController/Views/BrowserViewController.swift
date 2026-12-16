@@ -161,6 +161,14 @@ class BrowserViewController: UIViewController,
     private lazy var vpnStatusPillPresenter = VPNStatusPillPresenter(topAnchorView: header) { [weak self] in
         self?.navigationHandler?.presentVPNSettings()
     }
+#if TOTUS
+    // TOTUS: the floating button over the web page (D39).
+    lazy var totusPageButton = TotusPageButtonPresenter(
+        host: contentContainer,
+        showsWebPage: { [weak self] in self?.contentContainer.hasWebView == true },
+        onTap: { [weak self] in self?.totusPageButtonTapped() }
+    )
+#endif
 
     private var quickAnswersReturnPillLayoutContext: QuickAnswersReturnPillPresenter.LayoutContext {
         let isMinimized = store.state.componentState(
@@ -2022,6 +2030,10 @@ class BrowserViewController: UIViewController,
         updateVerticalBarBackground()
         statusBarOverlay.resetState(isHomepage: contentContainer.hasHomepage)
         updateContentContainerTopConstraint()
+#if TOTUS
+        // TOTUS: the page button shows only over the web page.
+        totusUpdatePageButton()
+#endif
 
         // Documentation found in https://mozilla-hub.atlassian.net/browse/FXIOS-10952
         // FXIOS-11036 - Investigate improvement to JavaScript alert dequeueing
@@ -2046,6 +2058,10 @@ class BrowserViewController: UIViewController,
         updateVerticalBarBackground()
         statusBarOverlay.resetState(isHomepage: contentContainer.hasHomepage)
         updateContentContainerTopConstraint()
+#if TOTUS
+        // TOTUS: the page button shows only over the web page.
+        totusUpdatePageButton()
+#endif
 
         // To make sure the content views content is extending under the toolbars we disable clip to bounds
         // for the first two layers of views other than a web view
@@ -4131,6 +4147,9 @@ class BrowserViewController: UIViewController,
         documentLoadingView?.applyTheme(theme: currentTheme)
         quickAnswersReturnPillPresenter?.applyTheme(currentTheme)
         vpnStatusPillPresenter.applyTheme(currentTheme)
+#if TOTUS
+        totusPageButton.applyTheme(currentTheme)
+#endif
 
         guard let contentScript = tabManager.selectedTab?.getContentScript(name: ReaderMode.name()) else { return }
         applyThemeForPreferences(profile.prefs, contentScript: contentScript)
@@ -4634,10 +4653,7 @@ extension BrowserViewController: LegacyTabDelegate {
 
 #if TOTUS
         // TOTUS: with media sniffing on, the tab keeps the videos its pages play, from the media collector's world.
-        if TotusMediaScripts.shared.isEnabled {
-            tab.addContentScriptToCustomWorld(TotusMediaSniffer(nativeToken: TotusMediaScripts.shared.nativeToken),
-                                              name: TotusMediaSniffer.name())
-        }
+        totusAddMediaSniffer(to: tab)
 #endif
 
         // XXX: Bug 1390200 - Disable NSUserActivity/CoreSpotlight temporarily
@@ -5018,10 +5034,11 @@ extension BrowserViewController: TabManagerDelegate {
             privateModeButton.setSelected(selectedTab.isPrivate, animated: true)
         }
 #if TOTUS
-        // TOTUS: the top tabs are those of the selected tab's profile (D10).
+        // TOTUS: the top tabs are those of the selected tab's profile (D10), and the page button is the tab's.
         if let previousTab, previousTab.totusProfileKey != selectedTab.totusProfileKey {
             topTabsViewController?.refreshTabs()
         }
+        totusUpdatePageButton()
 #endif
         readerModeCache = selectedTab.isPrivate ? MemoryReaderModeCache.shared : DiskReaderModeCache.shared
         ReaderModeHandlers.setCache(readerModeCache)

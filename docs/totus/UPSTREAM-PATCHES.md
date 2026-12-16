@@ -265,13 +265,13 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### M6：视频嗅探
 
-新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认关闭，关着时下面几处什么都不做。
+新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，网页上的悬浮按钮在 `Sources/PageButton/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认关闭，关着时下面几处什么都不做，悬浮按钮也不出现。悬浮按钮放在内容区（`contentContainer`）里网页的上面，主页、错误页盖在它上面，只在选中标签页的页面有视频或受保护时出现，点开是视频列表。
 
 | 文件 | 改动 |
 | --- | --- |
 | `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusMediaScripts`（功能开关存在这里） |
 | `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，功能开关打开时加上嗅探的两个脚本（页面世界的 `TotusMediaPage.js` 和独立内容世界 `totusMedia` 里的 `TotusMediaCollector.js`） |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`，它的消息处理只在 `totusMedia` 内容世界里注册 |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`（`totusAddMediaSniffer(to:)`），它的消息处理只在 `totusMedia` 内容世界里注册。网页上的悬浮按钮（D39）：加一个属性 `totusPageButton`；换选中的标签页、内容区换成网页或主页（`embedContent`、`frontEmbeddedContent`）时更新按钮，换主题时给按钮换颜色 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记；导航响应（`navigationResponse`）的 MIME 类型说明框架的文档本身是视频、播放列表或清单时，交给 `TotusMediaSniffer`（主框架的等页面提交后再加入） |
 
 ### M5：浏览器扩展

@@ -9,6 +9,29 @@ import WebKit
 /// M6: the video list of a tab. Reading a playlist and downloading a file go through the tab's profile (its proxy,
 /// cookies and User-Agent), with the Referer WebKit would send from the page.
 extension BrowserViewController {
+    /// With media sniffing on, a new tab keeps the videos its pages play; the page button follows them while the tab
+    /// is selected.
+    func totusAddMediaSniffer(to tab: Tab) {
+        guard TotusMediaScripts.shared.isEnabled else { return }
+        let sniffer = TotusMediaSniffer(nativeToken: TotusMediaScripts.shared.nativeToken)
+        sniffer.onChange = { [weak self, weak tab] _ in
+            guard let self, let tab, tab === self.tabManager.selectedTab else { return }
+            self.totusUpdatePageButton()
+        }
+        tab.addContentScriptToCustomWorld(sniffer, name: TotusMediaSniffer.name())
+    }
+
+    /// Shows the page button for the selected tab's page, or hides it.
+    func totusUpdatePageButton() {
+        let sniffer = tabManager.selectedTab?.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer
+        totusPageButton.update(TotusPageButtonState(page: sniffer?.page ?? TotusPageMedia()), theme: currentTheme())
+    }
+
+    func totusPageButtonTapped() {
+        guard let tab = tabManager.selectedTab else { return }
+        totusPresentMediaList(for: tab)
+    }
+
     func totusPresentMediaList(for tab: Tab) {
         guard let sniffer = tab.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer else { return }
         let pageURL = sniffer.pageURL
