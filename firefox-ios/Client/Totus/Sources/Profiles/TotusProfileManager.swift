@@ -4,7 +4,6 @@
 
 import Common
 import Foundation
-import Network
 import SiteImageView
 import Storage
 import UIKit
@@ -12,7 +11,7 @@ import UIKit
 /// The tabs of one window, as profile changes need them.
 @MainActor
 protocol TotusProfileTabHosting: AnyObject {
-    /// Saves the sessions of the profile's tabs and closes their web views, before its proxy changes.
+    /// Saves the sessions of the profile's tabs and closes their web views, before its page settings change.
     func totusTearDownWebViews(ofProfile profileID: UUID?) async
     /// Brings back the selected tab's web view if it belongs to the profile.
     func totusRestoreSelectedTab(ofProfile profileID: UUID?)
@@ -24,24 +23,17 @@ protocol TotusProfileTabHosting: AnyObject {
     func totusTabProfileIDs() -> Set<UUID>
 }
 
-enum TotusProxyCredentialChange: Equatable, Sendable {
-    case keep
-    case set(TotusProxyCredential)
-    case remove
-}
-
 enum TotusProfileError: Error, Equatable {
     case cannotRemoveDefault
     case unavailable
-    case missingProxy
 }
 
-/// Whether the profile list could be read. Until it is, no page or request can connect, so that none goes out
-/// without its profile's proxy.
+/// Pages and requests wait for a usable profile list.
 enum TotusProfileListState: Equatable, Sendable {
     case notLoaded
     case ready
-    /// The list or the proxy passwords cannot be read before the device's first unlock. Nothing is shown: the
+    case needsNetworkConsent
+    /// The list cannot be read before the device's first unlock. Nothing is shown: the
     /// list is read again once the device is unlocked.
     case waitingForUnlock
     /// A newer version of the app wrote the list. Only that version can read it.
@@ -56,7 +48,7 @@ enum TotusProfileListState: Equatable, Sendable {
     }
 }
 
-/// The profile list, each window's current profile, and each profile's proxy on its web views and URL sessions.
+/// The profile list, each window’s current profile and their isolated web views and sessions.
 @MainActor
 final class TotusProfileManager {
     static let shared = TotusProfileManager()
@@ -78,8 +70,7 @@ final class TotusProfileManager {
     private var store: TotusProfileStoring?
     private var isReady: Bool { listState == .ready }
     private var closedTabs: ClosedTabsStore?
-    private let credentials: TotusProxyCredentialStoring
-    private let routes: TotusProxyRoutes
+    private let routes: TotusProfileRoutes
     private let dataStores: TotusWebsiteDataStores
     private let historyDatabases: TotusProfilePlaces
     private let libraries: TotusProfileLibraries
@@ -93,12 +84,10 @@ final class TotusProfileManager {
     /// The window that became active last.
     private(set) var activeWindow: WindowUUID?
     private var traysShowingAllProfiles: Set<WindowUUID> = []
-    private var unreadableCredentials: Set<UUID> = []
     private var observers: [NSObjectProtocol] = []
     private let isProtectedDataAvailable: @MainActor () -> Bool
 
-    init(credentials: TotusProxyCredentialStoring = TotusKeychainProxyCredentialStore(),
-         routes: TotusProxyRoutes = .shared,
+    init(routes: TotusProfileRoutes = .shared,
          dataStores: TotusWebsiteDataStores = .shared,
          historyDatabases: TotusProfilePlaces = .shared,
          libraries: TotusProfileLibraries = .shared,
@@ -109,7 +98,6 @@ final class TotusProfileManager {
          logger: Logger = DefaultLogger.shared,
          isProtectedDataAvailable: @escaping @MainActor () -> Bool = { UIApplication.shared.isProtectedDataAvailable },
          tabHosts: @escaping @MainActor () -> [TotusProfileTabHosting] = TotusProfileManager.windowTabHosts) {
-        self.credentials = credentials
         self.routes = routes
         self.dataStores = dataStores
         self.historyDatabases = historyDatabases
@@ -125,23 +113,20 @@ final class TotusProfileManager {
 
     var profiles: [TotusProfile] { list.profiles }
 
-    /// Reads the profile list and sets every profile's proxy. The app calls this at launch, before it restores
-    /// tabs or sends any request. A removed profile's records go from `closedTabs` too. The site images every
-    /// profile shared in earlier versions are deleted. A list that cannot be read blocks every connection; it is
-    /// read again when the device is unlocked and when the app comes to the foreground.
+    /// Read before tabs and downloads are restored. Retry after unlock or when returning to the foreground.
     func start(store: TotusProfileStoring, closedTabs: ClosedTabsStore? = nil) {
         self.store = store
         self.closedTabs = closedTabs
         siteImages.removeSharedCaches()
         loadProfiles()
         for profile in list.profiles {
-            applyProxy(of: profile, forcingSessionReset: false)
+            setAccess(for: profile)
         }
         guard observers.isEmpty else { return }
         observers = [UIApplication.protectedDataDidBecomeAvailableNotification,
                      UIApplication.willEnterForegroundNotification].map { name in
             notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in await self?.reloadCredentials() }
+                Task { @MainActor [weak self] in _ = await self?.retryLoading() }
             }
         }
     }
@@ -149,7 +134,11 @@ final class TotusProfileManager {
     private func loadProfiles() {
         guard let store else { return }
         do {
-            list = try store.load(recovering: credentials)
+            list = try store.load()
+            guard !list.needsNetworkConsent else {
+                listState = .needsNetworkConsent
+                return
+            }
             libraries.update(with: list.profiles)
             listState = .ready
         } catch {
@@ -160,32 +149,28 @@ final class TotusProfileManager {
         }
     }
 
-    /// Reads the list again if it could not be read, and the passwords that could not be read. The list and
-    /// keychain may both have been protected before the device's first unlock.
-    func reloadCredentials() async {
-        if !isReady {
-            await retryLoading()
-            return
-        }
-        for profile in list.profiles where unreadableCredentials.contains(profile.id) {
-            await changeProxy(of: profile)
-        }
+    func allowSystemNetworking() async throws {
+        guard let store, listState == .needsNetworkConsent else { return }
+        var updated = list
+        updated.needsNetworkConsent = false
+        try store.save(updated)
+        list = updated
+        libraries.update(with: list.profiles)
+        listState = .ready
+        await didRecoverList()
     }
 
-    /// Reads the list again, and once it can be read, connects every profile through its proxy. Returns whether
-    /// the list is ready.
     @discardableResult
     func retryLoading() async -> Bool {
         guard !isReady else { return true }
+        guard listState != .needsNetworkConsent else { return false }
         loadProfiles()
         guard isReady else { return false }
         await didRecoverList()
         return true
     }
 
-    /// Replaces a list that cannot be read with one that has only the default profile, without a proxy. Every
-    /// other profile is deleted with its tabs and data, found on disk since the list cannot name them, and every
-    /// proxy password goes. The old list is kept next to the new one.
+    /// Replaces an unreadable list, preserving its file and deleting non-default profiles and their data.
     func resetProfiles() async throws {
         guard let store, listState == .damaged else { throw TotusProfileError.unavailable }
         var profileIDs = Set(try store.profileIDsWithData())
@@ -200,11 +185,6 @@ final class TotusProfileManager {
             }
             await deleteData(ofProfile: profileID, store: store)
         }
-        do {
-            try credentials.removeAll()
-        } catch {
-            logger.log("Could not delete the proxy passwords: \(error)", level: .warning, category: .storage)
-        }
         try store.moveListAside()
         try store.save(.initial)
         list = .initial
@@ -213,8 +193,7 @@ final class TotusProfileManager {
         await didRecoverList()
     }
 
-    /// Windows whose profile the list does not name go back to the default profile, and every profile's pages
-    /// come back through its proxy.
+    /// Restore blocked tabs only after their profile is available.
     private func didRecoverList() async {
         for (window, profileID) in currentProfileIDs {
             let known = list.profile(forTab: profileID)?.tabProfileID
@@ -226,7 +205,10 @@ final class TotusProfileManager {
             routes.activeProfileID = nil
         }
         for profile in list.profiles {
-            await changeProxy(of: profile)
+            await reloadWebViews(of: profile) {
+                guard list.profile(withID: profile.id) != nil else { return }
+                setAccess(for: profile)
+            }
         }
         refreshHomepages()
         notificationCenter.post(name: Self.didChangeNotification, object: self)
@@ -309,82 +291,37 @@ final class TotusProfileManager {
         list.profile(withID: profileID ?? TotusProfile.defaultID).map(TotusPagePolicy.init) ?? .unknownProfile
     }
 
-    /// Adds or replaces a profile. When its proxy or password changes, its web views are closed, the proxy is
-    /// set with its old connections dropped, and the selected tabs come back. When what its pages may do or read
-    /// changes (the fraudulent website warning, WebRTC, the fingerprint), its web views are closed and come back with
-    /// the new setting.
-    func save(_ profile: TotusProfile, credential: TotusProxyCredentialChange = .keep) async throws {
+    /// Recreate the web views only when the profile’s page settings change.
+    func save(_ profile: TotusProfile) async throws {
         guard let store, await retryLoading() else { throw TotusProfileError.unavailable }
         let previous = list.profile(withID: profile.id)
-        var profile = profile
-        var value: TotusProxyCredential?
-        let removesProxy = profile.proxy == nil && previous?.proxy?.hasCredential == true
-        switch credential {
-        case .keep:
-            if previous?.proxy?.hasCredential == true { profile.proxy?.hasCredential = true }
-        case .set(let newValue):
-            guard profile.proxy != nil else { throw TotusProfileError.missingProxy }
-            value = newValue
-            profile.proxy?.hasCredential = true
-        case .remove:
-            profile.proxy?.hasCredential = false
-        }
-
         var updated = list
         updated.save(profile)
-        if credential == .keep && !removesProxy {
-            try store.save(updated)
-            list = updated
-        } else {
-            do {
-                list = try store.save(updated, setting: value, for: profile.id, credentials: credentials, logger: logger)
-            } catch TotusProxyCredentialError.recoveryRequired {
-                listState = .failed(with: TotusProxyCredentialError.recoveryRequired,
-                                    protectedDataAvailable: isProtectedDataAvailable())
-                for current in list.profiles {
-                    applyProxy(of: current, forcingSessionReset: false)
-                }
-                for current in list.profiles {
-                    await changeProxy(of: current)
-                }
-                throw TotusProxyCredentialError.recoveryRequired
-            }
-        }
+        try store.save(updated)
+        list = updated
         libraries.update(with: list.profiles)
 
-        if previous == nil {
-            applyProxy(of: profile, forcingSessionReset: false)
-        } else if previous?.proxy != profile.proxy || credential != .keep {
-            await changeProxy(of: profile)
-        } else if let previous, TotusPagePolicy(previous) != TotusPagePolicy(profile) {
-            await reloadWebViews(of: profile)
+        if let previous {
+            if TotusPagePolicy(previous) != TotusPagePolicy(profile) {
+                await reloadWebViews(of: profile)
+            }
+        } else {
+            setAccess(for: profile)
         }
         if let previous, previous.sharesBookmarks != profile.sharesBookmarks { refreshHomepages() }
         notificationCenter.post(name: Self.didChangeNotification, object: self)
     }
 
-    /// The profile's proxy username and password, for its editor. Nil when it has none or the keychain cannot
-    /// give it.
-    func credential(forProfile profileID: UUID) -> TotusProxyCredential? {
-        guard isReady, list.profile(withID: profileID)?.proxy?.hasCredential == true else { return nil }
-        return try? credentials.credential(for: profileID)
-    }
-
-    /// Adds a profile with the settings, proxy and proxy password of `profileID`, but none of its data.
+    /// Copy the settings without copying any browsing data.
     @discardableResult
     func duplicate(_ profileID: UUID, named name: String) async throws -> TotusProfile? {
         guard let original = list.profile(withID: profileID) else { return nil }
         let copy = original.duplicate(named: name)
-        if original.proxy?.hasCredential == true {
-            guard let value = credential(forProfile: profileID) else { throw TotusProxyCredentialError.unreadable }
-            try await save(copy, credential: .set(value))
-        } else {
-            try await save(copy)
-        }
+        try await save(copy)
         return list.profile(withID: copy.id)
     }
 
-    /// Closes the profile's tabs and deletes it with its website data, password and databases.
+    /// Closes the profile's tabs and deletes it with its website data and databases.
     func remove(_ profileID: UUID) async throws {
         guard profileID != TotusProfile.defaultID else { throw TotusProfileError.cannotRemoveDefault }
         guard let store, await retryLoading() else { throw TotusProfileError.unavailable }
@@ -415,14 +352,8 @@ final class TotusProfileManager {
     /// Deletes what a profile that is gone left behind. Its tabs must be closed first.
     private func deleteData(ofProfile profileID: UUID, store: TotusProfileStoring) async {
         routes.removeProfile(profileID)
-        unreadableCredentials.remove(profileID)
         closedTabs?.clearTabs(forProfile: profileID)
 
-        do {
-            try credentials.setCredential(nil, for: profileID)
-        } catch {
-            logger.log("Could not delete a profile's proxy password.", level: .warning, category: .storage)
-        }
         do {
             try await dataStores.removeData(forProfile: profileID)
         } catch {
@@ -440,14 +371,7 @@ final class TotusProfileManager {
         }
     }
 
-    // MARK: - Proxies
-
-    private func changeProxy(of profile: TotusProfile) async {
-        await reloadWebViews(of: profile) {
-            guard let current = list.profile(withID: profile.id) else { return }
-            applyProxy(of: current, forcingSessionReset: true)
-        }
-    }
+    // MARK: - Web views
 
     /// Closes the web views of the profiles, makes the change, and brings back their selected tabs' web views: for a
     /// change to what runs in their pages, such as their extensions. IDs of profiles that do not exist are skipped.
@@ -479,22 +403,12 @@ final class TotusProfileManager {
         }
     }
 
-    private func applyProxy(of profile: TotusProfile, forcingSessionReset: Bool) {
-        let credential = self.credential(forProfile: profile.id)
-        let route = isReady ? TotusProxyConfigurations.route(for: profile, credential: credential) : .blocked
-        let configurations = TotusProxyConfigurations.configurations(for: route, credential: credential)
-        if profile.proxy?.hasCredential == true, credential == nil {
-            unreadableCredentials.insert(profile.id)
-        } else {
-            unreadableCredentials.remove(profile.id)
-        }
-        routes.setConfigurations(configurations, forProfile: profile.tabProfileID)
-        dataStores.setProxyConfigurations(configurations,
-                                          forProfile: profile.tabProfileID,
-                                          forcingSessionReset: forcingSessionReset)
+    private func setAccess(for profile: TotusProfile) {
+        routes.setAvailable(isReady, forProfile: profile.tabProfileID)
+        dataStores.setAvailable(isReady, forProfile: profile.tabProfileID)
     }
 
-    /// Every window's tabs, then the extensions, whose pages use the profile's proxy too.
+    /// Every window's tabs, then the extension pages.
     static func windowTabHosts() -> [TotusProfileTabHosting] {
         let windowManager: WindowManager = AppContainer.shared.resolve()
         let windows = windowManager.allWindowTabManagers().compactMap { $0 as? TotusProfileTabHosting }

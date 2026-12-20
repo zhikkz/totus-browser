@@ -69,7 +69,7 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
         setUserAgent()
 
 #if TOTUS
-        // TOTUS: every profile's proxy is set before tabs are restored or anything is sent.
+        // TOTUS: profiles are loaded before tabs are restored or anything is sent.
         TotusProfileManager.shared.start(store: TotusProfileFileStore(rootPath: profile.files.rootPath),
                                          closedTabs: profile.recentlyClosedTabs)
         // TOTUS: says so, and offers to try again or reset, while the profile list cannot be read.

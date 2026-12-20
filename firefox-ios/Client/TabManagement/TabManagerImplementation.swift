@@ -1273,7 +1273,7 @@ final class TabManagerImplementation: NSObject,
     ) {
         MainActor.assertIsolated("Expected to be called only on main actor.")
 #if TOTUS
-        // TOTUS: the website data and proxy of the tab's profile.
+        // TOTUS: the website data of the tab's profile.
         let configuration = tabConfigurationProvider.configuration(for: tab).webViewConfiguration
 #else
         let configuration = tabConfigurationProvider.configuration(isPrivate: tab.isPrivate).webViewConfiguration
@@ -1516,7 +1516,7 @@ final class TabManagerImplementation: NSObject,
         // Create the webview right away for tabs that are not zombies
         if !zombie {
 #if TOTUS
-            // TOTUS: the website data and proxy of the tab's profile.
+            // TOTUS: the website data of the tab's profile.
             let configuration = tabConfigurationProvider.configuration(for: tab).webViewConfiguration
 #else
             let configuration = tabConfigurationProvider.configuration(isPrivate: tab.isPrivate).webViewConfiguration
@@ -1690,7 +1690,7 @@ extension TabManagerImplementation: TotusTabTrayHosting {
     }
 }
 
-// TOTUS: a profile's proxy change or removal touches only the web views of that profile's tabs.
+// TOTUS: a profile’s update or removal touches only the web views of that profile's tabs.
 extension TabManagerImplementation: TotusProfileTabHosting {
     func totusTearDownWebViews(ofProfile profileID: UUID?) async {
         let liveTabs = tabs.filter { $0.webView != nil && $0.profileID == profileID }

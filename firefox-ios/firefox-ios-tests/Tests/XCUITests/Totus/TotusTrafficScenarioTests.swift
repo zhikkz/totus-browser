@@ -42,8 +42,6 @@ final class TotusTrafficScenarioTests: XCTestCase {
     private static let settingsBudget: TimeInterval = 18 * 60
     /// The title `TotusTestBookmarksLaunch` gives the bookmark of `LaunchArguments.TotusTestBookmarkProfiles`.
     private static let testBookmark = "Totus Test Bookmark"
-    /// Whether an earlier attempt of test9Proxy stopped the proxy, which a retry cannot start again.
-    private static var proxyStopped = false
 
     private var scheme = ""
     /// Whether the walk printed the screen when it first could not reach a row.
@@ -339,6 +337,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
         add.tap()
         let name = app.textFields["TotusProfiles.Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10), "The profile editor did not open")
+        XCTAssertFalse(element("TotusProfiles.UsesProxy", in: app).exists)
         name.tap()
         name.typeText("Work")
         app.buttons["TotusProfiles.Save"].tap()
@@ -443,280 +442,6 @@ final class TotusTrafficScenarioTests: XCTestCase {
         }
         XCTAssertTrue(app.tables[AccessibilityIdentifiers.LibraryPanels.BookmarksPanel.tableView]
             .waitForNonExistence(timeout: 10), "The library did not close")
-    }
-
-    /// Opens the target through an HTTP proxy, then through a SOCKS5 proxy with a password, makes the requests the
-    /// app makes for a tab, checks a page has no WebRTC or WebTransport with the proxy on, not even in frames no user
-    /// script runs in or in a worker, asks a host that offers HTTP/3 for pages, and stops the proxy: the next page
-    /// must not load. The proxy runs on loopback, so CI checks the app sent nothing the capture sees (no UDP at all),
-    /// never looked the target up and never reached the page's STUN server.
-    func test9Proxy() throws {
-        executionTimeAllowance = 20 * 60
-        let environment = ProcessInfo.processInfo.environment
-        guard let http = environment["TOTUS_HTTP_PROXY"], !http.isEmpty,
-              let socks = environment["TOTUS_SOCKS_PROXY"], !socks.isEmpty,
-              let target = environment["TOTUS_PROXY_TARGET"], !target.isEmpty else {
-            throw XCTSkip("TOTUS_HTTP_PROXY, TOTUS_SOCKS_PROXY and TOTUS_PROXY_TARGET are not set")
-        }
-        guard !Self.proxyStopped else {
-            throw XCTSkip("An earlier attempt stopped the test proxy")
-        }
-        // The query only keeps each phase's page apart in WebKit's cache: the address bar shows the host alone.
-        let page = "https://\(target)/"
-        // The app from the previous scenario must not send anything once the proxy phases start.
-        XCUIApplication().terminate()
-        Self.idle(3, "after the previous scenario")
-
-        var app = Self.makeApp(proxy: http)
-        Self.mark("proxy/http")
-        app.launch()
-        app.open(try Self.openURL(scheme: scheme, page: page + "?through=http"))
-        XCTAssertTrue(Self.waitForLoad(app, host: target, timeout: 180, "the page through the HTTP proxy"),
-                      "The page did not load through the HTTP proxy")
-        Self.idle(10, "on the page through the HTTP proxy")
-        app.terminate()
-
-        app = Self.makeApp(proxy: socks)
-        // XCUITest takes about two minutes to read the screen while a link preview's web view is up, which on a
-        // slow runner runs past its limit. The preview's web view has the tab's configuration, and so its proxy.
-        app.launchArguments.append(LaunchArguments.TotusTestNoLinkPreviews)
-        Self.mark("proxy/socks")
-        app.launch()
-        app.open(try Self.openURL(scheme: scheme, page: page + "?through=socks"))
-        let socksLoaded = Self.waitForLoad(app, host: target, timeout: 180, "the page through the SOCKS5 proxy")
-        XCTAssertTrue(socksLoaded, "The page did not load through the SOCKS5 proxy")
-        Self.idle(10, "on the page through the SOCKS5 proxy")
-        if socksLoaded {
-            try makeTabRequests(app, target: target)
-        }
-
-        Self.mark("proxy/webrtc")
-        app.open(try Self.openURL(scheme: scheme, page: "http://webrtc.totus.test/"))
-        let finished = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
-            .firstMatch
-        if finished.waitForExistence(timeout: 120) {
-            let lines = ["Available:", "Interfaces:", "WebTransport:"].map { prefix in
-                app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch.label
-            }
-            lines.forEach { print("WebRTC: \($0)") }
-            print("WebRTC: \(finished.label)")
-            let candidates = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Candidate:'"))
-            for candidate in candidates.allElementsBoundByIndex {
-                print("WebRTC: \(candidate.label)")
-            }
-            let expected = ["Available: page false, blank frame false, source frame false, markup frame false, "
-                            + "nested frame false",
-                            "Interfaces: none",
-                            "WebTransport: page false, frames false, worker false, attempt unavailable"]
-            XCTAssertEqual(lines, expected, "A page of a profile with a proxy has WebRTC or WebTransport")
-            XCTAssertEqual(candidates.count, 0, "A page of a profile with a proxy got WebRTC candidates")
-        } else {
-            XCTFail("The WebRTC page did not finish")
-        }
-
-        // The host offers HTTP/3. Through the proxy every response must come over TCP; CI's capture shows whether
-        // the app sent any UDP (QUIC) around it.
-        Self.mark("proxy/http3")
-        app.open(try Self.openURL(scheme: scheme, page: "http://http3.totus.test/"))
-        let answered = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Finished:'"))
-            .firstMatch
-        if answered.waitForExistence(timeout: 120) {
-            let protocols = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Protocols:'"))
-                .firstMatch.label
-            print("HTTP3: \(protocols)")
-            print("HTTP3: \(answered.label)")
-            XCTAssertFalse(protocols.split(separator: " ").contains("h3"), "A response came over HTTP/3: \(protocols)")
-        } else {
-            XCTFail("The HTTP/3 page did not finish")
-        }
-
-        Self.mark("proxy/self-check")
-        checkSelfCheckPage(app)
-
-        Self.mark("proxy/language")
-        app = try checkLanguages(app, proxy: socks)
-
-        Self.mark("proxy/stopped")
-        let stopped = "Totus test proxy stopped"
-        Self.proxyStopped = true
-        app.open(try Self.openURL(scheme: scheme, page: "http://control.totus.test/stop"))
-        XCTAssertTrue(Self.waitForPage(app, text: stopped, timeout: 120, "the control page"),
-                      "The proxy's control page did not load")
-        Self.idle(3, "while the proxy stops")
-        app.open(try Self.openURL(scheme: scheme, page: page + "?through=nothing"))
-        let loadedWithoutProxy = Self.waitForLoad(app,
-                                                  host: target,
-                                                  replacing: stopped,
-                                                  timeout: 90,
-                                                  "the page without the proxy")
-        XCTAssertFalse(loadedWithoutProxy, "The page loaded without the proxy")
-        Self.idle(10, "after the proxy stopped")
-        app.terminate()
-    }
-
-    /// The requests the app makes for a tab, through the SOCKS5 proxy: the certificate of the target's page, then, on
-    /// the page test_proxy.py serves at requests.totus.test, copying and saving its image, downloading its file,
-    /// opening its Wallet pass and loading its original HTML in the developer tools. CI checks in the proxy's log, with
-    /// tab_requests.py, that each one reached the proxy with the tab's cookies and that the cookies set in reply went
-    /// back to the tab.
-    private func makeTabRequests(_ app: XCUIApplication, target: String) throws {
-        Self.mark("proxy/certificate")
-        ToolbarScreen(app: app).tapSettingsMenuButton()
-        MainMenuScreen(app: app).tapSiteProtections()
-        let protections = TrackingProtectionScreen(app: app)
-        protections.tapConnectionSecurityStatus()
-        protections.tapViewCertificate()
-        let subjectName = TrackingProtectionSelectors()
-            .certificateSection(named: .Menu.EnhancedTrackingProtection.certificateSubjectName)
-            .element(in: app)
-        let certificateLoaded = subjectName.waitForExistence(timeout: 60)
-        print("Proxy: the certificate of \(target) \(certificateLoaded ? "loaded" : "did not load")")
-        XCTAssertTrue(certificateLoaded, "The certificate did not load through the proxy")
-        protections.closeConnectionDetails()
-
-        Self.mark("proxy/tab-requests")
-        app.open(try Self.openURL(scheme: scheme, page: "http://requests.totus.test/"))
-        let image = app.webViews.images["Totus test image"]
-        guard image.waitForExistence(timeout: 60) else {
-            XCTFail("The tab requests page did not load")
-            return
-        }
-        for item in [String.ContextMenuCopyImage, String.ContextMenuSaveImage] {
-            chooseFromMenu(of: image, item, in: app)
-        }
-
-        let downloadNow = app.tables["Context Menu"].buttons[StandardImageIdentifiers.Large.download]
-        app.webViews.links["Download the test file"].tap()
-        XCTAssertTrue(downloadNow.waitForExistence(timeout: 90), "The download was not offered")
-        downloadNow.tap()
-        Self.idle(10, "the download")
-
-        // With Wallet the pass, which is not signed, cannot be added and the app says so; without it, it downloads.
-        app.webViews.links["Add the test pass"].tap()
-        let start = Date()
-        while Date().timeIntervalSince(start) < 90 {
-            if downloadNow.exists {
-                downloadNow.tap()
-                break
-            }
-            if app.alerts.firstMatch.exists {
-                Self.dismissSystemOrAppAlert(in: app)
-                break
-            }
-            Self.idle(1, "the pass")
-        }
-        Self.idle(5, "after the pass")
-
-        ToolbarScreen(app: app).tapSettingsMenuButton()
-        app.cells["MainMenu.TotusDeveloperTools"].waitAndTap()
-        element("TotusDevTools.Source", in: app).waitAndTap()
-        if app.segmentedControls.buttons.count > 1 {
-            app.segmentedControls.buttons.element(boundBy: 1).tap()
-        }
-        element("TotusDevTools.LoadOriginal", in: app).waitAndTap()
-        Self.idle(10, "the original HTML")
-        goBack(app)
-        element("TotusDevTools.Done", in: app).waitAndTap()
-    }
-
-    /// Opens the privacy self-check from the profiles page in a new tab of the default profile, which has the proxy,
-    /// and checks it finds WebRTC and WebTransport off in every frame and in a worker.
-    private func checkSelfCheckPage(_ app: XCUIApplication) {
-        guard openSettings(app), open("TotusProfiles.Setting", in: app) else { return }
-        let row = element("TotusProfiles.Row.Default", in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "The profiles page did not open")
-        chooseFromMenu(of: row, "Open Privacy Self-Check", in: app)
-        guard Self.waitForPage(app, text: "Details:", timeout: 60, "the self-check page") else {
-            XCTFail("The self-check page did not finish")
-            return
-        }
-        let details = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Details:'"))
-            .firstMatch.label
-        let verdict = app.webViews.staticTexts
-            .matching(NSPredicate(format: "label BEGINSWITH 'WebRTC and WebTransport are off everywhere'")).firstMatch
-        print("SelfCheck: \(details)")
-        XCTAssertFalse(details.contains("yes") || details.contains("unknown"), "The self-check found \(details)")
-        XCTAssertTrue(verdict.exists, "The self-check does not say everything is off")
-    }
-
-    /// Checks the page and a worker read the language the request header sends, then prints all three with Chinese as
-    /// the app's language, as if it were set in iOS Settings. Returns the app relaunched in the system's language.
-    private func checkLanguages(_ app: XCUIApplication, proxy: String) throws -> XCUIApplication {
-        let languages = try readLanguagePage(app, "in the app's language")
-        if !languages.isEmpty {
-            XCTAssertEqual(
-                Set(languages.map(Self.firstLanguage)).count,
-                1,
-                "The page or its worker reads another language than the request header: \(languages)"
-            )
-        }
-        app.terminate()
-        let chinese = Self.makeApp(proxy: proxy, languages: ["zh-Hans"])
-        Self.mark("proxy/language-app")
-        chinese.launch()
-        _ = try readLanguagePage(chinese, "with Chinese as the app's language")
-        chinese.terminate()
-        let relaunched = Self.makeApp(proxy: proxy)
-        relaunched.launch()
-        return relaunched
-    }
-
-    /// Opens test_proxy.py's language page and returns its lines: the request's Accept-Language header, then the
-    /// languages the page and a worker read, each as `<label>: <language> [<languages>] <locale>`.
-    private func readLanguagePage(_ app: XCUIApplication, _ description: String) throws -> [String] {
-        app.open(try Self.openURL(scheme: scheme, page: "http://language.totus.test/?\(UUID().uuidString)"))
-        guard Self.waitForPage(app, text: "Finished: language", timeout: 120, "the language page \(description)") else {
-            XCTFail("The language page did not finish \(description)")
-            return []
-        }
-        let lines = ["Header:", "Page:", "Worker:"].map { prefix in
-            app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch.label
-        }
-        lines.forEach { print("Language: \(description): \($0)") }
-        return lines
-    }
-
-    /// The first language on a line of the language page: `en-us` for `Header: en-US,en;q=0.9` and for
-    /// `Page: en-US [en-US] en-US`.
-    private static func firstLanguage(_ line: String) -> String {
-        let value = line.split(separator: " ").dropFirst().first ?? ""
-        return value.split(whereSeparator: { ",;".contains($0) }).first?.lowercased() ?? ""
-    }
-
-    /// Long-presses `element` and chooses `item` from its menu, pressing again once if the menu does not show it.
-    /// The menu of a link previews the link's page, so it may take a while to settle.
-    private func chooseFromMenu(of element: XCUIElement, _ item: String, in app: XCUIApplication) {
-        let button = app.buttons[item]
-        for attempt in 1...2 {
-            element.press(forDuration: 1.5)
-            if button.waitForExistence(timeout: 20) {
-                button.tap()
-                _ = button.waitForNonExistence(timeout: 10)
-                Self.idle(5, item)
-                Self.dismissSystemOrAppAlert(in: app)
-                return
-            }
-            let labels = app.buttons.allElementsBoundByIndex.map { $0.label }.filter { !$0.isEmpty }
-            print("Proxy: press \(attempt) on \(element.label) showed no \(item) item; buttons: \(labels)")
-            Self.dismissSystemOrAppAlert(in: app)
-        }
-        XCTFail("The menu of \(element.label) has no \(item) item")
-    }
-
-    /// Dismisses the Photos permission alert, then the alert the app shows, if any. CI grants Photos access before
-    /// the UI tests, so the permission alert shows only when that grant did not hold.
-    private static func dismissSystemOrAppAlert(in app: XCUIApplication) {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let permission = springboard.alerts.matching(NSPredicate(format: "label CONTAINS[c] 'Photos'")).firstMatch
-        if permission.waitForExistence(timeout: 3) {
-            print("Proxy: the Photos permission alert showed although CI granted access: \(permission.label)")
-            button(in: permission, titled: ["Don’t Allow", "Don't Allow"])?.tap()
-        }
-        let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3) {
-            print("Proxy: dismissed the alert \(alert.label)")
-            button(in: alert, titled: ["OK"])?.tap()
-        }
     }
 
     /// The button of `alert` titled one of `titles` that can be tapped, looked for in that alert only. The Photos
@@ -998,10 +723,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
 
     // MARK: Helpers
 
-    /// - Parameters:
-    ///   - proxy: the default profile's proxy, as a URL such as `http://127.0.0.1:8080`.
-    ///   - languages: the app's languages, in place of the system's.
-    private static func makeApp(proxy: String? = nil, languages: [String] = []) -> XCUIApplication {
+    private static func makeApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             LaunchArguments.Test,
@@ -1013,12 +735,6 @@ final class TotusTrafficScenarioTests: XCTestCase {
             LaunchArguments.SkipDefaultBrowserOnboarding,
             LaunchArguments.TotusAddTestCreditCard,
         ]
-        if let proxy {
-            app.launchArguments.append(LaunchArguments.TotusTestProxyPrefix + proxy)
-        }
-        if !languages.isEmpty {
-            app.launchArguments += ["-AppleLanguages", "(\(languages.joined(separator: ", ")))"]
-        }
         return app
     }
 
@@ -1055,87 +771,6 @@ final class TotusTrafficScenarioTests: XCTestCase {
             ["Alert", "WebView", "Button", "StaticText"].contains { line.contains($0) }
         }
         screen.prefix(60).forEach { print("ProfileList: \($0)") }
-    }
-
-    /// Waits until the address bar shows `host` and the web view shows text that is neither the error page's nor,
-    /// when `previousText` is given, the previous page's, and prints how long that took and what the web views
-    /// showed. Other sites' pages are checked this way rather than by their wording or links, which change.
-    /// Stops early at the error page. Each look reads the web views from one snapshot, and a load counts only when
-    /// a second look a few seconds later agrees: the error page's texts can appear one at a time while it renders.
-    /// - Parameter previousText: the start of a text of the page shown before, in case the new page opens in its tab.
-    private static func waitForLoad(_ app: XCUIApplication,
-                                    host: String,
-                                    replacing previousText: String? = nil,
-                                    timeout: TimeInterval,
-                                    _ description: String) -> Bool {
-        let start = Date()
-        let bar = app.textFields[AccessibilityIdentifiers.Browser.AddressToolbar.searchTextField]
-        var outcome: String?
-        while outcome == nil && Date().timeIntervalSince(start) < timeout {
-            if (bar.value as? String)?.contains(host) ?? false {
-                outcome = webViewContent(app).outcome(replacing: previousText)
-                if outcome == "loaded" {
-                    idle(3, description)
-                    outcome = webViewContent(app).outcome(replacing: previousText)
-                }
-            }
-            if outcome == nil { idle(1, description) }
-        }
-        let seconds = Int(Date().timeIntervalSince(start))
-        let shown = webViewContent(app).texts.prefix(10)
-        print("Proxy: \(description) \(outcome ?? "not loaded") after \(seconds) s; the address bar holds "
-              + "\(bar.value ?? "nothing"), the web views show \(shown)")
-        return outcome == "loaded"
-    }
-
-    /// The texts of the web views on screen, and whether one of them shows the error page.
-    private struct WebViewContent {
-        var texts: [String] = []
-        var showsErrorPage = false
-
-        /// "showed the error page", "loaded" when the web views show a text that is not the previous page's, or nil.
-        func outcome(replacing previousText: String?) -> String? {
-            if showsErrorPage { return "showed the error page" }
-            guard !texts.isEmpty else { return nil }
-            if let previousText, texts.contains(where: { $0.hasPrefix(previousText) }) { return nil }
-            return "loaded"
-        }
-    }
-
-    private static func webViewContent(_ app: XCUIApplication) -> WebViewContent {
-        var content = WebViewContent()
-        guard let snapshot = try? app.snapshot() else { return content }
-        func visit(_ element: XCUIElementSnapshot, inWebView: Bool) {
-            let inside = inWebView || element.elementType == .webView
-            if inside && element.elementType == .staticText {
-                content.texts.append(element.label)
-                if element.label.contains("ErrorDomain") { content.showsErrorPage = true }
-            } else if inside && element.elementType == .button && element.label == String.ErrorPageTryAgain {
-                content.showsErrorPage = true
-            }
-            element.children.forEach { visit($0, inWebView: inside) }
-        }
-        visit(snapshot, inWebView: false)
-        return content
-    }
-
-    /// Waits for a web view text that starts with `text`, and prints how long that took or what the web views
-    /// showed instead.
-    private static func waitForPage(_ app: XCUIApplication,
-                                    text: String,
-                                    timeout: TimeInterval,
-                                    _ description: String) -> Bool {
-        let start = Date()
-        let found = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
-            .waitForExistence(timeout: timeout)
-        let seconds = Int(Date().timeIntervalSince(start))
-        if found {
-            print("Proxy: \(description) loaded after \(seconds) s")
-        } else {
-            let shown = app.webViews.staticTexts.allElementsBoundByIndex.prefix(10).map(\.label)
-            print("Proxy: \(description) not loaded after \(seconds) s; the web views show \(shown)")
-        }
-        return found
     }
 
     private static func idle(_ seconds: TimeInterval, _ description: String) {

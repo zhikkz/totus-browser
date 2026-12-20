@@ -27,7 +27,7 @@ public final class VPNProxySessionProvider: @unchecked Sendable {
     /// `URLSession.shared` while the proxy is off, otherwise a shared session using the current stack.
     public var session: URLSession {
 #if TOTUS
-        // TOTUS: requests go through their profile's proxy (TotusProxyRoutes); one that still comes here fails.
+        // TOTUS: requests use profile sessions (TotusProfileRoutes); one that still comes here fails.
         return Self.unreachableSession
 #else
         return lock.withLock {
@@ -45,7 +45,7 @@ public final class VPNProxySessionProvider: @unchecked Sendable {
 #if TOTUS
     private static let unreachableSession: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.proxyConfigurations = [TotusProxyRoutes.unreachable]
+        configuration.proxyConfigurations = [TotusProfileRoutes.unreachable]
         return URLSession(configuration: configuration)
     }()
 #endif
@@ -65,8 +65,8 @@ public extension URLSessionConfiguration {
     func withVPNProxy() -> URLSessionConfiguration {
         if #available(iOS 17.0, *) {
 #if TOTUS
-            // TOTUS: requests go through their profile's proxy (TotusProxyRoutes); one that still comes here fails.
-            proxyConfigurations = [TotusProxyRoutes.unreachable]
+            // TOTUS: requests use profile sessions (TotusProfileRoutes); one that still comes here fails.
+            proxyConfigurations = [TotusProfileRoutes.unreachable]
 #else
             proxyConfigurations = VPNProxySessionProvider.shared.proxyConfigurations
 #endif

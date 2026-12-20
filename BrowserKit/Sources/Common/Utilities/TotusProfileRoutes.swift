@@ -6,54 +6,42 @@
 import Foundation
 import Network
 
-/// The proxy each profile's requests outside the web views go through. The app sets a profile's configurations
-/// before any of its requests can start, and again whenever its proxy changes. A profile it has not set gets a
-/// proxy that cannot be reached, so its requests fail instead of connecting directly.
+/// Profile selection, availability and session isolation. Only loaded profiles can use the system network.
 @available(iOS 17.0, *)
-public final class TotusProxyRoutes: @unchecked Sendable {
-    public static let shared = TotusProxyRoutes()
+public final class TotusProfileRoutes: @unchecked Sendable {
+    public static let shared = TotusProfileRoutes()
 
     /// The ID of the default profile, which tabs store as nil.
     public static let defaultProfileID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     private let lock = NSLock()
-    private var routes: [UUID: [ProxyConfiguration]] = [:]
     private var revisions: [UUID: UInt64] = [:]
     private var nextRevision: UInt64 = 1
-    private var activeID = TotusProxyRoutes.defaultProfileID
+    private var activeID = TotusProfileRoutes.defaultProfileID
     private var windowProfileIDs: [WindowUUID: UUID] = [:]
 
     public init() {}
 
-    /// Sets the configurations for a profile; nil is the default profile. An empty list connects directly.
-    /// Sessions configured for the profile before this are out of date from now on.
-    public func setConfigurations(_ configurations: [ProxyConfiguration], forProfile id: UUID?) {
+    public func setAvailable(_ available: Bool, forProfile id: UUID?) {
         lock.withLock {
             let key = id ?? Self.defaultProfileID
-            routes[key] = configurations
-            bumpRevision(of: key)
+            revisions[key] = available ? nextRevision : nil
+            nextRevision += 1
         }
     }
 
     public func removeProfile(_ id: UUID) {
-        lock.withLock {
-            routes.removeValue(forKey: id)
-            bumpRevision(of: id)
-        }
+        setAvailable(false, forProfile: id)
     }
 
-    public func configurations(forProfile id: UUID?) -> [ProxyConfiguration] {
-        lock.withLock { routes[id ?? Self.defaultProfileID] } ?? [Self.unreachable]
+    public func isAvailable(_ id: UUID?) -> Bool {
+        lock.withLock { revisions[id ?? Self.defaultProfileID] != nil }
     }
 
     /// The profile of the tab in front, for requests not made for a particular tab (search suggestions, icons).
     public var activeProfileID: UUID? {
         get { lock.withLock { activeID == Self.defaultProfileID ? nil : activeID } }
         set { lock.withLock { activeID = newValue ?? Self.defaultProfileID } }
-    }
-
-    public var activeConfigurations: [ProxyConfiguration] {
-        configurations(forProfile: activeProfileID)
     }
 
     /// Records the profile in use in a window (that of the tab last selected there), which also becomes the
@@ -87,16 +75,12 @@ public final class TotusProxyRoutes: @unchecked Sendable {
         }
     }
 
-    /// Prepares `configuration` for requests made for a profile (nil is the default profile): its proxy, and
-    /// cookie, cache and credential stores that no other session shares. The returned route must go with every
-    /// request of a session made from `configuration`; `TotusNetwork` sends none once the proxy has changed.
+    /// Isolate sessions and invalidate their routes when a profile is removed.
     public func configure(_ configuration: URLSessionConfiguration, forProfile id: UUID?) -> TotusRoute {
         let key = id ?? Self.defaultProfileID
-        let (configurations, revision) = lock.withLock {
-            (routes[key] ?? [Self.unreachable], revisions[key] ?? 0)
-        }
+        let revision = lock.withLock { revisions[key] ?? 0 }
         let isolated = URLSessionConfiguration.ephemeral
-        configuration.proxyConfigurations = configurations
+        configuration.proxyConfigurations = revision == 0 ? [Self.unreachable] : []
         configuration.httpCookieStorage = isolated.httpCookieStorage
         configuration.urlCache = nil
         configuration.urlCredentialStorage = nil
@@ -105,7 +89,7 @@ public final class TotusProxyRoutes: @unchecked Sendable {
 
     func isCurrent(_ route: TotusRoute) -> Bool {
         let key = route.profileID ?? Self.defaultProfileID
-        return lock.withLock { (revisions[key] ?? 0) == route.revision }
+        return lock.withLock { revisions[key] == route.revision }
     }
 
     /// An HTTP CONNECT proxy on loopback's discard port, which nothing serves. Failover is off, so connections
@@ -115,36 +99,31 @@ public final class TotusProxyRoutes: @unchecked Sendable {
         configuration.allowFailover = false
         return configuration
     }
-
-    private func bumpRevision(of key: UUID) {
-        revisions[key] = nextRevision
-        nextRevision += 1
-    }
 }
 
-/// The profile and proxy a session was configured for, by `TotusProxyRoutes.configure(_:forProfile:)`.
+/// The profile a session was configured for, by `TotusProfileRoutes.configure(_:forProfile:)`.
 @available(iOS 17.0, *)
 public struct TotusRoute: Sendable {
     /// nil is the default profile.
     public let profileID: UUID?
     let revision: UInt64
-    let routes: TotusProxyRoutes
+    let routes: TotusProfileRoutes
 
-    /// False once the profile's proxy has changed: the session must be replaced before it sends anything.
+    /// False for an unavailable profile or an obsolete session.
     public var isCurrent: Bool { routes.isCurrent(self) }
 }
 
 /// The window whose action is being handled, for code that is not handed it: what it reads of the profile in
-/// use (`TotusProxyRoutes.profileID(inWindow: nil)`) is that window's. Bound with `$window.withValue`.
+/// use (`TotusProfileRoutes.profileID(inWindow: nil)`) is that window's. Bound with `$window.withValue`.
 public enum TotusWindowContext {
     @TaskLocal public static var window: WindowUUID?
 }
 
-/// Keeps a session for each profile, and replaces it when the profile's proxy changes.
+/// Keeps a session for each profile, and replaces stale sessions.
 @available(iOS 17.0, *)
 public final class TotusSessionSlot: @unchecked Sendable {
     private let lock = NSLock()
-    private let routes: TotusProxyRoutes
+    private let routes: TotusProfileRoutes
     private let makeConfiguration: @Sendable () -> URLSessionConfiguration
     private let makeSession: @Sendable (URLSessionConfiguration) -> URLSession
     private var sessions: [UUID: (session: URLSession, route: TotusRoute)] = [:]
@@ -153,7 +132,7 @@ public final class TotusSessionSlot: @unchecked Sendable {
     ///   - makeConfiguration: a new configuration for each session.
     ///   - makeSession: the session for a configuration the slot has prepared.
     public init(
-        routes: TotusProxyRoutes = .shared,
+        routes: TotusProfileRoutes = .shared,
         makeConfiguration: @escaping @Sendable () -> URLSessionConfiguration,
         makeSession: @escaping @Sendable (URLSessionConfiguration) -> URLSession = { URLSession(configuration: $0) }
     ) {
@@ -167,14 +146,14 @@ public final class TotusSessionSlot: @unchecked Sendable {
         session(forWindow: nil)
     }
 
-    /// The session for the profile a window uses (`TotusProxyRoutes.profileID(inWindow:)`), and its route.
+    /// The session for the profile a window uses (`TotusProfileRoutes.profileID(inWindow:)`), and its route.
     public func session(forWindow window: WindowUUID?) -> (session: URLSession, route: TotusRoute) {
         session(forProfile: routes.profileID(inWindow: window))
     }
 
     /// The session for a profile (nil is the default profile), and its route.
     public func session(forProfile profileID: UUID?) -> (session: URLSession, route: TotusRoute) {
-        let key = profileID ?? TotusProxyRoutes.defaultProfileID
+        let key = profileID ?? TotusProfileRoutes.defaultProfileID
         let (result, replaced) = lock.withLock { () -> ((URLSession, TotusRoute), URLSession?) in
             if let current = sessions[key], current.route.isCurrent {
                 return ((current.session, current.route), nil)

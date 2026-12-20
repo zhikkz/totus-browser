@@ -8,15 +8,13 @@ import Shared
 /// its built-in defaults.
 enum TotusFeature: String, CaseIterable, Sendable {
     case developerTools
-    /// The profiles page in Settings. Turned off, it is hidden, but tabs of existing profiles keep their data
-    /// and proxy.
+    /// The profiles page in Settings. Turned off, it is hidden, but tabs of existing profiles keep their data.
     case profiles
     /// Fingerprint settings in profiles: time zone, location and opt-in noise (D41). Turned off, no page gets a
     /// fingerprint, the settings are hidden and new profiles get none, but profiles keep theirs.
     case fingerprint
     /// Calendar files (`.ics`) a page offers are downloaded through the tab's profile and their events added with
-    /// the system's event editor (D19). Turned off, they go to Safari as upstream does, which a profile with a proxy
-    /// refuses.
+    /// the system's event editor (D19). Turned off, they go to Safari as upstream does.
     case calendarFiles
     /// Pages report the videos they play to the app, which keeps them for each page load and offers none on a page
     /// that uses DRM (M6), and lists them for download (M7). Turned off, pages report nothing and the page button

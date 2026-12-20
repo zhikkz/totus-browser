@@ -107,7 +107,7 @@ final class TotusWebViewInspector: TotusPageInspecting {
     private let reinjectUserScripts: () -> Void
 
     /// - Parameters:
-    ///   - requests: sends the requests made for the page, with the proxy, cookies and cache of its profile.
+    ///   - requests: sends the requests made for the page, with the cookies and cache of its profile.
     ///   - reinjectUserScripts: replaces the web view's user scripts, which takes Eruda's out when it is closed.
     init(webView: WKWebView,
          devTools: TotusDevTools,
@@ -171,7 +171,7 @@ final class TotusWebViewInspector: TotusPageInspecting {
         try await call(Self.domSourceScript, in: Self.readerWorld) as? String ?? ""
     }
 
-    /// Requests the page's address again through the tab's proxy, with its cookies and User-Agent, and returns the body
+    /// Requests the page's address again through the tab’s session, with its cookies and User-Agent, and returns the body
     /// as text. Cookies the response sets are kept, as when the page loads.
     func originalSource() async throws -> String {
         guard let webView, let url = webView.url else { throw TotusInspectorError.noPage }

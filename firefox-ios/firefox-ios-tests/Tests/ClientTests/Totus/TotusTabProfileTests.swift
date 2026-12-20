@@ -15,7 +15,7 @@ final class TotusTabProfileTests: TabManagerTestsBase {
         await MainActor.run {
             TotusProfileManager.shared.start(store: TotusMemoryProfileStore())
             TotusProfileManager.shared.windowDidClose(window)
-            TotusProxyRoutes.shared.activeProfileID = nil
+            TotusProfileRoutes.shared.activeProfileID = nil
             TotusWebsiteDataStores.shared.endPrivateBrowsing()
         }
         try await super.tearDown()
@@ -85,12 +85,12 @@ final class TotusTabProfileTests: TabManagerTestsBase {
 
         subject.selectTab(tabs[1])
         XCTAssertEqual(TotusProfileManager.shared.currentProfileID(in: tabWindowUUID), work.id)
-        XCTAssertEqual(TotusProxyRoutes.shared.activeProfileID, work.id)
+        XCTAssertEqual(TotusProfileRoutes.shared.activeProfileID, work.id)
         XCTAssertEqual(subject.addTab(zombie: true, isPrivate: true).profileID, work.id)
 
         subject.selectTab(tabs[0])
         XCTAssertNil(TotusProfileManager.shared.currentProfileID(in: tabWindowUUID))
-        XCTAssertNil(TotusProxyRoutes.shared.activeProfileID)
+        XCTAssertNil(TotusProfileRoutes.shared.activeProfileID)
         XCTAssertNil(subject.addTab(zombie: true, isPrivate: true).profileID)
     }
 

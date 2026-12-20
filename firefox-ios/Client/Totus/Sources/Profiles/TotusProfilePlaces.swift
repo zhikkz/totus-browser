@@ -98,7 +98,7 @@ extension Profile {
     /// The history of the profile of `TotusWindowContext.window`, or else of the active profile, for history the
     /// UI shows or changes outside a particular tab.
     var totusHistory: RustPlaces {
-        totusHistory(forProfile: TotusProxyRoutes.shared.profileID(inWindow: nil))
+        totusHistory(forProfile: TotusProfileRoutes.shared.profileID(inWindow: nil))
     }
 
     /// The history of a profile; nil is the default profile, whose history is `places`.

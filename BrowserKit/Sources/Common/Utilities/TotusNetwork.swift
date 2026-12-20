@@ -28,8 +28,8 @@ public enum TotusRequestUserAgent: Sendable, Equatable {
 public enum TotusNetworkError: Error, Equatable {
     /// WebKit's User-Agent could not be read, or this process never set an identity (an app extension).
     case userAgentUnavailable
-    /// The profile's proxy changed after the session was configured; it must be replaced before it sends.
-    case proxyChanged
+    /// The profile is unavailable or the session is stale.
+    case profileUnavailable
 }
 
 /// Every request Totus makes outside its web views takes its User-Agent from here, at the time it is sent: one the
@@ -62,12 +62,12 @@ public final class TotusNetwork: @unchecked Sendable {
         }
     }
 
-    /// The User-Agent for a request of a session configured for `route`. Throws when the session's proxy is out
+    /// The User-Agent for a request of a session configured for `route`. Throws when the session's route is out
     /// of date or there is no User-Agent; then the request must not be sent.
     @available(iOS 17.0, *)
     public func userAgent(for route: TotusRoute, _ userAgent: TotusRequestUserAgent = .standard) async throws -> String {
         let value = try await self.userAgent(userAgent)
-        guard route.isCurrent else { throw TotusNetworkError.proxyChanged }
+        guard route.isCurrent else { throw TotusNetworkError.profileUnavailable }
         return value
     }
 
@@ -86,7 +86,7 @@ public final class TotusNetwork: @unchecked Sendable {
 
 public extension URLSession {
     /// Starts a data task for `request` once `network` has the User-Agent of `userAgent`, which it sends. If there
-    /// is none, or this session's proxy is out of date, nothing is sent and `completionHandler` gets the error.
+    /// is none, or this session's route is out of date, nothing is sent and `completionHandler` gets the error.
     @available(iOS 17.0, *)
     func totusDataTask(
         with request: URLRequest,

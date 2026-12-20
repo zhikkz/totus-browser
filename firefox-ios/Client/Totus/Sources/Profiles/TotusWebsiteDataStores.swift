@@ -5,12 +5,10 @@
 import Common
 import Foundation
 import Network
-import WebEngine
 import WebKit
 
 /// The website data of each profile: a persistent store, and a store for its private tabs that keeps nothing.
 /// The default profile's persistent store is WebKit's default store, so it holds the data from before profiles.
-/// Both stores of a profile use its proxy; a store whose profile has no proxy set yet cannot connect.
 @MainActor
 final class TotusWebsiteDataStores {
     static let shared = TotusWebsiteDataStores()
@@ -21,7 +19,7 @@ final class TotusWebsiteDataStores {
     private let persistentStoreIDs: @MainActor () async -> [UUID]
     private var persistentStores: [UUID: WKWebsiteDataStore] = [:]
     private var privateStores: [UUID: WKWebsiteDataStore] = [:]
-    private var proxies: [UUID: [ProxyConfiguration]] = [:]
+    private var available = Set<UUID>()
 
     init(makePersistentStore: @escaping @MainActor (UUID) -> WKWebsiteDataStore = { WKWebsiteDataStore(forIdentifier: $0) },
          makeDefaultStore: @escaping @MainActor () -> WKWebsiteDataStore = { WKWebsiteDataStore.default() },
@@ -43,28 +41,25 @@ final class TotusWebsiteDataStores {
         if isPrivate {
             if let store = privateStores[key] { return store }
             let store = WKWebsiteDataStore.nonPersistent()
-            store.proxyConfigurations = proxies[key] ?? [TotusProxyRoutes.unreachable]
+            if !available.contains(key) { store.proxyConfigurations = [TotusProfileRoutes.unreachable] }
             privateStores[key] = store
             return store
         }
         return persistentStore(for: key)
     }
 
-    /// Sets a profile's proxy on both its stores. A store that web views have used keeps its connections unless
-    /// `forcingSessionReset` is set, and then those web views must be gone first: see
-    /// `DefaultWKEngineConfigurationProvider.applyProxyConfigurations(_:forcingSessionReset:)`.
-    func setProxyConfigurations(_ configurations: [ProxyConfiguration],
-                                forProfile profileID: UUID?,
-                                forcingSessionReset: Bool) {
+    /// Keep WebKit offline until the profile list is usable, including while an upgrade awaits consent.
+    func setAvailable(_ ready: Bool, forProfile profileID: UUID?) {
         let key = profileID ?? TotusProfile.defaultID
-        proxies[key] = configurations
-        let stack = DefaultWKEngineConfigurationProvider.totusProxyStack(configurations,
-                                                                         forcingSessionReset: forcingSessionReset)
-        // The default store is set at once: web views outside tabs use it too.
-        if key == TotusProfile.defaultID || persistentStores[key] != nil {
-            persistentStore(for: key).proxyConfigurations = stack
+        if ready {
+            available.insert(key)
+        } else {
+            available.remove(key)
         }
-        privateStores[key]?.proxyConfigurations = stack
+        if key == TotusProfile.defaultID || persistentStores[key] != nil {
+            persistentStore(for: key).proxyConfigurations = ready ? [] : [TotusProfileRoutes.unreachable]
+        }
+        privateStores[key]?.proxyConfigurations = ready ? [] : [TotusProfileRoutes.unreachable]
     }
 
     /// The profile a store belongs to (the default profile's ID for its stores), or `TotusProfile.unknownID`.
@@ -75,11 +70,7 @@ final class TotusWebsiteDataStores {
         return TotusProfile.unknownID
     }
 
-    func proxyConfigurations(forProfile profileID: UUID?) -> [ProxyConfiguration]? {
-        proxies[profileID ?? TotusProfile.defaultID]
-    }
-
-    /// Drops every profile's private data. The next private tab of a profile gets a new store with its proxy.
+    /// Drops every profile's private data. The next private tab of a profile gets a new store.
     func endPrivateBrowsing() {
         privateStores.removeAll()
     }
@@ -89,7 +80,7 @@ final class TotusWebsiteDataStores {
         guard profileID != TotusProfile.defaultID else { return }
         persistentStores[profileID] = nil
         privateStores[profileID] = nil
-        proxies[profileID] = nil
+        available.remove(profileID)
         try await removePersistentStore(profileID)
     }
 
@@ -101,7 +92,7 @@ final class TotusWebsiteDataStores {
     private func persistentStore(for key: UUID) -> WKWebsiteDataStore {
         if let store = persistentStores[key] { return store }
         let store = key == TotusProfile.defaultID ? makeDefaultStore() : makePersistentStore(key)
-        store.proxyConfigurations = proxies[key] ?? [TotusProxyRoutes.unreachable]
+        if !available.contains(key) { store.proxyConfigurations = [TotusProfileRoutes.unreachable] }
         persistentStores[key] = store
         return store
     }

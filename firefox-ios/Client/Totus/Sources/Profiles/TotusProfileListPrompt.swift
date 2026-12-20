@@ -10,6 +10,8 @@ import UIKit
 /// What the app says while the profile list cannot be read, and what the user can do about it.
 struct TotusProfileListPrompt: Equatable {
     enum Action: Equatable {
+        case allowNetworking
+        case stayOffline
         case retry
         case reset
     }
@@ -21,6 +23,10 @@ struct TotusProfileListPrompt: Equatable {
     /// Nil when nothing is shown: the list is ready, or cannot be read before the device's first unlock.
     init?(state: TotusProfileListState) {
         switch state {
+        case .needsNetworkConsent:
+            self.init(title: TotusStrings.ProfileList.networkTitle,
+                      message: TotusStrings.ProfileList.networkMessage,
+                      actions: [.stayOffline, .allowNetworking])
         case .newerVersion:
             self.init(title: TotusStrings.ProfileList.title,
                       message: TotusStrings.ProfileList.newerVersion,
@@ -75,6 +81,8 @@ enum TotusProfileListBlockedPage {
             return Content(title: TotusStrings.ProfileList.pageTitle, message: "", opensOriginalPage: true)
         case .notLoaded, .waitingForUnlock:
             message = TotusStrings.ProfileList.pageWaiting
+        case .needsNetworkConsent:
+            message = TotusStrings.ProfileList.networkMessage
         case .newerVersion:
             message = TotusStrings.ProfileList.newerVersion
         case .damaged:
@@ -134,6 +142,14 @@ final class TotusProfileListPrompter {
         let alert = AlertController(title: prompt.title, message: prompt.message, preferredStyle: .alert)
         for action in prompt.actions {
             switch action {
+            case .stayOffline:
+                alert.addAction(UIAlertAction(title: TotusStrings.ProfileList.stayOffline, style: .cancel))
+            case .allowNetworking:
+                let title = TotusStrings.ProfileList.allowNetworking
+                let allow = UIAlertAction(title: title, style: .default) { [weak self] _ in
+                    self?.allowNetworking()
+                }
+                alert.addAction(allow)
             case .retry:
                 let retry = UIAlertAction(title: TotusStrings.ProfileList.retry, style: .default) { [weak self] _ in
                     self?.retry()
@@ -147,6 +163,19 @@ final class TotusProfileListPrompter {
             }
         }
         present(alert, on: presenter)
+    }
+
+    private func allowNetworking() {
+        isBusy = true
+        Task {
+            do {
+                try await manager.allowSystemNetworking()
+            } catch {
+                logger.log("Could not save network choice: \(error)", level: .warning, category: .storage)
+            }
+            isBusy = false
+            showIfNeeded()
+        }
     }
 
     private func retry() {

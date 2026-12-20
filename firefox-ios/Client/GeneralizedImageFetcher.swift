@@ -8,7 +8,7 @@ import Common
 
 struct GeneralizedImageFetcher: URLCaching {
 #if TOTUS
-    // TOTUS: a session through the proxy of the profile in front.
+    // TOTUS: a session for the profile in front.
     var sessionSlot = TotusSessionSlot(
         makeConfiguration: { URLSessionConfiguration.default },
         makeSession: { makeURLSession(userAgent: UserAgent.mobileUserAgent(), configuration: $0) }

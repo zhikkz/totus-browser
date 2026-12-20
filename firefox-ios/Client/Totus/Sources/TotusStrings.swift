@@ -358,13 +358,8 @@ enum TotusStrings {
         static let footer = NSLocalizedString(
             "Profiles.Footer",
             tableName: TotusStrings.table,
-            value: "Each profile has its own cookies, website data, history and proxy. New tabs open in the profile of the tab you selected last. A profile other than the default has its own bookmarks and pinned sites unless you set it to share the default profile’s.",
+            value: "Each profile has its own cookies, website data and history. New tabs use the last selected profile. Other profiles can share the default profile’s bookmarks and pinned sites.",
             comment: "Settings > Profiles: note under the list of profiles.")
-        static let direct = NSLocalizedString(
-            "Profiles.Direct",
-            tableName: TotusStrings.table,
-            value: "Direct connection",
-            comment: "Settings > Profiles: shown under a profile that uses no proxy.")
         static let add = NSLocalizedString(
             "Profiles.Add",
             tableName: TotusStrings.table,
@@ -384,7 +379,7 @@ enum TotusStrings {
             "Profiles.Duplicate",
             tableName: TotusStrings.table,
             value: "Duplicate",
-            comment: "Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data.")
+            comment: "Settings > Profiles: action that adds a profile with the same settings as another, but none of its data.")
         static let copyName = NSLocalizedString(
             "Profiles.CopyName",
             tableName: TotusStrings.table,
@@ -403,7 +398,7 @@ enum TotusStrings {
         static let deleteMessage = NSLocalizedString(
             "Profiles.Delete.Message",
             tableName: TotusStrings.table,
-            value: "Its tabs, cookies and other website data, and its proxy password are deleted from this device. This can’t be undone.",
+            value: "Its tabs, cookies and other website data will be deleted from this device. This can’t be undone.",
             comment: "Settings > Profiles: message of the alert before a profile is deleted.")
         static let deleteConfirm = NSLocalizedString(
             "Profiles.Delete.Confirm",
@@ -434,32 +429,17 @@ enum TotusStrings {
             "Profiles.PagesRefused.Title",
             tableName: TotusStrings.table,
             value: "Pages Can’t Open in This Profile",
-            comment: "Alert when a profile with a proxy can't open pages because WebKit can't turn off a feature that connects around the proxy.")
+            comment: "Alert when WebKit cannot apply the profile settings.")
         static let pagesRefusedMessage = NSLocalizedString(
             "Profiles.PagesRefused.Message",
             tableName: TotusStrings.table,
-            value: "This profile uses a proxy, but this version of iOS gives Totus no way to turn off %@, which would connect around the proxy and reveal your real IP address. So this profile opens no web pages. Remove its proxy, or use another profile.",
-            comment: "Alert when a profile with a proxy can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC.")
+            value: "This version of iOS can’t turn off %@ as requested. Pages are paused in this profile. Change the setting or switch profiles.",
+            comment: "Alert when a profile can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC.")
         static let timeZoneRefusedMessage = NSLocalizedString(
             "Profiles.TimeZoneRefused.Message",
             tableName: TotusStrings.table,
             value: "This profile gives web pages the time zone %@, but this version of iOS gives Totus no way to set it for them. They would read the device’s own time zone, which may not match the rest of the profile, so this profile opens no web pages. Turn off its time zone, or use another profile.",
             comment: "Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris.")
-        static let safariBypassTitle = NSLocalizedString(
-            "Profiles.SafariBypass.Title",
-            tableName: TotusStrings.table,
-            value: "Can’t Open in Safari",
-            comment: "Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy.")
-        static let safariBypassMessage = NSLocalizedString(
-            "Profiles.SafariBypass.Message",
-            tableName: TotusStrings.table,
-            value: "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.",
-            comment: "Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened.")
-        static let safariBypassConfigurationProfileMessage = NSLocalizedString(
-            "Profiles.SafariBypass.ConfigurationProfileMessage",
-            tableName: TotusStrings.table,
-            value: "This profile uses a proxy, so the file can’t be handed to Safari to install. Open this link in a profile that doesn’t use a proxy.",
-            comment: "Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy.")
         static let trayAllProfiles = NSLocalizedString(
             "Profiles.Tray.AllProfiles",
             tableName: TotusStrings.table,
@@ -489,7 +469,7 @@ enum TotusStrings {
             "Profiles.SaveFailed",
             tableName: TotusStrings.table,
             value: "The profile could not be saved.",
-            comment: "Settings > Profiles: error when a profile or its proxy password cannot be saved.")
+            comment: "Settings > Profiles: error when a profile cannot be saved.")
         static let removeFailed = NSLocalizedString(
             "Profiles.RemoveFailed",
             tableName: TotusStrings.table,
@@ -510,46 +490,6 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Note",
             comment: "Settings > Profiles > profile editor: placeholder of the note field.")
-        static let proxy = NSLocalizedString(
-            "Profiles.Proxy",
-            tableName: TotusStrings.table,
-            value: "Proxy",
-            comment: "Settings > Profiles > profile editor: header of the proxy section.")
-        static let usesProxy = NSLocalizedString(
-            "Profiles.Proxy.Use",
-            tableName: TotusStrings.table,
-            value: "Use a Proxy",
-            comment: "Settings > Profiles > profile editor: switch that turns the proxy on.")
-        static let proxyType = NSLocalizedString(
-            "Profiles.Proxy.Type",
-            tableName: TotusStrings.table,
-            value: "Type",
-            comment: "Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5.")
-        static let server = NSLocalizedString(
-            "Profiles.Proxy.Server",
-            tableName: TotusStrings.table,
-            value: "Server",
-            comment: "Settings > Profiles > profile editor: placeholder of the proxy's host name or address.")
-        static let port = NSLocalizedString(
-            "Profiles.Proxy.Port",
-            tableName: TotusStrings.table,
-            value: "Port",
-            comment: "Settings > Profiles > profile editor: placeholder of the proxy's port.")
-        static let username = NSLocalizedString(
-            "Profiles.Proxy.Username",
-            tableName: TotusStrings.table,
-            value: "Username (Optional)",
-            comment: "Settings > Profiles > profile editor: placeholder of the proxy's username.")
-        static let password = NSLocalizedString(
-            "Profiles.Proxy.Password",
-            tableName: TotusStrings.table,
-            value: "Password (Optional)",
-            comment: "Settings > Profiles > profile editor: placeholder of the proxy's password.")
-        static let proxyFooter = NSLocalizedString(
-            "Profiles.Proxy.Footer",
-            tableName: TotusStrings.table,
-            value: "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. WebRTC and WebTransport, which would connect directly and reveal your real IP address, are off in this profile’s pages while it uses a proxy, so video calls in web pages don’t work. The username and password stay in this device’s keychain and are never exported.",
-            comment: "Settings > Profiles > profile editor: note under the proxy fields.")
         static let fraudWarning = NSLocalizedString(
             "Profiles.FraudWarning",
             tableName: TotusStrings.table,
@@ -558,22 +498,17 @@ enum TotusStrings {
         static let fraudWarningFooter = NSLocalizedString(
             "Profiles.FraudWarning.Footer",
             tableName: TotusStrings.table,
-            value: "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.",
+            value: "Warns before opening sites the system’s Safe Browsing service identifies as fraudulent or harmful.",
             comment: "Settings > Profiles > profile editor: note under the fraudulent website warning switch.")
         static let webRTC = NSLocalizedString(
             "Profiles.WebRTC",
             tableName: TotusStrings.table,
             value: "WebRTC",
             comment: "Settings > Profiles > profile editor: switch for WebRTC, which web pages use for video calls.")
-        static let webRTCOffWithProxy = NSLocalizedString(
-            "Profiles.WebRTC.OffWithProxy",
-            tableName: TotusStrings.table,
-            value: "Always Off with a Proxy",
-            comment: "Settings > Profiles > profile editor: shown in place of the WebRTC switch while the profile uses a proxy.")
         static let webRTCFooter = NSLocalizedString(
             "Profiles.WebRTC.Footer",
             tableName: TotusStrings.table,
-            value: "Web pages use WebRTC for video calls and other real-time connections. It connects straight from this device, not through a proxy, so it is always off while the profile uses one, and this setting applies again once the proxy is removed.",
+            value: "Websites use WebRTC for video calls and other real-time connections. Turning it off may prevent calls.",
             comment: "Settings > Profiles > profile editor: note under the WebRTC switch.")
         static let fingerprint = NSLocalizedString(
             "Profiles.Fingerprint",
@@ -685,21 +620,6 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Enter a name.",
             comment: "Settings > Profiles > profile editor: shown when a profile has no name.")
-        static let invalidServer = NSLocalizedString(
-            "Profiles.Problem.Server",
-            tableName: TotusStrings.table,
-            value: "Enter the proxy’s server and a port from 1 to 65535.",
-            comment: "Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong.")
-        static let passwordWithoutUsername = NSLocalizedString(
-            "Profiles.Problem.PasswordWithoutUsername",
-            tableName: TotusStrings.table,
-            value: "A password needs a username.",
-            comment: "Settings > Profiles > profile editor: shown when a proxy password is entered without a username.")
-        static let credentialTooLong = NSLocalizedString(
-            "Profiles.Problem.CredentialTooLong",
-            tableName: TotusStrings.table,
-            value: "The username and the password can each have at most 255 bytes.",
-            comment: "Settings > Profiles > profile editor: shown when the proxy's username or password is too long.")
         enum Colors {
             static let blue = NSLocalizedString(
                 "Profiles.Color.Blue",
@@ -776,7 +696,7 @@ enum TotusStrings {
             static let footer = NSLocalizedString(
                 "Profiles.Export.Footer",
                 tableName: TotusStrings.table,
-                value: "The file has each profile’s name, color, note and proxy server. Proxy usernames and passwords are never exported.",
+                value: "The file contains each profile’s name, color, note and preferences.",
                 comment: "Settings > Profiles > export: note under the list of profiles to export.")
             static let cookies = NSLocalizedString(
                 "Profiles.Export.Cookies",
@@ -808,13 +728,8 @@ enum TotusStrings {
             static let count = NSLocalizedString(
                 "Profiles.Import.Count",
                 tableName: TotusStrings.table,
-                value: "Profiles added: %d.",
+                value: "%d profiles added. They use system network settings.",
                 comment: "Settings > Profiles > import: how many profiles an import added. Takes the number.")
-            static let credentials = NSLocalizedString(
-                "Profiles.Import.Credentials",
-                tableName: TotusStrings.table,
-                value: "Enter the proxy username and password again for %d of them.",
-                comment: "Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number.")
             static let notAProfileFile = NSLocalizedString(
                 "Profiles.Import.NotAProfileFile",
                 tableName: TotusStrings.table,
@@ -876,7 +791,7 @@ enum TotusStrings {
         static let webRTCHeading = NSLocalizedString(
             "SelfCheck.WebRTC.Heading",
             tableName: TotusStrings.table,
-            value: "Connections around the proxy",
+            value: "Real-time connections",
             comment: "Privacy self-check page: heading of the WebRTC and WebTransport section.")
         static let checking = NSLocalizedString(
             "SelfCheck.Checking",
@@ -931,12 +846,12 @@ enum TotusStrings {
         static let allOff = NSLocalizedString(
             "SelfCheck.AllOff",
             tableName: TotusStrings.table,
-            value: "WebRTC and WebTransport are off everywhere in this profile’s pages, so they can’t connect around its proxy.",
+            value: "WebRTC and WebTransport are off everywhere in this profile’s pages.",
             comment: "Privacy self-check page: verdict when WebRTC and WebTransport are off in every frame and worker.")
         static let someOn = NSLocalizedString(
             "SelfCheck.SomeOn",
             tableName: TotusStrings.table,
-            value: "%@ can be used in this profile’s pages. These connections don’t go through a proxy, so this is only expected in a profile without one.",
+            value: "Available in this profile’s pages: %@.",
             comment: "Privacy self-check page: verdict when WebRTC or WebTransport is available. %@ names them.")
         static let mixed = NSLocalizedString(
             "SelfCheck.Mixed",
@@ -1016,6 +931,26 @@ enum TotusStrings {
     }
 
     enum ProfileList {
+        static let allowNetworking = NSLocalizedString(
+            "ProfileList.AllowNetworking",
+            tableName: TotusStrings.table,
+            value: "Continue",
+            comment: "Profile list upgrade after removing per-profile network settings.")
+        static let stayOffline = NSLocalizedString(
+            "ProfileList.StayOffline",
+            tableName: TotusStrings.table,
+            value: "Stay Offline",
+            comment: "Profile list upgrade after removing per-profile network settings.")
+        static let networkMessage = NSLocalizedString(
+            "ProfileList.NetworkMessage",
+            tableName: TotusStrings.table,
+            value: "Totus no longer supports per-profile proxies. Pages and downloads in all profiles will use system network settings and may reveal your IP address. WebRTC stays off for profiles that used a proxy.",
+            comment: "Profile list upgrade after removing per-profile network settings.")
+        static let networkTitle = NSLocalizedString(
+            "ProfileList.NetworkTitle",
+            tableName: TotusStrings.table,
+            value: "Use System Network Settings?",
+            comment: "Profile list upgrade after removing per-profile network settings.")
         static let title = NSLocalizedString(
             "ProfileList.Title",
             tableName: TotusStrings.table,
@@ -1024,12 +959,12 @@ enum TotusStrings {
         static let newerVersion = NSLocalizedString(
             "ProfileList.NewerVersion",
             tableName: TotusStrings.table,
-            value: "The profile list comes from a newer version of Totus. Please install the new version. Until then, pages don’t load, so that none connects without its profile’s proxy.",
+            value: "A newer version of Totus saved the profile list. Install the newer version to resume browsing.",
             comment: "Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list.")
         static let damaged = NSLocalizedString(
             "ProfileList.Damaged",
             tableName: TotusStrings.table,
-            value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. You can try again or reset the profiles.",
+            value: "Totus can’t read the profile list. Pages are paused. Try again or reset the profiles.",
             comment: "Alert shown while the profile list cannot be read: message when the list is damaged.")
         static let retry = NSLocalizedString(
             "ProfileList.Retry",
@@ -1049,7 +984,7 @@ enum TotusStrings {
         static let resetMessage = NSLocalizedString(
             "ProfileList.Reset.Message",
             tableName: TotusStrings.table,
-            value: "Only the default profile will remain. It uses no proxy, so pages will connect directly. All other profiles are deleted with their data: cookies, history, bookmarks and proxy passwords. The unreadable list is kept in a separate file for troubleshooting.",
+            value: "Only the default profile will remain. All other profiles and their cookies, history and bookmarks will be deleted. A copy of the unreadable list will be kept for troubleshooting.",
             comment: "Confirmation before the profiles are reset because their list cannot be read: message.")
         static let resetConfirm = NSLocalizedString(
             "ProfileList.Reset.Confirm",
@@ -1074,7 +1009,7 @@ enum TotusStrings {
         static let pageDamaged = NSLocalizedString(
             "ProfileList.Page.Damaged",
             tableName: TotusStrings.table,
-            value: "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. Try again or reset the profiles in the message Totus shows.",
+            value: "Totus can’t read the profile list. Pages are paused. Choose Try Again or Reset Profiles in the alert.",
             comment: "Page shown instead of a web page while the profile list is damaged.")
     }
 
@@ -1138,7 +1073,7 @@ enum TotusStrings {
         static let downloadFailedMessage = NSLocalizedString(
             "Calendar.DownloadFailed.Message",
             tableName: TotusStrings.table,
-            value: "The file couldn’t be downloaded through this tab’s profile. Check its proxy and try again.",
+            value: "The calendar file couldn’t be downloaded. Check your connection and try again.",
             comment: "Alert when a calendar file can't be downloaded: message.")
         static let ok = NSLocalizedString(
             "Calendar.OK",
@@ -1226,7 +1161,7 @@ enum TotusStrings {
         static let footer = NSLocalizedString(
             "Media.List.Footer",
             tableName: TotusStrings.table,
-            value: "Nothing is requested until you tap Read Versions or Download. Requests go through this tab’s profile: its proxy, cookies and User-Agent.",
+            value: "Nothing is requested until you tap Read Versions or Download. Requests go through this tab’s profile: its cookies and User-Agent.",
             comment: "Video list: note at the bottom of the list.")
         static let accessibilityCount = NSLocalizedString(
             "Media.Button.Accessibility",
@@ -1261,7 +1196,7 @@ enum TotusStrings {
         static let noticeMessage = NSLocalizedString(
             "Media.Notice.Message",
             tableName: TotusStrings.table,
-            value: "Only download videos you have the right to keep. Many sites’ terms and copyright law don’t allow it, so check first. Protected (DRM) videos are never downloaded. Downloads go through this tab’s profile: its proxy, cookies and User-Agent.",
+            value: "Only download videos you have the right to keep. Many sites’ terms and copyright law don’t allow it, so check first. Protected (DRM) videos are never downloaded. Downloads go through this tab’s profile: its cookies and User-Agent.",
             comment: "Text of the reminder shown before the first video download.")
         static let noticeContinue = NSLocalizedString(
             "Media.Notice.Continue",
@@ -1494,7 +1429,7 @@ enum TotusStrings {
         static let profilesFooter = NSLocalizedString(
             "Extensions.Install.Profiles.Footer",
             tableName: TotusStrings.table,
-            value: "What it stores is kept apart in each profile, and its own pages use the profile’s proxy. Open pages of these profiles load again.",
+            value: "Each profile stores extension data separately. Open pages in the selected profiles will reload.",
             comment: "Extension install sheet: footer under the profiles.")
         static let privateTabs = NSLocalizedString(
             "Extensions.Install.PrivateTabs",

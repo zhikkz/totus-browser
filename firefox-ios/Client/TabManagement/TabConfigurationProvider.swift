@@ -64,7 +64,7 @@ class TabConfigurationProvider {
     }
 
 #if TOTUS
-    // TOTUS: each profile has its own website data and proxy, in a store for normal and one for private tabs, and
+    // TOTUS: each profile has its own website data, in a store for normal and one for private tabs, and
     // its own preferences: the fraudulent website warning and WebRTC. WebKit shares a configuration's preferences
     // with every web view made from it, so the tab gets a copy of the configuration with its profile's preferences,
     // and the configuration every tab starts from keeps its own. A profile with a time zone gets the process pool

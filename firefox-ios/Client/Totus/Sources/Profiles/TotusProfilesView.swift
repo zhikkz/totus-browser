@@ -15,15 +15,9 @@ enum TotusProfilesIdentifiers {
     static let exportCookies = "TotusProfiles.ExportCookies"
     static let name = "TotusProfiles.Name"
     static let note = "TotusProfiles.Note"
-    static let usesProxy = "TotusProfiles.UsesProxy"
     static let fraudWarning = "TotusProfiles.FraudWarning"
     static let webRTC = "TotusProfiles.WebRTC"
     static let bookmarks = "TotusProfiles.Bookmarks"
-    static let proxyType = "TotusProfiles.ProxyType"
-    static let server = "TotusProfiles.Server"
-    static let port = "TotusProfiles.Port"
-    static let username = "TotusProfiles.Username"
-    static let password = "TotusProfiles.Password"
     static let save = "TotusProfiles.Save"
     static let cancel = "TotusProfiles.Cancel"
     static let deleteConfirm = "TotusProfiles.DeleteConfirm"
@@ -253,9 +247,6 @@ private struct TotusProfileRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: TotusProfilesModel.displayName(of: profile))
                             .foregroundStyle(.primary)
-                        Text(verbatim: TotusProfilesModel.proxySummary(of: profile))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
                         if !profile.note.isEmpty {
                             Text(verbatim: profile.note)
                                 .font(.footnote)
@@ -304,7 +295,6 @@ struct TotusProfileEditorView: View {
             Section(Strings.color) {
                 TotusProfileColorPicker(selection: $draft.color)
             }
-            TotusProxySection(draft: $draft)
             if !draft.isDefault {
                 Section {
                     Picker(Strings.bookmarks, selection: $draft.sharesBookmarks) {
@@ -374,20 +364,14 @@ struct TotusProfileEditorView: View {
     }
 }
 
-/// WebRTC connects around a proxy, so with one it is always off and the profile's own setting waits.
 private struct TotusWebRTCSection: View {
     @Binding var draft: TotusProfileDraft
 
     var body: some View {
         typealias Strings = TotusStrings.Profiles
         return Section {
-            if draft.usesProxy {
-                LabeledContent(Strings.webRTC, value: Strings.webRTCOffWithProxy)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.webRTC)
-            } else {
-                Toggle(Strings.webRTC, isOn: allowsWebRTC)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.webRTC)
-            }
+            Toggle(Strings.webRTC, isOn: allowsWebRTC)
+                .accessibilityIdentifier(TotusProfilesIdentifiers.webRTC)
         } footer: {
             Text(Strings.webRTCFooter)
         }
@@ -395,69 +379,6 @@ private struct TotusWebRTCSection: View {
 
     private var allowsWebRTC: Binding<Bool> {
         Binding(get: { draft.webRTC == .allowed }, set: { draft.webRTC = $0 ? .allowed : .off })
-    }
-}
-
-private struct TotusProxySection: View {
-    @Binding var draft: TotusProfileDraft
-
-    var body: some View {
-        typealias Strings = TotusStrings.Profiles
-        return Section {
-            Toggle(Strings.usesProxy, isOn: $draft.usesProxy.animation())
-                .accessibilityIdentifier(TotusProfilesIdentifiers.usesProxy)
-            if draft.usesProxy {
-                Picker(Strings.proxyType, selection: $draft.proxyKind) {
-                    ForEach(TotusProxySettings.Kind.allCases, id: \.self) { kind in
-                        Text(verbatim: kind.displayName).tag(kind)
-                    }
-                }
-                .accessibilityIdentifier(TotusProfilesIdentifiers.proxyType)
-                TotusPlainTextField(title: Strings.server, text: $draft.host, keyboard: .URL)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.server)
-                TotusPlainTextField(title: Strings.port, text: $draft.port, keyboard: .numberPad)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.port)
-                TotusPlainTextField(title: Strings.username, text: $draft.username, keyboard: .asciiCapable)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.username)
-                SecureField(Strings.password, text: $draft.password)
-                    .accessibilityIdentifier(TotusProfilesIdentifiers.password)
-            }
-        } header: {
-            Text(Strings.proxy)
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(problemMessages, id: \.self) { Text($0).foregroundStyle(.red) }
-                Text(Strings.proxyFooter)
-            }
-        }
-    }
-
-    /// An empty server and port only disable Save.
-    private var problemMessages: [String] {
-        guard draft.usesProxy else { return [] }
-        return draft.problems.compactMap { problem in
-            switch problem {
-            case .missingName: return nil
-            case .invalidServer:
-                return draft.host.isEmpty && draft.port.isEmpty ? nil : TotusStrings.Profiles.invalidServer
-            case .passwordWithoutUsername: return TotusStrings.Profiles.passwordWithoutUsername
-            case .credentialTooLong: return TotusStrings.Profiles.credentialTooLong
-            case .invalidLocation: return nil
-            }
-        }
-    }
-}
-
-private struct TotusPlainTextField: View {
-    let title: String
-    @Binding var text: String
-    let keyboard: UIKeyboardType
-
-    var body: some View {
-        TextField(title, text: $text)
-            .keyboardType(keyboard)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
     }
 }
 

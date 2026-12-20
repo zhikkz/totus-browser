@@ -24,7 +24,7 @@ final class VPNProxySessionProviderTests: XCTestCase {
     // MARK: - URLSession.sharedWithVPNProxy
 
 #if TOTUS
-    // TOTUS: requests go through their profile's proxy (TotusProxyRoutes), so this session never connects.
+    // TOTUS: requests use profile sessions (TotusProfileRoutes), so this session never connects.
     func test_sharedWithVPNProxy_withoutProxy_returnsSharedSession() {
         let session = URLSession.sharedWithVPNProxy
 

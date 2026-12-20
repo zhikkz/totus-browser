@@ -46,7 +46,7 @@ class PrivacyPolicyViewController: UIViewController, Themeable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(InternalSchemeHandler(shouldUseOldErrorPage: true), forURLScheme: InternalURL.scheme)
 #if TOTUS
-        // TOTUS: through the proxy of the window's profile, keeping nothing.
+        // TOTUS: through the window's profile, keeping nothing.
         TotusAuxiliaryWebView.prepare(config, forWindow: windowUUID)
 #endif
         let webView = WKWebView(frame: .zero, configuration: config)

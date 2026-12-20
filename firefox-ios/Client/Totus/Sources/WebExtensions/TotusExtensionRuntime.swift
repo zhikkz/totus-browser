@@ -7,8 +7,8 @@ import Foundation
 import Shared
 import WebKit
 
-/// What a profile's extension pages (background, popup, options) use: the profile's website data, which carries its
-/// proxy, and its WebKit switches.
+/// What a profile's extension pages (background, popup, options) use: the profile's website data
+/// and its WebKit switches.
 struct TotusExtensionProfileSetup {
     let dataStore: WKWebsiteDataStore
     let preferences: WKPreferences
@@ -37,7 +37,7 @@ struct TotusExtensionAction {
 /// Runs installed extensions (M5): one `WKWebExtensionController` for each profile with an extension enabled in it,
 /// which keeps the extensions' storage under the profile's ID. A profile without extensions gives its pages none.
 ///
-/// It takes part in profile changes as the tabs of a window do: a profile's controller is dropped before its proxy or
+/// It takes part in profile changes as the tabs of a window do: a profile's controller is dropped before its
 /// switches change, and made again with the new ones for the next tab that needs it.
 @MainActor
 final class TotusExtensionRuntime: TotusProfileTabHosting {
@@ -113,11 +113,12 @@ final class TotusExtensionRuntime: TotusProfileTabHosting {
 
     /// The controller of a profile with an extension enabled in it, for its tabs' web views.
     func controller(forProfile profileID: UUID) -> WKWebExtensionController? {
+        guard TotusProfileManager.shared.listState == .ready else { return nil }
         guard isStarted, list.extensions.contains(where: { $0.runs(inProfile: profileID) }) else { return nil }
         if let controller = controllers[profileID] { return controller }
         let setup = profileSetup(profileID)
         guard setup.switchesLeftOn.isEmpty else {
-            logger.log("Extensions do not run in a profile whose pages could connect around its proxy.",
+            logger.log("WebKit cannot apply the profile’s privacy settings to extensions.",
                        level: .warning,
                        category: .webview)
             return nil

@@ -83,7 +83,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
 
     func testController_usesTheProfilesWebsiteDataAndSwitches() async throws {
         try save([installed(in: [profile])])
-        let preferences = TotusWebPreferences().extensionPagePreferences(policy: Self.proxied)
+        let preferences = TotusWebPreferences().extensionPagePreferences(policy: Self.restricted)
         let store = WKWebsiteDataStore.nonPersistent()
         setups[profile] = TotusExtensionProfileSetup(dataStore: store, preferences: preferences, switchesLeftOn: [])
         let runtime = makeRuntime()
@@ -94,7 +94,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
         XCTAssertTrue(controller.configuration.defaultWebsiteDataStore === store)
         let pagePreferences = controller.configuration.webViewConfiguration.preferences
         XCTAssertEqual(TotusWebKitSwitch.webRTC.isEnabled(in: pagePreferences), false)
-        XCTAssertEqual(TotusWebKitSwitch.webTransport.isEnabled(in: pagePreferences), false)
+        XCTAssertEqual(TotusWebKitSwitch.webTransport.isEnabled(in: pagePreferences), true)
         XCTAssertTrue(runtime.controller(forProfile: profile) === controller)
     }
 
@@ -370,7 +370,7 @@ final class TotusExtensionRuntimeTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private static let proxied = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: true, usesProxy: true)
+    private static let restricted = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false)
     private static let storingBackground = """
         (async () => {
           const stored = await browser.storage.local.get("value");

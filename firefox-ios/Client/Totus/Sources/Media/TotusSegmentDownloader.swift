@@ -4,13 +4,13 @@
 
 import Foundation
 
-/// Fetches one file or part of a file. In the app it goes through the tab's profile: its URL session, proxy and
+/// Fetches one file or part of a file. In the app it goes through the tab's profile: its URL session and
 /// cookies.
 protocol TotusSegmentFetching: Sendable {
     func data(for resource: TotusMediaResource) async throws -> Data
 }
 
-/// Fetches through a session `TotusTabRequests` configured for the tab: its profile's proxy and cookies, and the tab's
+/// Fetches through a session `TotusTabRequests` configured for the tab: its profile’s cookies, and the tab's
 /// User-Agent, with the Referer WebKit would send from the page. Asks for the byte range when there is one.
 struct TotusTabSegmentFetcher: TotusSegmentFetching {
     enum Error: Swift.Error, Equatable, Sendable {

@@ -125,10 +125,6 @@ class UserScriptManager {
                                              noImageMode: Bool,
                                              backgroundAudio: Bool,
                                              isProxyEnabled: Bool = DefaultWKEngineConfigurationProvider.isProxyEnabled) {
-#if TOTUS
-        // TOTUS: the pages of a profile with a proxy get the leak guard too, unless it allows WebRTC.
-        let isProxyEnabled = isProxyEnabled || webView.map { TotusPagePolicy.of($0).runsLeakGuardScript } == true
-#endif
         // Start off by ensuring that any previously-added user scripts are
         // removed to prevent the same script from being injected twice.
         webView?.configuration.userContentController.removeAllUserScripts()

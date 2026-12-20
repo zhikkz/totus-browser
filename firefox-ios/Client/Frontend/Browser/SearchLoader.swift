@@ -64,7 +64,7 @@ final class SearchLoader: Loader<Cursor<Site>, SearchViewModel>, @unchecked Send
     ) {
 #if TOTUS
         // TOTUS: the history of the profile of the window searched in.
-        let places = profile.totusHistory(forProfile: TotusProxyRoutes.shared.profileID(inWindow: totusWindow))
+        let places = profile.totusHistory(forProfile: TotusProfileRoutes.shared.profileID(inWindow: totusWindow))
 #else
         let places = profile.places
 #endif

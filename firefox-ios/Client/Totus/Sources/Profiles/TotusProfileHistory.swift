@@ -24,7 +24,7 @@ final class TotusPerProfile<Value>: @unchecked Sendable {
     }
 
     /// The value of the profile of `TotusWindowContext.window`, or else of the active profile.
-    func valueForActiveProfile(routes: TotusProxyRoutes = .shared, make: (UUID?) -> Value) -> Value {
+    func valueForActiveProfile(routes: TotusProfileRoutes = .shared, make: (UUID?) -> Value) -> Value {
         value(forProfile: routes.profileID(inWindow: nil), make: make)
     }
 
@@ -38,7 +38,7 @@ final class TotusPerProfile<Value>: @unchecked Sendable {
 struct TotusActiveProfileHistory: HistoryHandler {
     let profile: Profile
     var window: WindowUUID?
-    var routes: TotusProxyRoutes = .shared
+    var routes: TotusProfileRoutes = .shared
     var databases: TotusProfilePlaces = .shared
 
     private var history: RustPlaces {

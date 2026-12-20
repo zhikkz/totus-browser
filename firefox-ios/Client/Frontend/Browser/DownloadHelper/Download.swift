@@ -112,7 +112,7 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
     private var resumeData: Data?
 #if TOTUS
-    // TOTUS: the tab the download comes from, whose proxy, cookies, cache and User-Agent it uses; until it is set
+    // TOTUS: the tab the download comes from, whose cookies, cache and User-Agent it uses; until it is set
     // the download cannot connect.
     var totusContext = TotusTabRequestContext.unknown
     // TOTUS: the route, cookies and User-Agent of the current session.
@@ -174,7 +174,7 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
     override func resume() {
 #if TOTUS
-        // TOTUS: through the proxy of the tab's profile, with its cookies, cache and User-Agent.
+        // TOTUS: through the tab's profile, with its cookies, cache and User-Agent.
         Task { @MainActor [self] in
             await totusResume()
         }
@@ -274,7 +274,7 @@ final class HTTPDownload: Download, URLSessionTaskDelegate, URLSessionDownloadDe
 
 #if TOTUS
 extension HTTPDownload {
-    /// TOTUS: a paused download gets a new session, so it uses the profile's current proxy and the tab's current
+    /// TOTUS: a paused download gets a new session, so it uses the profile’s cache and the tab's current
     /// cookies. The session is created lazily: URLSession retains its delegate until it is invalidated.
     @MainActor
     fileprivate func totusResume() async {

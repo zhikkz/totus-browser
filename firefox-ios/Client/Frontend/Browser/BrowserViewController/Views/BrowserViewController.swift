@@ -5274,7 +5274,7 @@ extension BrowserViewController {
                       success: @escaping @MainActor @Sendable (Data) -> Void,
                       failure: @escaping @MainActor @Sendable () -> Void) {
 #if TOTUS
-        // TOTUS: an image of the page in the selected tab, through the proxy of its profile, with its User-Agent,
+        // TOTUS: an image of the page in the selected tab, through its profile, with its User-Agent,
         // cache and the cookies of the page's site.
         let context = tabManager.selectedTab.map { TotusTabRequestContext(tab: $0, page: $0.url) } ?? .unknown
 #else

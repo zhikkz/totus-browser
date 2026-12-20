@@ -15,7 +15,7 @@ import ci_selection as subject  # noqa: E402
 
 SCENARIOS = "XCUITests/TotusTrafficScenarioTests"
 ONBOARDING = "XCUITests/TotusOnboardingTextTests"
-TOTUS_ONLY = ("-only-testing:ClientTests/TotusProfileTests -only-testing:ClientTests/TotusProxyTests "
+TOTUS_ONLY = ("-only-testing:ClientTests/TotusProfileTests -only-testing:ClientTests/TotusTabRequestsTests "
               "-only-testing:ClientTests/BaseCoordinatorTests/testRefusesAccountRoutes")
 
 TOTUS_TESTS = """
@@ -24,7 +24,7 @@ final class TotusProfileTests: XCTestCase {
 }
 
 @MainActor
-final class TotusProxyTests: TabManagerTestsBase {
+final class TotusTabRequestsTests: TabManagerTestsBase {
 #if TOTUS
     func testInsideTheTotusClass() {}
 #endif
@@ -57,7 +57,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
     func test1BrowsePublicPages() throws {}
     func test5DeveloperTools() throws {}
     func test7TrackerBlocking() throws {}
-    func test9Proxy() throws {}
+    func test8Profiles() throws {}
 }
 """
 
@@ -65,7 +65,7 @@ LOG = """
 Test Suite 'TotusProfileTests' started at 2026-12-14 09:41:00.000.
 Test Case '-[ClientTests.TotusProfileTests testName]' started.
 Test Case '-[ClientTests.TotusProfileTests testName]' passed (0.010 seconds).
-Test Case '-[ClientTests.TotusProxyTests testInsideTheTotusClass]' failed (1.000 seconds).
+Test Case '-[ClientTests.TotusTabRequestsTests testInsideTheTotusClass]' failed (1.000 seconds).
 Test case 'BaseCoordinatorTests.testRefusesAccountRoutes()' skipped on 'Clone 1 of iPhone' (0.001 seconds)
 """
 
@@ -104,7 +104,6 @@ class CISelectionTests(unittest.TestCase):
             "ui_launch": "false",
             "ui_tests": "",
             "ui_expect": "",
-            "ui_proxy": "false",
             "ua_devices": "",
         })
 
@@ -120,7 +119,6 @@ class CISelectionTests(unittest.TestCase):
             "ui_launch": "true",
             "ui_tests": f"-only-testing:{ONBOARDING} -only-testing:{SCENARIOS}",
             "ui_expect": "example.com www.wikipedia.org",
-            "ui_proxy": "true",
             "ua_devices": "iphone ipad",
         })
 
@@ -155,7 +153,7 @@ class CISelectionTests(unittest.TestCase):
 
     def test_totus_and_named_client_tests(self):
         _, outputs, _ = self.run_main("--tier", "targeted", "--client-tests",
-                                      "totus BaseCoordinatorTests TotusProxyTests")
+                                      "totus BaseCoordinatorTests TotusTabRequestsTests")
 
         self.assertEqual(outputs["client_tests"], f"{TOTUS_ONLY} -only-testing:ClientTests/BaseCoordinatorTests")
         self.assertEqual(outputs["client_step"], "Run selected ClientTests")
@@ -169,14 +167,13 @@ class CISelectionTests(unittest.TestCase):
                          "-only-testing:ClientTests/CookiesClearableTests/clearsOnlyCookies()")
 
     def test_one_scenario_without_the_launches(self):
-        _, outputs, _ = self.run_main("--tier", "targeted", "--client-tests", "none", "--ui-tests", "test9Proxy")
+        _, outputs, _ = self.run_main("--tier", "targeted", "--client-tests", "none", "--ui-tests", "test8Profiles")
 
         self.assertEqual(outputs["ui_build"], "true")
         self.assertEqual(outputs["ui_run"], "true")
         self.assertEqual(outputs["ui_launch"], "false")
-        self.assertEqual(outputs["ui_tests"], f"-only-testing:{SCENARIOS}/test9Proxy")
+        self.assertEqual(outputs["ui_tests"], f"-only-testing:{SCENARIOS}/test8Profiles")
         self.assertEqual(outputs["ui_expect"], "")
-        self.assertEqual(outputs["ui_proxy"], "true")
 
     def test_scenarios_expect_the_hosts_they_look_up(self):
         _, outputs, _ = self.run_main("--tier", "targeted", "--ui-tests", "test7TrackerBlocking")
@@ -188,13 +185,12 @@ class CISelectionTests(unittest.TestCase):
         _, outputs, _ = self.run_main("--tier", "targeted", "--ui-tests", "test5DeveloperTools")
         self.assertEqual(outputs["ui_expect"], "example.com")
 
-    def test_launches_and_onboarding_without_the_proxy(self):
+    def test_launches_and_onboarding_without_scenarios(self):
         _, outputs, _ = self.run_main("--tier", "targeted", "--ui-tests", "launch onboarding test1BrowsePublicPages")
 
         self.assertEqual(outputs["ui_launch"], "true")
         self.assertEqual(outputs["ui_tests"],
                          f"-only-testing:{ONBOARDING} -only-testing:{SCENARIOS}/test1BrowsePublicPages")
-        self.assertEqual(outputs["ui_proxy"], "false")
         self.assertEqual(outputs["ui_expect"], "example.com www.wikipedia.org")
 
     def test_only_the_launches(self):
@@ -214,9 +210,9 @@ class CISelectionTests(unittest.TestCase):
 
     def test_names_it_does_not_take(self):
         for argv in (("--client-tests", "Totus; rm -rf /"), ("--client-tests", "A/b/c"),
-                     ("--ui-tests", "proxy"), ("--ui-tests", "all test9Proxy"), ("--user-agent", "ipod"),
+                     ("--ui-tests", "proxy"), ("--ui-tests", "all test8Profiles"), ("--user-agent", "ipod"),
                      ("--client-tests", "all totus"), ("--client-tests", "TotusProfileTest"),
-                     ("--client-tests", "TotusProfileTests/testNames"), ("--ui-tests", "test9proxy")):
+                     ("--client-tests", "TotusProfileTests/testNames"), ("--ui-tests", "test8profiles")):
             with self.subTest(argv=argv):
                 status, outputs, errors = self.run_main("--tier", "targeted", *argv)
                 self.assertEqual(status, 2)
@@ -225,7 +221,7 @@ class CISelectionTests(unittest.TestCase):
         self.assertIn("all and none stand alone", self.run_main("--tier", "targeted", "--client-tests", "all totus")[2])
 
     def test_names_that_ran_no_test(self):
-        selected = ["-only-testing:ClientTests/TotusProfileTests", "-only-testing:ClientTests/TotusProxyTests",
+        selected = ["-only-testing:ClientTests/TotusProfileTests", "-only-testing:ClientTests/TotusTabRequestsTests",
                     "-only-testing:ClientTests/BaseCoordinatorTests/testRefusesAccountRoutes",
                     "-only-testing:ClientTests/BaseCoordinatorTests/testUpstream",
                     "-only-testing:ClientTests/TotusMissingTests"]
@@ -266,7 +262,6 @@ class CISelectionTests(unittest.TestCase):
             self.assertIn(scenario, declared)
             for host in hosts:
                 self.assertTrue(host in sources or host in trackers, host)
-        self.assertIn(subject.PROXY_SCENARIO, declared)
 
     def test_the_repository_has_the_block_list_tests(self):
         arguments, _ = subject.client_tests("totus TPStatsBlocklistsTests RemoteDataTypeTests", "totus")

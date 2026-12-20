@@ -16,7 +16,7 @@ final class TotusWindowProfileTests: XCTestCase {
     // MARK: - Routes
 
     func testRoutes_eachWindowKeepsItsProfile() {
-        let routes = TotusProxyRoutes()
+        let routes = TotusProfileRoutes()
         routes.setProfileID(work, inWindow: windowA)
         routes.setProfileID(nil, inWindow: windowB)
 
@@ -72,10 +72,10 @@ final class TotusWindowProfileTests: XCTestCase {
     // MARK: - Web views outside the tabs
 
     @MainActor
-    func testAuxiliaryWebView_keepsNothingAndUsesTheWindowsProxy() {
+    func testAuxiliaryWebView_keepsNothingAndChecksTheWindowsProfile() {
         let routes = makeRoutes()
-        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: work)
-        routes.setConfigurations([], forProfile: home)
+        routes.setAvailable(false, forProfile: work)
+        routes.setAvailable(true, forProfile: home)
         let inA = WKWebViewConfiguration()
         let inB = WKWebViewConfiguration()
 
@@ -89,7 +89,7 @@ final class TotusWindowProfileTests: XCTestCase {
     }
 
     @MainActor
-    func testAuxiliaryWebView_aProfileWithoutItsProxySetUp_cannotConnect() {
+    func testAuxiliaryWebView_anUnavailableProfile_cannotConnect() {
         let routes = makeRoutes()
         let configuration = WKWebViewConfiguration()
 
@@ -98,44 +98,11 @@ final class TotusWindowProfileTests: XCTestCase {
         XCTAssertEqual(configuration.websiteDataStore.proxyConfigurations.count, 1)
     }
 
-    @MainActor
-    func testSafari_opensOnlyFromAProfileThatConnectsDirectly() {
-        let routes = TotusProxyRoutes()
-        let defaultStore = WKWebsiteDataStore.nonPersistent()
-        let stores = TotusWebsiteDataStores(makePersistentStore: { _ in .nonPersistent() },
-                                            makeDefaultStore: { defaultStore },
-                                            removePersistentStore: { _ in })
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = defaultStore
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        let unknownConfiguration = WKWebViewConfiguration()
-        unknownConfiguration.websiteDataStore = .nonPersistent()
-        let unknownWebView = WKWebView(frame: .zero, configuration: unknownConfiguration)
-
-        routes.setConfigurations([], forProfile: nil)
-        XCTAssertTrue(TotusAuxiliaryWebView.mayOpenInSafari(from: webView, stores: stores, routes: routes))
-        XCTAssertFalse(TotusAuxiliaryWebView.mayOpenInSafari(from: unknownWebView, stores: stores, routes: routes))
-
-        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: nil)
-        XCTAssertFalse(TotusAuxiliaryWebView.mayOpenInSafari(from: webView, stores: stores, routes: routes))
-    }
-
-    @MainActor
-    func testSafariBypassAlert_tellsHowToInstallAConfigurationProfile() {
-        let calendar = TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar)
-        let configurationProfile = TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .configurationProfile)
-
-        XCTAssertEqual(calendar.message, TotusStrings.Profiles.safariBypassMessage)
-        XCTAssertEqual(configurationProfile.message, TotusStrings.Profiles.safariBypassConfigurationProfileMessage)
-        XCTAssertEqual(configurationProfile.title, TotusStrings.Profiles.safariBypassTitle)
-        XCTAssertEqual(configurationProfile.actions.map(\.title), [TotusStrings.Profiles.ok])
-    }
-
     // MARK: - Helpers
 
     /// Window A shows `work`, window B shows `home` and was used last.
-    private func makeRoutes() -> TotusProxyRoutes {
-        let routes = TotusProxyRoutes()
+    private func makeRoutes() -> TotusProfileRoutes {
+        let routes = TotusProfileRoutes()
         routes.setProfileID(work, inWindow: windowA)
         routes.setProfileID(home, inWindow: windowB)
         return routes

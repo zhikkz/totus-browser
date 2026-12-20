@@ -539,7 +539,7 @@ class SearchViewModel: FeatureFlaggable,
         let ua = SearchViewModel.userAgent ?? "FxSearch"
         suggestClient = SearchSuggestClient(searchEngine: defaultEngine, userAgent: ua)
 #if TOTUS
-        // TOTUS: suggestions go through the proxy of this window's profile.
+        // TOTUS: suggestions go through this window's profile.
         suggestClient?.totusWindow = tabManager.windowUUID
 #endif
     }

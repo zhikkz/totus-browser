@@ -192,10 +192,7 @@
 "Profiles.DefaultName" = "默认";
 
 /* Settings > Profiles: note under the list of profiles. */
-"Profiles.Footer" = "每个配置文件有自己的 Cookie、网站数据、历史记录和代理。新标签页属于最后选中的标签页所在的配置文件。除默认配置文件外，每个配置文件有自己的书签和固定网站，也可以设为与默认配置文件共用。";
-
-/* Settings > Profiles: shown under a profile that uses no proxy. */
-"Profiles.Direct" = "直接连接";
+"Profiles.Footer" = "每个配置文件有独立的 Cookie、网站数据和历史记录。新标签页使用最后选中的配置文件。其他配置文件可以选择与默认配置文件共用书签和固定网站。";
 
 /* Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile. */
 "Profiles.Add" = "新建配置文件";
@@ -206,7 +203,7 @@
 /* Settings > Profiles: button that opens a new tab in a profile and closes Settings. */
 "Profiles.OpenNewTab" = "打开新标签页";
 
-/* Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data. */
+/* Settings > Profiles: action that adds a profile with the same settings as another, but none of its data. */
 "Profiles.Duplicate" = "复制";
 
 /* Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies. */
@@ -219,7 +216,7 @@
 "Profiles.Delete.Title" = "删除“%@”？";
 
 /* Settings > Profiles: message of the alert before a profile is deleted. */
-"Profiles.Delete.Message" = "它的标签页、Cookie 和其他网站数据，以及代理密码都会从这台设备上删除，无法恢复。";
+"Profiles.Delete.Message" = "它的标签页、Cookie 和其他网站数据都会从这台设备上删除，无法恢复。";
 
 /* Settings > Profiles: button in the alert that deletes the profile. */
 "Profiles.Delete.Confirm" = "删除配置文件";
@@ -233,23 +230,14 @@
 /* Settings > Profiles: button that closes an error alert. */
 "Profiles.OK" = "好";
 
-/* Alert when a profile with a proxy can't open pages because WebKit can't turn off a feature that connects around the proxy. */
+/* Alert when WebKit cannot apply the profile settings. */
 "Profiles.PagesRefused.Title" = "这个配置文件无法打开网页";
 
-/* Alert when a profile with a proxy can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC. */
-"Profiles.PagesRefused.Message" = "这个配置文件使用代理，但这个版本的 iOS 没有给 Totus 关闭 %@ 的方法，它会绕过代理直连、暴露你的真实 IP 地址。所以这个配置文件不打开任何网页。可以去掉它的代理，或换用其他配置文件。";
+/* Alert when a profile can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC. */
+"Profiles.PagesRefused.Message" = "这个版本的 iOS 无法按设置关闭 %@，此配置文件已暂停加载网页。请更改设置或切换配置文件。";
 
 /* Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris. */
 "Profiles.TimeZoneRefused.Message" = "这个配置文件给网页设的时区是 %@，但这个版本的 iOS 没有给 Totus 设定网页时区的方法。网页会读到本机自己的时区，可能和这个配置文件的其他设置对不上，所以这个配置文件不打开任何网页。可以关掉它的时区设置，或换用其他配置文件。";
-
-/* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
-"Profiles.SafariBypass.Title" = "无法在 Safari 中打开";
-
-/* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
-"Profiles.SafariBypass.Message" = "这个标签页的配置文件使用代理，而 Safari 不经过 Totus 的代理，在那里打开会直接连接网站。";
-
-/* Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy. */
-"Profiles.SafariBypass.ConfigurationProfileMessage" = "当前配置文件使用了代理，无法交给 Safari 安装。请换一个不使用代理的配置文件打开这个链接。";
 
 /* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
 "Profiles.Tray.AllProfiles" = "全部";
@@ -266,7 +254,7 @@
 /* Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name. */
 "Profiles.Tray.Switched" = "已切换到配置文件 %@";
 
-/* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
+/* Settings > Profiles: error when a profile cannot be saved. */
 "Profiles.SaveFailed" = "无法保存配置文件。";
 
 /* Settings > Profiles: error when a profile cannot be deleted. */
@@ -281,44 +269,17 @@
 /* Settings > Profiles > profile editor: placeholder of the note field. */
 "Profiles.Note" = "备注";
 
-/* Settings > Profiles > profile editor: header of the proxy section. */
-"Profiles.Proxy" = "代理";
-
-/* Settings > Profiles > profile editor: switch that turns the proxy on. */
-"Profiles.Proxy.Use" = "使用代理";
-
-/* Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5. */
-"Profiles.Proxy.Type" = "类型";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's host name or address. */
-"Profiles.Proxy.Server" = "服务器";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's port. */
-"Profiles.Proxy.Port" = "端口";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's username. */
-"Profiles.Proxy.Username" = "用户名（可选）";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's password. */
-"Profiles.Proxy.Password" = "密码（可选）";
-
-/* Settings > Profiles > profile editor: note under the proxy fields. */
-"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。欺诈网站警告的检查不经过代理。WebRTC 和 WebTransport 会绕过代理直连、暴露你的真实 IP 地址，所以用代理时这个配置文件的网页里关闭它们，网页里的视频通话用不了。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。";
-
 /* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
 "Profiles.FraudWarning" = "欺诈网站警告";
 
 /* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
-"Profiles.FraudWarning.Footer" = "打开被安全浏览列为欺诈或有害的网站前显示警告。检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不经过这个配置文件的代理。";
+"Profiles.FraudWarning.Footer" = "打开系统安全浏览服务列为欺诈或有害的网站前显示警告。";
 
 /* Settings > Profiles > profile editor: switch for WebRTC, which web pages use for video calls. */
 "Profiles.WebRTC" = "WebRTC";
 
-/* Settings > Profiles > profile editor: shown in place of the WebRTC switch while the profile uses a proxy. */
-"Profiles.WebRTC.OffWithProxy" = "开了代理时始终关闭";
-
 /* Settings > Profiles > profile editor: note under the WebRTC switch. */
-"Profiles.WebRTC.Footer" = "网页用 WebRTC 进行视频通话等实时连接。它从本机直接连接，不经过代理，所以配置文件用代理时它始终关闭；去掉代理后恢复这里的设置。";
+"Profiles.WebRTC.Footer" = "网页用 WebRTC 进行视频通话等实时连接。关闭后，网页通话可能无法使用。";
 
 /* Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device. */
 "Profiles.Fingerprint" = "指纹";
@@ -386,15 +347,6 @@
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "请输入名称。";
 
-/* Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong. */
-"Profiles.Problem.Server" = "请输入代理服务器和 1 到 65535 之间的端口。";
-
-/* Settings > Profiles > profile editor: shown when a proxy password is entered without a username. */
-"Profiles.Problem.PasswordWithoutUsername" = "填写密码时也要填写用户名。";
-
-/* Settings > Profiles > profile editor: shown when the proxy's username or password is too long. */
-"Profiles.Problem.CredentialTooLong" = "用户名和密码各自最多 255 字节。";
-
 /* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
 "Profiles.Color.Blue" = "蓝色";
 
@@ -438,7 +390,7 @@
 "Profiles.Export.Profiles" = "要导出的配置文件";
 
 /* Settings > Profiles > export: note under the list of profiles to export. */
-"Profiles.Export.Footer" = "文件里有每个配置文件的名称、颜色、备注和代理服务器。代理的用户名和密码不会导出。";
+"Profiles.Export.Footer" = "文件包含每个配置文件的名称、颜色、备注和偏好设置。";
 
 /* Settings > Profiles > export: switch that adds each profile's cookies to the export. */
 "Profiles.Export.Cookies" = "包含 Cookie";
@@ -456,10 +408,7 @@
 "Profiles.Import.Done" = "已导入配置文件";
 
 /* Settings > Profiles > import: how many profiles an import added. Takes the number. */
-"Profiles.Import.Count" = "已添加 %d 个配置文件。";
-
-/* Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number. */
-"Profiles.Import.Credentials" = "其中 %d 个需要重新填写代理用户名和密码。";
+"Profiles.Import.Count" = "已添加 %d 个配置文件。它们使用系统网络设置。";
 
 /* Settings > Profiles > import: error when the chosen file is not a profile export. */
 "Profiles.Import.NotAProfileFile" = "这个文件不是导出的配置文件。";
@@ -489,10 +438,10 @@
 "ProfileList.Title" = "无法读取配置文件列表";
 
 /* Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list. */
-"ProfileList.NewerVersion" = "配置文件列表来自更新版本的 Totus，请安装新版本。在此之前网页都不会加载，以免不经代理直接连网。";
+"ProfileList.NewerVersion" = "配置文件列表来自更新版本的 Totus，请安装新版本后继续浏览。";
 
 /* Alert shown while the profile list cannot be read: message when the list is damaged. */
-"ProfileList.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。可以重试，也可以重置配置文件。";
+"ProfileList.Damaged" = "配置文件列表读不出来，所有网页都已暂停加载。可以重试，也可以重置配置文件。";
 
 /* Alert shown while the profile list cannot be read: button that reads the list again. */
 "ProfileList.Retry" = "重试";
@@ -504,7 +453,7 @@
 "ProfileList.Reset.Title" = "重置配置文件？";
 
 /* Confirmation before the profiles are reset because their list cannot be read: message. */
-"ProfileList.Reset.Message" = "重置后只剩默认配置文件，它不使用代理，网页会直接连网。其他配置文件连同它们的数据（Cookie、历史、书签、代理密码）都会删除。读不出来的列表文件会改名保留一份，便于排查。";
+"ProfileList.Reset.Message" = "重置后只保留默认配置文件。其他配置文件连同它们的 Cookie、历史和书签都会删除。无法读取的列表文件会改名保留一份，便于排查。";
 
 /* Confirmation before the profiles are reset: the button that resets them. */
 "ProfileList.Reset.Confirm" = "重置";
@@ -519,7 +468,7 @@
 "ProfileList.Page.Waiting" = "设备解锁后 Totus 才能读取配置文件，之后网页会恢复加载。";
 
 /* Page shown instead of a web page while the profile list is damaged. */
-"ProfileList.Page.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。请在 Totus 显示的提示里重试或重置配置文件。";
+"ProfileList.Page.Damaged" = "配置文件列表读不出来，所有网页都已暂停加载。请在提示里重试或重置配置文件。";
 
 /* Privacy self-check page: title. */
 "SelfCheck.Title" = "隐私自检";
@@ -528,7 +477,7 @@
 "SelfCheck.Intro" = "这一页检查这个标签页所在的配置文件里，网页能用到什么。检查只在这台设备上进行，不连接任何网站。";
 
 /* Privacy self-check page: heading of the WebRTC and WebTransport section. */
-"SelfCheck.WebRTC.Heading" = "绕过代理的连接";
+"SelfCheck.WebRTC.Heading" = "实时连接";
 
 /* Privacy self-check page: shown while a check runs. */
 "SelfCheck.Checking" = "正在检查…";
@@ -561,10 +510,10 @@
 "SelfCheck.Unknown" = "无法检查";
 
 /* Privacy self-check page: verdict when WebRTC and WebTransport are off in every frame and worker. */
-"SelfCheck.AllOff" = "这个配置文件的网页里，WebRTC 和 WebTransport 在所有地方都已关闭，不会绕过代理连接。";
+"SelfCheck.AllOff" = "这个配置文件的网页里，WebRTC 和 WebTransport 在所有地方都已关闭。";
 
 /* Privacy self-check page: verdict when WebRTC or WebTransport is available. %@ names them. */
-"SelfCheck.SomeOn" = "这个配置文件的网页可以用 %@。这些连接不经过代理，所以只有没设代理的配置文件才应该是这样。";
+"SelfCheck.SomeOn" = "这个配置文件的网页可以用 %@。";
 
 /* Privacy self-check page: verdict when frames disagree. */
 "SelfCheck.Mixed" = "警告：各个框架和 Worker 的结果不一致，请反馈这个问题。";
@@ -648,7 +597,7 @@
 "Calendar.DownloadFailed.Title" = "无法下载日历文件";
 
 /* Alert when a calendar file can't be downloaded: message. */
-"Calendar.DownloadFailed.Message" = "无法通过这个标签页的配置文件下载这个文件。请检查它的代理后再试。";
+"Calendar.DownloadFailed.Message" = "日历文件下载失败。请检查网络连接后再试。";
 
 /* Alerts about calendar files: button that closes the alert. */
 "Calendar.OK" = "好";
@@ -699,7 +648,7 @@
 "Media.List.SeparateAudio" = "画面和声音分开提供";
 
 /* Video list: note at the bottom of the list. */
-"Media.List.Footer" = "点“读取清晰度”或“下载”之前不会发出任何请求。请求经过这个标签页的配置文件：它的代理、Cookie 和 UA。";
+"Media.List.Footer" = "点“读取清晰度”或“下载”之前不会发出任何请求。请求经过这个标签页的配置文件：它的 Cookie 和 UA。";
 
 /* Accessibility label of the button that opens the video list. %ld is the number of videos. */
 "Media.Button.Accessibility" = "这个页面的视频：%ld 个";
@@ -720,7 +669,7 @@
 "Media.Notice.Title" = "下载视频之前";
 
 /* Text of the reminder shown before the first video download. */
-"Media.Notice.Message" = "只下载你有权保存的视频。很多网站的条款和版权法不允许下载，请先确认。受保护（DRM）的视频一律不下载。下载经过这个标签页的配置文件：它的代理、Cookie 和 UA。";
+"Media.Notice.Message" = "只下载你有权保存的视频。很多网站的条款和版权法不允许下载，请先确认。受保护（DRM）的视频一律不下载。下载经过这个标签页的配置文件：它的 Cookie 和 UA。";
 
 /* Button of the reminder before the first video download that goes on with the download. */
 "Media.Notice.Continue" = "继续";
@@ -858,7 +807,7 @@
 "Extensions.Install.Profiles" = "在这些配置文件中运行";
 
 /* Extension install sheet: footer under the profiles. */
-"Extensions.Install.Profiles.Footer" = "它在每个配置文件里存的数据是分开的，它自己的页面使用配置文件的代理。这些配置文件里已打开的网页会重新加载。";
+"Extensions.Install.Profiles.Footer" = "扩展在各配置文件里的数据分开保存。所选配置文件里已打开的网页会重新加载。";
 
 /* Extension install sheet: switch that runs it in private tabs too. */
 "Extensions.Install.PrivateTabs" = "在隐私标签页中运行";
@@ -976,3 +925,15 @@
 
 /* Settings > Extensions > an extension: footer under the sites it was granted. */
 "Extensions.Settings.Grants.Footer" = "撤销后，扩展需要时可以再次询问。";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.NetworkTitle" = "使用系统网络设置？";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.NetworkMessage" = "Totus 已移除配置文件代理。继续后，所有配置文件的网页和下载都将使用系统网络设置，可能暴露你的 IP 地址。曾使用代理的配置文件仍会关闭 WebRTC。";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.StayOffline" = "保持离线";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.AllowNetworking" = "继续联网";

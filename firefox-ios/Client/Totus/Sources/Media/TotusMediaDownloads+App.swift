@@ -6,7 +6,7 @@ import Common
 import Foundation
 import UIKit
 
-/// The app's video downloads: every request goes through the task's profile (its proxy and cookies) with the tab's
+/// The app's video downloads: every request goes through the task's profile (its cookies) with the tab's
 /// User-Agent and the page's Referer, and the joined file goes into Downloads.
 extension TotusMediaDownloads {
     enum AppError: Swift.Error, Equatable {

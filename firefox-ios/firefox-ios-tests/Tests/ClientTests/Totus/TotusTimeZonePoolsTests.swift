@@ -69,7 +69,6 @@ final class TotusTimeZonePoolsTests: XCTestCase {
         flagOff.setBool(false, forKey: TotusFeatureFlags.key(for: .fingerprint))
         let policy = TotusPagePolicy(warnsOfFraudulentWebsites: true,
                                      allowsWebRTC: true,
-                                     usesProxy: false,
                                      fingerprint: TotusFingerprintSettings(templateID: "iphone-16",
                                                                            seed: 1,
                                                                            timeZone: Self.kathmandu))

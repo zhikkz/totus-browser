@@ -8,7 +8,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// M6: the video list of a tab. Reading a playlist and downloading a file go through the tab's profile (its proxy,
+/// M6: the video list of a tab. Reading a playlist and downloading a file go through the tab's profile (its
 /// cookies and User-Agent), with the Referer WebKit would send from the page.
 extension BrowserViewController {
     /// With media sniffing on, a new tab keeps the videos its pages play; the page button follows them while the tab

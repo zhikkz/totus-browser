@@ -10,13 +10,12 @@ import XCTest
 
 @MainActor
 final class TotusWebPreferencesTests: XCTestCase {
-    private static let proxied = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false, usesProxy: true)
-    private static let open = TotusPagePolicy(warnsOfFraudulentWebsites: false, allowsWebRTC: true, usesProxy: false)
+    private static let restricted = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false)
+    private static let open = TotusPagePolicy(warnsOfFraudulentWebsites: false, allowsWebRTC: true)
 
     // MARK: - WebKit's switches
 
     func testSwitches_existInThisWebKit() {
-        // Without them a profile with a proxy opens no page, so CI must fail as soon as an iOS version drops one.
         XCTAssertTrue(TotusWebKitSwitch.webRTC.exists, "WKPreferences has no _peerConnectionEnabled")
         XCTAssertTrue(TotusWebKitSwitch.webTransport.exists, "WebKit has no WebTransportEnabled feature")
     }
@@ -54,12 +53,12 @@ final class TotusWebPreferencesTests: XCTestCase {
         let registry = TotusWebPreferences(logger: MockLogger())
         let work = UUID()
 
-        let workPreferences = registry.preferences(forProfile: work, policy: Self.proxied, base: base)
+        let workPreferences = registry.preferences(forProfile: work, policy: Self.restricted, base: base)
         let defaultPreferences = registry.preferences(forProfile: nil, policy: Self.open, base: base)
 
         XCTAssertFalse(workPreferences === base)
         XCTAssertFalse(workPreferences === defaultPreferences)
-        XCTAssertTrue(registry.preferences(forProfile: work, policy: Self.proxied, base: base) === workPreferences)
+        XCTAssertTrue(registry.preferences(forProfile: work, policy: Self.restricted, base: base) === workPreferences)
         XCTAssertTrue(registry.preferences(forProfile: TotusProfile.defaultID, policy: Self.open, base: base)
                       === defaultPreferences)
         XCTAssertTrue(workPreferences.javaScriptCanOpenWindowsAutomatically)
@@ -74,7 +73,7 @@ final class TotusWebPreferencesTests: XCTestCase {
     func testPreferences_followAChangedPolicy() {
         let registry = TotusWebPreferences(logger: MockLogger())
         let work = UUID()
-        let preferences = registry.preferences(forProfile: work, policy: Self.proxied, base: WKPreferences())
+        let preferences = registry.preferences(forProfile: work, policy: Self.restricted, base: WKPreferences())
 
         _ = registry.preferences(forProfile: work, policy: Self.open, base: WKPreferences())
 
@@ -84,7 +83,7 @@ final class TotusWebPreferencesTests: XCTestCase {
 
     func testForEach_changesEveryProfilesPreferences() {
         let registry = TotusWebPreferences(logger: MockLogger())
-        let first = registry.preferences(forProfile: UUID(), policy: Self.proxied, base: WKPreferences())
+        let first = registry.preferences(forProfile: UUID(), policy: Self.restricted, base: WKPreferences())
         let second = registry.preferences(forProfile: nil, policy: Self.open, base: WKPreferences())
 
         registry.forEach { $0.javaScriptCanOpenWindowsAutomatically = true }
@@ -93,106 +92,60 @@ final class TotusWebPreferencesTests: XCTestCase {
         XCTAssertTrue(second.javaScriptCanOpenWindowsAutomatically)
     }
 
-    func testPolicy_withAProxy_hasNoWebRTCOrWebTransportAndRunsTheLeakGuard() {
-        XCTAssertTrue(Self.proxied.runsLeakGuardScript)
-        XCTAssertFalse(Self.proxied.allowsWebTransport)
-        XCTAssertFalse(Self.open.runsLeakGuardScript)
-        XCTAssertTrue(Self.open.allowsWebTransport)
-        let asked = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: true, usesProxy: true)
-        XCTAssertFalse(asked.allowsWebRTC, "A proxy turns WebRTC off whatever is asked")
-        XCTAssertEqual(TotusPagePolicy.unknownProfile, Self.proxied)
-        let profile = TotusProfile(name: "Work",
-                                   color: .blue,
-                                   proxy: TotusProxySettings(kind: .http, host: "proxy.example", port: 8080),
-                                   warnsOfFraudulentWebsites: false,
-                                   webRTC: .allowed)
-        XCTAssertEqual(TotusPagePolicy(profile),
-                       TotusPagePolicy(warnsOfFraudulentWebsites: false, allowsWebRTC: false, usesProxy: true))
-    }
-
-    func testSwitchesLeftOn_areThoseAProxyNeedsOffThatAreOn() {
+    func testSwitchesLeftOn_reportWebRTCWhenItShouldBeOff() {
         let preferences = WKPreferences()
         TotusWebKitSwitch.webRTC.setEnabled(true, in: preferences)
         TotusWebKitSwitch.webTransport.setEnabled(true, in: preferences)
-        XCTAssertEqual(Self.proxied.switchesLeftOn(in: preferences), [.webRTC, .webTransport])
+        XCTAssertEqual(Self.restricted.switchesLeftOn(in: preferences), [.webRTC])
         XCTAssertEqual(Self.open.switchesLeftOn(in: preferences), [])
 
         let registry = TotusWebPreferences(logger: MockLogger())
-        let applied = registry.preferences(forProfile: UUID(), policy: Self.proxied, base: preferences)
-        XCTAssertEqual(Self.proxied.switchesLeftOn(in: applied), [])
+        let applied = registry.preferences(forProfile: UUID(), policy: Self.restricted, base: preferences)
+        XCTAssertEqual(Self.restricted.switchesLeftOn(in: applied), [])
     }
 
-    func testRefusal_isForPagesOfAProxiedProfileWithASwitchLeftOn() throws {
+    func testRefusal_isForPagesOfAProfileWithASwitchLeftOn() throws {
         let configuration = WKWebViewConfiguration()
         TotusWebKitSwitch.webRTC.setEnabled(true, in: configuration.preferences)
         TotusWebKitSwitch.webTransport.setEnabled(false, in: configuration.preferences)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         let page = URL(string: "https://example.com/")
 
-        let refusal = try XCTUnwrap(TotusPageRefusal(webView: webView, url: page, policy: Self.proxied))
+        let refusal = try XCTUnwrap(TotusPageRefusal(webView: webView, url: page, policy: Self.restricted))
 
         XCTAssertEqual(refusal.reason, .switchesLeftOn([.webRTC]))
-        XCTAssertEqual(refusal.logDescription, "WebKit cannot turn off WebRTC in a proxied profile")
+        XCTAssertEqual(refusal.logDescription, "WebKit cannot turn off WebRTC in this profile")
         XCTAssertTrue(refusal.alert.message?.contains("WebRTC") == true)
         XCTAssertNil(TotusPageRefusal(webView: webView, url: page, policy: Self.open))
-        XCTAssertNil(TotusPageRefusal(webView: webView, url: URL(string: "about:blank"), policy: Self.proxied))
+        XCTAssertNil(TotusPageRefusal(webView: webView, url: URL(string: "about:blank"), policy: Self.restricted))
         XCTAssertNil(TotusPageRefusal(webView: webView,
                                       url: URL(string: "internal://local/about/home"),
-                                      policy: Self.proxied))
+                                      policy: Self.restricted))
         TotusWebKitSwitch.webRTC.setEnabled(false, in: configuration.preferences)
-        XCTAssertNil(TotusPageRefusal(webView: webView, url: page, policy: Self.proxied))
+        XCTAssertNil(TotusPageRefusal(webView: webView, url: page, policy: Self.restricted))
     }
 
     // MARK: - Pages
 
-    func testPage_ofAProxiedProfile_hasNoWebRTCOrWebTransportInAnyFrameOrWorker() async throws {
+    func testPage_withWebRTCOff_keepsWebTransportInFramesAndWorkers() async throws {
         let off = WKWebViewConfiguration()
         let registry = TotusWebPreferences(logger: MockLogger())
-        off.preferences = registry.preferences(forProfile: UUID(), policy: Self.proxied, base: off.preferences)
+        off.preferences = registry.preferences(forProfile: UUID(), policy: Self.restricted, base: off.preferences)
         let on = WKWebViewConfiguration()
         on.preferences = registry.preferences(forProfile: nil, policy: Self.open, base: on.preferences)
 
-        let proxied = try await apisInFrames(with: off)
+        let restricted = try await apisInFrames(with: off)
         let direct = try await apisInFrames(with: on)
 
         let frames = ["page", "blank frame", "source frame", "markup frame", "nested frame"]
         for frame in frames {
-            XCTAssertEqual(proxied[frame], "", "\(frame) has \(proxied[frame] ?? "no answer")")
+            XCTAssertEqual(restricted[frame], "WebTransport", "\(frame) has \(restricted[frame] ?? "no answer")")
             XCTAssertTrue(direct[frame]?.contains("RTCPeerConnection") == true, "\(frame): \(direct[frame] ?? "")")
             XCTAssertTrue(direct[frame]?.contains("WebTransport") == true, "\(frame): \(direct[frame] ?? "")")
         }
-        XCTAssertEqual(proxied["worker"], "")
+        XCTAssertEqual(restricted["worker"], "WebTransport")
         let directWorker = Set((direct["worker"] ?? "").split(separator: ",").map(String.init))
         XCTAssertTrue(directWorker.isSuperset(of: ["RTCDataChannel", "WebTransport"]), direct["worker"] ?? "no answer")
-    }
-
-    func testUserScripts_ofAProfileWithAProxy_includeTheLeakGuard() {
-        let unknownStore = WKWebViewConfiguration()
-        unknownStore.websiteDataStore = .nonPersistent()
-        let proxied = WKWebView(frame: .zero, configuration: unknownStore)
-        let defaultStore = WKWebViewConfiguration()
-        defaultStore.websiteDataStore = TotusWebsiteDataStores.shared.store(forProfile: nil, isPrivate: false)
-        let direct = WKWebView(frame: .zero, configuration: defaultStore)
-        XCTAssertFalse(TotusProfileManager.shared.pagePolicy(inProfile: nil).usesProxy)
-
-        UserScriptManager.shared.injectUserScriptsIntoWebView(proxied,
-                                                              nightMode: false,
-                                                              noImageMode: false,
-                                                              backgroundAudio: false,
-                                                              isProxyEnabled: false)
-        UserScriptManager.shared.injectUserScriptsIntoWebView(direct,
-                                                              nightMode: false,
-                                                              noImageMode: false,
-                                                              backgroundAudio: false,
-                                                              isProxyEnabled: false)
-
-        let guardSource = "proxyLeakGuard"
-        XCTAssertTrue(proxied.configuration.userContentController.userScripts.contains {
-            $0.source.contains(guardSource)
-        }, "A store no profile has is treated as a profile with a proxy")
-        XCTAssertFalse(direct.configuration.userContentController.userScripts.contains {
-            $0.source.contains(guardSource)
-        })
     }
 
     // MARK: - Helpers

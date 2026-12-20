@@ -60,20 +60,17 @@ final class TotusSelfCheckTests: XCTestCase {
 
     // MARK: - What it finds
 
-    func testPage_inAProfileWithAProxy_findsEverythingOff() async throws {
-        let result = try await check(policy: TotusPagePolicy(warnsOfFraudulentWebsites: true,
-                                                             allowsWebRTC: true,
-                                                             usesProxy: true))
-
-        XCTAssertEqual(result.verdict, TotusStrings.SelfCheck.allOff, result.details)
-        XCTAssertFalse(result.details.contains("yes") || result.details.contains("unknown"), result.details)
+    func testPage_withWebRTCOff_findsOnlyWebTransport() async throws {
+        let result = try await check(policy: TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false))
+        XCTAssertEqual(result.verdict,
+                       TotusStrings.SelfCheck.someOn.replacingOccurrences(of: "%@", with: "WebTransport"),
+                       result.details)
         XCTAssertEqual(result.candidates, "")
     }
 
     func testPage_inAProfileThatConnectsDirectly_findsWebRTCAndWebTransport() async throws {
         let result = try await check(policy: TotusPagePolicy(warnsOfFraudulentWebsites: true,
-                                                             allowsWebRTC: true,
-                                                             usesProxy: false))
+                                                             allowsWebRTC: true))
 
         XCTAssertEqual(result.verdict,
                        TotusStrings.SelfCheck.someOn.replacingOccurrences(of: "%@", with: "WebRTC + WebTransport"),

@@ -35,11 +35,11 @@ struct DefaultHTMLDataRequest: HTMLDataRequest {
 
     func fetchDataForURL(_ url: URL) async throws -> Data {
 #if TOTUS
-        // TOTUS: the proxy of the profile the request is made for and the web views' User-Agent, not an old
+        // TOTUS: the request’s profile and the web views' User-Agent, not an old
         // desktop Safari's; nothing is sent without them (D20).
         guard #available(iOS 17.0, *), let totusScope else { throw SiteImageError.invalidHTML }
         let configuration = URLSessionConfiguration.ephemeral
-        let route = TotusProxyRoutes.shared.configure(configuration, forProfile: totusScope.profileID)
+        let route = TotusProfileRoutes.shared.configure(configuration, forProfile: totusScope.profileID)
         guard let userAgent = try? await TotusNetwork.shared.userAgent(for: route) else {
             throw SiteImageError.invalidHTML
         }

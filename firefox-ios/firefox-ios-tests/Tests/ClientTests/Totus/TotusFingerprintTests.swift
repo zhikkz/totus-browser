@@ -104,14 +104,12 @@ final class TotusFingerprintTests: XCTestCase {
 
         fingerprint.injectIfNeeded(into: webView,
                                    policy: TotusPagePolicy(warnsOfFraudulentWebsites: true,
-                                                           allowsWebRTC: true,
-                                                           usesProxy: false))
+                                                           allowsWebRTC: true))
         XCTAssertTrue(webView.configuration.userContentController.userScripts.isEmpty)
 
         fingerprint.injectIfNeeded(into: webView,
                                    policy: TotusPagePolicy(warnsOfFraudulentWebsites: true,
                                                            allowsWebRTC: true,
-                                                           usesProxy: false,
                                                            fingerprint: settings))
         XCTAssertEqual(webView.configuration.userContentController.userScripts.count, 1)
     }

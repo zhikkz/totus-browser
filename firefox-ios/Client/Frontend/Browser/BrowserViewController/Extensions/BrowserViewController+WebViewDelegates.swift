@@ -492,7 +492,7 @@ extension BrowserViewController: WKUIDelegate {
                                        writeToPhotoAlbum: writeToPhotoAlbum)
 
 #if TOTUS
-            // TOTUS: the image is fetched through the proxy of the tab's profile, with its cookies.
+            // TOTUS: the image is fetched through the tab's profile, with its cookies.
             actionBuilder.totusContext = TotusTabRequestContext(tab: currentTab, page: currentTab.url)
 #endif
             actionBuilder.addCopyImage(url: url)
@@ -758,7 +758,7 @@ extension BrowserViewController: WKNavigationDelegate {
 #if TOTUS
     /// TOTUS: Safari switches the content mode along with the User-Agent, so a desktop site also sees a desktop
     /// platform (`navigator.platform` and the viewport). Everything else is decided by the method above, except that
-    /// a profile with a proxy opens no page while WebKit cannot turn off what would connect around the proxy.
+    /// a page waits until WebKit can apply its profile settings.
     @MainActor
     func webView(
         _ webView: WKWebView,
@@ -1152,11 +1152,6 @@ extension BrowserViewController: WKNavigationDelegate {
                 totusOfferCalendar(url, from: webView)
                 return .cancel
             }
-            // TOTUS: calendars open in Safari, which does not use the profile's proxy.
-            guard TotusAuxiliaryWebView.mayOpenInSafari(from: webView) else {
-                present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar), animated: true)
-                return .cancel
-            }
 #endif
             let alertMessage: String
             if let baseDomain = url.baseDomain {
@@ -1180,15 +1175,6 @@ extension BrowserViewController: WKNavigationDelegate {
             return .cancel
         }
 
-#if TOTUS
-        // TOTUS: configuration profiles open in Safari, which does not use the profile's proxy.
-        if featureFlagsProvider.isEnabled(.configurationProfile),
-           response.mimeType == MIMEType.ConfigurationProfile,
-           !TotusAuxiliaryWebView.mayOpenInSafari(from: webView) {
-            present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .configurationProfile), animated: true)
-            return .cancel
-        }
-#endif
         if presentConfigurationProfileAlertIfNeeded(for: response) {
             return .cancel
         }
@@ -1223,7 +1209,7 @@ extension BrowserViewController: WKNavigationDelegate {
             }
             if response.mimeType != MIMEType.HTML {
 #if TOTUS
-                // TOTUS: the document is fetched through the proxy of the tab's profile.
+                // TOTUS: the document is fetched through the tab's profile.
                 if webViewDocFetchEnabled {
                     // WebView fetch reads the document directly from the view, so no request is required.
                     tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
@@ -1302,7 +1288,7 @@ extension BrowserViewController: WKNavigationDelegate {
         }
 
 #if TOTUS
-        // TOTUS: the PDF is fetched through the proxy of the tab's profile, with its cookies, cache and User-Agent.
+        // TOTUS: the PDF is fetched through the tab's profile, with its cookies, cache and User-Agent.
         // The session sends the tab's cookies itself, so none are added to the request.
         let context = TotusTabRequestContext(tab: tab)
         let makePDF: @MainActor ([HTTPCookie], URLCredential?) -> DefaultTemporaryDocument = { _, credential in

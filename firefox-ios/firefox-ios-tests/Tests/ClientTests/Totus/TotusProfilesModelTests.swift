@@ -12,9 +12,6 @@ import XCTest
 
 @MainActor
 final class TotusProfilesModelTests: XCTestCase {
-    private static let credential = TotusProxyCredential(username: "user", password: "secret")
-
-    private var credentials: TotusMemoryProxyCredentialStore!
     private var store: TotusMemoryProfileStore!
     private var notificationCenter: NotificationCenter!
     private var manager: TotusProfileManager!
@@ -23,14 +20,12 @@ final class TotusProfilesModelTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        credentials = TotusMemoryProxyCredentialStore()
         store = TotusMemoryProfileStore()
         notificationCenter = NotificationCenter()
         openedTabs = []
         openedPages = []
         manager = TotusProfileManager(
-            credentials: credentials,
-            routes: TotusProxyRoutes(),
+            routes: TotusProfileRoutes(),
             dataStores: TotusWebsiteDataStores(makePersistentStore: { _ in .nonPersistent() },
                                                makeDefaultStore: { .nonPersistent() },
                                                removePersistentStore: { _ in }),
@@ -43,7 +38,6 @@ final class TotusProfilesModelTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        credentials = nil
         store = nil
         notificationCenter = nil
         manager = nil
@@ -66,18 +60,6 @@ final class TotusProfilesModelTests: XCTestCase {
         var named = TotusProfile.makeDefault()
         named.name = "Personal"
         XCTAssertEqual(TotusProfilesModel.displayName(of: named), "Personal")
-    }
-
-    func testProxySummary_namesTheTypeAndServer() {
-        var profile = TotusProfile(name: "Work", color: .blue)
-        XCTAssertEqual(TotusProfilesModel.proxySummary(of: profile), TotusStrings.Profiles.direct)
-
-        profile.proxy = TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080)
-        XCTAssertEqual(TotusProfilesModel.proxySummary(of: profile), "SOCKS5 · proxy.example:1080")
-        profile.proxy = TotusProxySettings(kind: .https, host: "[2001:db8::1]", port: 443)
-        XCTAssertEqual(TotusProfilesModel.proxySummary(of: profile), "HTTPS · [2001:db8::1]:443")
-        profile.proxy = TotusProxySettings(kind: .http, host: "2001:db8::1", port: 8080)
-        XCTAssertEqual(TotusProfilesModel.proxySummary(of: profile), "HTTP · [2001:db8::1]:8080")
     }
 
     func testAdd_startsADraftInAColorNoProfileHas() {
@@ -130,40 +112,19 @@ final class TotusProfilesModelTests: XCTestCase {
         XCTAssertNil(model.editing?.fingerprint)
     }
 
-    func testEdit_showsTheSavedPassword() {
-        let work = TotusProfile(name: "Work", color: .blue, proxy: makeProxy(hasCredential: true))
-        credentials.credentials[work.id] = Self.credential
-        store.list = TotusProfileList(profiles: [work])
-        manager.start(store: store)
-        let model = makeModel()
-
-        model.edit(work)
-
-        XCTAssertEqual(model.editing?.id, work.id)
-        XCTAssertEqual(model.editing?.username, "user")
-        XCTAssertEqual(model.editing?.password, "secret")
-    }
-
-    func testSave_addsTheProfileWithItsPasswordInTheKeychainAndClosesTheEditor() async throws {
+    func testSave_addsTheProfileAndClosesTheEditor() async throws {
         manager.start(store: store)
         let model = makeModel()
         model.add()
         var draft = try XCTUnwrap(model.editing)
         draft.name = "Work"
-        draft.usesProxy = true
-        draft.proxyKind = .socks5
-        draft.host = "proxy.example"
-        draft.port = "1080"
-        draft.username = "user"
-        draft.password = "secret"
 
         await model.save(draft)
 
         XCTAssertNil(model.editing)
         XCTAssertNil(model.failure)
         let saved = try XCTUnwrap(store.list.profile(withID: draft.id))
-        XCTAssertEqual(saved.proxy, makeProxy(hasCredential: true))
-        XCTAssertEqual(credentials.credentials[draft.id], Self.credential)
+        XCTAssertEqual(saved.name, "Work")
         XCTAssertEqual(model.profiles.last?.id, draft.id)
     }
 
@@ -182,9 +143,8 @@ final class TotusProfilesModelTests: XCTestCase {
         XCTAssertEqual(model.profiles.count, 1)
     }
 
-    func testDuplicate_copiesTheSettingsAndPasswordButNotTheID() async throws {
-        let work = TotusProfile(name: "Work", color: .red, note: "n", proxy: makeProxy(hasCredential: true))
-        credentials.credentials[work.id] = Self.credential
+    func testDuplicate_copiesTheSettingsButNotTheID() async throws {
+        let work = TotusProfile(name: "Work", color: .red, note: "n")
         store.list = TotusProfileList(profiles: [work])
         manager.start(store: store)
         let model = makeModel()
@@ -196,8 +156,6 @@ final class TotusProfilesModelTests: XCTestCase {
         XCTAssertEqual(copy.name, String(format: TotusStrings.Profiles.copyName, "Work"))
         XCTAssertEqual(copy.color, .red)
         XCTAssertEqual(copy.note, "n")
-        XCTAssertEqual(copy.proxy, makeProxy(hasCredential: true))
-        XCTAssertEqual(credentials.credentials[copy.id], Self.credential)
     }
 
     func testDuplicate_ofTheUnnamedDefaultProfile_namesTheCopy() async throws {
@@ -209,8 +167,6 @@ final class TotusProfilesModelTests: XCTestCase {
         let copy = try XCTUnwrap(model.profiles.last)
         XCTAssertFalse(copy.isDefault)
         XCTAssertEqual(copy.name, String(format: TotusStrings.Profiles.copyName, TotusStrings.Profiles.defaultName))
-        XCTAssertNil(copy.proxy)
-        XCTAssertNil(credentials.credentials[copy.id])
     }
 
     func testRemove_deletesTheProfile() async {
@@ -317,9 +273,5 @@ final class TotusProfilesModelTests: XCTestCase {
             self?.openedTabs.append(profile.id)
             self?.openedPages.append(page)
         }
-    }
-
-    private func makeProxy(hasCredential: Bool) -> TotusProxySettings {
-        TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080, hasCredential: hasCredential)
     }
 }

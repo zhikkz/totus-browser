@@ -10,7 +10,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// D19: a calendar file a page offers is downloaded through the tab's profile (its proxy, cookies and User-Agent),
+/// D19: a calendar file a page offers is downloaded through the tab's profile (its cookies and User-Agent),
 /// read in the app, and its events added one by one with the system's event editor, where the person checks each and
 /// picks the calendar. Nothing is handed to Safari.
 extension BrowserViewController {

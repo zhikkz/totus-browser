@@ -7,55 +7,36 @@ import Shared
 import UIKit
 import WebKit
 
-/// What WebKit lets a profile's pages do, which of upstream's guards against requests that bypass a proxy they get,
-/// and what they read about the device.
+/// The privacy settings of a profile’s web pages.
 struct TotusPagePolicy: Equatable, Sendable {
     /// For a profile the list does not name: nothing connects for it, and its pages get every guard.
-    static let unknownProfile = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false, usesProxy: true)
+    static let unknownProfile = TotusPagePolicy(warnsOfFraudulentWebsites: true, allowsWebRTC: false)
 
     var warnsOfFraudulentWebsites: Bool
-    /// Never with a proxy: WebKit sends WebRTC's traffic straight from the device, around the proxy.
     let allowsWebRTC: Bool
-    /// Whether the pages connect through a proxy: they then get upstream's rule that blocks DNS prefetching,
-    /// which before iOS 27.2 looks hosts up outside the proxy.
-    let usesProxy: Bool
     /// Nil when the pages read the real values.
     var fingerprint: TotusFingerprintSettings?
 
     init(warnsOfFraudulentWebsites: Bool,
          allowsWebRTC: Bool,
-         usesProxy: Bool,
          fingerprint: TotusFingerprintSettings? = nil) {
         self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
-        self.allowsWebRTC = allowsWebRTC && !usesProxy
-        self.usesProxy = usesProxy
+        self.allowsWebRTC = allowsWebRTC
         self.fingerprint = fingerprint
     }
 
     init(_ profile: TotusProfile) {
         self.init(warnsOfFraudulentWebsites: profile.warnsOfFraudulentWebsites,
                   allowsWebRTC: !profile.blocksWebRTC,
-                  usesProxy: profile.proxy != nil,
                   fingerprint: profile.usesFingerprint ? profile.fingerprint : nil)
     }
 
-    /// WebTransport runs over QUIC, which an HTTP CONNECT or SOCKS5 proxy does not carry, so it is off with a proxy.
-    var allowsWebTransport: Bool { !usesProxy }
-
-    /// Whether the pages get upstream's leak guard script, which blocks cross-site WebAuthn requests WebKit makes
-    /// outside the proxy.
-    var runsLeakGuardScript: Bool { usesProxy }
-
-    /// The switches this policy needs off that are not off in `preferences`, because WebKit has no way to turn them
-    /// off. Pages must not load with any: they could connect around the proxy.
+    /// Pages must wait if WebKit cannot apply a required privacy setting.
     @MainActor
     func switchesLeftOn(in preferences: WKPreferences) -> [TotusWebKitSwitch] {
         var left: [TotusWebKitSwitch] = []
         if !allowsWebRTC, TotusWebKitSwitch.webRTC.isEnabled(in: preferences) != false {
             left.append(.webRTC)
-        }
-        if !allowsWebTransport, TotusWebKitSwitch.webTransport.isEnabled(in: preferences) != false {
-            left.append(.webTransport)
         }
         return left
     }
@@ -94,7 +75,7 @@ final class TotusWebPreferences {
             profilePreferences.isFraudulentWebsiteWarningEnabled = policy.warnsOfFraudulentWebsites
         }
         apply(.webRTC, enabled: policy.allowsWebRTC, to: profilePreferences)
-        apply(.webTransport, enabled: policy.allowsWebTransport, to: profilePreferences)
+        apply(.webTransport, enabled: true, to: profilePreferences)
         return profilePreferences
     }
 
@@ -104,7 +85,7 @@ final class TotusWebPreferences {
         let extensionPreferences = WKPreferences()
         extensionPreferences.isFraudulentWebsiteWarningEnabled = policy.warnsOfFraudulentWebsites
         apply(.webRTC, enabled: policy.allowsWebRTC, to: extensionPreferences)
-        apply(.webTransport, enabled: policy.allowsWebTransport, to: extensionPreferences)
+        apply(.webTransport, enabled: true, to: extensionPreferences)
         return extensionPreferences
     }
 
@@ -221,8 +202,7 @@ struct TotusWebKitSwitch: Equatable, Sendable {
     }
 }
 
-/// A page load refused because WebKit cannot do what the page's profile needs: turn off a switch its proxy needs
-/// off, or give the pages the profile's time zone, which they would otherwise read as the device's.
+/// A page load refused because WebKit cannot apply the profile’s settings.
 @MainActor
 struct TotusPageRefusal {
     enum Reason: Equatable {
@@ -255,7 +235,7 @@ struct TotusPageRefusal {
     var logDescription: String {
         switch reason {
         case .switchesLeftOn(let switches):
-            "WebKit cannot turn off \(switches.map(\.name).joined(separator: ", ")) in a proxied profile"
+            "WebKit cannot turn off \(switches.map(\.name).joined(separator: ", ")) in this profile"
         case .timeZoneNotSet(let timeZone):
             "the web view does not have the profile's time zone \(timeZone)"
         }
@@ -275,9 +255,4 @@ struct TotusPageRefusal {
         alert.addAction(UIAlertAction(title: TotusStrings.Profiles.ok, style: .default))
         return alert
     }
-}
-
-/// A tab waiting for upstream's proxy leak guard rule.
-struct TotusWeakContentBlockerTab {
-    weak var tab: ContentBlockerTab?
 }

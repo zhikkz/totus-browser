@@ -42,7 +42,7 @@ final class TrendingSearchClient: TrendingSearchClientProvider, Sendable {
     }
 
 #if TOTUS
-    // TOTUS: a session for the profile of the window searched in, through its proxy; replaced when either changes.
+    // TOTUS: a session for the profile of the window searched in, replaced when the profile changes.
     init(
         window: WindowUUID? = nil,
         logger: Logger = DefaultLogger.shared,

@@ -79,7 +79,7 @@ extension ClosedTabsStore {
         let closedTab = ClosedTab(url: url,
                                   title: title,
                                   lastExecutedTime: lastExecutedTime,
-                                  profileID: key == TotusProxyRoutes.defaultProfileID ? nil : key)
+                                  profileID: key == TotusProfileRoutes.defaultProfileID ? nil : key)
         tabs.insert(closedTab, at: 0)
         let ofProfile = tabs.indices.filter { Self.profileKey(tabs[$0].profileID) == key }
         if ofProfile.count > maxNumberOfStoredClosedTabs, let oldest = ofProfile.last {
@@ -116,7 +116,7 @@ extension ClosedTabsStore {
     }
 
     private static func profileKey(_ profileID: UUID?) -> UUID {
-        profileID ?? TotusProxyRoutes.defaultProfileID
+        profileID ?? TotusProfileRoutes.defaultProfileID
     }
 }
 #endif

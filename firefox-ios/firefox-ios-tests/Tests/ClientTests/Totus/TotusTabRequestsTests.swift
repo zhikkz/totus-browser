@@ -11,12 +11,12 @@ import XCTest
 
 @MainActor
 final class TotusTabRequestsTests: XCTestCase {
-    private static let targetHost = "proxy-target.totus.test"
+    private static let targetHost = "127.0.0.1"
 
     private var cachesRoot: URL!
     private var caches: TotusRequestCaches!
     private var target: TotusTestTarget?
-    private var proxy: TotusTestProxy?
+    private var targetPort: UInt16 = 0
 
     override func setUp() async throws {
         try await super.setUp()
@@ -25,8 +25,6 @@ final class TotusTabRequestsTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        proxy?.stop()
-        proxy = nil
         target?.stop()
         target = nil
         caches = nil
@@ -148,17 +146,17 @@ final class TotusTabRequestsTests: XCTestCase {
 
     // MARK: - Sessions
 
-    func testConfigure_setsTheProfilesProxyCookiesAndCache() async throws {
-        let routes = TotusProxyRoutes()
+    func testConfigure_setsTheProfilesCookiesAndCache() async throws {
+        let routes = TotusProfileRoutes()
         let work = UUID()
-        routes.setConfigurations([TotusProxyRoutes.unreachable], forProfile: work)
+        routes.setAvailable(true, forProfile: work)
         let requests = TotusTabRequests(routes: routes, caches: caches, network: TotusNetwork())
         let configuration = URLSessionConfiguration.ephemeral
 
         let setup = await requests.configure(configuration, for: makeContext(profileID: work, cookieStore: nil))
 
         XCTAssertEqual(setup.route.profileID, work)
-        XCTAssertEqual(configuration.proxyConfigurations.count, 1)
+        XCTAssertTrue(configuration.proxyConfigurations.isEmpty)
         XCTAssertTrue(configuration.httpCookieStorage === setup.cookies.storage)
         XCTAssertFalse(configuration.httpCookieStorage === HTTPCookieStorage.shared)
         XCTAssertTrue(configuration.httpShouldSetCookies)
@@ -168,7 +166,7 @@ final class TotusTabRequestsTests: XCTestCase {
     }
 
     func testConfigure_forAnUnknownProfile_cannotConnect() async {
-        let requests = TotusTabRequests(routes: TotusProxyRoutes(), caches: caches, network: TotusNetwork())
+        let requests = TotusTabRequests(routes: TotusProfileRoutes(), caches: caches, network: TotusNetwork())
         let configuration = URLSessionConfiguration.ephemeral
 
         _ = await requests.configure(configuration, for: .unknown)
@@ -177,8 +175,8 @@ final class TotusTabRequestsTests: XCTestCase {
         XCTAssertNil(configuration.urlCache)
     }
 
-    func testData_goesThroughTheProfilesProxy_withTheTabsCookies_andKeepsTheOnesSet() async throws {
-        let (requests, work) = try await startProxy(headers: ["Set-Cookie: fromServer=1; Path=/"])
+    func testData_sendsTheTabsCookies_andKeepsTheOnesSet() async throws {
+        let (requests, work) = try await startServer(headers: ["Set-Cookie: fromServer=1; Path=/"])
         let dataStore = WKWebsiteDataStore.nonPersistent()
         await dataStore.httpCookieStore.setCookie(try cookie("fromTab", domain: Self.targetHost))
 
@@ -188,7 +186,6 @@ final class TotusTabRequestsTests: XCTestCase {
                                                 configuration: Self.configuration())
 
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(TotusTestTarget.title))
-        XCTAssertEqual(proxy?.requestedHosts.first, Self.targetHost)
         let head = try XCTUnwrap(target?.requestHeads.last).lowercased()
         XCTAssertTrue(head.contains("cookie: fromtab=1"), head)
         XCTAssertTrue(head.contains("user-agent: totustab/1"), head)
@@ -196,27 +193,8 @@ final class TotusTabRequestsTests: XCTestCase {
         XCTAssertEqual(kept.first { $0.name == "fromServer" }?.value, "1")
     }
 
-    func testData_whenTheProxyStops_failsWithoutConnectingDirectly() async throws {
-        let (requests, work) = try await startProxy(headers: [])
-        let context = makeContext(profileID: work, cookieStore: nil)
-        _ = try await requests.data(for: URLRequest(url: targetURL()),
-                                    context: context,
-                                    configuration: Self.configuration())
-        let connections = try XCTUnwrap(target?.connectionCount)
-
-        proxy?.stop()
-
-        do {
-            _ = try await requests.data(for: URLRequest(url: targetURL()),
-                                        context: context,
-                                        configuration: Self.configuration())
-            XCTFail("The request must fail without the proxy")
-        } catch {}
-        XCTAssertEqual(target?.connectionCount, connections)
-    }
-
     func testData_forAnUnknownProfile_fails() async throws {
-        let (requests, _) = try await startProxy(headers: [])
+        let (requests, _) = try await startServer(headers: [])
 
         do {
             _ = try await requests.data(for: URLRequest(url: targetURL()),
@@ -225,7 +203,6 @@ final class TotusTabRequestsTests: XCTestCase {
             XCTFail("A profile that does not exist cannot connect")
         } catch {}
         XCTAssertEqual(target?.connectionCount, 0)
-        XCTAssertEqual(proxy?.requestedHosts.count, 0)
     }
 
     // MARK: - Helpers
@@ -236,25 +213,18 @@ final class TotusTabRequestsTests: XCTestCase {
         return configuration
     }
 
-    /// Starts the target and an HTTP proxy for a new profile; requests for the profile go through it.
-    private func startProxy(headers: [String]) async throws -> (TotusTabRequests, UUID) {
+    private func startServer(headers: [String]) async throws -> (TotusTabRequests, UUID) {
         let target = try TotusTestTarget(headers: headers)
         self.target = target
-        let targetPort = try await target.start()
-        let proxy = TotusTestProxy(kind: .httpConnect, targetPort: targetPort)
-        self.proxy = proxy
-        let port = try await proxy.start()
-        let settings = TotusProxySettings(kind: .http, host: "127.0.0.1", port: port, hasCredential: false)
-        let routes = TotusProxyRoutes()
+        targetPort = try await target.start()
+        let routes = TotusProfileRoutes()
         let work = UUID()
-        routes.setConfigurations(TotusProxyConfigurations.configurations(for: .proxy(settings), credential: nil),
-                                 forProfile: work)
+        routes.setAvailable(true, forProfile: work)
         return (TotusTabRequests(routes: routes, caches: caches, network: TotusNetwork()), work)
     }
 
-    /// A different URL each time; the proxy sends every host to the target.
     private func targetURL() -> URL {
-        URL(string: "http://\(Self.targetHost)/?request=\(UUID().uuidString)")!
+        URL(string: "http://\(Self.targetHost):\(targetPort)/?request=\(UUID().uuidString)")!
     }
 
     private func makeContext(profileID: UUID?, cookieStore: TotusCookieStoring?) -> TotusTabRequestContext {

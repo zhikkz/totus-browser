@@ -20,7 +20,7 @@ Options of a targeted run (names separated by spaces or commas; all and none sta
                   ClientTests. Swift Testing suites and their tests can be named too; a test gets its `()` back, as
                   xcodebuild needs it there.
   --ui-tests      none, all, or any of: launch (the first and second launch the capture starts with), onboarding
-                  (the onboarding test) and the scenarios' tests (test9Proxy), which must be declared in the
+                  (the onboarding test) and the scenarios' tests (test8Profiles), which must be declared in the
                   scenarios' class
   --user-agent    none, all, iphone or ipad
   --site-checks   whether sites are opened in Safari and Totus too: those that use Service Workers or CreepJS (any tier)
@@ -36,7 +36,6 @@ Prints `name=value` lines for $GITHUB_OUTPUT:
   ui_launch     true when the capture starts with the first and second launch
   ui_tests      the -only-testing arguments of the UI tests in the capture, empty when none run
   ui_expect     the hosts the capture must show looked up, which proves the scenarios that look them up ran
-  ui_proxy      true when the proxy scenario runs
   ua_devices    the simulators the User-Agent is compared on, empty when none
 Exits 2 on a name it does not take.
 
@@ -58,7 +57,6 @@ CLIENT_TARGET = "ClientTests"
 TESTS = Path(__file__).resolve().parents[3] / "firefox-ios" / "firefox-ios-tests" / "Tests"
 CLIENT_SOURCES = TESTS / CLIENT_TARGET
 UI_SOURCES = TESTS / "XCUITests"
-PROXY_SCENARIO = "test9Proxy"
 # The public hosts a scenario looks up. The capture must show them, or the scenario did not really run.
 SCENARIO_HOSTS = {
     "test1BrowsePublicPages": ("example.com", "www.wikipedia.org"),
@@ -169,13 +167,13 @@ def hosts_of(tests):
 
 
 def ui_tests(text, default, scenarios, onboarding, root=UI_SOURCES):
-    """`(launch, -only-testing arguments, hosts to expect, proxy scenario)` for the traffic capture."""
+    """`(launch, -only-testing arguments, hosts to expect)` for the traffic capture."""
     found = names(text, default)
     if found == ["all"]:
         everything = [f"-only-testing:{onboarding}", f"-only-testing:{scenarios}"]
-        return True, everything, hosts_of(SCENARIO_HOSTS), True
+        return True, everything, hosts_of(SCENARIO_HOSTS)
     if found == ["none"]:
-        return False, [], [], False
+        return False, [], []
     launch, arguments, chosen = False, [], []
     declared = None
     for name in found:
@@ -191,7 +189,7 @@ def ui_tests(text, default, scenarios, onboarding, root=UI_SOURCES):
             chosen.append(name)
         else:
             raise SelectionError(f"not launch, onboarding or a scenario test: {name!r}")
-    return launch, arguments, hosts_of(chosen), PROXY_SCENARIO in chosen
+    return launch, arguments, hosts_of(chosen)
 
 
 def user_agent(text, default):
@@ -215,7 +213,7 @@ def outputs(args, root=CLIENT_SOURCES, ui_root=UI_SOURCES):
         options = ("", "", "")
         defaults = ("totus", "none", "none") if args.tier == "quick" else ("all", "all", "all")
     client, client_step = client_tests(options[0], defaults[0], root)
-    launch, ui, expect, proxy = ui_tests(options[1], defaults[1], args.scenarios, args.onboarding, ui_root)
+    launch, ui, expect = ui_tests(options[1], defaults[1], args.scenarios, args.onboarding, ui_root)
     devices = user_agent(options[2], defaults[2])
     site_checks = args.site_checks == "true"
 
@@ -230,7 +228,6 @@ def outputs(args, root=CLIENT_SOURCES, ui_root=UI_SOURCES):
         f"ui_launch={flag(launch)}",
         f"ui_tests={' '.join(ui)}",
         f"ui_expect={' '.join(expect)}",
-        f"ui_proxy={flag(proxy)}",
         f"ua_devices={' '.join(devices)}",
     ]
 

@@ -78,14 +78,13 @@ final class TotusFingerprintSettingsTests: XCTestCase {
 
     // MARK: - Profiles
 
-    func testProfile_withoutTheVersion2Fields_readsRealValuesAndBlocksWebRTCWhenProxied() throws {
-        let json = #"{"id":"\#(UUID().uuidString)","name":"Work","#
-            + #""proxy":{"kind":"socks5","host":"p","port":1080,"hasCredential":false}}"#
+    func testProfile_withoutTheVersion2Fields_readsRealValues() throws {
+        let json = #"{"id":"\#(UUID().uuidString)","name":"Work"}"#
         let profile = try JSONDecoder.totusProfiles.decode(TotusProfile.self, from: Data(json.utf8))
         XCTAssertNil(profile.fingerprint)
         XCTAssertFalse(profile.usesFingerprint)
         XCTAssertEqual(profile.webRTC, .allowed)
-        XCTAssertTrue(profile.blocksWebRTC)
+        XCTAssertFalse(profile.blocksWebRTC)
     }
 
     func testDefaultProfile_neverUsesAFingerprint() {
@@ -151,12 +150,9 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         XCTAssertNil(settings.validTimeZone)
     }
 
-    func testWebRTC_isOffWithAProxyWhateverTheMode() {
-        let proxy = TotusProxySettings(kind: .http, host: "proxy.example", port: 8080)
+    func testWebRTC_followsTheSavedMode() {
         XCTAssertFalse(TotusProfile(name: "A", color: .red).blocksWebRTC)
-        XCTAssertTrue(TotusProfile(name: "A", color: .red, proxy: proxy).blocksWebRTC)
         XCTAssertTrue(TotusProfile(name: "A", color: .red, webRTC: .off).blocksWebRTC)
-        XCTAssertTrue(TotusProfile(name: "A", color: .red, proxy: proxy, webRTC: .allowed).blocksWebRTC)
         XCTAssertTrue(TotusProfile.makeDefault().webRTC == .allowed)
     }
 
@@ -188,9 +184,9 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         XCTAssertTrue(TotusGeolocationSetting(mode: .deny, latitude: 91).isValid)
     }
 
-    // MARK: - Version 2 of the profile list
+    // MARK: - Profile list migration
 
-    func testAppMigrator_bringsAVersion1ListTo2KeepingItsProfiles() throws {
+    func testAppMigrator_bringsAVersion1ListTo3KeepingItsProfiles() throws {
         let work = UUID()
         let version1 = Data("""
         {"version":1,"profiles":[{"id":"\(TotusProfile.defaultID.uuidString)","name":""},
@@ -198,17 +194,15 @@ final class TotusFingerprintSettingsTests: XCTestCase {
           "proxy":{"kind":"https","host":"proxy.example","port":443,"hasCredential":true}}]}
         """.utf8)
         let migrator = TotusProfileListMigrator.app
-        XCTAssertEqual(migrator.currentVersion, 2)
+        XCTAssertEqual(migrator.currentVersion, 3)
 
         let migrated = try migrator.migrate(version1, from: try migrator.version(of: version1))
         let list = try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: migrated)
 
-        XCTAssertEqual(list.version, 2)
+        XCTAssertEqual(list.version, 3)
         let profile = try XCTUnwrap(list.profile(withID: work))
         XCTAssertEqual(profile.name, "Work")
         XCTAssertEqual(profile.color, .red)
-        let proxy = TotusProxySettings(kind: .https, host: "proxy.example", port: 443, hasCredential: true)
-        XCTAssertEqual(profile.proxy, proxy)
         XCTAssertEqual(profile.createdAt, Date(timeIntervalSince1970: 1_796_112_000))
         XCTAssertNil(profile.fingerprint)
         XCTAssertTrue(profile.blocksWebRTC)
@@ -225,7 +219,7 @@ final class TotusFingerprintSettingsTests: XCTestCase {
 
         let list = try store.load()
 
-        XCTAssertEqual(list.version, 2)
+        XCTAssertEqual(list.version, 3)
         let backup = directory.appendingPathComponent("profiles-v1-1800000000.json")
         XCTAssertTrue(try Data(contentsOf: backup) == original)
     }
@@ -237,12 +231,11 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         let entry = TotusProfileExportFile.Entry(name: "Work",
                                                  color: .red,
                                                  note: "",
-                                                 proxy: nil,
                                                  fingerprint: makeSettings(),
                                                  webRTC: .off,
                                                  cookies: nil)
         let file = TotusProfileExportFile(exportedAt: Date(timeIntervalSince1970: 1_800_000_000), profiles: [entry])
-        XCTAssertEqual(file.version, 2)
+        XCTAssertEqual(file.version, 3)
         let read = try TotusProfileTransfer.read(try JSONEncoder.totusProfiles.encode(file))
         XCTAssertEqual(read.profiles, [entry])
 
@@ -255,14 +248,14 @@ final class TotusFingerprintSettingsTests: XCTestCase {
 
     func testDraft_givesANewProfileItsFingerprintAndKeepsAnExistingOnes() {
         let settings = makeSettings()
-        var draft = TotusProfileDraft(profile: nil, credential: nil, newFingerprint: settings)
+        var draft = TotusProfileDraft(profile: nil, newFingerprint: settings)
         draft.name = "New"
         draft.webRTC = .allowed
         XCTAssertEqual(draft.profile().fingerprint, settings)
         XCTAssertEqual(draft.profile().webRTC, .allowed)
 
         let saved = TotusProfile(name: "Old", color: .blue, webRTC: .off)
-        let edit = TotusProfileDraft(profile: saved, credential: nil, newFingerprint: settings)
+        let edit = TotusProfileDraft(profile: saved, newFingerprint: settings)
         XCTAssertNil(edit.profile().fingerprint, "Editing does not turn fingerprinting on")
         XCTAssertEqual(edit.profile().webRTC, .off)
     }
