@@ -137,15 +137,15 @@ final class TotusWebPreferencesTests: XCTestCase {
         let restricted = try await apisInFrames(with: off)
         let direct = try await apisInFrames(with: on)
 
-        let frames = ["page", "blank frame", "source frame", "markup frame", "nested frame"]
-        for frame in frames {
-            XCTAssertEqual(restricted[frame], "WebTransport", "\(frame) has \(restricted[frame] ?? "no answer")")
-            XCTAssertTrue(direct[frame]?.contains("RTCPeerConnection") == true, "\(frame): \(direct[frame] ?? "")")
-            XCTAssertTrue(direct[frame]?.contains("WebTransport") == true, "\(frame): \(direct[frame] ?? "")")
+        let scopes = ["page", "blank frame", "source frame", "markup frame", "nested frame", "worker"]
+        for scope in scopes {
+            let enabled = try XCTUnwrap(direct[scope], scope).split(separator: ",").map(String.init)
+            let disabled = try XCTUnwrap(restricted[scope], scope).split(separator: ",").map(String.init)
+            let transport = enabled.filter { $0.hasPrefix("WebTransport") }
+            XCTAssertTrue(transport.contains("WebTransport"), scope)
+            XCTAssertTrue(enabled.contains(scope == "worker" ? "RTCDataChannel" : "RTCPeerConnection"), scope)
+            XCTAssertEqual(disabled, transport, scope)
         }
-        XCTAssertEqual(restricted["worker"], "WebTransport")
-        let directWorker = Set((direct["worker"] ?? "").split(separator: ",").map(String.init))
-        XCTAssertTrue(directWorker.isSuperset(of: ["RTCDataChannel", "WebTransport"]), direct["worker"] ?? "no answer")
     }
 
     // MARK: - Helpers
