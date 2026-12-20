@@ -9,7 +9,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 
 基于 Firefox for iOS 源码修改，与 Mozilla 无关联。Firefox 是 Mozilla 基金会的商标。
 
-目前完成到 M7：开发者工具、多配置文件和代理、指纹设置、浏览器扩展、视频嗅探和下载都已写好，正在做发布前的检查和真机测试，之后发布 v0.1.0。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
+目前完成到 M7：开发者工具、多配置文件、指纹设置、浏览器扩展、视频嗅探和下载都已写好，正在做发布前的检查和真机测试，之后发布 v0.1.0。进度见 [CHANGELOG.md](CHANGELOG.md)，整体方案见 [docs/totus/PLAN.md](docs/totus/PLAN.md)。
 
 ## 功能
 
@@ -18,7 +18,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 | 功能 | 状态 |
 | --- | --- |
 | 开发者工具：页面内的 Eruda 控制台，原生面板查看响应头、源代码、Cookie（含 HttpOnly）、存储，运行 JavaScript，网页检查器开关。见[帮助](docs/help.md#developer-tools) | 已完成（M2） |
-| 多配置文件：每个配置文件有独立的网站数据、历史、书签和代理（HTTP、HTTPS、SOCKS5），代理连不上时不直连；用代理时网页里没有 WebRTC 和 WebTransport。见[帮助](docs/help.md#profiles) | 已完成（M3） |
+| 多配置文件可分别管理网站数据、历史、书签和 WebRTC 设置。见[帮助](docs/help.md#profiles) | 已完成（M3） |
 | 指纹设置：按配置文件设时区、位置和画布、WebGL、音频噪声，附隐私自检页，用于隐私保护和兼容性测试。见下面的“指纹功能的能力和局限” | 已完成，待真机测试（M4） |
 | 浏览器扩展（WKWebExtension）：从扩展商店的详情页或本地文件安装，按配置文件启用，管理权限，手动检查更新。见[帮助](docs/help.md#extensions) | 已完成，待真机测试（M5） |
 | 视频嗅探和下载：整段文件、HLS、DASH，分段合并成一个文件，TS 原样转成 MP4；受 DRM 保护的内容不支持下载。见[帮助](docs/help.md#video-downloads) | 已完成，待真机测试（M6、M7） |
@@ -28,7 +28,7 @@ Totus 是一款 iOS 和 iPadOS 浏览器，网页由系统的 WebKit（WKWebView
 
 - 只下载你有权保存的视频。很多网站的服务条款和所在地的版权法不允许下载，是否可以下载由你自己确认并负责。
 - 受 DRM 保护的内容（FairPlay、Widevine、PlayReady 等，或网页用了 EME）一律不读取、不下载，只显示“受保护内容，不支持下载”。Totus 不破解任何加密，也不实现任何网站专用的签名算法或接口。
-- 读取和下载都经过视频所在标签页的配置文件（代理、Cookie、UA），只在你点了按钮之后发出请求。视频流只在 Totus 开着时下载。
+- 读取和下载都经过视频所在标签页的配置文件（Cookie、UA），只在你点了按钮之后发出请求。视频流只在 Totus 开着时下载。
 
 ## 指纹功能的能力和局限
 
@@ -70,7 +70,7 @@ Totus 以未签名的安装包发布、由用户自己签名，拿不到只有 A
 - 网页不能使用 Service Worker（网页里没有 `navigator.serviceWorker`），离线使用、网页推送通知和离线的主屏幕网页应用都不能用。网站可以通过这一点察觉到不是 Safari。
 - 不支持系统的通行密钥（Passkey）。
 
-用代理的配置文件里网页没有 WebRTC 和 WebTransport（它们的连接不经过代理，会暴露真实 IP），网页视频通话用不了。完整说明见[帮助](docs/help.md#known-limitations)。
+**升级提醒**　Totus 已移除配置文件代理。如果旧版中有配置文件设置了代理，升级后所有网页会暂停联网。选择“继续联网”后，所有配置文件都使用系统网络设置，网站可能看到你的真实 IP 地址。原先使用代理的配置文件会保持 WebRTC 关闭。详见[配置文件帮助](docs/help.md#profiles)。
 
 ## 安装
 
@@ -116,4 +116,4 @@ open firefox-ios/Client.xcodeproj
 
 ## English
 
-Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Its developer tools combine the bundled Eruda console in the page with a native panel for response headers, source, cookies (HttpOnly included), storage and running JavaScript; see docs/help.md. Profiles give each profile its own site data, history, bookmarks and proxy, with no direct fallback when the proxy fails. Per-profile fingerprint settings (time zone set by WebKit, location, optional canvas, WebGL and audio noise) are for privacy and compatibility testing only and stay on the device; the noise can be detected, and sites can still tell devices apart by IP address, TLS and HTTP/2 handshakes and the missing Service Workers, so Totus does not promise that you cannot be identified. Extensions (WKWebExtension) install from a store's detail page or a file and are enabled per profile. In the simulator (CI run 49754141390), uBlock Origin Lite, Dark Reader and SponsorBlock install from both the Chrome Web Store and Firefox Add-ons and their backgrounds start; Bitwarden cannot be installed from the Chrome Web Store and its Firefox build does not start; 1Password installs but its background reports that WebKit has no `chrome.notifications`. What they do on pages still has to be checked on a device. Video sniffing finds whole files, HLS and DASH streams and downloads them through the tab's profile, joining segments into one file; download only videos you have the right to keep, and DRM-protected content (FairPlay, Widevine, PlayReady, EME) is never read or downloaded. After v0.1.0 the AltStore source https://raw.githubusercontent.com/zhikkz/totus-browser/main/altstore/source.json lists releases. Because Totus is not distributed through the App Store, it cannot be the default browser, pages cannot use Service Workers (sites can detect this), and system passkeys are unavailable; pages of a profile with a proxy have no WebRTC or WebTransport, whose connections would bypass the proxy and reveal the real IP address, so video calls in web pages do not work there. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use. The bundled EasyList ad-block list is GPL-3.0+ or CC BY-SA 3.0+ and is stored with its licence in firefox-ios/Client/Totus/BlockLists/EasyList. Block lists are never downloaded at run time; run the "Totus update block lists" workflow before each release.
+Totus is a WebKit browser for iPhone and iPad, modified from the Firefox for iOS source code. It is not affiliated with Mozilla. Firefox is a trademark of the Mozilla Foundation. Totus has no telemetry, crash reporting or analytics, and its CI checks the app's network traffic on every build. Its developer tools combine the bundled Eruda console in the page with a native panel for response headers, source, cookies (HttpOnly included), storage and running JavaScript; see docs/help.md. Profiles give each profile its own site data, history, bookmarks and WebRTC setting. Totus has removed per-profile proxies. If any profile used one, pages stay offline until you agree to use system network settings for all profiles. Sites may then see your IP address. Per-profile fingerprint settings (time zone set by WebKit, location, optional canvas, WebGL and audio noise) are for privacy and compatibility testing only and stay on the device; the noise can be detected, and sites can still tell devices apart by IP address, TLS and HTTP/2 handshakes and the missing Service Workers, so Totus does not promise that you cannot be identified. Extensions (WKWebExtension) install from a store's detail page or a file and are enabled per profile. In the simulator (CI run 49754141390), uBlock Origin Lite, Dark Reader and SponsorBlock install from both the Chrome Web Store and Firefox Add-ons and their backgrounds start; Bitwarden cannot be installed from the Chrome Web Store and its Firefox build does not start; 1Password installs but its background reports that WebKit has no `chrome.notifications`. What they do on pages still has to be checked on a device. Video sniffing finds whole files, HLS and DASH streams and downloads them through the tab's profile, joining segments into one file; download only videos you have the right to keep, and DRM-protected content (FairPlay, Widevine, PlayReady, EME) is never read or downloaded. After v0.1.0 the AltStore source https://raw.githubusercontent.com/zhikkz/totus-browser/main/altstore/source.json lists releases. Because Totus is not distributed through the App Store, it cannot be the default browser, pages cannot use Service Workers (sites can detect this), and system passkeys are unavailable. Unsigned IPAs are published on the Releases page. Report Totus issues in this repository, not to Mozilla. Code is MPL-2.0; see THIRD_PARTY_NOTICES.md for third-party licences. The bundled Disconnect tracker lists are CC BY-NC-SA 4.0 and must be replaced before any commercial use. The bundled EasyList ad-block list is GPL-3.0+ or CC BY-SA 3.0+ and is stored with its licence in firefox-ios/Client/Totus/BlockLists/EasyList. Block lists are never downloaded at run time; run the "Totus update block lists" workflow before each release.

@@ -21,7 +21,7 @@ git diff 0061391675 HEAD --stat -- . ':!**/*.strings' ':!**/*.stringsdict'   # �
    python3 scripts/totus/mirror_rust_components.py all   # Package.swift 变了的时候
    ```
 3. 检查上游新加的 Feature Flag：依赖 Mozilla 服务的，加进 `TotusPolicy.disabledFeatures`。
-   上游新加了在网页视图之外发请求的地方时，脚本测试里的 `scripts/totus/ci/request_sites.py` 会失败：看过以后记进 `scripts/totus/ci/request-sites.txt`。替用户发的请求要改成经过 `TotusNetwork`（`prepare(_:route:)` 或 `totusDataTask`），会话从 `TotusProxyRoutes.configure` 或 `TotusSessionSlot` 拿（用对应配置文件的代理），依赖 Mozilla 服务的在源头关掉，并写明关在哪里。
+   上游新加了在网页视图之外发请求的地方时，脚本测试里的 `scripts/totus/ci/request_sites.py` 会失败：看过以后记进 `scripts/totus/ci/request-sites.txt`。替用户发的请求要改成经过 `TotusNetwork`（`prepare(_:route:)` 或 `totusDataTask`），会话从 `TotusProfileRoutes.configure` 或 `TotusSessionSlot` 拿（按配置文件分开），依赖 Mozilla 服务的在源头关掉，并写明关在哪里。
 4. 推送后看 CI：单元测试、App 包里的品牌扫描和抓包检查都要通过。某个上游测试失败、又看不出和 Totus 的改动有关时，手动运行 `totus-baseline.yml`，在未修改的上游代码上跑同一个测试对比（默认和 CI 一样做 ad-hoc 签名）。有的上游测试单独跑能过、整套一起跑才失败（受前面测试留下的状态影响），单独跑通过时再用 `tests: all` 跑一次整套。
 5. 把 `totus-ci.yml` 的 `UPSTREAM_BASE` 和 `totus-baseline.yml` 默认的 `ref` 改成合并进来的上游提交。
 6. 重新核对测试名单，每次同步上游后都要做，免得名单越积越长，把 Totus 自己的问题盖住。改了 `UPSTREAM_BASE` 以后，名单里每一条都还记着旧的基线提交，CI 的 “Check the test lists against the upstream base” 一步（`test_lists.py check --base`）会失败，直到每一条都在新基线上核对过：
@@ -102,7 +102,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 | 文件 | 改动 |
 | --- | --- |
-| `firefox-ios/Client/ContentBlocker/ContentBlocker.swift` | 广告拦截列表改由 `TotusBundledAdBlockerListFetcher` 从 App 包里读取；启动清理完规则库后调用 `totusSetupDidComplete()`，广告拦截打开时编译这一版的列表；标签页的配置文件用代理时，也加上上游的防泄露规则（挡 DNS 预取），规则还没编译好时记下标签页，编译好后补上 |
+| `firefox-ios/Client/ContentBlocker/ContentBlocker.swift` | 广告拦截列表改由 `TotusBundledAdBlockerListFetcher` 从 App 包里读取；启动清理完规则库后调用 `totusSetupDidComplete()`，广告拦截打开时编译这一版的列表 |
 | `firefox-ios/Client/Application/AppLaunchUtil.swift` | 启动时把“广告拦截是否打开”（功能开关和用户设置）交给 `ContentBlocker` |
 
 ### 界面入口
@@ -144,7 +144,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusDevTools` 和 `TotusFingerprint`（开发者工具的设置和功能开关存在这里） |
-| `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，配置文件用指纹时加上指纹脚本（功能开关打开时），按设置给这个网页视图加上启动 Eruda 的脚本；网页视图的配置文件用代理时，也注入上游的防泄露脚本（`TotusPagePolicy.runsLeakGuardScript`） |
+| `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，配置文件用指纹时加上指纹脚本（功能开关打开时），按设置给这个网页视图加上启动 Eruda 的脚本 |
 | `firefox-ios/Client/TabManagement/Tab.swift` | 网页视图只在“允许网页检查器”打开时 `isInspectable`（上游总是打开）；新建网页视图和 `loadRequest` 之前先设好 UA（`Tab+TotusUserAgent.swift`），否则第一个请求的 UA 头和网页里的不一致 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 记录主文档的响应（状态码和响应头），CSP 要求违规报告的网页在文档开始前把 Eruda 的用户脚本拿掉（重新注入这个标签页的用户脚本）；页面加载完把响应交给 Eruda 的 Totus 面板 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+KeyCommands.swift` | 加上 ⌘⌥I；为此 `let commands` 改为 `var commands`（这一处不在编译开关里，只有注释） |
@@ -156,7 +156,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### App 在网页视图之外发的请求
 
-这些请求以前各自设 UA（有的是写死的 Mac Safari 16，有的是 CFNetwork 默认值），现在都经过 `TotusNetwork`：它从 `TotusUserAgentIdentity` 拿 WebKit 生成的 UA，还没读到时等着，读不到就报错，请求不发出去，所以不会有请求带着临时 UA 发出去。替某个标签页发的请求（下载、文档、Wallet 卡券、长按图片、证书、开发者工具的原始 HTML）用这个标签页网页视图的 UA：有 `customUserAgent`（桌面版）就用它，否则用 WebKit 的移动版；不属于任何标签页的请求（搜索建议、热门搜索、网站图标）用新标签页的默认模式，iPad 上是桌面版，iPhone 上是移动版（`TotusRequestUserAgent`）。M3 起这些请求还走所属配置文件的代理，见下一小节。完整的清单（包括已关闭和只读本地文件的）在 `scripts/totus/ci/request-sites.txt`，CI 用 `request_sites.py` 核对。
+这些请求以前各自设 UA（有的是写死的 Mac Safari 16，有的是 CFNetwork 默认值），现在都经过 `TotusNetwork`：它从 `TotusUserAgentIdentity` 拿 WebKit 生成的 UA，还没读到时等着，读不到就报错，请求不发出去，所以不会有请求带着临时 UA 发出去。替某个标签页发的请求（下载、文档、Wallet 卡券、长按图片、证书、开发者工具的原始 HTML）用这个标签页网页视图的 UA：有 `customUserAgent`（桌面版）就用它，否则用 WebKit 的移动版；不属于任何标签页的请求（搜索建议、热门搜索、网站图标）用新标签页的默认模式，iPad 上是桌面版，iPhone 上是移动版（`TotusRequestUserAgent`）。M3 起这些请求按配置文件隔离会话，见下一小节。完整的清单（包括已关闭和只读本地文件的）在 `scripts/totus/ci/request-sites.txt`，CI 用 `request_sites.py` 核对。
 
 | 文件 | 改动 |
 | --- | --- |
@@ -164,7 +164,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/Browser/SearchEngines/TrendingSearchClient.swift` | 热门搜索的请求带上 UA |
 | `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift` | 读网站 HTML（找图标和头图）用学到的 UA，不再用写死的 Mac Safari 16 |
 | `BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 下载图标和头图前先拿到 UA，交给 Kingfisher |
-| `BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift` | 总是自己读 meta 标签找头图，不用 `LPMetadataProvider`（它自己发请求，UA 和代理都不受 App 控制） |
+| `BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift` | 总是自己读 meta 标签找头图，不用 `LPMetadataProvider`（它自己发请求，App 无法控制 UA） |
 | `firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift`、`DownloadHelper.swift` | 下载开始前先拿到发起下载的网页视图的 UA，拿不到就按下载失败处理 |
 | `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 打开链接里的文档（PDF 等）时带上所在标签页的 UA |
 | `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 下载 Wallet 卡券时带上网页视图的 UA |
@@ -173,34 +173,33 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 连接详情页取证书的请求带上选中标签页的 UA（上游用 CFNetwork 的默认 UA） |
 | `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift` | 设置里打开的网页不设 `customUserAgent`，让 WebKit 生成和网页视图一样的移动版 UA |
 
-### M3：配置文件和代理
+### M3：配置文件
 
-新代码在 `firefox-ios/Client/Totus/Sources/Profiles/`；BrowserKit 里新增 `Common/Utilities/TotusProxyRoutes.swift`（每个配置文件的代理、`TotusRoute` 和 `TotusSessionSlot`）。
+新代码在 `firefox-ios/Client/Totus/Sources/Profiles/`；BrowserKit 里新增 `Common/Utilities/TotusProfileRoutes.swift`（配置文件的可用状态、`TotusRoute` 和 `TotusSessionSlot`）。
 
 每个非默认配置文件有自己的历史库 `totus/<配置文件 ID>/places.db`（`TotusProfilePlaces`，App 进后台时关闭，删除配置文件时先关再删）；默认配置文件用原来的 `places.db`。书签、固定的常用网站和阅读列表按配置文件设置（D28）：非默认配置文件默认用自己 `places.db` 里的书签和自己目录下的 `browser.db`（固定网站）、`ReadingList.db`，设为共用时用默认配置文件的（`TotusProfileLibraries`、`TotusProfileLibraryStores`）。
 
-每个配置文件有自己的网站数据：默认配置文件用 `WKWebsiteDataStore.default()`（原来的数据），其他配置文件用 `WKWebsiteDataStore(forIdentifier:)`，无痕标签用各配置文件自己的非持久存储。网页视图和 App 替配置文件发的请求都用它的代理；还没设置代理的配置文件用一个连不上的代理，不会直连。代理改了以后，旧的会话不再发请求（`TotusNetwork` 抛 `proxyChanged`），`TotusSessionSlot` 换新的会话。
+每个配置文件有自己的网站数据：默认配置文件用 `WKWebsiteDataStore.default()`（原来的数据），其他配置文件用 `WKWebsiteDataStore(forIdentifier:)`，无痕标签用各配置文件自己的非持久存储。网页视图和 App 发出的请求使用系统网络设置。配置文件不可用时，`TotusProfileRoutes` 和 `TotusWebsiteDataStores` 阻止联网。旧列表中的代理设置在迁移到第 3 版时移除，原先使用代理的配置文件关闭 WebRTC。只有用户确认后才允许这些列表联网。
 
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/TabDataStore/TabData.swift` | 新增 `profileID`（可选，空就是默认配置文件；没有这个字段的旧数据照常读出） |
 | `firefox-ios/Client/TabManagement/Tab.swift` | 新增 `profileID`；打开链接里的文档时把它交给 `TemporaryDocument` |
-| `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 新标签页属于打开它的标签页的配置文件，否则属于窗口的当前配置文件；弹出窗口属于打开者的配置文件；保存和恢复标签页时带上 `profileID`；选中标签页时把它的配置文件设为窗口的当前配置文件；网页视图用标签页所属配置文件的配置；实现 `TotusProfileTabHosting`（代理改动前关掉这个配置文件的网页视图、改完恢复选中的标签页（停在配置文件列表拦截页的标签页改回原网址，恢复后选中的标签页如果停在拦截页就直接打开原网页）、删除配置文件时关掉它的标签页、清除一个配置文件的全部历史时只重置它的标签页的前进后退记录） |
+| `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 新标签页属于打开它的标签页的配置文件，否则属于窗口的当前配置文件；弹出窗口属于打开者的配置文件；保存和恢复标签页时带上 `profileID`；选中标签页时把它的配置文件设为窗口的当前配置文件；网页视图用标签页所属配置文件的配置；实现 `TotusProfileTabHosting`（网页设置改动前关掉这个配置文件的网页视图、改完恢复选中的标签页（停在配置文件列表拦截页的标签页改回原网址，恢复后选中的标签页如果停在拦截页就直接打开原网页）、删除配置文件时关掉它的标签页、清除一个配置文件的全部历史时只重置它的标签页的前进后退记录） |
 | `firefox-ios/Client/TabManagement/TabConfigurationProvider.swift` | 新增 `configuration(for:)`，按标签页的配置文件和无痕与否选网站数据存储；标签页拿到的是共用配置的副本，带上这个配置文件自己的偏好设置（`TotusWebPreferences`：“欺诈网站警告”、WebRTC），共用配置的偏好设置不动；开着指纹功能、设了时区的配置文件再换成这个时区的 WebKit 进程池（`TotusTimeZonePools`，M4）；`updateAllowsPopups` 同时改各配置文件的偏好设置；结束无痕浏览时一起丢掉各配置文件的无痕存储 |
-| `BrowserKit/Sources/WebEngine/WKWebview/DefaultWKEngineConfigurationProvider.swift` | 新增 `totusProxyStack`：各配置文件的存储换代理时也用上游丢掉旧连接的办法 |
 | `BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift` | 上游 VPN 的会话和 `withVPNProxy()` 改用连不上的代理（Totus 不用上游 VPN，留下的调用方一律不直连） |
-| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 恢复标签页和发请求之前读出配置文件列表，给每个配置文件设好代理；把“最近关闭的标签页”交给 `TotusProfileManager`，删除配置文件时一起删掉它的记录 |
+| `firefox-ios/Client/Application/AppLaunchUtil.swift` | 恢复标签页和发请求之前读出配置文件列表，只启用已就绪的配置文件；把“最近关闭的标签页”交给 `TotusProfileManager`，删除配置文件时一起删掉它的记录 |
 | `firefox-ios/Client/Application/UnitTestAppDelegate.swift` | 单元测试的宿主 App 只用默认配置文件（列表不读写文件） |
 | `firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift` | 会话从 `TotusSessionSlot` 拿，用前台标签页的配置文件 |
-| `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift`、`ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 用图片所属配置文件（`SiteImageScope`）的代理，没有配置文件时不发；代理改了就不发 |
-| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 会话由 `TotusTabRequests` 按文档所在标签页准备（代理、Cookie 和写回、缓存、UA，D21） |
+| `BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift`、`ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift` | 用图片所属配置文件（`SiteImageScope`）的会话，配置文件不可用时不发 |
+| `firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift` | 会话由 `TotusTabRequests` 按文档所在标签页准备（Cookie 和写回、缓存、UA，D21） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 文档、PDF、Wallet 卡券、下载和长按菜单都带上标签页（`TotusTabRequestContext`）；PDF 不再手动加 Cookie 头，会话自己带标签页的 Cookie（D21） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+DownloadQueueDelegate.swift` | 下载完的卡券不再联网，交给一个不属于任何配置文件的辅助类 |
 | `firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift` | 用 `TotusTabRequests` 按网页视图取卡券，不再单独复制 Cookie（D21） |
 | `firefox-ios/Client/Frontend/Browser/DownloadHelper/DownloadHelper.swift`、`Download.swift` | 下载的会话由 `TotusTabRequests` 按发起下载的标签页准备，配置文件不明时不联网；完成或暂停时把服务器设的 Cookie 写回标签页（D21） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift`、`Actions/WebContextMenuActionsProvider.swift` | 长按图片保存、分享、复制用 `TotusTabRequests`，带网页所在网站的 Cookie（D21） |
 | `firefox-ios/Client/GeneralizedImageFetcher.swift` | 什么都不取，直接回 nil（只用于 Totus 里不会出现的账号头像和账号菜单图标，D20） |
-| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 由 `TotusTabRequests` 按选中标签页准备会话；没有标签页时用连不上的代理（D21） |
+| `firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift`、`TrackingProtectionViewController.swift` | 由 `TotusTabRequests` 按选中标签页准备会话；没有标签页时禁止请求（D21） |
 | `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | “开发者工具”前面加“配置文件”分区（功能开关 `profiles` 关掉时不显示） |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 访问记录写进标签页所属配置文件的历史（`TotusProfileVisitRecorder`）；搜索框的最近搜索用前台配置文件的历史 |
 | `firefox-ios/Client/Frontend/Browser/Toolbars/Redux/ToolbarMiddleware.swift` | 最近搜索用前台配置文件的历史 |
@@ -217,8 +216,8 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `BrowserKit/Sources/Redux/Store.swift` | 运行中间件时把动作所属的窗口放进 `TotusWindowContext`，中间件读到的“正在用的配置文件”是这个窗口的 |
 | `firefox-ios/Client/Application/SceneDelegate.swift`、`Coordinators/Browser/BrowserCoordinator.swift` | 窗口切到前台时它的配置文件成为正在用的配置文件；关窗口时清掉它的记录 |
 | `firefox-ios/Client/Frontend/Browser/Search/SearchViewModel.swift`、`SearchSuggestClient.swift`、`SearchEngines/TrendingSearchClient.swift`、`SearchLoader.swift`、`BrowserViewController/Views/BrowserViewController.swift` | 搜索建议、热门搜索、最近搜索和地址栏的历史建议用搜索所在窗口的配置文件 |
-| `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift`、`Onboarding/Views/PrivacyPolicyViewController.swift`、`Browser/TermsOfUse/View/TermsOfUseLinkViewController.swift` | 标签页外的网页用临时存储，走窗口配置文件的代理（`TotusAuxiliaryWebView`） |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 用代理的配置文件不把日历和描述文件交给 Safari 视图打开；功能开关 `calendarFiles` 打开时（默认），日历文件改由 Totus 自己处理（`totusOfferCalendar`，D19），不再走后面的 Safari 视图 |
+| `firefox-ios/Client/Frontend/Settings/SettingsContentViewController.swift`、`Onboarding/Views/PrivacyPolicyViewController.swift`、`Browser/TermsOfUse/View/TermsOfUseLinkViewController.swift` | 标签页外的网页用临时存储，按窗口配置文件的状态决定是否联网（`TotusAuxiliaryWebView`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 功能开关 `calendarFiles` 打开时（默认），日历文件改由 Totus 自己处理（`totusOfferCalendar`，D19），不再走后面的 Safari 视图 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Middleware/TabManagerMiddleware.swift`、`Tabs/Models/TabModel.swift` | 标签页列表只列窗口当前配置文件的标签页，选“全部”时列出所有配置文件的并带上配置文件（`TabModel.totusProfileMark`）；数量、关闭最后一个、拖动排序（换算成全局位置）、关闭全部都按列出的标签页算；点开别的配置文件的标签页后通知浏览器提示已切换；新增 `TotusTabPanelActionType.profileChoiceChanged` 刷新列表 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabDisplayPanelViewController.swift`、`TabCell.swift`、`ExperimentTabCell.swift` | 列表顶部加配置文件菜单（`TotusTabTrayProfileHeader`，只有一个配置文件时不显示）；“全部”时标签页角上显示配置文件的颜色和名字，读屏也读出配置文件 |
 | `firefox-ios/Client/TabManagement/TabManagerImplementation.swift` | 关掉选中的标签页后选同一个配置文件的标签页，这个配置文件没有标签页了就在它里面新开一个；“关闭较早的标签页”和关闭全部（`TotusTabTrayHosting`）只关标签页列表列出的 |
@@ -256,11 +255,11 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 上游测试跟着改的：`Search/TrendingSearchClientTests.swift`、`TemporaryDocumentTests.swift`、`Utils/GeneralizedImageFetcherTests.swift` 在 `#if TOTUS` 里换成新的初始化方法；`TemporaryDocumentTests.swift` 和 `TrackingProtectionTests/CertificatesFetcherTests.swift` 在 `#if TOTUS` 里加了检查标签页 UA 的测试，D21 后改用 `TotusTabRequestContext`。
 
-### M4：用代理时的 WebRTC、WebTransport 和隐私自检
+### M4：WebRTC 和隐私自检
 
 | 文件 | 改动 |
 | --- | --- |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 带 `WKWebpagePreferences` 的导航决定回调一开始，如果标签页的配置文件用代理、而这版 WebKit 关不掉 WebRTC 或 WebTransport，或者配置文件设了时区、而网页视图没拿到这个时区的进程池，就取消导航（内部页面和 `about:blank` 除外），主框架的导航弹窗说明原因（`TotusPageRefusal`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 带 `WKWebpagePreferences` 的导航决定回调一开始，如果标签页的配置文件关闭了 WebRTC 而这版 WebKit 关不掉它，或者配置文件设了时区、而网页视图没拿到这个时区的进程池，就取消导航（内部页面和 `about:blank` 除外），主框架的导航弹窗说明原因（`TotusPageRefusal`） |
 | `firefox-ios/Client/Application/WebServerUtil.swift` | 注册隐私自检页 `internal://local/totus/self-check`（`TotusSelfCheckHandler`） |
 
 ### M6：视频嗅探
@@ -299,7 +298,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 扩展看到的标签页和窗口（`TotusExtensionTabs`）：每个配置文件的控制器只看到这个配置文件的标签页，App 的一个窗口在扩展看来是两个窗口（普通标签页和无痕标签页，各自有标签页时才有），正在用的窗口排在最前。标签页打开、关闭、切换、网址或标题变化时告诉对应配置文件的控制器（上游的 `TabManagerDelegate` 和 `TabEventHandler`，不改上游代码）。
 
-`TotusProfileManager.windowTabHosts()` 在各窗口的标签页之后加上 `TotusExtensionRuntime`：配置文件改代理或网页设置时，它的扩展控制器跟标签页一起关掉，下一个标签页用新设置建新的控制器；删除配置文件时删掉扩展为它存的数据。
+`TotusProfileManager.windowTabHosts()` 在各窗口的标签页之后加上 `TotusExtensionRuntime`：配置文件改网页设置时，它的扩展控制器跟标签页一起关掉，下一个标签页用新设置建新的控制器；删除配置文件时删掉扩展为它存的数据。
 
 ### 诊断
 
@@ -381,11 +380,11 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 | 文件 | 改动 |
 | --- | --- |
-| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestProxyPrefix`（默认配置文件的代理，给抓包的代理场景用）；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用）；新增 `TotusTestDamagedProfileList`（配置文件列表读不出来的抓包场景用）；新增 `TotusTestFingerprintPrefix`（指纹的网站检查用：打开指纹功能、加一个带指纹和指定时区的配置文件）；新增 `TotusTestNoLinkPreviews`（关掉链接预览，代理场景长按图片时用） |
-| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestProxyPrefix` 启动时，在读配置文件列表之前给默认配置文件设上这个代理（密码存钥匙串）；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）；带 `TotusTestFingerprintPrefix` 启动时，打开指纹功能，在读列表之前加一个带固定种子和这个时区的指纹的配置文件（`TotusTestFingerprintLaunch`）。这几步放在 `prepareTotusProfiles` 里；带 `TotusTestNoLinkPreviews` 启动时关掉“显示链接预览”：链接预览的网页视图在屏幕上时，XCUITest 读一次界面要两分钟左右，慢的 CI 机器上会超时 |
+| `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用）；新增 `TotusTestDamagedProfileList`（配置文件列表读不出来的抓包场景用）；新增 `TotusTestFingerprintPrefix`（指纹的网站检查用：打开指纹功能、加一个带指纹和指定时区的配置文件）；新增 `TotusTestNoLinkPreviews`（关掉链接预览，长按图片时用） |
+| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）；带 `TotusTestFingerprintPrefix` 启动时，打开指纹功能，在读列表之前加一个带固定种子和这个时区的指纹的配置文件（`TotusTestFingerprintLaunch`）。这几步放在 `prepareTotusProfiles` 里；带 `TotusTestNoLinkPreviews` 启动时关掉“显示链接预览”：链接预览的网页视图在屏幕上时，XCUITest 读一次界面要两分钟左右，慢的 CI 机器上会超时 |
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 
 `firefox-ios-tests/Tests/ClientTests/Info.plist` 加了 `NSPrincipalClass`（`TotusTestBundle`，在 `ClientTests/Totus/` 里）：它在任何测试之前用没有同步账户的 profile 建好上游的全局标签页事件处理器（否则 `AccountSyncHandler` 会在测试之间去已重置的依赖容器里取 `WindowManager`，测试宿主崩溃），并启动 `TotusTestTimeline`：单元测试运行时记下每个测试的开始和结束，以及主线程半秒以上没有响应的时刻。CI 用 `scripts/totus/ci/timeline.py` 把新失败和重跑才通过的测试前后的主线程卡顿打印出来，用来查只等 1 秒左右的测试为什么超时。
 
-Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 加了 `#if TOTUS` 测试（账号路由不处理；调试菜单不出现；没有可用的 AI 功能时不显示“AI 控制”，有端侧摘要时显示）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截、在设置里新建配置文件并在其中打开新标签页、经过测试代理打开网页）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
+Totus 自己的单元测试在 `firefox-ios-tests/Tests/ClientTests/Totus/`，另外 `BrowserKit/Tests/WebEngineTests/DefaultWKEngineConfigurationProviderTests.swift` 加了一个 `#if TOTUS` 的 UA 测试，`Coordinators/BaseCoordinatorTests.swift` 和 `Settings/AppSettingsTableViewControllerTests.swift` 加了 `#if TOTUS` 测试（账号路由不处理；调试菜单不出现；没有可用的 AI 功能时不显示“AI 控制”，有端侧摘要时显示）；抓包场景（浏览、进后台再回来、逐个打开设置页、新建无痕标签、使用开发者工具、页面摘要、追踪器拦截、在设置里新建配置文件并在其中打开新标签页）和 UA 对比用的 UI 测试在 `firefox-ios-tests/Tests/XCUITests/Totus/`，只在 CI 里通过环境变量运行；脚本的测试在 `scripts/totus/tests/`。
