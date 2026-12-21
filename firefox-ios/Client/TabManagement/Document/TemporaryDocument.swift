@@ -103,7 +103,7 @@ final class DefaultTemporaryDocument: NSObject,
                                       URLSessionDownloadDelegate,
                                       @unchecked Sendable {
 #if TOTUS
-    // TOTUS: requests go through the proxy of the tab's profile, with its cookies, cache and User-Agent; the
+    // TOTUS: requests go through the tab's profile, with its cookies, cache and User-Agent; the
     // cookies the server sets go back to the tab.
     private let context: TotusTabRequestContext
     private let requests: TotusTabRequests

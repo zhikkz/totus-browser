@@ -89,7 +89,7 @@ class Tab: NSObject,
            UIGestureRecognizerDelegate {
     var groupID: TabGroupID?
 #if TOTUS
-    // TOTUS: the profile the tab belongs to, which picks its website data and proxy; nil is the default profile.
+    // TOTUS: the profile the tab belongs to, which picks its website data; nil is the default profile.
     var profileID: UUID?
 #endif
 

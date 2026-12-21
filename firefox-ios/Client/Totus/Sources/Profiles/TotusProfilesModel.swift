@@ -26,16 +26,25 @@ final class TotusProfilesModel: ObservableObject {
 
     private let manager: TotusProfileManager
     private let transfer: TotusProfileTransfer
-    private let openTab: @MainActor (TotusProfile) -> Void
+    /// Opens a tab in the profile, with the page if there is one.
+    private let openTab: @MainActor (TotusProfile, URL?) -> Void
     private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
+    /// The device whose models a new profile's fingerprint template is picked from.
+    private let device: TotusDeviceDescription
+    /// Whether a new profile gets a fingerprint, and the editor shows its settings.
+    let offersFingerprint: Bool
     private var subscription: AnyCancellable?
 
     init(manager: TotusProfileManager = .shared,
          transfer: TotusProfileTransfer? = nil,
          notificationCenter: NotificationCenter = .default,
          libraryContents: @escaping @MainActor (UUID) async -> TotusLibraryContents = { _ in TotusLibraryContents() },
-         openTab: @escaping @MainActor (TotusProfile) -> Void) {
+         device: TotusDeviceDescription? = nil,
+         offersFingerprint: Bool = false,
+         openTab: @escaping @MainActor (TotusProfile, URL?) -> Void) {
         self.manager = manager
+        self.device = device ?? .current()
+        self.offersFingerprint = offersFingerprint
         self.transfer = transfer ?? TotusProfileTransfer(manager: manager)
         self.openTab = openTab
         self.libraryContents = libraryContents
@@ -51,12 +60,6 @@ final class TotusProfilesModel: ObservableObject {
         profile.name.isEmpty ? TotusStrings.Profiles.defaultName : profile.name
     }
 
-    nonisolated static func proxySummary(of profile: TotusProfile) -> String {
-        guard let proxy = profile.proxy else { return TotusStrings.Profiles.direct }
-        let host = proxy.normalizedHost.contains(":") ? "[\(proxy.normalizedHost)]" : proxy.normalizedHost
-        return "\(proxy.kind.displayName) · \(host):\(proxy.port)"
-    }
-
     /// The first color no other profile has, so new profiles are told apart.
     var newProfileColor: TotusProfileColor {
         let used = Set(profiles.map(\.color))
@@ -64,18 +67,25 @@ final class TotusProfilesModel: ObservableObject {
     }
 
     func add() {
-        editing = TotusProfileDraft(profile: nil, credential: nil, newColor: newProfileColor)
+        editing = TotusProfileDraft(profile: nil,
+                                    newColor: newProfileColor,
+                                    newFingerprint: offersFingerprint ? newFingerprint() : nil)
+    }
+
+    /// Fingerprint settings for a profile that has none yet: a random template like this device, and a random seed.
+    func newFingerprint() -> TotusFingerprintSettings {
+        TotusFingerprintSettings.random(for: device)
     }
 
     func edit(_ profile: TotusProfile) {
-        editing = TotusProfileDraft(profile: profile, credential: manager.credential(forProfile: profile.id))
+        editing = TotusProfileDraft(profile: profile)
     }
 
     /// Saves the draft and closes its editor. On failure the editor stays open.
     func save(_ draft: TotusProfileDraft) async {
         guard draft.isValid else { return }
         do {
-            try await manager.save(draft.profile(), credential: draft.credentialChange)
+            try await manager.save(draft.profile())
             editing = nil
         } catch {
             failure = TotusStrings.Profiles.saveFailed
@@ -116,7 +126,11 @@ final class TotusProfilesModel: ObservableObject {
     }
 
     func openNewTab(in profile: TotusProfile) {
-        openTab(profile)
+        openTab(profile, nil)
+    }
+
+    func openSelfCheck(in profile: TotusProfile) {
+        openTab(profile, TotusSelfCheckHandler.url)
     }
 
     // MARK: - Export and import
@@ -176,11 +190,7 @@ final class TotusProfilesModel: ObservableObject {
     }
 
     static func importMessage(for summary: TotusProfileImportSummary) -> String {
-        var message = String(format: TotusStrings.Profiles.Import.count, summary.profiles.count)
-        if summary.credentialsToEnter > 0 {
-            message += " " + String(format: TotusStrings.Profiles.Import.credentials, summary.credentialsToEnter)
-        }
-        return message
+        String(format: TotusStrings.Profiles.Import.count, summary.profiles.count)
     }
 }
 
@@ -197,14 +207,4 @@ struct TotusProfileExportOptions: Equatable, Identifiable {
     let id = UUID()
     var profileIDs: Set<UUID>
     var includesCookies = false
-}
-
-extension TotusProxySettings.Kind {
-    var displayName: String {
-        switch self {
-        case .http: return "HTTP"
-        case .https: return "HTTPS"
-        case .socks5: return "SOCKS5"
-        }
-    }
 }

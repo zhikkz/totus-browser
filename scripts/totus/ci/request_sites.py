@@ -8,14 +8,14 @@
 Web views send the pages' own requests. Everything else (search suggestions, site icons, downloads, ...)
 is listed in request-sites.txt, one file per line: `path | kind | note`. Kinds:
 - gated: sends through TotusNetwork, which sets the learned User-Agent and sends nothing until it is known, from
-  a session TotusProxyRoutes configured with the profile's proxy
+  a session TotusProfileRoutes isolated for the profile
 - via PATH[, PATH]: hands its requests to the listed files, which must be gated
 - off: the feature is off in Totus; the note says where it is stopped
 - helper: builds sessions or declares types, and sends nothing itself
 - local: reads only files in the app bundle or its container
 
 This fails when a file that uses a request API is not listed, a listed file no longer uses one (or is
-gone), a gated file does not use TotusNetwork or a profile's proxy, or a via target is not gated.
+gone), a gated file does not use TotusNetwork or an isolated session, or a via target is not gated.
 
 Usage: request_sites.py [--list FILE]
 """
@@ -44,8 +44,8 @@ REQUEST_API = re.compile(
     r"|\b(?:Data|String|NSData|NSString)\(\s*contentsOf(?:URL)?:"
 )
 GATE = re.compile(r"\bTotusNetwork\b|\.totusDataTask\(")
-PROXY = re.compile(r"\bTotusProxyRoutes\.shared\.configure\(|\bTotusSessionSlot\b"
-                   r"|\bTotusProxyRoutes\s*=\s*\.shared\b[\s\S]*\broutes\.configure\(")
+PROFILE_SESSION = re.compile(r"\bTotusProfileRoutes\.shared\.configure\(|\bTotusSessionSlot\b"
+                   r"|\bTotusProfileRoutes\s*=\s*\.shared\b[\s\S]*\broutes\.configure\(")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 
 
@@ -115,9 +115,9 @@ def problems(found, entries, read):
             continue
         if kind == "gated" and not GATE.search(code(read(path) or "")):
             result.append(f"{path} is listed as gated but does not send through TotusNetwork")
-        if kind == "gated" and not PROXY.search(code(read(path) or "")):
-            result.append(f"{path} is listed as gated but does not take its session from TotusProxyRoutes "
-                          "or TotusSessionSlot, so it may skip the profile's proxy")
+        if kind == "gated" and not PROFILE_SESSION.search(code(read(path) or "")):
+            result.append(f"{path} is listed as gated but does not take its session from TotusProfileRoutes "
+                          "or TotusSessionSlot, so it may bypass profile isolation")
         for target in targets:
             if entries.get(target, ("",))[0] != "gated":
                 result.append(f"{path} sends via {target}, which is not listed as gated")

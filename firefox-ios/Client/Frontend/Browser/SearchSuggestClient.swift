@@ -26,7 +26,7 @@ final class SearchSuggestClient: @unchecked Sendable {
 #endif
 
 #if TOTUS
-    // TOTUS: a session for the profile of the window searched in, through its proxy; replaced when either changes.
+    // TOTUS: a session for the profile of the window searched in, replaced when the profile changes.
     var totusWindow: WindowUUID?
     private lazy var sessionSlot = TotusSessionSlot(
         makeConfiguration: { URLSessionConfiguration.ephemeralMPTCP },

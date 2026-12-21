@@ -13,7 +13,7 @@ class DownloadHelper: NSObject {
     private let preflightResponse: URLResponse
     private let cookieStore: WKHTTPCookieStore
 #if TOTUS
-    // TOTUS: the tab the download comes from, whose proxy, cookies, cache and User-Agent the download uses.
+    // TOTUS: the tab the download comes from, whose cookies, cache and User-Agent the download uses.
     var totusContext = TotusTabRequestContext.unknown
 #endif
 

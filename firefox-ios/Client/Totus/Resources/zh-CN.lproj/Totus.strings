@@ -192,10 +192,7 @@
 "Profiles.DefaultName" = "默认";
 
 /* Settings > Profiles: note under the list of profiles. */
-"Profiles.Footer" = "每个配置文件有自己的 Cookie、网站数据、历史记录和代理。新标签页属于最后选中的标签页所在的配置文件。除默认配置文件外，每个配置文件有自己的书签和固定网站，也可以设为与默认配置文件共用。";
-
-/* Settings > Profiles: shown under a profile that uses no proxy. */
-"Profiles.Direct" = "直接连接";
+"Profiles.Footer" = "每个配置文件有独立的 Cookie、网站数据和历史记录。新标签页使用最后选中的配置文件。其他配置文件可以选择与默认配置文件共用书签和固定网站。";
 
 /* Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile. */
 "Profiles.Add" = "新建配置文件";
@@ -206,7 +203,7 @@
 /* Settings > Profiles: button that opens a new tab in a profile and closes Settings. */
 "Profiles.OpenNewTab" = "打开新标签页";
 
-/* Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data. */
+/* Settings > Profiles: action that adds a profile with the same settings as another, but none of its data. */
 "Profiles.Duplicate" = "复制";
 
 /* Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies. */
@@ -219,7 +216,7 @@
 "Profiles.Delete.Title" = "删除“%@”？";
 
 /* Settings > Profiles: message of the alert before a profile is deleted. */
-"Profiles.Delete.Message" = "它的标签页、Cookie 和其他网站数据，以及代理密码都会从这台设备上删除，无法恢复。";
+"Profiles.Delete.Message" = "它的标签页、Cookie 和其他网站数据都会从这台设备上删除，无法恢复。";
 
 /* Settings > Profiles: button in the alert that deletes the profile. */
 "Profiles.Delete.Confirm" = "删除配置文件";
@@ -233,14 +230,14 @@
 /* Settings > Profiles: button that closes an error alert. */
 "Profiles.OK" = "好";
 
-/* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
-"Profiles.SafariBypass.Title" = "无法在 Safari 中打开";
+/* Alert when WebKit cannot apply the profile settings. */
+"Profiles.PagesRefused.Title" = "这个配置文件无法打开网页";
 
-/* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
-"Profiles.SafariBypass.Message" = "这个标签页的配置文件使用代理，而 Safari 不经过 Totus 的代理，在那里打开会直接连接网站。";
+/* Alert when a profile can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC. */
+"Profiles.PagesRefused.Message" = "这个版本的 iOS 无法按设置关闭 %@，此配置文件已暂停加载网页。请更改设置或切换配置文件。";
 
-/* Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy. */
-"Profiles.SafariBypass.ConfigurationProfileMessage" = "当前配置文件使用了代理，无法交给 Safari 安装。请换一个不使用代理的配置文件打开这个链接。";
+/* Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris. */
+"Profiles.TimeZoneRefused.Message" = "这个配置文件给网页设的时区是 %@，但这个版本的 iOS 没有给 Totus 设定网页时区的方法。网页会读到本机自己的时区，可能和这个配置文件的其他设置对不上，所以这个配置文件不打开任何网页。可以关掉它的时区设置，或换用其他配置文件。";
 
 /* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
 "Profiles.Tray.AllProfiles" = "全部";
@@ -257,7 +254,7 @@
 /* Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name. */
 "Profiles.Tray.Switched" = "已切换到配置文件 %@";
 
-/* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
+/* Settings > Profiles: error when a profile cannot be saved. */
 "Profiles.SaveFailed" = "无法保存配置文件。";
 
 /* Settings > Profiles: error when a profile cannot be deleted. */
@@ -272,35 +269,56 @@
 /* Settings > Profiles > profile editor: placeholder of the note field. */
 "Profiles.Note" = "备注";
 
-/* Settings > Profiles > profile editor: header of the proxy section. */
-"Profiles.Proxy" = "代理";
-
-/* Settings > Profiles > profile editor: switch that turns the proxy on. */
-"Profiles.Proxy.Use" = "使用代理";
-
-/* Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5. */
-"Profiles.Proxy.Type" = "类型";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's host name or address. */
-"Profiles.Proxy.Server" = "服务器";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's port. */
-"Profiles.Proxy.Port" = "端口";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's username. */
-"Profiles.Proxy.Username" = "用户名（可选）";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's password. */
-"Profiles.Proxy.Password" = "密码（可选）";
-
-/* Settings > Profiles > profile editor: note under the proxy fields. */
-"Profiles.Proxy.Footer" = "这个配置文件的网页，以及 App 替它发出的请求，都经过代理。代理连不上时请求会失败，不会改用直连。欺诈网站警告的检查不经过代理。用户名和密码只保存在这台设备的钥匙串里，导出时不包含。目前 WebRTC 仍可能向网页暴露你的真实 IP 地址。";
-
 /* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
 "Profiles.FraudWarning" = "欺诈网站警告";
 
 /* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
-"Profiles.FraudWarning.Footer" = "打开被安全浏览列为欺诈或有害的网站前显示警告。检查由系统的安全浏览服务完成（和 Safari 相同），它的联网不经过这个配置文件的代理。";
+"Profiles.FraudWarning.Footer" = "打开系统安全浏览服务列为欺诈或有害的网站前显示警告。";
+
+/* Settings > Profiles > profile editor: switch for WebRTC, which web pages use for video calls. */
+"Profiles.WebRTC" = "WebRTC";
+
+/* Settings > Profiles > profile editor: note under the WebRTC switch. */
+"Profiles.WebRTC.Footer" = "网页用 WebRTC 进行视频通话等实时连接。关闭后，网页通话可能无法使用。";
+
+/* Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device. */
+"Profiles.Fingerprint" = "指纹";
+
+/* Settings > Profiles > profile editor: row that opens the list of time zones the profile's web pages read. */
+"Profiles.Fingerprint.TimeZone" = "时区";
+
+/* Settings > Profiles > profile editor: time zone choice that keeps the device's own time zone. */
+"Profiles.Fingerprint.TimeZone.Device" = "跟随本机";
+
+/* Settings > Profiles > profile editor: picker for what web pages get when they ask for the device's location. */
+"Profiles.Fingerprint.Location" = "位置";
+
+/* Settings > Profiles > profile editor: location choice where the system asks, as in Safari. */
+"Profiles.Fingerprint.Location.Ask" = "询问";
+
+/* Settings > Profiles > profile editor: location choice that refuses every web page. */
+"Profiles.Fingerprint.Location.Deny" = "始终拒绝";
+
+/* Settings > Profiles > profile editor: location choice that gives web pages the latitude and longitude below. */
+"Profiles.Fingerprint.Location.Fixed" = "固定位置";
+
+/* Settings > Profiles > profile editor: field for the fixed location's latitude. */
+"Profiles.Fingerprint.Latitude" = "纬度";
+
+/* Settings > Profiles > profile editor: field for the fixed location's longitude. */
+"Profiles.Fingerprint.Longitude" = "经度";
+
+/* Settings > Profiles > profile editor: error under a fixed location that is out of range. */
+"Profiles.Fingerprint.InvalidLocation" = "纬度要在 −90 到 90 之间，经度要在 −180 到 180 之间。";
+
+/* Settings > Profiles > profile editor: switch that adds noise to canvas, WebGL and audio data. */
+"Profiles.Fingerprint.Noise" = "画布、WebGL 和音频噪声";
+
+/* Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise. */
+"Profiles.Fingerprint.NewNoise" = "重新生成噪声";
+
+/* Settings > Profiles > profile editor: note under the fingerprint settings. */
+"Profiles.Fingerprint.Footer" = "打开后，这个配置文件的网页（包括其中的 frame 和 Worker）读到这里选的时区和位置。时区由 WebKit 设定，页面、frame 和 Worker 读到的一致，但网站仍可以拿它和 IP 地址所在地比较。噪声会给画布、WebGL 和音频数据加上这个配置文件固定不变的改动，网站能察觉：Worker 读到的画布没有噪声，被替换的函数也能被识别。屏幕、User-Agent、语言和图形芯片名称保持本机的真实值。仅供隐私和兼容性测试使用，不能保证不被识别。";
 
 /* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
 "Profiles.Bookmarks" = "书签和固定网站";
@@ -328,15 +346,6 @@
 
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "请输入名称。";
-
-/* Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong. */
-"Profiles.Problem.Server" = "请输入代理服务器和 1 到 65535 之间的端口。";
-
-/* Settings > Profiles > profile editor: shown when a proxy password is entered without a username. */
-"Profiles.Problem.PasswordWithoutUsername" = "填写密码时也要填写用户名。";
-
-/* Settings > Profiles > profile editor: shown when the proxy's username or password is too long. */
-"Profiles.Problem.CredentialTooLong" = "用户名和密码各自最多 255 字节。";
 
 /* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
 "Profiles.Color.Blue" = "蓝色";
@@ -381,7 +390,7 @@
 "Profiles.Export.Profiles" = "要导出的配置文件";
 
 /* Settings > Profiles > export: note under the list of profiles to export. */
-"Profiles.Export.Footer" = "文件里有每个配置文件的名称、颜色、备注和代理服务器。代理的用户名和密码不会导出。";
+"Profiles.Export.Footer" = "文件包含每个配置文件的名称、颜色、备注和偏好设置。";
 
 /* Settings > Profiles > export: switch that adds each profile's cookies to the export. */
 "Profiles.Export.Cookies" = "包含 Cookie";
@@ -399,10 +408,7 @@
 "Profiles.Import.Done" = "已导入配置文件";
 
 /* Settings > Profiles > import: how many profiles an import added. Takes the number. */
-"Profiles.Import.Count" = "已添加 %d 个配置文件。";
-
-/* Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number. */
-"Profiles.Import.Credentials" = "其中 %d 个需要重新填写代理用户名和密码。";
+"Profiles.Import.Count" = "已添加 %d 个配置文件。它们使用系统网络设置。";
 
 /* Settings > Profiles > import: error when the chosen file is not a profile export. */
 "Profiles.Import.NotAProfileFile" = "这个文件不是导出的配置文件。";
@@ -432,10 +438,10 @@
 "ProfileList.Title" = "无法读取配置文件列表";
 
 /* Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list. */
-"ProfileList.NewerVersion" = "配置文件列表来自更新版本的 Totus，请安装新版本。在此之前网页都不会加载，以免不经代理直接连网。";
+"ProfileList.NewerVersion" = "配置文件列表来自更新版本的 Totus，请安装新版本后继续浏览。";
 
 /* Alert shown while the profile list cannot be read: message when the list is damaged. */
-"ProfileList.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。可以重试，也可以重置配置文件。";
+"ProfileList.Damaged" = "配置文件列表读不出来，所有网页都已暂停加载。可以重试，也可以重置配置文件。";
 
 /* Alert shown while the profile list cannot be read: button that reads the list again. */
 "ProfileList.Retry" = "重试";
@@ -447,7 +453,7 @@
 "ProfileList.Reset.Title" = "重置配置文件？";
 
 /* Confirmation before the profiles are reset because their list cannot be read: message. */
-"ProfileList.Reset.Message" = "重置后只剩默认配置文件，它不使用代理，网页会直接连网。其他配置文件连同它们的数据（Cookie、历史、书签、代理密码）都会删除。读不出来的列表文件会改名保留一份，便于排查。";
+"ProfileList.Reset.Message" = "重置后只保留默认配置文件。其他配置文件连同它们的 Cookie、历史和书签都会删除。无法读取的列表文件会改名保留一份，便于排查。";
 
 /* Confirmation before the profiles are reset: the button that resets them. */
 "ProfileList.Reset.Confirm" = "重置";
@@ -462,4 +468,472 @@
 "ProfileList.Page.Waiting" = "设备解锁后 Totus 才能读取配置文件，之后网页会恢复加载。";
 
 /* Page shown instead of a web page while the profile list is damaged. */
-"ProfileList.Page.Damaged" = "配置文件列表读不出来。为了避免不经代理直接连网，所有网页都已暂停加载。请在 Totus 显示的提示里重试或重置配置文件。";
+"ProfileList.Page.Damaged" = "配置文件列表读不出来，所有网页都已暂停加载。请在提示里重试或重置配置文件。";
+
+/* Privacy self-check page: title. */
+"SelfCheck.Title" = "隐私自检";
+
+/* Privacy self-check page: what the page does. */
+"SelfCheck.Intro" = "这一页检查这个标签页所在的配置文件里，网页能用到什么。检查只在这台设备上进行，不连接任何网站。";
+
+/* Privacy self-check page: heading of the WebRTC and WebTransport section. */
+"SelfCheck.WebRTC.Heading" = "实时连接";
+
+/* Privacy self-check page: shown while a check runs. */
+"SelfCheck.Checking" = "正在检查…";
+
+/* Privacy self-check page: row for the page itself. */
+"SelfCheck.Page" = "页面";
+
+/* Privacy self-check page: row for an empty iframe the page adds. */
+"SelfCheck.BlankFrame" = "空白 iframe";
+
+/* Privacy self-check page: row for an iframe whose content is given in its srcdoc attribute. */
+"SelfCheck.SourceFrame" = "srcdoc iframe";
+
+/* Privacy self-check page: row for an iframe the page writes with innerHTML. */
+"SelfCheck.MarkupFrame" = "用 HTML 写入的 iframe";
+
+/* Privacy self-check page: row for an iframe inside another iframe. */
+"SelfCheck.NestedFrame" = "iframe 里的 iframe";
+
+/* Privacy self-check page: row for a web worker the page starts. */
+"SelfCheck.Worker" = "Worker";
+
+/* Privacy self-check page: a feature is available there. */
+"SelfCheck.Available" = "可用";
+
+/* Privacy self-check page: a feature is off there. */
+"SelfCheck.Off" = "已关闭";
+
+/* Privacy self-check page: the check gave no answer. */
+"SelfCheck.Unknown" = "无法检查";
+
+/* Privacy self-check page: verdict when WebRTC and WebTransport are off in every frame and worker. */
+"SelfCheck.AllOff" = "这个配置文件的网页里，WebRTC 和 WebTransport 在所有地方都已关闭。";
+
+/* Privacy self-check page: verdict when WebRTC or WebTransport is available. %@ names them. */
+"SelfCheck.SomeOn" = "这个配置文件的网页可以用 %@。";
+
+/* Privacy self-check page: verdict when frames disagree. */
+"SelfCheck.Mixed" = "警告：各个框架和 Worker 的结果不一致，请反馈这个问题。";
+
+/* Privacy self-check page: number of WebRTC candidates gathered without a STUN server. %d is the number. */
+"SelfCheck.Candidates" = "本机连接候选地址：%d 个（没有使用任何服务器，没有发出数据）。";
+
+/* Privacy self-check page: heading of the table that compares what the page and a worker read. */
+"SelfCheck.Values.Heading" = "页面和 Worker 读到的值";
+
+/* Privacy self-check page: note above the table that compares what the page and a worker read. */
+"SelfCheck.Values.Note" = "指纹脚本会在页面和 Worker 之间比较这些值。配置文件的指纹只改两边读到一样的项：时区。画布噪声只加在页面和它的框架里，Worker 读到的是真实画布，所以开着噪声时画布这一行会不一致。其他各项都保持本机的真实值。";
+
+/* Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change. */
+"SelfCheck.Values.Limits" = "网站还能从 Totus 改不了的地方区分设备和浏览器：TLS 和 HTTP/2 的握手特征、IP 地址和 DNS 由系统和网络决定；网页里没有 Service Worker（navigator.serviceWorker），网站很容易察觉。";
+
+/* Privacy self-check page: row of the time zone in the page and worker table. */
+"SelfCheck.Values.TimeZone" = "时区";
+
+/* Privacy self-check page: row of the preferred languages in the page and worker table. */
+"SelfCheck.Values.Language" = "语言";
+
+/* Privacy self-check page: row of the number of processor cores in the page and worker table. */
+"SelfCheck.Values.Cores" = "处理器核心数";
+
+/* Privacy self-check page: row of the browser's User-Agent text in the page and worker table. */
+"SelfCheck.Values.UserAgent" = "User-Agent";
+
+/* Privacy self-check page: row of a drawing's fingerprint in the page and worker table. */
+"SelfCheck.Values.Canvas" = "画布";
+
+/* Privacy self-check page: row of the WebGL graphics vendor and renderer in the page and worker table. */
+"SelfCheck.Values.WebGL" = "WebGL 图形";
+
+/* Privacy self-check page: the page and the worker read the same value. */
+"SelfCheck.Values.Same" = "一致";
+
+/* Privacy self-check page: the page and the worker read different values. */
+"SelfCheck.Values.Differs" = "不一致";
+
+/* Privacy self-check page: heading of the links to outside test sites. */
+"SelfCheck.Links.Heading" = "到网站上核对";
+
+/* Privacy self-check page: note above the links to outside test sites. */
+"SelfCheck.Links.Note" = "这些网站由第三方运营。打开后会用这个标签页的配置文件连接它们。";
+
+/* Settings > Profiles: context menu item that opens the privacy self-check page in a new tab of the profile. */
+"Profiles.OpenSelfCheck" = "打开隐私自检";
+
+/* Calendar file events list: title. */
+"Calendar.Events.Title" = "添加到日历";
+
+/* Calendar file events list: note above the events. %1$@ is the site, %2$ld the number of events. */
+"Calendar.Events.Message" = "%1$@ 提供了 %2$ld 个日程。选择要添加的，每个日程保存前都会在日历编辑器里打开。";
+
+/* Calendar file events list: button that opens the chosen events in the calendar editor, one after another. */
+"Calendar.Events.Next" = "下一步";
+
+/* Calendar file events list: button that closes the list without adding anything. */
+"Calendar.Events.Cancel" = "取消";
+
+/* Calendar file events list: shown after the date of an all-day event. */
+"Calendar.Events.AllDay" = "全天";
+
+/* Calendar file events list: title of an event that has none. */
+"Calendar.Events.Untitled" = "无标题日程";
+
+/* Calendar file events list: note under an event whose repeat rule the calendar can't take. */
+"Calendar.Events.RepeatNotAdded" = "这个日程会重复，但它的重复规则无法导入，只会添加一次。";
+
+/* Alert when a calendar file has no event the app can add: title. */
+"Calendar.Unreadable.Title" = "无法读取日历文件";
+
+/* Alert when a calendar file has no event the app can add: message. */
+"Calendar.Unreadable.Message" = "Totus 在这个文件里没有找到可以添加的日程。你可以把文件存储到“文件”，再用其他 App 打开。";
+
+/* Alert when a calendar file can't be read: button that saves the file in the Files app. */
+"Calendar.SaveToFiles" = "存储到“文件”";
+
+/* Alert when a calendar file can't be downloaded: title. */
+"Calendar.DownloadFailed.Title" = "无法下载日历文件";
+
+/* Alert when a calendar file can't be downloaded: message. */
+"Calendar.DownloadFailed.Message" = "日历文件下载失败。请检查网络连接后再试。";
+
+/* Alerts about calendar files: button that closes the alert. */
+"Calendar.OK" = "好";
+
+/* Video list: title. */
+"Media.List.Title" = "视频";
+
+/* Video list: button that closes the list. */
+"Media.List.Done" = "完成";
+
+/* Video list: shown instead of the videos when the page uses DRM. */
+"Media.List.Protected" = "受保护内容，不支持下载";
+
+/* Video list: explanation under the protected content notice. */
+"Media.List.Protected.Detail" = "这个页面使用了 DRM（数字版权管理），Totus 不读取也不下载它的视频。";
+
+/* Video list: shown when the page has no videos yet. */
+"Media.List.Empty" = "这个页面还没有找到视频。开始播放后再来看看。";
+
+/* Video list: kind of a video that is an HLS playlist. */
+"Media.List.Kind.HLS" = "HLS 视频流";
+
+/* Video list: kind of a video that is a DASH manifest. */
+"Media.List.Kind.DASH" = "DASH 视频流";
+
+/* Video list: kind of a video that is one whole file. */
+"Media.List.Kind.File" = "视频文件";
+
+/* Video list: shown for a video found in a frame inside the page. */
+"Media.List.Embedded" = "来自内嵌框架";
+
+/* Video list: button that reads a stream's playlist to show its versions. */
+"Media.List.Read" = "读取清晰度";
+
+/* Video list: button that downloads a video file. */
+"Media.List.Download" = "下载";
+
+/* Video list: action that copies the address of a video. */
+"Media.List.CopyLink" = "复制链接";
+
+/* Video list: shown for a stream that is live. */
+"Media.List.Live" = "直播，不支持下载";
+
+/* Video list: shown when a stream's playlist couldn't be read or isn't supported. */
+"Media.List.Unreadable" = "无法读取这个播放列表";
+
+/* Video list: shown for a stream whose audio is a separate playlist. */
+"Media.List.SeparateAudio" = "画面和声音分开提供";
+
+/* Video list: note at the bottom of the list. */
+"Media.List.Footer" = "点“读取清晰度”或“下载”之前不会发出任何请求。请求经过这个标签页的配置文件：它的 Cookie 和 UA。";
+
+/* Accessibility label of the button that opens the video list. %ld is the number of videos. */
+"Media.Button.Accessibility" = "这个页面的视频：%ld 个";
+
+/* Accessibility label of the button that opens the video list when the page uses DRM. */
+"Media.Button.Accessibility.Protected" = "这个页面的视频受保护";
+
+/* Video list: note under a stream's versions, each of which is a download button. */
+"Media.List.StreamNote" = "点一个清晰度开始下载。分段会合并成一个文件，放在“下载”里。只在 Totus 开着时下载。";
+
+/* Toast after a stream was added to the video downloads. */
+"Media.Added" = "已加入视频下载任务";
+
+/* Button on the toast after a stream was added to the video downloads; it opens Downloads. */
+"Media.Added.Show" = "查看";
+
+/* Title of the reminder shown before the first video download. */
+"Media.Notice.Title" = "下载视频之前";
+
+/* Text of the reminder shown before the first video download. */
+"Media.Notice.Message" = "只下载你有权保存的视频。很多网站的条款和版权法不允许下载，请先确认。受保护（DRM）的视频一律不下载。下载经过这个标签页的配置文件：它的 Cookie 和 UA。";
+
+/* Button of the reminder before the first video download that goes on with the download. */
+"Media.Notice.Continue" = "继续";
+
+/* Button of the reminder before the first video download that doesn't download. */
+"Media.Notice.Cancel" = "取消";
+
+/* Downloads panel: heading of the video download tasks. */
+"Media.Tasks.Title" = "视频下载任务";
+
+/* Downloads panel: note under the video download tasks. */
+"Media.Tasks.Footer" = "视频只在 Totus 开着时下载，停下后从停下的地方接着下载。无痕标签页的任务在结束无痕浏览时删除。";
+
+/* Downloads panel: a video download that waits for another one to finish, or for the app to be open. */
+"Media.Task.Waiting" = "等待中";
+
+/* Downloads panel: a video download that is reading its playlist. */
+"Media.Task.Starting" = "正在开始";
+
+/* Downloads panel: a video download in progress. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.Downloading" = "正在下载 · %ld/%ld 个分段";
+
+/* Downloads panel: a paused video download. */
+"Media.Task.Paused" = "已暂停";
+
+/* Downloads panel: a paused video download. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.PausedAt" = "已暂停 · %ld/%ld 个分段";
+
+/* Downloads panel: a video download whose segments are being joined. */
+"Media.Task.Joining" = "正在合并成一个文件";
+
+/* Downloads panel: a video download that failed. %@ says why. */
+"Media.Task.Failed" = "下载失败：%@";
+
+/* Downloads panel: added to the status of a video download from a private tab. */
+"Media.Task.Private" = "无痕";
+
+/* Downloads panel: button that pauses a video download. */
+"Media.Task.Pause" = "暂停";
+
+/* Downloads panel: button that resumes a paused video download. */
+"Media.Task.Resume" = "继续";
+
+/* Downloads panel: button that tries a failed video download again. */
+"Media.Task.Retry" = "重试";
+
+/* Downloads panel: action that deletes a video download and what it downloaded. */
+"Media.Task.Delete" = "删除";
+
+/* Downloads panel: accessibility label of the menu of a video download. */
+"Media.Task.More" = "更多";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.ProfileGone" = "它的配置文件已删除";
+
+/* Downloads panel: why a video download failed. %ld is the segment's number, %@ the reason. */
+"Media.Failed.Segment" = "第 %ld 个分段下载不了（%@）";
+
+/* Downloads panel: why a video download failed. %ld is the HTTP status code. */
+"Media.Failed.Status" = "服务器返回 %ld";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.CannotCombine" = "画面和声音无法合成一个文件";
+
+/* Downloads panel: why a video download failed. %@ is a technical detail. */
+"Media.Failed.Unsupported" = "不支持（%@）";
+
+/* Video player: action that shares the video. */
+"Media.Player.Share" = "分享";
+
+/* Video player: action that saves the video to the photo library. */
+"Media.Player.SaveToPhotos" = "存到相册";
+
+/* Video player: action that saves a copy of the video with the Files app. */
+"Media.Player.SaveToFiles" = "存到“文件”";
+
+/* Video player: shown once the video was saved to the photo library. */
+"Media.Player.Saved" = "已存到相册";
+
+/* Video player: shown when the video couldn't be saved to the photo library. */
+"Media.Player.SaveFailed" = "无法存到相册。请在“设置”里确认允许 Totus 添加照片。";
+
+/* Video player: accessibility label of the menu with share and save actions. */
+"Media.Player.Actions" = "操作";
+
+/* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
+"Extensions.Compat.BlockingWebRequest" = "它不能用 webRequest 拦截或修改请求。依赖它的广告拦截扩展不能用；基于 declarativeNetRequest 的可以。";
+
+/* Extension install confirmation: note listing the permissions WebKit doesn't support. %@ is the list. */
+"Extensions.Compat.UnsupportedPermissions" = "这些权限不受支持，需要它们的功能不能用：%@";
+
+/* Extension install confirmation: separator between permission names in a list. */
+"Extensions.Compat.ListSeparator" = "、";
+
+/* Extension install confirmation: note when the extension's service worker background is run as a background page. */
+"Extensions.Compat.BackgroundAsPage" = "它的后台改为以后台页面方式运行，而不是 Service Worker。大多数扩展不受影响，个别可能不正常。";
+
+/* Extension install confirmation: note when the extension's background was made to keep running, and on iOS stops when idle. */
+"Extensions.Compat.BackgroundStopsWhenIdle" = "它的后台原本设计成一直运行；在 iOS 上，后台空闲时会停下，需要时再启动。大多数扩展不受影响，只把数据放在内存里的扩展可能会丢失这些数据。";
+
+/* Extension install confirmation: note when the extension's background can't be made to run. */
+"Extensions.Compat.BackgroundCannotRun" = "它的后台无法在 Totus 里运行，所以不能安装。";
+
+/* Floating button on an extension's store page: adds the extension to Totus. */
+"Extensions.PageButton.Add" = "添加到 Totus";
+
+/* Extension install sheet: title. */
+"Extensions.Install.Title" = "添加扩展";
+
+/* Extension install sheet: shown while the package downloads. */
+"Extensions.Install.Downloading" = "正在下载…";
+
+/* Extension install sheet: shown while the package is unpacked and checked. */
+"Extensions.Install.Checking" = "正在检查…";
+
+/* Extension install sheet: shown while the extension is added. */
+"Extensions.Install.Installing" = "正在添加…";
+
+/* Extension install sheet: the extension's version. %@ is the version. */
+"Extensions.Install.Version" = "版本 %@";
+
+/* Extension install sheet: header of what won't work in Totus. */
+"Extensions.Install.Notes" = "添加前请注意";
+
+/* Extension install sheet: header of the permissions it gets. */
+"Extensions.Install.Permissions" = "权限";
+
+/* Extension install sheet: header of the sites it gets access to. */
+"Extensions.Install.Sites" = "可以读取和修改的网站";
+
+/* Extension install sheet: shown for access to every site. */
+"Extensions.Install.AllSites" = "所有网站";
+
+/* Extension install sheet: header of the profiles to run it in. */
+"Extensions.Install.Profiles" = "在这些配置文件中运行";
+
+/* Extension install sheet: footer under the profiles. */
+"Extensions.Install.Profiles.Footer" = "扩展在各配置文件里的数据分开保存。所选配置文件里已打开的网页会重新加载。";
+
+/* Extension install sheet: switch that runs it in private tabs too. */
+"Extensions.Install.PrivateTabs" = "在隐私标签页中运行";
+
+/* Extension install sheet: button that adds the extension. */
+"Extensions.Install.Add" = "添加";
+
+/* Extension install sheet: button that closes the sheet without adding. */
+"Extensions.Install.Cancel" = "取消";
+
+/* Extension install sheet: button that closes the sheet after adding. */
+"Extensions.Install.Done" = "完成";
+
+/* Extension install sheet: shown once the extension is added. %@ is its name. */
+"Extensions.Install.Added" = "已添加“%@”。";
+
+/* Extension install sheet: the package couldn't be downloaded. */
+"Extensions.Install.Error.Download" = "无法下载扩展。";
+
+/* Extension install sheet: the package is over the size limit. */
+"Extensions.Install.Error.TooLarge" = "扩展太大了。";
+
+/* Extension install sheet: the package doesn't match its SHA-256. */
+"Extensions.Install.Error.Checksum" = "下载的文件和商店给出的校验值不一致，没有添加。";
+
+/* Extension install sheet: the store answered without a package to download. */
+"Extensions.Install.Error.NothingOffered" = "扩展商店没有提供这个扩展可下载的版本。请稍后再试，或者从文件安装。";
+
+/* Extension install sheet: the package or its manifest couldn't be read. */
+"Extensions.Install.Error.Unreadable" = "这不是 Totus 能读取的扩展。";
+
+/* Extension install sheet: adding the extension failed. */
+"Extensions.Install.Error.Install" = "无法添加扩展。";
+
+/* Page button: label of the button when it lists the actions of several extensions. */
+"Extensions.PageButton.Extensions" = "扩展";
+
+/* Prompt when an extension asks for permissions while it runs. %@ is the extension's name. */
+"Extensions.Prompt.Title" = "“%@”请求更多权限";
+
+/* Prompt when an extension asks for permissions: the permissions, separated by commas. */
+"Extensions.Prompt.Permissions" = "权限：%@";
+
+/* Prompt when an extension asks for permissions: the sites, separated by commas. */
+"Extensions.Prompt.Sites" = "网站：%@";
+
+/* Prompt when an extension asks for permissions: grants them. */
+"Extensions.Prompt.Allow" = "允许";
+
+/* Prompt when an extension asks for permissions: refuses them. */
+"Extensions.Prompt.DontAllow" = "不允许";
+
+/* Settings: title of the extensions page and its row. */
+"Extensions.Settings.Title" = "扩展";
+
+/* Settings > Extensions: shown when nothing is installed. */
+"Extensions.Settings.Empty" = "还没有扩展。在扩展商店里打开扩展的页面，点网页右下角的“添加到 Totus”；也可以从文件安装。";
+
+/* Settings > Extensions: picks a .zip, .crx or .xpi package to install. */
+"Extensions.Settings.InstallFromFile" = "从文件安装…";
+
+/* Settings > Extensions: an extension that is turned off. */
+"Extensions.Settings.Off" = "已关闭";
+
+/* Settings > Extensions: an extension that is on but runs in no profile. */
+"Extensions.Settings.NoProfiles" = "没有在任何配置文件里运行";
+
+/* Settings > Extensions > an extension: turns it on or off. */
+"Extensions.Settings.Enabled" = "启用";
+
+/* Settings > Extensions > an extension: its manifest version, 2 or 3. */
+"Extensions.Settings.ManifestVersion" = "Manifest V%ld";
+
+/* Settings > Extensions: an extension WebKit couldn't load. */
+"Extensions.Settings.LoadFailed" = "无法加载这个扩展。可以删除后重新添加。";
+
+/* Settings > Extensions > an extension: removes it. */
+"Extensions.Settings.Remove" = "删除扩展";
+
+/* Settings > Extensions: confirmation before removing an extension. %@ is its name. */
+"Extensions.Settings.RemoveTitle" = "删除“%@”？";
+
+/* Settings > Extensions: what removing an extension deletes. */
+"Extensions.Settings.RemoveMessage" = "它在各个配置文件里存的数据会一起删掉。";
+
+/* Settings > Extensions: a change couldn't be saved. */
+"Extensions.Settings.SaveFailed" = "无法保存更改。";
+
+/* Extension update sheet: title. */
+"Extensions.Update.Title" = "更新扩展";
+
+/* Extension update sheet: button that installs the version found. */
+"Extensions.Update.Update" = "更新";
+
+/* Extension update sheet: shown once the extension is updated. %@ is its name. */
+"Extensions.Update.Updated" = "“%@”已更新。";
+
+/* Extension update sheet: the store has the version already installed. */
+"Extensions.Update.UpToDate" = "已是最新版本。";
+
+/* Extension update sheet: updating failed and the previous version stays. */
+"Extensions.Update.Error" = "无法更新扩展，已保留原来的版本。";
+
+/* Settings > Extensions > an extension: looks for a newer version in the store it came from. */
+"Extensions.Settings.CheckForUpdate" = "检查更新";
+
+/* Settings > Extensions > an extension: footer under Check for Update. */
+"Extensions.Settings.CheckForUpdate.Footer" = "只在点按时连接扩展商店，经过当前配置文件的网络设置。";
+
+/* Settings > Extensions > an extension: opens the extension's options page in a new tab. */
+"Extensions.Settings.Options" = "打开选项页";
+
+/* Settings > Extensions > an extension: takes back a permission or site it was granted. */
+"Extensions.Settings.Revoke" = "撤销";
+
+/* Settings > Extensions > an extension: footer under the sites it was granted. */
+"Extensions.Settings.Grants.Footer" = "撤销后，扩展需要时可以再次询问。";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.NetworkTitle" = "使用系统网络设置？";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.NetworkMessage" = "Totus 已移除配置文件代理。继续后，所有配置文件的网页和下载都将使用系统网络设置，可能暴露你的 IP 地址。曾使用代理的配置文件仍会关闭 WebRTC。";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.StayOffline" = "保持离线";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.AllowNetworking" = "继续联网";

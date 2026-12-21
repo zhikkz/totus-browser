@@ -7,37 +7,44 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// Exported profiles: their settings and proxies, never a proxy's username or password, and cookies only when
-/// the user asks for them.
+/// Exported profiles include cookies only on request. The fingerprint keeps its seed for the same noisy
+/// canvas, WebGL and audio data.
 struct TotusProfileExportFile: Codable, Equatable, Sendable {
     static let formatName = "totus.profiles"
-    static let currentVersion = 1
+    static let currentVersion = 3
 
     struct Entry: Codable, Equatable, Sendable {
         var name: String
         var color: TotusProfileColor
         var note: String
-        var proxy: Proxy?
         var warnsOfFraudulentWebsites: Bool
         /// The setting only: an export holds no bookmarks.
         var sharesBookmarks: Bool
+        var fingerprint: TotusFingerprintSettings?
+        var webRTC: TotusWebRTCMode
         /// Nil when the export left cookies out.
         var cookies: [TotusExportedCookie]?
 
         init(name: String,
              color: TotusProfileColor,
              note: String,
-             proxy: Proxy?,
              warnsOfFraudulentWebsites: Bool = true,
              sharesBookmarks: Bool = false,
+             fingerprint: TotusFingerprintSettings? = nil,
+             webRTC: TotusWebRTCMode = .allowed,
              cookies: [TotusExportedCookie]?) {
             self.name = name
             self.color = color
             self.note = note
-            self.proxy = proxy
             self.warnsOfFraudulentWebsites = warnsOfFraudulentWebsites
             self.sharesBookmarks = sharesBookmarks
+            self.fingerprint = fingerprint
+            self.webRTC = webRTC
             self.cookies = cookies
+        }
+
+        private enum LegacyKeys: String, CodingKey {
+            case proxy
         }
 
         init(from decoder: Decoder) throws {
@@ -45,20 +52,17 @@ struct TotusProfileExportFile: Codable, Equatable, Sendable {
             name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
             color = (try? container.decodeIfPresent(TotusProfileColor.self, forKey: .color)) ?? .gray
             note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
-            proxy = try container.decodeIfPresent(Proxy.self, forKey: .proxy)
             warnsOfFraudulentWebsites = try container.decodeIfPresent(Bool.self, forKey: .warnsOfFraudulentWebsites)
                 ?? true
             sharesBookmarks = try container.decodeIfPresent(Bool.self, forKey: .sharesBookmarks) ?? false
+            fingerprint = try container.decodeIfPresent(TotusFingerprintSettings.self, forKey: .fingerprint)
+            webRTC = (try? container.decodeIfPresent(TotusWebRTCMode.self, forKey: .webRTC)) ?? .allowed
+            let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+            if legacy.contains(.proxy), try legacy.decodeNil(forKey: .proxy) == false {
+                webRTC = .off
+            }
             cookies = try container.decodeIfPresent([TotusExportedCookie].self, forKey: .cookies)
         }
-    }
-
-    struct Proxy: Codable, Equatable, Sendable {
-        var kind: TotusProxySettings.Kind
-        var host: String
-        var port: UInt16
-        /// Whether the proxy took a username and password, which have to be entered again after an import.
-        var needsCredential: Bool
     }
 
     var format: String
@@ -81,8 +85,6 @@ enum TotusProfileImportError: Error, Equatable {
 
 struct TotusProfileImportSummary: Equatable {
     var profiles: [TotusProfile]
-    /// How many imported proxies need their username and password entered again.
-    var credentialsToEnter: Int
 }
 
 /// A cookie as an export keeps it.
@@ -167,12 +169,6 @@ struct TotusProfileTransfer {
                 exportedAt: Date = Date()) async -> TotusProfileExportFile {
         var entries: [TotusProfileExportFile.Entry] = []
         for profile in manager.profiles where profileIDs.contains(profile.id) {
-            let proxy = profile.proxy.map {
-                TotusProfileExportFile.Proxy(kind: $0.kind,
-                                             host: $0.host,
-                                             port: $0.port,
-                                             needsCredential: $0.hasCredential)
-            }
             var exportedCookies: [TotusExportedCookie]?
             if includingCookies {
                 exportedCookies = await cookies.cookies(ofProfile: profile.tabProfileID).map(TotusExportedCookie.init)
@@ -180,9 +176,10 @@ struct TotusProfileTransfer {
             entries.append(TotusProfileExportFile.Entry(name: TotusProfilesModel.displayName(of: profile),
                                                         color: profile.color,
                                                         note: profile.note,
-                                                        proxy: proxy,
                                                         warnsOfFraudulentWebsites: profile.warnsOfFraudulentWebsites,
                                                         sharesBookmarks: !profile.isDefault && profile.sharesBookmarks,
+                                                        fingerprint: profile.fingerprint,
+                                                        webRTC: profile.webRTC,
                                                         cookies: exportedCookies))
         }
         return TotusProfileExportFile(exportedAt: exportedAt, profiles: entries)
@@ -202,16 +199,16 @@ struct TotusProfileTransfer {
     /// default one included.
     func importProfiles(from file: TotusProfileExportFile,
                         now: Date = Date()) async throws -> TotusProfileImportSummary {
-        var summary = TotusProfileImportSummary(profiles: [], credentialsToEnter: 0)
+        var summary = TotusProfileImportSummary(profiles: [])
         for entry in file.profiles {
-            let proxy = entry.proxy.map { TotusProxySettings(kind: $0.kind, host: $0.host, port: $0.port) }
             let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let profile = TotusProfile(name: name.isEmpty ? TotusStrings.Profiles.defaultName : name,
                                        color: entry.color,
                                        note: entry.note,
-                                       proxy: proxy,
                                        warnsOfFraudulentWebsites: entry.warnsOfFraudulentWebsites,
                                        sharesBookmarks: entry.sharesBookmarks,
+                                       fingerprint: entry.fingerprint,
+                                       webRTC: entry.webRTC,
                                        createdAt: now)
             try await manager.save(profile)
             let imported = (entry.cookies ?? []).compactMap(\.httpCookie)
@@ -219,9 +216,6 @@ struct TotusProfileTransfer {
                 await cookies.setCookies(imported, forProfile: profile.tabProfileID)
             }
             summary.profiles.append(profile)
-            if entry.proxy?.needsCredential == true {
-                summary.credentialsToEnter += 1
-            }
         }
         return summary
     }

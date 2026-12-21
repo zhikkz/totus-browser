@@ -155,7 +155,7 @@ class SettingsContentViewController: UIViewController, WKNavigationDelegate, The
         let config = DefaultWKEngineConfigurationProvider().createConfiguration(parameters: parameters).webViewConfiguration
 
 #if TOTUS
-        // TOTUS: the mobile site with WebKit's own User-Agent, as in the tabs, through the proxy of the window's
+        // TOTUS: the mobile site with WebKit's own User-Agent, as in the tabs, through the window's
         // profile, keeping nothing.
         config.defaultWebpagePreferences.preferredContentMode = .mobile
         TotusAuxiliaryWebView.prepare(config, forWindow: windowUUID)

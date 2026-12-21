@@ -41,6 +41,10 @@ final class WebServerUtil {
             (AboutLicenseHandler.path, AboutLicenseHandler()),
             (ErrorPageHandler.path, ErrorPageHandler())
         ]
+#if TOTUS
+        // TOTUS: the privacy self-check page.
+        InternalSchemeHandler.responders[TotusSelfCheckHandler.path] = TotusSelfCheckHandler()
+#endif
         responders.forEach { (path, responder) in
             InternalSchemeHandler.responders[path] = responder
         }

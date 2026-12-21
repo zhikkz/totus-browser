@@ -18,7 +18,7 @@ final class TotusTabTrayProfileTests: TabManagerTestsBase {
         await MainActor.run {
             TotusProfileManager.shared.start(store: TotusMemoryProfileStore())
             TotusProfileManager.shared.windowDidClose(window)
-            TotusProxyRoutes.shared.activeProfileID = nil
+            TotusProfileRoutes.shared.activeProfileID = nil
         }
         try await super.tearDown()
     }

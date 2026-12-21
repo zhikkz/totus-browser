@@ -4,6 +4,7 @@
 
 import Common
 import Foundation
+import Security
 
 protocol TotusProfileStoring: Sendable {
     /// Throws `TotusProfileListError.newerVersion` for a list a newer version of the app wrote.
@@ -32,15 +33,42 @@ struct TotusProfileListMigrator: Sendable {
     /// The step that turns a list of version `key` into one of version `key + 1`.
     let steps: [Int: Step]
 
-    static let app = TotusProfileListMigrator(currentVersion: TotusProfileList.currentVersion, steps: [:])
+    static let app = TotusProfileListMigrator(currentVersion: TotusProfileList.currentVersion,
+                                              steps: [1: addFingerprintSettings, 2: removeNetworkOverrides])
+
+    /// Missing fingerprint and WebRTC settings use the defaults.
+    static let addFingerprintSettings: Step = { data in
+        guard var list = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw TotusProfileListError.unknownVersion(1)
+        }
+        list["version"] = 2
+        return try JSONSerialization.data(withJSONObject: list, options: [.sortedKeys])
+    }
+
+    static let removeNetworkOverrides: Step = { data in
+        guard var list = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var profiles = list["profiles"] as? [[String: Any]] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        for index in profiles.indices {
+            if let old = profiles[index].removeValue(forKey: "proxy"), !(old is NSNull) {
+                profiles[index]["webRTC"] = "off"
+                list["needsNetworkConsent"] = true
+            }
+        }
+        list.removeValue(forKey: "credentialChangeID")
+        list["profiles"] = profiles
+        list["version"] = 3
+        return try JSONSerialization.data(withJSONObject: list, options: [.sortedKeys])
+    }
 
     private struct Header: Decodable {
         let version: Int?
     }
 
-    /// The version of a saved list. Lists saved before it was recorded have the current version.
+    /// The version of a saved list. Unversioned lists also need the migration.
     func version(of data: Data) throws -> Int {
-        try JSONDecoder.totusProfiles.decode(Header.self, from: data).version ?? currentVersion
+        try JSONDecoder.totusProfiles.decode(Header.self, from: data).version ?? 1
     }
 
     func migrate(_ data: Data, from version: Int) throws -> Data {
@@ -57,58 +85,6 @@ struct TotusProfileListMigrator: Sendable {
     }
 }
 
-extension TotusProfileStoring {
-    /// The atomic list write commits the change. Recovery is idempotent even if clearing the record failed.
-    func load(recovering credentials: TotusProxyCredentialStoring) throws -> TotusProfileList {
-        let list = try load()
-        guard let undo = try credentials.undoRecord() else { return list }
-        if undo.transactionID != list.credentialChangeID {
-            try credentials.setCredential(undo.previous, for: undo.profileID)
-        }
-        try credentials.setUndoRecord(nil)
-        return list
-    }
-
-    /// One writer, with no suspension between recording the old value and committing the list.
-    func save(_ list: TotusProfileList,
-              setting value: TotusProxyCredential?,
-              for profileID: UUID,
-              credentials: TotusProxyCredentialStoring,
-              logger: Logger = DefaultLogger.shared) throws -> TotusProfileList {
-        let previous = try credentials.credential(for: profileID)
-        let undo = TotusCredentialUndo(transactionID: UUID(), profileID: profileID, previous: previous)
-        try credentials.setUndoRecord(undo)
-        var updated = list
-        updated.credentialChangeID = undo.transactionID
-        do {
-            try credentials.setCredential(value, for: profileID)
-        } catch {
-            do {
-                try credentials.setUndoRecord(nil)
-            } catch {
-                throw TotusProxyCredentialError.recoveryRequired
-            }
-            throw error
-        }
-        do {
-            try save(updated)
-        } catch {
-            // If the write reported an error after replacement, the new list already owns the credential.
-            guard let saved = try? load(recovering: credentials) else {
-                throw TotusProxyCredentialError.recoveryRequired
-            }
-            guard saved.credentialChangeID == undo.transactionID else { throw error }
-            return updated
-        }
-        do {
-            try credentials.setUndoRecord(nil)
-        } catch {
-            logger.log("Proxy credential cleanup deferred until next launch.", level: .warning, category: .storage)
-        }
-        return updated
-    }
-}
-
 /// Keeps the profile list in `profiles.json` inside the app's profile directory. Per-profile data lives next to
 /// it, in a directory named after the profile's ID.
 struct TotusProfileFileStore: TotusProfileStoring {
@@ -118,6 +94,7 @@ struct TotusProfileFileStore: TotusProfileStoring {
     let directory: URL
     private let migrator: TotusProfileListMigrator
     private let logger: Logger
+    private var cleansLegacyKeychain = false
     private let now: @Sendable () -> Date
 
     var fileURL: URL { directory.appendingPathComponent(Self.fileName) }
@@ -126,6 +103,7 @@ struct TotusProfileFileStore: TotusProfileStoring {
     init(rootPath: String, logger: Logger = DefaultLogger.shared) {
         self.init(directory: URL(fileURLWithPath: rootPath).appendingPathComponent(Self.directoryName),
                   logger: logger)
+        cleansLegacyKeychain = true
     }
 
     init(directory: URL,
@@ -146,6 +124,22 @@ struct TotusProfileFileStore: TotusProfileStoring {
 
     /// Only a new profile directory may start direct. Keep unreadable files in place across launches.
     func load() throws -> TotusProfileList {
+        let list = try readList()
+        if cleansLegacyKeychain {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: "totus.proxy-credential",
+                kSecAttrSynchronizable as String: false,
+            ]
+            let status = SecItemDelete(query as CFDictionary)
+            if status != errSecSuccess, status != errSecItemNotFound {
+                logger.log("Legacy keychain cleanup deferred until next launch.", level: .warning, category: .storage)
+            }
+        }
+        return list
+    }
+
+    private func readList() throws -> TotusProfileList {
         let data: Data
         do {
             data = try Data(contentsOf: fileURL)

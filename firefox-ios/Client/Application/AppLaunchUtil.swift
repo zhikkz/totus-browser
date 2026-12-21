@@ -69,13 +69,17 @@ final class AppLaunchUtil: FeatureFlaggable, Sendable {
         setUserAgent()
 
 #if TOTUS
-        // TOTUS: every profile's proxy is set before tabs are restored or anything is sent.
+        // TOTUS: profiles are loaded before tabs are restored or anything is sent.
         TotusProfileManager.shared.start(store: TotusProfileFileStore(rootPath: profile.files.rootPath),
                                          closedTabs: profile.recentlyClosedTabs)
         // TOTUS: says so, and offers to try again or reset, while the profile list cannot be read.
         TotusProfileListPrompter.shared.start()
+        // TOTUS: restored tabs get the controller of their profile's extensions (M5, off by default).
+        TotusExtensionRuntime.shared.start(prefs: profile.prefs)
         // TOTUS: the favicons of bookmarks and pinned sites are fetched only for hosts in the profile's history.
         TotusProfileVisitedHosts.register(for: profile)
+        // TOTUS: video downloads carry on once the profile list is ready, only in the foreground (M7).
+        TotusMediaDownloads.start()
 
         // TOTUS: lets startup compile the ad-block list that ships in the app (ContentBlocker+TotusAdBlocker.swift).
         let prefs = profile.prefs

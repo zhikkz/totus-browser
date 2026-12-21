@@ -7,6 +7,7 @@
 Usage:
   test_summary.py SUMMARY.json [--log FILE --flagged FILE] [--counts]
   test_summary.py SUMMARY.json --known FILE --flaky FILE [--log FILE] [--rerun FILE] [--flagged FILE] [--markdown FILE]
+                  [--partial]
   test_summary.py SUMMARY.json --reran FILE --log FILE --flagged FILE
 
 The JSON comes from `xcrun xcresulttool get test-results summary --path X.xcresult`.
@@ -25,6 +26,7 @@ test failed.
   --counts    with --log and without the lists: how many times each test that ran more than once passed and
               failed, for runs with xcodebuild's -test-iterations
   --markdown  append the result to this file, e.g. $GITHUB_STEP_SUMMARY
+  --partial   only some of the tests ran: known failures that did not fail are not named, as they may not have run
   --reran     the tests in this file (`Class/test` per line) were run again on their own and --log is that run's
               output: each one that passed, or skipped itself, is added to --flagged; exits 1 when one failed or
               did not run
@@ -151,7 +153,7 @@ def sort_failures(summary, known, flaky):
             [line for line in found if line[0] not in known and line[0] not in flaky])
 
 
-def report(summary, known, flaky):
+def report(summary, known, flaky, partial=False):
     """Lines to print and the exit status for a summary checked against the lists."""
     expected, upstream_flaky, new = sort_failures(summary, known, flaky)
     failed = {test for test, _ in failed_tests(summary)}
@@ -161,8 +163,9 @@ def report(summary, known, flaky):
         if group:
             lines.append(f"{title} ({len(group)}):")
             lines += [f"  {test}: {text}" for test, text in group]
-    lines += [f"Known failure did not fail this run, check whether it can leave the list: {test}"
-              for test in sorted(set(known) - failed)]
+    if not partial:
+        lines += [f"Known failure did not fail this run, check whether it can leave the list: {test}"
+                  for test in sorted(set(known) - failed)]
     if new:
         return lines, 1
     return lines, ONLY_LISTED_FAILURES if expected or upstream_flaky else 0
@@ -195,6 +198,7 @@ def parse_args(argv):
     for option in ("--known", "--flaky", "--log", "--rerun", "--flagged", "--markdown", "--reran"):
         parser.add_argument(option, type=Path)
     parser.add_argument("--counts", action="store_true")
+    parser.add_argument("--partial", action="store_true")
     args = parser.parse_args(argv)
     if args.counts and (args.known or not args.log):
         parser.error("--counts needs --log, and goes without the lists")
@@ -253,7 +257,7 @@ def main(argv):
     if lists is None:
         return 1
     known, flaky = lists
-    lines, status = report(summary, known, flaky)
+    lines, status = report(summary, known, flaky, args.partial)
     for line in lines:
         print(line)
     if args.rerun:

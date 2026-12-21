@@ -18,7 +18,7 @@ class WebContextMenuActionsProvider {
     private var actions = [UIAction]()
     private let menuType: MenuType
 #if TOTUS
-    // TOTUS: the tab the menu is for, whose proxy, cookies, cache and User-Agent fetch the image to copy.
+    // TOTUS: the tab the menu is for, whose cookies, cache and User-Agent fetch the image to copy.
     var totusContext = TotusTabRequestContext.unknown
 #endif
 
@@ -268,7 +268,7 @@ class WebContextMenuActionsProvider {
                 }
             }
 #if TOTUS
-            // TOTUS: through the proxy of the tab's profile, with the tab's User-Agent.
+            // TOTUS: through the tab's profile, with the tab's User-Agent.
             Self.totusFetchImage(url, context: context, completion: completion)
 #else
             makeURLSession(
@@ -298,7 +298,7 @@ class WebContextMenuActionsProvider {
     }
 
 #if TOTUS
-    // TOTUS: fetches the image to copy through the proxy of the tab's profile, with its cookies, cache and
+    // TOTUS: fetches the image to copy through the tab's profile, with its cookies, cache and
     // User-Agent, and not at all without them.
     @MainActor
     private static func totusFetchImage(_ url: URL,

@@ -337,6 +337,7 @@ class AppSettingsTableViewController: SettingsTableViewController,
         settings += getPrivacySettings()
         #if TOTUS
         settings += totusProfileSettings()
+        settings += totusExtensionSettings()
         settings += totusDeveloperToolsSettings()
         #endif
         settings += getSupportSettings()

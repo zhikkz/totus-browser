@@ -309,6 +309,21 @@ class MainTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("reached example.com dns in first launch, where the app must send nothing the capture sees", output)
 
+    def test_any_udp_of_the_web_views_in_a_silent_phase_fails(self):
+        quic = ("1101.5 (en0, proc com.apple.WebKi:200, svc BE, out, so) IP 10.0.0.2.61001 > 104.18.1.1.443: "
+                "UDP, length 1200\n"
+                "1101.6 (en0, proc com.apple.WebKi:200, svc BE, out, so) IP 10.0.0.2.61002 > 74.125.1.1.19305: "
+                "UDP, length 20\n"
+                "1101.7 (en0, proc Client:100, svc BE, in, so) IP 104.18.1.1.443 > 10.0.0.2.61001: UDP, length 1200\n")
+        status, output, summary = self.run_main(PKTAP + quic, capture(), "--allow", "example.com",
+                                                "--allow", "wikipedia.org", "--silent-phase", "idle")
+
+        self.assertEqual(status, 1)
+        self.assertIn("::error title=Silent scenario::com.apple.WebKi (200) reached 104.18.1.1 udp/443 in idle,", output)
+        self.assertIn("reached 74.125.1.1 udp/19305 in idle", output)
+        self.assertNotIn("10.0.0.2 udp/61001", output, "A packet coming in is not one the app sent")
+        self.assertIn("udp/443", summary)
+
     def test_forbidden_lookup_fails_for_any_process_but_not_connections(self):
         status, output, _ = self.run_main(PKTAP, capture(), "--allow", "example.com", "--allow", "wikipedia.org",
                                           "--forbid-lookup", "wikipedia.org")

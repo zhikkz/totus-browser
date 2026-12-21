@@ -221,25 +221,25 @@ struct TotusTabRequestSetup: Sendable {
     let userAgent: TotusRequestUserAgent
     let network: TotusNetwork
 
-    /// `request` with the tab's User-Agent. Throws, and the request must not be sent, when the profile's proxy changed
-    /// after the session was configured or the User-Agent is not known.
+    /// `request` with the tab's User-Agent. Throws, and the request must not be sent, when the profile is unavailable
+    /// or the User-Agent is not known.
     func prepare(_ request: URLRequest) async throws -> URLRequest {
         try await network.prepare(request, route: route, userAgent: userAgent)
     }
 }
 
 /// Prepares the sessions of requests the app makes for a tab (downloads, documents, Wallet passes, images, the
-/// certificate of a page, the page's original HTML): the proxy of the tab's profile, a cookie storage of their own
+/// certificate of a page, the page's original HTML): separate cookie storage for that tab
 /// kept in step with the tab's cookie store, the profile's cache and the tab's User-Agent. Nothing is shared with
-/// other profiles, and a profile that does not exist gets a proxy that cannot be reached: nothing connects directly.
+/// other profiles, and unavailable profiles cannot connect.
 final class TotusTabRequests: @unchecked Sendable {
     static let shared = TotusTabRequests()
 
-    private let routes: TotusProxyRoutes
+    private let routes: TotusProfileRoutes
     private let caches: TotusRequestCaches
     private let network: TotusNetwork
 
-    init(routes: TotusProxyRoutes = .shared, caches: TotusRequestCaches = .shared, network: TotusNetwork = .shared) {
+    init(routes: TotusProfileRoutes = .shared, caches: TotusRequestCaches = .shared, network: TotusNetwork = .shared) {
         self.routes = routes
         self.caches = caches
         self.network = network

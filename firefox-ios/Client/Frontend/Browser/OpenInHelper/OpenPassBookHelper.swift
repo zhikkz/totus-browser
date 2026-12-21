@@ -27,7 +27,7 @@ final class OpenPassBookHelper: @unchecked Sendable {
 
     private let presenter: Presenter
 #if TOTUS
-    // TOTUS: the pass is fetched through the proxy of the web view's profile, with its cookies, cache and
+    // TOTUS: the pass is fetched through the web view's profile, with its cookies, cache and
     // User-Agent; the cookies the server sets go back to the web view.
     private let context: TotusTabRequestContext
     private let requests: TotusTabRequests

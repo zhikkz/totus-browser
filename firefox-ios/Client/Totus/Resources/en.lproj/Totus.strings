@@ -192,10 +192,7 @@
 "Profiles.DefaultName" = "Default";
 
 /* Settings > Profiles: note under the list of profiles. */
-"Profiles.Footer" = "Each profile has its own cookies, website data, history and proxy. New tabs open in the profile of the tab you selected last. A profile other than the default has its own bookmarks and pinned sites unless you set it to share the default profile’s.";
-
-/* Settings > Profiles: shown under a profile that uses no proxy. */
-"Profiles.Direct" = "Direct connection";
+"Profiles.Footer" = "Each profile has its own cookies, website data and history. New tabs use the last selected profile. Other profiles can share the default profile’s bookmarks and pinned sites.";
 
 /* Settings > Profiles: the button that adds a profile, and the title of the editor of a new profile. */
 "Profiles.Add" = "New Profile";
@@ -206,7 +203,7 @@
 /* Settings > Profiles: button that opens a new tab in a profile and closes Settings. */
 "Profiles.OpenNewTab" = "Open New Tab";
 
-/* Settings > Profiles: action that adds a profile with the same settings and proxy as another, but none of its data. */
+/* Settings > Profiles: action that adds a profile with the same settings as another, but none of its data. */
 "Profiles.Duplicate" = "Duplicate";
 
 /* Settings > Profiles: name of a duplicated profile. Takes the name of the profile it copies. */
@@ -219,7 +216,7 @@
 "Profiles.Delete.Title" = "Delete “%@”?";
 
 /* Settings > Profiles: message of the alert before a profile is deleted. */
-"Profiles.Delete.Message" = "Its tabs, cookies and other website data, and its proxy password are deleted from this device. This can’t be undone.";
+"Profiles.Delete.Message" = "Its tabs, cookies and other website data will be deleted from this device. This can’t be undone.";
 
 /* Settings > Profiles: button in the alert that deletes the profile. */
 "Profiles.Delete.Confirm" = "Delete Profile";
@@ -233,14 +230,14 @@
 /* Settings > Profiles: button that closes an error alert. */
 "Profiles.OK" = "OK";
 
-/* Alert when a link (a calendar or a configuration profile) would open in Safari, which does not use the tab's proxy. */
-"Profiles.SafariBypass.Title" = "Can’t Open in Safari";
+/* Alert when WebKit cannot apply the profile settings. */
+"Profiles.PagesRefused.Title" = "Pages Can’t Open in This Profile";
 
-/* Alert when a link would open in Safari, which does not use the tab's proxy: why it is not opened. */
-"Profiles.SafariBypass.Message" = "This tab’s profile uses a proxy. Safari does not go through Totus’s proxies, so it would connect to the site directly.";
+/* Alert when a profile can't open pages. %@ is the list of features WebKit can't turn off, such as WebRTC. */
+"Profiles.PagesRefused.Message" = "This version of iOS can’t turn off %@ as requested. Pages are paused in this profile. Change the setting or switch profiles.";
 
-/* Alert when a configuration profile (.mobileconfig) would be installed through Safari, which does not use the tab's proxy. */
-"Profiles.SafariBypass.ConfigurationProfileMessage" = "This profile uses a proxy, so the file can’t be handed to Safari to install. Open this link in a profile that doesn’t use a proxy.";
+/* Alert when a profile with its own time zone can't open pages because WebKit can't give pages that time zone. %@ is the time zone, such as Europe/Paris. */
+"Profiles.TimeZoneRefused.Message" = "This profile gives web pages the time zone %@, but this version of iOS gives Totus no way to set it for them. They would read the device’s own time zone, which may not match the rest of the profile, so this profile opens no web pages. Turn off its time zone, or use another profile.";
 
 /* Tab tray: the choice in the profile menu at the top that lists the tabs of every profile. */
 "Profiles.Tray.AllProfiles" = "All Profiles";
@@ -257,7 +254,7 @@
 /* Toast after choosing, in the tab tray, a tab of another profile: the window now uses that profile. %@ is its name. */
 "Profiles.Tray.Switched" = "Switched to profile %@";
 
-/* Settings > Profiles: error when a profile or its proxy password cannot be saved. */
+/* Settings > Profiles: error when a profile cannot be saved. */
 "Profiles.SaveFailed" = "The profile could not be saved.";
 
 /* Settings > Profiles: error when a profile cannot be deleted. */
@@ -272,35 +269,56 @@
 /* Settings > Profiles > profile editor: placeholder of the note field. */
 "Profiles.Note" = "Note";
 
-/* Settings > Profiles > profile editor: header of the proxy section. */
-"Profiles.Proxy" = "Proxy";
-
-/* Settings > Profiles > profile editor: switch that turns the proxy on. */
-"Profiles.Proxy.Use" = "Use a Proxy";
-
-/* Settings > Profiles > profile editor: label of the proxy type: HTTP, HTTPS or SOCKS5. */
-"Profiles.Proxy.Type" = "Type";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's host name or address. */
-"Profiles.Proxy.Server" = "Server";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's port. */
-"Profiles.Proxy.Port" = "Port";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's username. */
-"Profiles.Proxy.Username" = "Username (Optional)";
-
-/* Settings > Profiles > profile editor: placeholder of the proxy's password. */
-"Profiles.Proxy.Password" = "Password (Optional)";
-
-/* Settings > Profiles > profile editor: note under the proxy fields. */
-"Profiles.Proxy.Footer" = "This profile’s pages, and requests the app makes for it, go through the proxy. When the proxy can’t be reached they fail; they never connect directly. The fraudulent website warning’s checks do not go through the proxy. The username and password stay in this device’s keychain and are never exported. For now, WebRTC can still reveal your real IP address to pages.";
-
 /* Settings > Profiles > profile editor: switch that warns before opening a site listed as fraudulent. */
 "Profiles.FraudWarning" = "Fraudulent Website Warning";
 
 /* Settings > Profiles > profile editor: note under the fraudulent website warning switch. */
-"Profiles.FraudWarning.Footer" = "Warns before opening a site that safe browsing lists as fraudulent or harmful. The check is made by the system’s safe browsing service, as in Safari, and its connections do not go through this profile’s proxy.";
+"Profiles.FraudWarning.Footer" = "Warns before opening sites the system’s Safe Browsing service identifies as fraudulent or harmful.";
+
+/* Settings > Profiles > profile editor: switch for WebRTC, which web pages use for video calls. */
+"Profiles.WebRTC" = "WebRTC";
+
+/* Settings > Profiles > profile editor: note under the WebRTC switch. */
+"Profiles.WebRTC.Footer" = "Websites use WebRTC for video calls and other real-time connections. Turning it off may prevent calls.";
+
+/* Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device. */
+"Profiles.Fingerprint" = "Fingerprint";
+
+/* Settings > Profiles > profile editor: row that opens the list of time zones the profile's web pages read. */
+"Profiles.Fingerprint.TimeZone" = "Time Zone";
+
+/* Settings > Profiles > profile editor: time zone choice that keeps the device's own time zone. */
+"Profiles.Fingerprint.TimeZone.Device" = "This Device’s";
+
+/* Settings > Profiles > profile editor: picker for what web pages get when they ask for the device's location. */
+"Profiles.Fingerprint.Location" = "Location";
+
+/* Settings > Profiles > profile editor: location choice where the system asks, as in Safari. */
+"Profiles.Fingerprint.Location.Ask" = "Ask";
+
+/* Settings > Profiles > profile editor: location choice that refuses every web page. */
+"Profiles.Fingerprint.Location.Deny" = "Always Deny";
+
+/* Settings > Profiles > profile editor: location choice that gives web pages the latitude and longitude below. */
+"Profiles.Fingerprint.Location.Fixed" = "Fixed";
+
+/* Settings > Profiles > profile editor: field for the fixed location's latitude. */
+"Profiles.Fingerprint.Latitude" = "Latitude";
+
+/* Settings > Profiles > profile editor: field for the fixed location's longitude. */
+"Profiles.Fingerprint.Longitude" = "Longitude";
+
+/* Settings > Profiles > profile editor: error under a fixed location that is out of range. */
+"Profiles.Fingerprint.InvalidLocation" = "The latitude must be from −90 to 90 and the longitude from −180 to 180.";
+
+/* Settings > Profiles > profile editor: switch that adds noise to canvas, WebGL and audio data. */
+"Profiles.Fingerprint.Noise" = "Canvas, WebGL and Audio Noise";
+
+/* Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise. */
+"Profiles.Fingerprint.NewNoise" = "New Noise";
+
+/* Settings > Profiles > profile editor: note under the fingerprint settings. */
+"Profiles.Fingerprint.Footer" = "With the fingerprint on, this profile’s pages, their frames and workers read the time zone and location chosen here. WebKit sets the time zone, so the page, its frames and workers all read the same one, but sites can still compare it with where your IP address is. Noise changes canvas, WebGL and audio data in a way that stays the same for this profile, and sites can notice it: workers read the canvas without it, and the changed functions can be detected. The screen, User-Agent, language and graphics chip stay this device’s own. It is for privacy and compatibility testing and does not make the profile undetectable.";
 
 /* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
 "Profiles.Bookmarks" = "Bookmarks and Pinned Sites";
@@ -328,15 +346,6 @@
 
 /* Settings > Profiles > profile editor: shown when a profile has no name. */
 "Profiles.Problem.Name" = "Enter a name.";
-
-/* Settings > Profiles > profile editor: shown when the proxy's server or port is missing or wrong. */
-"Profiles.Problem.Server" = "Enter the proxy’s server and a port from 1 to 65535.";
-
-/* Settings > Profiles > profile editor: shown when a proxy password is entered without a username. */
-"Profiles.Problem.PasswordWithoutUsername" = "A password needs a username.";
-
-/* Settings > Profiles > profile editor: shown when the proxy's username or password is too long. */
-"Profiles.Problem.CredentialTooLong" = "The username and the password can each have at most 255 bytes.";
 
 /* Settings > Profiles > profile editor: name of a profile color, for VoiceOver. */
 "Profiles.Color.Blue" = "Blue";
@@ -381,7 +390,7 @@
 "Profiles.Export.Profiles" = "Profiles to Export";
 
 /* Settings > Profiles > export: note under the list of profiles to export. */
-"Profiles.Export.Footer" = "The file has each profile’s name, color, note and proxy server. Proxy usernames and passwords are never exported.";
+"Profiles.Export.Footer" = "The file contains each profile’s name, color, note and preferences.";
 
 /* Settings > Profiles > export: switch that adds each profile's cookies to the export. */
 "Profiles.Export.Cookies" = "Include Cookies";
@@ -399,10 +408,7 @@
 "Profiles.Import.Done" = "Profiles Imported";
 
 /* Settings > Profiles > import: how many profiles an import added. Takes the number. */
-"Profiles.Import.Count" = "Profiles added: %d.";
-
-/* Settings > Profiles > import: how many imported profiles need their proxy username and password again. Takes the number. */
-"Profiles.Import.Credentials" = "Enter the proxy username and password again for %d of them.";
+"Profiles.Import.Count" = "%d profiles added. They use system network settings.";
 
 /* Settings > Profiles > import: error when the chosen file is not a profile export. */
 "Profiles.Import.NotAProfileFile" = "This file is not a profile export.";
@@ -432,10 +438,10 @@
 "ProfileList.Title" = "Profiles Can’t Be Read";
 
 /* Alert shown while the profile list cannot be read: message when a newer version of the app wrote the list. */
-"ProfileList.NewerVersion" = "The profile list comes from a newer version of Totus. Please install the new version. Until then, pages don’t load, so that none connects without its profile’s proxy.";
+"ProfileList.NewerVersion" = "A newer version of Totus saved the profile list. Install the newer version to resume browsing.";
 
 /* Alert shown while the profile list cannot be read: message when the list is damaged. */
-"ProfileList.Damaged" = "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. You can try again or reset the profiles.";
+"ProfileList.Damaged" = "Totus can’t read the profile list. Pages are paused. Try again or reset the profiles.";
 
 /* Alert shown while the profile list cannot be read: button that reads the list again. */
 "ProfileList.Retry" = "Try Again";
@@ -447,7 +453,7 @@
 "ProfileList.Reset.Title" = "Reset Profiles?";
 
 /* Confirmation before the profiles are reset because their list cannot be read: message. */
-"ProfileList.Reset.Message" = "Only the default profile will remain. It uses no proxy, so pages will connect directly. All other profiles are deleted with their data: cookies, history, bookmarks and proxy passwords. The unreadable list is kept in a separate file for troubleshooting.";
+"ProfileList.Reset.Message" = "Only the default profile will remain. All other profiles and their cookies, history and bookmarks will be deleted. A copy of the unreadable list will be kept for troubleshooting.";
 
 /* Confirmation before the profiles are reset: the button that resets them. */
 "ProfileList.Reset.Confirm" = "Reset";
@@ -462,4 +468,472 @@
 "ProfileList.Page.Waiting" = "Totus can read its profiles once this device has been unlocked. Pages load again then.";
 
 /* Page shown instead of a web page while the profile list is damaged. */
-"ProfileList.Page.Damaged" = "The profile list can’t be read. To keep pages from connecting without their proxy, all pages have stopped loading. Try again or reset the profiles in the message Totus shows.";
+"ProfileList.Page.Damaged" = "Totus can’t read the profile list. Pages are paused. Choose Try Again or Reset Profiles in the alert.";
+
+/* Privacy self-check page: title. */
+"SelfCheck.Title" = "Privacy Self-Check";
+
+/* Privacy self-check page: what the page does. */
+"SelfCheck.Intro" = "This page checks what web pages can use in this tab’s profile. The checks run on this device and connect to no site.";
+
+/* Privacy self-check page: heading of the WebRTC and WebTransport section. */
+"SelfCheck.WebRTC.Heading" = "Real-time connections";
+
+/* Privacy self-check page: shown while a check runs. */
+"SelfCheck.Checking" = "Checking…";
+
+/* Privacy self-check page: row for the page itself. */
+"SelfCheck.Page" = "Page";
+
+/* Privacy self-check page: row for an empty iframe the page adds. */
+"SelfCheck.BlankFrame" = "Blank frame";
+
+/* Privacy self-check page: row for an iframe whose content is given in its srcdoc attribute. */
+"SelfCheck.SourceFrame" = "srcdoc frame";
+
+/* Privacy self-check page: row for an iframe the page writes with innerHTML. */
+"SelfCheck.MarkupFrame" = "Frame written as HTML";
+
+/* Privacy self-check page: row for an iframe inside another iframe. */
+"SelfCheck.NestedFrame" = "Frame inside a frame";
+
+/* Privacy self-check page: row for a web worker the page starts. */
+"SelfCheck.Worker" = "Worker";
+
+/* Privacy self-check page: a feature is available there. */
+"SelfCheck.Available" = "Available";
+
+/* Privacy self-check page: a feature is off there. */
+"SelfCheck.Off" = "Off";
+
+/* Privacy self-check page: the check gave no answer. */
+"SelfCheck.Unknown" = "Couldn’t check";
+
+/* Privacy self-check page: verdict when WebRTC and WebTransport are off in every frame and worker. */
+"SelfCheck.AllOff" = "WebRTC and WebTransport are off everywhere in this profile’s pages.";
+
+/* Privacy self-check page: verdict when WebRTC or WebTransport is available. %@ names them. */
+"SelfCheck.SomeOn" = "Available in this profile’s pages: %@.";
+
+/* Privacy self-check page: verdict when frames disagree. */
+"SelfCheck.Mixed" = "Warning: the frames and the worker gave different answers. Please report this.";
+
+/* Privacy self-check page: number of WebRTC candidates gathered without a STUN server. %d is the number. */
+"SelfCheck.Candidates" = "Local connection candidates: %d (gathered without any server, so nothing was sent).";
+
+/* Privacy self-check page: heading of the table that compares what the page and a worker read. */
+"SelfCheck.Values.Heading" = "What pages and workers read";
+
+/* Privacy self-check page: note above the table that compares what the page and a worker read. */
+"SelfCheck.Values.Note" = "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the profile adds noise. Everything else stays this device’s own.";
+
+/* Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change. */
+"SelfCheck.Values.Limits" = "Sites can also tell devices and browsers apart by what Totus cannot change: the TLS and HTTP/2 handshakes, the IP address and DNS come from the system and the network, and pages have no Service Worker (navigator.serviceWorker), which sites can easily notice.";
+
+/* Privacy self-check page: row of the time zone in the page and worker table. */
+"SelfCheck.Values.TimeZone" = "Time zone";
+
+/* Privacy self-check page: row of the preferred languages in the page and worker table. */
+"SelfCheck.Values.Language" = "Languages";
+
+/* Privacy self-check page: row of the number of processor cores in the page and worker table. */
+"SelfCheck.Values.Cores" = "Processor cores";
+
+/* Privacy self-check page: row of the browser's User-Agent text in the page and worker table. */
+"SelfCheck.Values.UserAgent" = "User agent";
+
+/* Privacy self-check page: row of a drawing's fingerprint in the page and worker table. */
+"SelfCheck.Values.Canvas" = "Canvas";
+
+/* Privacy self-check page: row of the WebGL graphics vendor and renderer in the page and worker table. */
+"SelfCheck.Values.WebGL" = "WebGL graphics";
+
+/* Privacy self-check page: the page and the worker read the same value. */
+"SelfCheck.Values.Same" = "Same";
+
+/* Privacy self-check page: the page and the worker read different values. */
+"SelfCheck.Values.Differs" = "Differs";
+
+/* Privacy self-check page: heading of the links to outside test sites. */
+"SelfCheck.Links.Heading" = "Check on a website";
+
+/* Privacy self-check page: note above the links to outside test sites. */
+"SelfCheck.Links.Note" = "These sites are run by others. Opening one connects to it from this tab’s profile.";
+
+/* Settings > Profiles: context menu item that opens the privacy self-check page in a new tab of the profile. */
+"Profiles.OpenSelfCheck" = "Open Privacy Self-Check";
+
+/* Calendar file events list: title. */
+"Calendar.Events.Title" = "Add to Calendar";
+
+/* Calendar file events list: note above the events. %1$@ is the site, %2$ld the number of events. */
+"Calendar.Events.Message" = "%1$@ offers %2$ld events. Choose the ones to add; each opens in the calendar editor before it is saved.";
+
+/* Calendar file events list: button that opens the chosen events in the calendar editor, one after another. */
+"Calendar.Events.Next" = "Next";
+
+/* Calendar file events list: button that closes the list without adding anything. */
+"Calendar.Events.Cancel" = "Cancel";
+
+/* Calendar file events list: shown after the date of an all-day event. */
+"Calendar.Events.AllDay" = "All day";
+
+/* Calendar file events list: title of an event that has none. */
+"Calendar.Events.Untitled" = "Untitled Event";
+
+/* Calendar file events list: note under an event whose repeat rule the calendar can't take. */
+"Calendar.Events.RepeatNotAdded" = "This event repeats, but its repeat rule can’t be added. It is added once.";
+
+/* Alert when a calendar file has no event the app can add: title. */
+"Calendar.Unreadable.Title" = "Can’t Read the Calendar File";
+
+/* Alert when a calendar file has no event the app can add: message. */
+"Calendar.Unreadable.Message" = "Totus found no event it can add in this file. You can save the file to Files and open it with another app.";
+
+/* Alert when a calendar file can't be read: button that saves the file in the Files app. */
+"Calendar.SaveToFiles" = "Save to Files";
+
+/* Alert when a calendar file can't be downloaded: title. */
+"Calendar.DownloadFailed.Title" = "Can’t Download the Calendar File";
+
+/* Alert when a calendar file can't be downloaded: message. */
+"Calendar.DownloadFailed.Message" = "The calendar file couldn’t be downloaded. Check your connection and try again.";
+
+/* Alerts about calendar files: button that closes the alert. */
+"Calendar.OK" = "OK";
+
+/* Video list: title. */
+"Media.List.Title" = "Videos";
+
+/* Video list: button that closes the list. */
+"Media.List.Done" = "Done";
+
+/* Video list: shown instead of the videos when the page uses DRM. */
+"Media.List.Protected" = "Protected content, downloading is not supported";
+
+/* Video list: explanation under the protected content notice. */
+"Media.List.Protected.Detail" = "This page uses DRM. Totus doesn’t read or download its videos.";
+
+/* Video list: shown when the page has no videos yet. */
+"Media.List.Empty" = "No videos found on this page yet. Start playing one, then look again.";
+
+/* Video list: kind of a video that is an HLS playlist. */
+"Media.List.Kind.HLS" = "HLS stream";
+
+/* Video list: kind of a video that is a DASH manifest. */
+"Media.List.Kind.DASH" = "DASH stream";
+
+/* Video list: kind of a video that is one whole file. */
+"Media.List.Kind.File" = "Video file";
+
+/* Video list: shown for a video found in a frame inside the page. */
+"Media.List.Embedded" = "In an embedded frame";
+
+/* Video list: button that reads a stream's playlist to show its versions. */
+"Media.List.Read" = "Read Versions";
+
+/* Video list: button that downloads a video file. */
+"Media.List.Download" = "Download";
+
+/* Video list: action that copies the address of a video. */
+"Media.List.CopyLink" = "Copy Link";
+
+/* Video list: shown for a stream that is live. */
+"Media.List.Live" = "Live stream, downloading is not supported";
+
+/* Video list: shown when a stream's playlist couldn't be read or isn't supported. */
+"Media.List.Unreadable" = "Couldn’t read this playlist";
+
+/* Video list: shown for a stream whose audio is a separate playlist. */
+"Media.List.SeparateAudio" = "Picture and sound come separately";
+
+/* Video list: note at the bottom of the list. */
+"Media.List.Footer" = "Nothing is requested until you tap Read Versions or Download. Requests go through this tab’s profile: its cookies and User-Agent.";
+
+/* Accessibility label of the button that opens the video list. %ld is the number of videos. */
+"Media.Button.Accessibility" = "Videos on this page: %ld";
+
+/* Accessibility label of the button that opens the video list when the page uses DRM. */
+"Media.Button.Accessibility.Protected" = "This page’s videos are protected";
+
+/* Video list: note under a stream's versions, each of which is a download button. */
+"Media.List.StreamNote" = "Tap a version to download it. Its segments are joined into one file in Downloads. Downloading runs only while Totus is open.";
+
+/* Toast after a stream was added to the video downloads. */
+"Media.Added" = "Added to video downloads";
+
+/* Button on the toast after a stream was added to the video downloads; it opens Downloads. */
+"Media.Added.Show" = "Show";
+
+/* Title of the reminder shown before the first video download. */
+"Media.Notice.Title" = "Before You Download Videos";
+
+/* Text of the reminder shown before the first video download. */
+"Media.Notice.Message" = "Only download videos you have the right to keep. Many sites’ terms and copyright law don’t allow it, so check first. Protected (DRM) videos are never downloaded. Downloads go through this tab’s profile: its cookies and User-Agent.";
+
+/* Button of the reminder before the first video download that goes on with the download. */
+"Media.Notice.Continue" = "Continue";
+
+/* Button of the reminder before the first video download that doesn't download. */
+"Media.Notice.Cancel" = "Cancel";
+
+/* Downloads panel: heading of the video download tasks. */
+"Media.Tasks.Title" = "Video Downloads";
+
+/* Downloads panel: note under the video download tasks. */
+"Media.Tasks.Footer" = "Videos download only while Totus is open, and carry on from where they stopped. Tasks from private tabs are deleted when private browsing ends.";
+
+/* Downloads panel: a video download that waits for another one to finish, or for the app to be open. */
+"Media.Task.Waiting" = "Waiting";
+
+/* Downloads panel: a video download that is reading its playlist. */
+"Media.Task.Starting" = "Starting";
+
+/* Downloads panel: a video download in progress. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.Downloading" = "Downloading · %ld of %ld segments";
+
+/* Downloads panel: a paused video download. */
+"Media.Task.Paused" = "Paused";
+
+/* Downloads panel: a paused video download. The first %ld is the segments downloaded, the second all segments. */
+"Media.Task.PausedAt" = "Paused · %ld of %ld segments";
+
+/* Downloads panel: a video download whose segments are being joined. */
+"Media.Task.Joining" = "Joining into one file";
+
+/* Downloads panel: a video download that failed. %@ says why. */
+"Media.Task.Failed" = "Failed: %@";
+
+/* Downloads panel: added to the status of a video download from a private tab. */
+"Media.Task.Private" = "Private";
+
+/* Downloads panel: button that pauses a video download. */
+"Media.Task.Pause" = "Pause";
+
+/* Downloads panel: button that resumes a paused video download. */
+"Media.Task.Resume" = "Resume";
+
+/* Downloads panel: button that tries a failed video download again. */
+"Media.Task.Retry" = "Retry";
+
+/* Downloads panel: action that deletes a video download and what it downloaded. */
+"Media.Task.Delete" = "Delete";
+
+/* Downloads panel: accessibility label of the menu of a video download. */
+"Media.Task.More" = "More";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.ProfileGone" = "Its profile was deleted";
+
+/* Downloads panel: why a video download failed. %ld is the segment's number, %@ the reason. */
+"Media.Failed.Segment" = "Segment %ld couldn’t be downloaded (%@)";
+
+/* Downloads panel: why a video download failed. %ld is the HTTP status code. */
+"Media.Failed.Status" = "The server answered %ld";
+
+/* Downloads panel: why a video download failed. */
+"Media.Failed.CannotCombine" = "Its picture and sound can’t be put together in one file";
+
+/* Downloads panel: why a video download failed. %@ is a technical detail. */
+"Media.Failed.Unsupported" = "Not supported (%@)";
+
+/* Video player: action that shares the video. */
+"Media.Player.Share" = "Share";
+
+/* Video player: action that saves the video to the photo library. */
+"Media.Player.SaveToPhotos" = "Save to Photos";
+
+/* Video player: action that saves a copy of the video with the Files app. */
+"Media.Player.SaveToFiles" = "Save to Files";
+
+/* Video player: shown once the video was saved to the photo library. */
+"Media.Player.Saved" = "Saved to Photos";
+
+/* Video player: shown when the video couldn't be saved to the photo library. */
+"Media.Player.SaveFailed" = "Couldn’t save to Photos. Check in Settings that Totus may add photos.";
+
+/* Video player: accessibility label of the menu with share and save actions. */
+"Media.Player.Actions" = "Actions";
+
+/* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
+"Extensions.Compat.BlockingWebRequest" = "It can’t block or change requests with webRequest. Ad blockers that depend on it won’t work; ones built on declarativeNetRequest do.";
+
+/* Extension install confirmation: note listing the permissions WebKit doesn't support. %@ is the list. */
+"Extensions.Compat.UnsupportedPermissions" = "These permissions aren’t supported, so what needs them won’t work: %@";
+
+/* Extension install confirmation: separator between permission names in a list. */
+"Extensions.Compat.ListSeparator" = ", ";
+
+/* Extension install confirmation: note when the extension's service worker background is run as a background page. */
+"Extensions.Compat.BackgroundAsPage" = "Its background runs as a background page instead of a service worker. Most extensions work the same; some may not.";
+
+/* Extension install confirmation: note when the extension's background was made to keep running, and on iOS stops when idle. */
+"Extensions.Compat.BackgroundStopsWhenIdle" = "Its background was made to keep running; on iOS it stops when idle and starts again when needed. Most extensions work the same; ones that keep data only in memory may lose it.";
+
+/* Extension install confirmation: note when the extension's background can't be made to run. */
+"Extensions.Compat.BackgroundCannotRun" = "Its background can’t run in Totus, so it can’t be installed.";
+
+/* Floating button on an extension's store page: adds the extension to Totus. */
+"Extensions.PageButton.Add" = "Add to Totus";
+
+/* Extension install sheet: title. */
+"Extensions.Install.Title" = "Add Extension";
+
+/* Extension install sheet: shown while the package downloads. */
+"Extensions.Install.Downloading" = "Downloading…";
+
+/* Extension install sheet: shown while the package is unpacked and checked. */
+"Extensions.Install.Checking" = "Checking…";
+
+/* Extension install sheet: shown while the extension is added. */
+"Extensions.Install.Installing" = "Adding…";
+
+/* Extension install sheet: the extension's version. %@ is the version. */
+"Extensions.Install.Version" = "Version %@";
+
+/* Extension install sheet: header of what won't work in Totus. */
+"Extensions.Install.Notes" = "Before You Add It";
+
+/* Extension install sheet: header of the permissions it gets. */
+"Extensions.Install.Permissions" = "Permissions";
+
+/* Extension install sheet: header of the sites it gets access to. */
+"Extensions.Install.Sites" = "Sites It Can Read and Change";
+
+/* Extension install sheet: shown for access to every site. */
+"Extensions.Install.AllSites" = "All sites";
+
+/* Extension install sheet: header of the profiles to run it in. */
+"Extensions.Install.Profiles" = "Run in Profiles";
+
+/* Extension install sheet: footer under the profiles. */
+"Extensions.Install.Profiles.Footer" = "Each profile stores extension data separately. Open pages in the selected profiles will reload.";
+
+/* Extension install sheet: switch that runs it in private tabs too. */
+"Extensions.Install.PrivateTabs" = "Run in Private Tabs";
+
+/* Extension install sheet: button that adds the extension. */
+"Extensions.Install.Add" = "Add";
+
+/* Extension install sheet: button that closes the sheet without adding. */
+"Extensions.Install.Cancel" = "Cancel";
+
+/* Extension install sheet: button that closes the sheet after adding. */
+"Extensions.Install.Done" = "Done";
+
+/* Extension install sheet: shown once the extension is added. %@ is its name. */
+"Extensions.Install.Added" = "“%@” was added.";
+
+/* Extension install sheet: the package couldn't be downloaded. */
+"Extensions.Install.Error.Download" = "Couldn’t download the extension.";
+
+/* Extension install sheet: the package is over the size limit. */
+"Extensions.Install.Error.TooLarge" = "The extension is too large.";
+
+/* Extension install sheet: the package doesn't match its SHA-256. */
+"Extensions.Install.Error.Checksum" = "The download doesn’t match the checksum the store gave, so it wasn’t added.";
+
+/* Extension install sheet: the store answered without a package to download. */
+"Extensions.Install.Error.NothingOffered" = "The store didn’t offer a version of this extension to download. Try again later, or install it from a file.";
+
+/* Extension install sheet: the package or its manifest couldn't be read. */
+"Extensions.Install.Error.Unreadable" = "This isn’t an extension Totus can read.";
+
+/* Extension install sheet: adding the extension failed. */
+"Extensions.Install.Error.Install" = "Couldn’t add the extension.";
+
+/* Page button: label of the button when it lists the actions of several extensions. */
+"Extensions.PageButton.Extensions" = "Extensions";
+
+/* Prompt when an extension asks for permissions while it runs. %@ is the extension's name. */
+"Extensions.Prompt.Title" = "“%@” asks for more access";
+
+/* Prompt when an extension asks for permissions: the permissions, separated by commas. */
+"Extensions.Prompt.Permissions" = "Permissions: %@";
+
+/* Prompt when an extension asks for permissions: the sites, separated by commas. */
+"Extensions.Prompt.Sites" = "Sites: %@";
+
+/* Prompt when an extension asks for permissions: grants them. */
+"Extensions.Prompt.Allow" = "Allow";
+
+/* Prompt when an extension asks for permissions: refuses them. */
+"Extensions.Prompt.DontAllow" = "Don’t Allow";
+
+/* Settings: title of the extensions page and its row. */
+"Extensions.Settings.Title" = "Extensions";
+
+/* Settings > Extensions: shown when nothing is installed. */
+"Extensions.Settings.Empty" = "No extensions yet. Open an extension’s page in its store and tap “Add to Totus” at the bottom of the page, or install one from a file.";
+
+/* Settings > Extensions: picks a .zip, .crx or .xpi package to install. */
+"Extensions.Settings.InstallFromFile" = "Install from File…";
+
+/* Settings > Extensions: an extension that is turned off. */
+"Extensions.Settings.Off" = "Off";
+
+/* Settings > Extensions: an extension that is on but runs in no profile. */
+"Extensions.Settings.NoProfiles" = "Not running in any profile";
+
+/* Settings > Extensions > an extension: turns it on or off. */
+"Extensions.Settings.Enabled" = "Enabled";
+
+/* Settings > Extensions > an extension: its manifest version, 2 or 3. */
+"Extensions.Settings.ManifestVersion" = "Manifest V%ld";
+
+/* Settings > Extensions: an extension WebKit couldn't load. */
+"Extensions.Settings.LoadFailed" = "This extension couldn’t be loaded. You can remove it and add it again.";
+
+/* Settings > Extensions > an extension: removes it. */
+"Extensions.Settings.Remove" = "Remove Extension";
+
+/* Settings > Extensions: confirmation before removing an extension. %@ is its name. */
+"Extensions.Settings.RemoveTitle" = "Remove “%@”?";
+
+/* Settings > Extensions: what removing an extension deletes. */
+"Extensions.Settings.RemoveMessage" = "What it stored in every profile is deleted with it.";
+
+/* Settings > Extensions: a change couldn't be saved. */
+"Extensions.Settings.SaveFailed" = "Couldn’t save the change.";
+
+/* Extension update sheet: title. */
+"Extensions.Update.Title" = "Update Extension";
+
+/* Extension update sheet: button that installs the version found. */
+"Extensions.Update.Update" = "Update";
+
+/* Extension update sheet: shown once the extension is updated. %@ is its name. */
+"Extensions.Update.Updated" = "“%@” was updated.";
+
+/* Extension update sheet: the store has the version already installed. */
+"Extensions.Update.UpToDate" = "This is the version you have.";
+
+/* Extension update sheet: updating failed and the previous version stays. */
+"Extensions.Update.Error" = "Couldn’t update the extension. The version you had is kept.";
+
+/* Settings > Extensions > an extension: looks for a newer version in the store it came from. */
+"Extensions.Settings.CheckForUpdate" = "Check for Update";
+
+/* Settings > Extensions > an extension: footer under Check for Update. */
+"Extensions.Settings.CheckForUpdate.Footer" = "Totus connects to the extension store only when you tap it, through the current profile’s network settings.";
+
+/* Settings > Extensions > an extension: opens the extension's options page in a new tab. */
+"Extensions.Settings.Options" = "Open Options Page";
+
+/* Settings > Extensions > an extension: takes back a permission or site it was granted. */
+"Extensions.Settings.Revoke" = "Revoke";
+
+/* Settings > Extensions > an extension: footer under the sites it was granted. */
+"Extensions.Settings.Grants.Footer" = "If it needs something you revoked, it can ask again.";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.NetworkTitle" = "Use System Network Settings?";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.NetworkMessage" = "Totus no longer supports per-profile proxies. Pages and downloads in all profiles will use system network settings and may reveal your IP address. WebRTC stays off for profiles that used a proxy.";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.StayOffline" = "Stay Offline";
+
+/* Profile list upgrade after removing per-profile network settings. */
+"ProfileList.AllowNetworking" = "Continue";

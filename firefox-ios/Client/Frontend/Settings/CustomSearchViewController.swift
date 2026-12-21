@@ -113,7 +113,7 @@ final class CustomSearchViewController: SettingsTableViewController {
         }
 
 #if TOTUS
-        // TOTUS: the favicon is fetched through the proxy of the window's profile (D20).
+        // TOTUS: the favicon is fetched through the window's profile (D20).
         let siteImageModel = SiteImageModel(id: UUID(),
                                             imageType: .favicon,
                                             siteURL: url,

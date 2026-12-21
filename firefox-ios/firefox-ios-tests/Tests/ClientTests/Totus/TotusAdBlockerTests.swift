@@ -16,12 +16,12 @@ final class TotusAdBlockerTests: XCTestCase {
         try await super.setUp()
         let blocker = ContentBlocker.shared
         // The startup chain can wipe the rule store, so it has to finish before a test compiles anything.
-        var waited = 0
-        while !blocker.setupCompleted && waited < 300 {
+        // When this class is the first to use ContentBlocker, the chain compiles every list: over 30 s on CI.
+        let deadline = ContinuousClock.now + .seconds(180)
+        while !blocker.setupCompleted && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(100))
-            waited += 1
         }
-        XCTAssertTrue(blocker.setupCompleted)
+        XCTAssertTrue(blocker.setupCompleted, "ContentBlocker's startup did not finish within 180 s")
         originalFetcher = blocker.adBlockerListFetcher
         await removeAllRules()
     }

@@ -9,7 +9,8 @@ import UIKit
 final class TotusProfilesSetting: Setting {
     private let manager: TotusProfileManager
     private let libraryContents: @MainActor (UUID) async -> TotusLibraryContents
-    private let openTab: @MainActor (TotusProfile) -> Void
+    private let offersFingerprint: Bool
+    private let openTab: @MainActor (TotusProfile, URL?) -> Void
 
     override var accessoryView: UIImageView? {
         guard let theme else { return nil }
@@ -27,16 +28,21 @@ final class TotusProfilesSetting: Setting {
     init(theme: Theme,
          manager: TotusProfileManager = .shared,
          libraryContents: @escaping @MainActor (UUID) async -> TotusLibraryContents = { _ in TotusLibraryContents() },
-         openTab: @escaping @MainActor (TotusProfile) -> Void) {
+         offersFingerprint: Bool = false,
+         openTab: @escaping @MainActor (TotusProfile, URL?) -> Void) {
         self.manager = manager
         self.libraryContents = libraryContents
+        self.offersFingerprint = offersFingerprint
         self.openTab = openTab
         super.init(title: NSAttributedString(string: TotusStrings.Profiles.title,
                                              attributes: [.foregroundColor: theme.colors.textPrimary]))
     }
 
     override func onClick(_ navigationController: UINavigationController?) {
-        let model = TotusProfilesModel(manager: manager, libraryContents: libraryContents, openTab: openTab)
+        let model = TotusProfilesModel(manager: manager,
+                                       libraryContents: libraryContents,
+                                       offersFingerprint: offersFingerprint,
+                                       openTab: openTab)
         navigationController?.pushViewController(TotusProfilesViewController(model: model), animated: true)
     }
 }
@@ -44,11 +50,15 @@ final class TotusProfilesSetting: Setting {
 extension AppSettingsTableViewController {
     /// Settings > Profiles. Opening a tab there closes Settings to show it.
     func totusProfileSettings() -> [SettingSection] {
-        guard let profile, TotusFeatureFlags(prefs: profile.prefs).isEnabled(.profiles) else { return [] }
+        guard let profile else { return [] }
+        let flags = TotusFeatureFlags(prefs: profile.prefs)
+        guard flags.isEnabled(.profiles) else { return [] }
         let setting = TotusProfilesSetting(theme: currentTheme(),
-                                           libraryContents: { await profile.totusOwnLibraryContents(ofProfile: $0) }
-        ) { [weak self] selected in
-            self?.tabManager?.totusOpenNewTab(inProfile: selected.tabProfileID)
+                                           libraryContents: { await profile.totusOwnLibraryContents(ofProfile: $0) },
+                                           offersFingerprint: flags.isEnabled(.fingerprint)
+        ) { [weak self] selected, url in
+            self?.tabManager?.totusOpenNewTab(inProfile: selected.tabProfileID,
+                                              request: url.map { PrivilegedRequest(url: $0) as URLRequest })
             self?.settingsDelegate?.didFinish()
         }
         return [SettingSection(children: [setting])]
@@ -58,9 +68,11 @@ extension AppSettingsTableViewController {
 extension TabManager {
     /// Opens and selects a new tab in the profile, which becomes the window's current profile.
     @discardableResult
-    func totusOpenNewTab(inProfile profileID: UUID?, profiles: TotusProfileManager = .shared) -> Tab {
+    func totusOpenNewTab(inProfile profileID: UUID?,
+                         request: URLRequest? = nil,
+                         profiles: TotusProfileManager = .shared) -> Tab {
         profiles.didSelectTab(ofProfile: profileID, in: windowUUID)
-        let tab = addTab(nil, afterTab: nil, isPrivate: false)
+        let tab = addTab(request, afterTab: nil, isPrivate: false)
         selectTab(tab)
         return tab
     }

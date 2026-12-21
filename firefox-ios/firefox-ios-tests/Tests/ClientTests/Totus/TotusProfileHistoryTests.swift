@@ -144,7 +144,7 @@ final class TotusProfileHistoryTests: XCTestCase {
     // MARK: - Recent searches
 
     func testActiveProfileHistory_keepsRecentSearchesInTheProfileInFront() {
-        let routes = TotusProxyRoutes()
+        let routes = TotusProfileRoutes()
         routes.activeProfileID = work
         let subject = TotusActiveProfileHistory(profile: profile, routes: routes, databases: databases)
 
@@ -160,7 +160,7 @@ final class TotusProfileHistoryTests: XCTestCase {
     // MARK: - Per-profile values
 
     func testPerProfile_makesOneValueForEachProfile() {
-        let routes = TotusProxyRoutes()
+        let routes = TotusProfileRoutes()
         let values = TotusPerProfile<String>()
         var made: [UUID?] = []
         let make: (UUID?) -> String = { profileID in

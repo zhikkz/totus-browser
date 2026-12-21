@@ -137,7 +137,90 @@ class TimelineTests(unittest.TestCase):
             "  600 ms at 00:01:40.300, in SummarizerMiddlewareTests/test_a",
             "Longest task stalls (2 in all, 1.9 s in total):",
             "  1200 ms at 00:01:40.100, in SummarizerMiddlewareTests/test_a",
+            "Longest test runs and gaps between them (1 runs):",
+            "  2.0 s from 00:01:40.000, SummarizerMiddlewareTests/test_a",
         ])
+
+    def test_report_givesTheFailuresXcodebuildReportedForEachTest(self):
+        failure = ("/Users/runner/work/Tests/TotusAdBlockerTests.swift:24: error: "
+                   "-[ClientTests.TotusAdBlockerTests testAdBlockingIsAvailable] : XCTAssertTrue failed - not ready")
+        log = "\n".join([
+            "TotusTimeline: 100.000 start -[ClientTests.TotusAdBlockerTests testAdBlockingIsAvailable]",
+            "2026-12-14 09:44:58.100 Client[1:2] x" + failure,
+            failure,
+            "/Users/runner/work/Tests/TabTests.swift:9: error: -[ClientTests.TabTests test_a] : XCTFail",
+            "TotusTimeline: 138.100 end -[ClientTests.TotusAdBlockerTests testAdBlockingIsAvailable]",
+        ])
+        lines = subject.report(log, ["TotusAdBlockerTests/testAdBlockingIsAvailable", "TabTests/test_a"], longest=0)
+        self.assertEqual(lines[:6], [
+            "TotusAdBlockerTests/testAdBlockingIsAvailable",
+            "  failed: TotusAdBlockerTests.swift:24: XCTAssertTrue failed - not ready",
+            "  run 1: 00:01:40.000, 38.10 s",
+            "    no stall",
+            "TabTests/test_a",
+            "  failed: TabTests.swift:9: XCTFail",
+        ])
+
+    def test_report_listsTheLongestTestRunsAndGapsBetweenThem(self):
+        lines = subject.report(LOG, [], longest=3)
+        start = lines.index("Longest test runs and gaps between them (4 runs):")
+        self.assertEqual(lines[start + 1:start + 4], [
+            "  9.9 s from 00:16:50.100, between TranslationsSchemeHandlerTests/test_start_validModelsRequest and "
+            "TabTests/testCrash",
+            "  7.3 s from 00:16:42.700, between TranslationsSchemeHandlerTests/test_start_validModelsRequest and "
+            "TranslationsSchemeHandlerTests/test_start_validModelsRequest",
+            "  1.5 s from 00:16:40.000, TranslationsMiddlewareTests/test_a",
+        ])
+        cut_off = [("A/a", 0.0, None), ("A/b", 5.0, 6.0)]
+        self.assertEqual(subject.longest_spans(cut_off, 5), [(5.0, "A/a", 0.0), (1.0, "A/b", 5.0)])
+
+    def test_report_givesTheStepsOfEachRunAndOfTheLongestRuns(self):
+        log = ("TotusTimeline: 1000.000 start -[ClientTests.TotusDataScopeTests test_cookies]\n"
+               "TotusTimeline: 1000.500 step set the cookie\n"
+               "TotusTimeline: 1968.000 step cleared the cookies\n"
+               "TotusTimeline: 1968.100 end -[ClientTests.TotusDataScopeTests test_cookies]\n"
+               "TotusTimeline: 1968.200 start -[ClientTests.TabTests test_a]\n"
+               "TotusTimeline: 1968.300 step in TabTests\n"
+               "TotusTimeline: 1968.400 start -[ClientTests.TabTests test_b]\n"
+               "TotusTimeline: 1968.500 step in the next test\n")
+        lines = subject.report(log, ["TotusDataScopeTests/test_cookies", "TabTests/test_a"], longest=1)
+        self.assertEqual(lines[:9], [
+            "TotusDataScopeTests/test_cookies",
+            "  run 1: 00:16:40.000, 968.10 s",
+            "    step after 0.5 s: set the cookie",
+            "    step after 967.5 s: cleared the cookies",
+            "    no stall",
+            "TabTests/test_a",
+            "  run 1: 00:32:48.200, did not end",
+            "    step after 0.1 s: in TabTests",
+            "    no stall",
+        ])
+        start = lines.index("Longest test runs and gaps between them (3 runs):")
+        self.assertEqual(lines[start + 1:], [
+            "  968.1 s from 00:16:40.000, TotusDataScopeTests/test_cookies",
+            "    step after 0.5 s: set the cookie",
+            "    step after 967.5 s: cleared the cookies",
+        ])
+
+    def test_longRun_givesTheLongestRunOfAtLeastTheSecondsInUTC(self):
+        runs = [("A/a", 1000.0, 1100.0), ("A/b", 1100.5, None), ("A/c", 1400.0, 1401.0)]
+        self.assertEqual(subject.long_run(runs, 120),
+                         "1100.500 1970-01-01T00:18:20.500 1970-01-01T00:23:20.000 299.5 A/b")
+        self.assertIsNone(subject.long_run(runs, 300))
+        self.assertIsNone(subject.long_run([], 1))
+
+    def test_main_withLongRun_printsOnlyTheLongestRun(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory, "test.log")
+            log.write_text(LOG, encoding="utf-8")
+            printed = []
+            for seconds in ["1.4", "2"]:
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(subject.main([str(log), "--long-run", seconds]), 0)
+                printed.append(output.getvalue())
+        self.assertEqual(printed, [
+            "1000.000 1970-01-01T00:16:40.000 1970-01-01T00:16:41.500 1.5 TranslationsMiddlewareTests/test_a\n", ""])
 
     def test_report_withoutATimeline_saysSo(self):
         self.assertEqual(subject.report("Test Suite started", ["A/b"]), ["No timeline in the log."])
@@ -167,6 +250,7 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual([line for line in printed if not line.startswith(" ")],
                          ["TabTests/testCrash", "TranslationsMiddlewareTests/test_a",
                           "Longest main-thread stalls (3 in all, 2.9 s in total):",
+                          "Longest test runs and gaps between them (4 runs):",
                           "Crash in TabTests/testCrash: Fatal error: No definition registered for type: Client.DocumentLogger"])
 
 

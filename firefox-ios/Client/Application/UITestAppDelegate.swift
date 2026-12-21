@@ -120,6 +120,9 @@ class UITestAppDelegate: AppDelegate {
         if launchArguments.contains(LaunchArguments.TotusAddTestCreditCard) {
             addTestCreditCard(to: profile)
         }
+        if launchArguments.contains(LaunchArguments.TotusTestNoLinkPreviews) {
+            profile.prefs.setBool(false, forKey: PrefsKeys.ContextMenuShowLinkPreviews)
+        }
         prepareTotusProfiles(arguments: launchArguments, profile: profile)
 #endif
 
@@ -138,14 +141,6 @@ class UITestAppDelegate: AppDelegate {
     /// TOTUS: what the profile scenarios start with, written before the profile list is read.
     private func prepareTotusProfiles(arguments: [String], profile: Profile) {
         let store = TotusProfileFileStore(rootPath: profile.files.rootPath)
-        // The default profile's proxy for the proxy scenarios.
-        do {
-            try TotusTestProxyLaunch.apply(arguments: arguments,
-                                           store: store,
-                                           credentials: TotusKeychainProxyCredentialStore())
-        } catch {
-            fatalError("Could not set the test proxy: \(error)")
-        }
         // A bookmark of a host no profile has visited, and profiles that share it or not, for the favicon scenario.
         do {
             if try TotusTestBookmarksLaunch.addProfiles(arguments: arguments, store: store) {
@@ -160,6 +155,12 @@ class UITestAppDelegate: AppDelegate {
             try TotusTestProfileListLaunch.damageList(arguments: arguments, store: store)
         } catch {
             fatalError("Could not damage the profile list: \(error)")
+        }
+        // A profile with a fingerprint, for the fingerprint site checks.
+        do {
+            try TotusTestFingerprintLaunch.apply(arguments: arguments, store: store, prefs: profile.prefs)
+        } catch {
+            fatalError("Could not add the fingerprint profile: \(error)")
         }
     }
 

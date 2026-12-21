@@ -53,6 +53,8 @@ final class TotusProfileListPromptTests: XCTestCase {
             XCTAssertEqual(error?.domain, TotusProfileListBlockedPage.errorDomain)
             XCTAssertFalse(TotusProfileListBlockedPage.content(for: state).opensOriginalPage)
         }
+        XCTAssertEqual(TotusProfileListBlockedPage.content(for: .needsNetworkConsent).message,
+                       TotusStrings.ProfileList.networkMessage)
         XCTAssertEqual(TotusProfileListBlockedPage.content(for: .waitingForUnlock).message,
                        TotusStrings.ProfileList.pageWaiting)
         XCTAssertEqual(TotusProfileListBlockedPage.content(for: .newerVersion).message,

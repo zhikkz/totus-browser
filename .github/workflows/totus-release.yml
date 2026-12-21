@@ -6,10 +6,11 @@
 # A tag v* publishes the IPA and its SHA-256 in a GitHub release (a prerelease if the tag has a
 # "-", e.g. v0.1.0-alpha.1). A manual run makes an internal test build for devices instead: anyone signed in to
 # GitHub can download the artifacts of this public repository, so it is named internal-test, carries a notice that
-# it has the known WebRTC leak and is only for testing, and is kept 3 days. The tag must match
+# it is only for testing, and is kept 3 days. The tag must match
 # TOTUS_VERSION, and the build number is this workflow's run number, which only grows. A tag also needs the
 # bundled block lists to match Remote Settings: run the "Totus update block lists" workflow first.
 # No tag is published while scripts/totus/release-blockers.txt lists an open blocker.
+# A release tag (no "-") is then added to altstore/source.json, which is committed to the default branch.
 
 name: Totus release
 
@@ -158,10 +159,8 @@ jobs:
           if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
             NOTICE="$RUNNER_TEMP/out/README-internal-test.txt"
             {
-              echo "Totus 内部测试包，含已知 WebRTC 泄露，仅供测试。"
-              echo "开着代理时，网页仍可能通过 WebRTC 拿到你的真实 IP 地址。这不是发布版，请勿日常使用。"
-              echo "Internal test build with the known WebRTC leak, for testing only: with a proxy, pages may still"
-              echo "learn your real IP address through WebRTC. This is not a release; do not use it day to day."
+              echo "Totus 内部测试包，仅供测试。这不是发布版，请勿日常使用。"
+              echo "Internal test build, for testing only. This is not a release; do not use it day to day."
               echo
               echo "$NAME, version $VERSION, build $BUILD"
               echo "Commit $GITHUB_SHA ($GITHUB_REF_NAME), run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -170,7 +169,7 @@ jobs:
             {
               echo "## 内部测试包 / Internal test build"
               echo
-              echo "**含已知 WebRTC 泄露，仅供测试。** Contains the known WebRTC leak; for testing only."
+              echo "**仅供测试。** For testing only."
               echo
               echo "Artifact \`totus-internal-test-ipa-$GITHUB_RUN_NUMBER\` (kept 3 days): \`$NAME\`, commit \`$GITHUB_SHA\`."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -246,3 +245,48 @@ jobs:
             gh release create "$TAG" "out/$IPA" "out/$IPA.sha256" --repo "$GITHUB_REPOSITORY" \
               --verify-tag --title "Totus ${TAG#v}" --notes-file notes.md "${PRERELEASE[@]}"
           fi
+
+  altstore:
+    name: Update the AltStore source
+    needs: [ipa, release]
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+
+      - name: Download IPA
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: totus-ipa-${{ github.run_number }}
+          path: out
+
+      - name: Add the release to altstore/source.json
+        env:
+          IPA: ${{ needs.ipa.outputs.ipa }}
+        run: |
+          set -euo pipefail
+          SHA=$(cut -d ' ' -f 1 "out/$IPA.sha256")
+          python3 scripts/totus/ci/altstore_source.py --tag "$GITHUB_REF_NAME" --ipa "out/$IPA" --sha256 "$SHA" \
+            --build "$GITHUB_RUN_NUMBER" --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY"
+
+      - name: Commit the source
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add altstore/source.json
+          if git diff --cached --quiet; then
+            echo "The source already lists $GITHUB_REF_NAME."
+            exit 0
+          fi
+          git commit -m "Add $GITHUB_REF_NAME to the AltStore source"
+          git push origin "HEAD:$BRANCH"

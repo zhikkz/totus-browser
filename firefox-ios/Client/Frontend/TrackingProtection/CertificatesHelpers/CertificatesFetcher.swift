@@ -28,7 +28,7 @@ final class CertificatesFetcher {
     private let configuration: URLSessionConfiguration
     private let logger: Logger
 #if TOTUS
-    // TOTUS: the proxy, cookies and User-Agent of the tab whose page the connection details are for; without them,
+    // TOTUS: the cookies and User-Agent of the tab whose page the connection details are for; without them,
     // a proxy that cannot be reached.
     private var totusSetup: TotusTabRequestSetup?
 #endif
@@ -44,7 +44,7 @@ final class CertificatesFetcher {
     }
 
 #if TOTUS
-    /// TOTUS: prepares the requests for the tab of `context`, with its proxy, cookies, cache and User-Agent.
+    /// TOTUS: prepares the requests for the tab of `context`, with its cookies, cache and User-Agent.
     @MainActor
     func totusPrepare(for context: TotusTabRequestContext, requests: TotusTabRequests = .shared) async {
         totusSetup = await requests.configure(configuration, for: context)
@@ -59,9 +59,9 @@ final class CertificatesFetcher {
                          completion: @escaping @Sendable ([Certificate]?) -> Void) {
         let logger = self.logger
 #if TOTUS
-        // TOTUS: through the proxy of the tab whose page the connection details are for.
+        // TOTUS: using the session of the tab whose page the connection details are for.
         let setup = totusSetup
-        let route = setup?.route ?? TotusProxyRoutes.shared.configure(configuration, forProfile: TotusProfile.unknownID)
+        let route = setup?.route ?? TotusProfileRoutes.shared.configure(configuration, forProfile: TotusProfile.unknownID)
         let userAgent = setup?.userAgent ?? .standard
 #endif
         let session = URLSession(configuration: configuration,

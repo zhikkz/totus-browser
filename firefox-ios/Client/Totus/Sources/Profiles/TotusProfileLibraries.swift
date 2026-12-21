@@ -148,7 +148,7 @@ struct TotusDirectoryFileAccessor: FileAccessor, Sendable {
 extension Profile {
     /// The bookmarks of the window's profile. Without a window, of the profile of `TotusWindowContext.window`, or
     /// else of the active profile.
-    func totusBookmarks(inWindow window: WindowUUID?, routes: TotusProxyRoutes = .shared) -> RustPlaces {
+    func totusBookmarks(inWindow window: WindowUUID?, routes: TotusProfileRoutes = .shared) -> RustPlaces {
         totusBookmarks(forProfile: routes.profileID(inWindow: window))
     }
 
@@ -160,7 +160,7 @@ extension Profile {
         totusHistory(forProfile: libraries.owner(forProfile: profileID), databases: databases)
     }
 
-    func totusPinnedSites(inWindow window: WindowUUID?, routes: TotusProxyRoutes = .shared) -> PinnedSites {
+    func totusPinnedSites(inWindow window: WindowUUID?, routes: TotusProfileRoutes = .shared) -> PinnedSites {
         totusPinnedSites(forProfile: routes.profileID(inWindow: window))
     }
 
@@ -171,7 +171,7 @@ extension Profile {
         return stores.pinnedSites(forProfile: owner, rootPath: files.rootPath, prefs: prefs)
     }
 
-    func totusReadingList(inWindow window: WindowUUID?, routes: TotusProxyRoutes = .shared) -> ReadingList {
+    func totusReadingList(inWindow window: WindowUUID?, routes: TotusProfileRoutes = .shared) -> ReadingList {
         totusReadingList(forProfile: routes.profileID(inWindow: window))
     }
 

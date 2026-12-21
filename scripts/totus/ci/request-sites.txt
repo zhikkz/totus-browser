@@ -8,13 +8,13 @@
 #
 # Kinds:
 #   gated              sends through TotusNetwork (the learned User-Agent; nothing is sent until it is known), from a
-#                      session TotusProxyRoutes configured with the proxy of the profile it is for
+#                      session TotusProfileRoutes isolated for its profile
 #   via PATH[, PATH]   hands its requests to the listed gated files
 #   off                the feature is off in Totus; the note says where it is stopped
 #   helper             builds sessions or declares types, and sends nothing itself
 #   local              reads only files: in the app bundle or its container, or one the user picks in the file picker
 #
-# A gated request goes through the proxy of its profile: the tab's for a request made for a tab, the profile in front
+# A gated request uses its profile’s session: the tab's for a request made for a tab, the profile in front
 # for the rest. Its session has a cookie store of its own and no cache. A request made for a tab is prepared by
 # TotusTabRequests: the tab's cookies, with the ones the response sets written back to the tab, and the profile's
 # cache, in memory for private tabs.
@@ -27,15 +27,23 @@ BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteIma
 BrowserKit/Sources/SiteImageView/ImageProcessing/HeroImageFetcher/HeroImageFetcher.swift | via BrowserKit/Sources/SiteImageView/FaviconURLProcessing/URLFetcher/HTMLDataRequest.swift, BrowserKit/Sources/SiteImageView/ImageProcessing/SiteImageFetcher/DefaultSiteImageDownloader.swift | Totus never uses LPMetadataProvider, which sends its own User-Agent outside the app's sessions
 firefox-ios/Client/Frontend/Browser/SearchSuggestClient.swift | gated | search suggestions from the chosen search engine
 firefox-ios/Client/Frontend/Browser/SearchEngines/TrendingSearchClient.swift | gated | trending searches from the chosen search engine
-firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | gated | requests made for a tab: its profile's proxy and cache, its cookies, written back
+firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | gated | requests made for a tab: its profile's cache, its cookies, written back
 firefox-ios/Client/Frontend/Browser/DownloadHelper/Download.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | downloads the web view hands to the app
 firefox-ios/Client/TabManagement/Document/TemporaryDocument.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | documents (PDF and others) opened from a link
 firefox-ios/Client/Frontend/Browser/OpenInHelper/OpenPassBookHelper.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | Wallet passes
 firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | an image from the long-press menu (save, share), with the cookies of the page's site
 firefox-ios/Client/Frontend/Browser/BrowserViewController/Actions/WebContextMenuActionsProvider.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | an image from the long-press menu (copy), with the cookies of the page's site
 firefox-ios/Client/GeneralizedImageFetcher.swift | gated | icons for menus and the account avatar
-firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page; set up by TotusTabRequests for the selected tab, else a proxy that cannot connect
+firefox-ios/Client/Frontend/TrackingProtection/CertificatesHelpers/CertificatesFetcher.swift | gated | the site's certificates for the connection details page; set up by TotusTabRequests for the selected tab, else blocked
 firefox-ios/Client/Totus/Sources/DevTools/TotusWebViewInspector.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | the page's original HTML for the developer tools
+firefox-ios/Client/Totus/Sources/Downloads/BrowserViewController+TotusCalendar.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | calendar files (.ics) a page offers, read in the app (D19)
+firefox-ios/Client/Totus/Sources/MediaSniffer/BrowserViewController+TotusMedia.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | playlists and manifests of a page's videos, read only when the person asks in the video list (M6)
+firefox-ios/Client/Totus/Sources/PageButton/BrowserViewController+TotusPageButton.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | an extension's package from the store page in the tab, only after the person taps "Add to Totus" (M5)
+firefox-ios/Client/Totus/Sources/WebExtensions/TotusExtensionsView.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | an installed extension's current version from the store it came from, through the current profile without cookies, only after the person taps "Check for Update" (M5)
+firefox-ios/Client/Totus/Sources/Media/TotusSegmentDownloader.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | video segments, keys and initialization sections (M7), in a session TotusTabRequests set up for the tab; joins the downloaded files
+firefox-ios/Client/Totus/Sources/Media/TotusTSRemuxer.swift | local | downloaded MPEG-TS segments, read to write them into one MP4 (M7)
+firefox-ios/Client/Totus/Sources/Media/TotusMediaTask.swift | local | the saved list of video downloads (M7)
+firefox-ios/Client/Totus/Sources/Media/TotusMediaDownloads+App.swift | via firefox-ios/Client/Totus/Sources/Profiles/TotusTabRequests.swift | a video download's playlists and segments (M7), in a session TotusTabRequests set up for the task's profile, with the tab's User-Agent and the page's Referer
 
 # Off in Totus
 BrowserKit/Sources/LLMKit/LiteLLMClient.swift | off | hosted summarizer and Quick Answers on Mozilla's LLM service: flags off in TotusPolicy, no endpoint or key in Info.plist
@@ -58,7 +66,7 @@ firefox-ios/Storage/Rust/RustFirefoxSuggest.swift | off | firefoxSuggestFeature 
 
 # Helpers
 BrowserKit/Sources/Common/Utilities/VPNProxySessionProvider.swift | helper | the Mozilla VPN proxy session; in Totus it and withVPNProxy() get a proxy that cannot connect, so a request left on them fails
-BrowserKit/Sources/Common/Utilities/TotusProxyRoutes.swift | helper | each profile's proxy, the sessions configured with it, and the session slots
+BrowserKit/Sources/Common/Utilities/TotusProfileRoutes.swift | helper | profile availability, isolated sessions and session slots
 BrowserKit/Sources/Shared/NetworkUtils.swift | helper | session factories; the Glean ping session serves only the upload that is off
 firefox-ios/Client/Extensions/URLSession+Extension.swift | helper | shared sessions; sharedWithVPNProxy cannot connect in Totus
 
@@ -77,9 +85,13 @@ firefox-ios/Client/Frontend/Translations/SchemeHandler/StaticFileRoute.swift | l
 firefox-ios/Client/TabManagement/Tab+ChangeUserAgent.swift | local | sites shown as desktop
 firefox-ios/Client/TabManagement/TabGroupStorage.swift | local | tab groups
 firefox-ios/Client/Totus/Sources/DevTools/TotusDevToolsScript.swift | local | the bundled Eruda
+firefox-ios/Client/Totus/Sources/Fingerprint/TotusFingerprintScript.swift | local | the bundled fingerprint script
+firefox-ios/Client/Totus/Sources/SelfCheck/TotusSelfCheck.swift | local | the bundled privacy self-check page
 firefox-ios/Client/Totus/Sources/Profiles/TotusProfileStore.swift | local | the profile list
 firefox-ios/Client/Totus/Sources/Profiles/TotusProfilesModel.swift | local | a profile export file the user picks to import
+firefox-ios/Client/Totus/Sources/WebExtensions/TotusExtensionsModel.swift | local | an extension package (.zip, .crx, .xpi) the user picks to install
 firefox-ios/Client/Totus/Sources/TotusBundledAdBlockerList.swift | local | the bundled block lists
+firefox-ios/Client/Totus/Sources/WebExtensions/TotusExtensionRegistry.swift | local | the list of installed extensions
 firefox-ios/Client/Utils/CuratedRecommendationCacheUtility.swift | local | stories cache
 firefox-ios/RustFxA/FxAWebViewModel.swift | local | a data: URL the account page creates
 firefox-ios/Storage/DiskImageStore.swift | local | image store

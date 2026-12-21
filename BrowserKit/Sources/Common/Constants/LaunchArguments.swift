@@ -42,12 +42,14 @@ public enum LaunchArguments {
     public static let SkipAppleIntelligence = "SKIP_APPLE_INTELLIGENCE"
     // TOTUS: saves a test card in the profile, so UI tests can open the payment methods page with a card on it.
     public static let TotusAddTestCreditCard = "TOTUS_ADD_TEST_CREDIT_CARD"
-    // TOTUS: after the prefix, the default profile's proxy as a URL: http://host:port or socks5://user:password@host:port.
-    public static let TotusTestProxyPrefix = "TOTUS_TEST_PROXY:"
     // TOTUS: a bookmark in the default profile's library, and profiles that share that library or have their own.
     public static let TotusTestBookmarkProfiles = "TOTUS_TEST_BOOKMARK_PROFILES"
     // TOTUS: a profile list that cannot be read, for the scenario that tries it again and resets it.
     public static let TotusTestDamagedProfileList = "TOTUS_TEST_DAMAGED_PROFILE_LIST"
+    // TOTUS: after the prefix, a time zone: the fingerprint feature on and a profile whose fingerprint has that zone.
+    public static let TotusTestFingerprintPrefix = "TOTUS_TEST_FINGERPRINT:"
+    // TOTUS: link previews off, so a long press on a link shows its menu without loading the link in a preview.
+    public static let TotusTestNoLinkPreviews = "TOTUS_TEST_NO_LINK_PREVIEWS"
 
     // After the colon, put the name of the file to load from test bundle
     public static let LoadDatabasePrefix = "FIREFOX_LOAD_DB_NAMED:"

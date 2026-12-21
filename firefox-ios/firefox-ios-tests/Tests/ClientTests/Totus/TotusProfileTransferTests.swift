@@ -11,10 +11,8 @@ import XCTest
 
 @MainActor
 final class TotusProfileTransferTests: XCTestCase {
-    private static let credential = TotusProxyCredential(username: "proxy-user", password: "proxy-secret")
     private static let exportedAt = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private var credentials: TotusMemoryProxyCredentialStore!
     private var store: TotusMemoryProfileStore!
     private var cookies: TotusMemoryCookieStore!
     private var notificationCenter: NotificationCenter!
@@ -22,13 +20,11 @@ final class TotusProfileTransferTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        credentials = TotusMemoryProxyCredentialStore()
         store = TotusMemoryProfileStore()
         cookies = TotusMemoryCookieStore()
         notificationCenter = NotificationCenter()
         manager = TotusProfileManager(
-            credentials: credentials,
-            routes: TotusProxyRoutes(),
+            routes: TotusProfileRoutes(),
             dataStores: TotusWebsiteDataStores(makePersistentStore: { _ in .nonPersistent() },
                                                makeDefaultStore: { .nonPersistent() },
                                                removePersistentStore: { _ in }),
@@ -41,7 +37,6 @@ final class TotusProfileTransferTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        credentials = nil
         store = nil
         cookies = nil
         notificationCenter = nil
@@ -49,7 +44,7 @@ final class TotusProfileTransferTests: XCTestCase {
         try await super.tearDown()
     }
 
-    func testExport_leavesOutProxyPasswordsAndCookiesUnlessAsked() async throws {
+    func testExport_leavesOutCookiesUnlessAsked() async throws {
         let work = makeWorkProfile()
         store.list = TotusProfileList(profiles: [work])
         manager.start(store: store)
@@ -63,15 +58,8 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(file.version, TotusProfileExportFile.currentVersion)
         XCTAssertEqual(file.exportedAt, Self.exportedAt)
         XCTAssertEqual(file.profiles.map(\.name), [TotusStrings.Profiles.defaultName, "Work"])
-        let expectedProxy = TotusProfileExportFile.Proxy(kind: .socks5,
-                                                         host: "proxy.example",
-                                                         port: 1080,
-                                                         needsCredential: true)
-        XCTAssertEqual(file.profiles[1].proxy, expectedProxy)
         XCTAssertNil(file.profiles[1].cookies)
         let json = try exportedJSON(file)
-        XCTAssertFalse(json.contains(Self.credential.username))
-        XCTAssertFalse(json.contains(Self.credential.password))
         XCTAssertFalse(json.contains("cookie-secret"))
         XCTAssertFalse(json.contains(work.id.uuidString), "Profile IDs stay on this device")
     }
@@ -88,7 +76,6 @@ final class TotusProfileTransferTests: XCTestCase {
 
         XCTAssertEqual(file.profiles.count, 1)
         XCTAssertEqual(file.profiles[0].cookies, [TotusExportedCookie(session)])
-        XCTAssertFalse(try exportedJSON(file).contains(Self.credential.password))
     }
 
     func testExport_keepsTheBookmarksSettingButNoBookmarks() async throws {
@@ -111,10 +98,9 @@ final class TotusProfileTransferTests: XCTestCase {
             TotusProfileExportFile.Entry(name: "Shared",
                                          color: .red,
                                          note: "",
-                                         proxy: nil,
                                          sharesBookmarks: true,
                                          cookies: nil),
-            TotusProfileExportFile.Entry(name: "Separate", color: .blue, note: "", proxy: nil, cookies: nil),
+            TotusProfileExportFile.Entry(name: "Separate", color: .blue, note: "", cookies: nil),
         ])
 
         _ = try await makeTransfer().importProfiles(from: file, now: Self.exportedAt)
@@ -175,19 +161,15 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(file.profiles.first?.sharesBookmarks, false)
     }
 
-    func testImport_addsNewProfilesWithTheirCookiesAndNoPassword() async throws {
+    func testImport_addsNewProfilesWithTheirCookies() async throws {
         manager.start(store: store)
         let session = try makeCookie(name: "session", value: "abc")
         let file = TotusProfileExportFile(exportedAt: Self.exportedAt, profiles: [
-            TotusProfileExportFile.Entry(name: "Default", color: .gray, note: "", proxy: nil, cookies: nil),
+            TotusProfileExportFile.Entry(name: "Default", color: .gray, note: "", cookies: nil),
             TotusProfileExportFile.Entry(
                 name: " Work ",
                 color: .red,
                 note: "n",
-                proxy: TotusProfileExportFile.Proxy(kind: .socks5,
-                                                    host: "proxy.example",
-                                                    port: 1080,
-                                                    needsCredential: true),
                 warnsOfFraudulentWebsites: false,
                 cookies: [TotusExportedCookie(session)]
             ),
@@ -195,7 +177,6 @@ final class TotusProfileTransferTests: XCTestCase {
 
         let summary = try await makeTransfer().importProfiles(from: file, now: Self.exportedAt)
 
-        XCTAssertEqual(summary.credentialsToEnter, 1)
         XCTAssertEqual(summary.profiles.map(\.name), ["Default", "Work"])
         XCTAssertEqual(manager.profiles.count, 3, "The default profile stays as it was")
         XCTAssertEqual(manager.profiles[0], .makeDefault())
@@ -204,9 +185,7 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(work.color, .red)
         XCTAssertEqual(work.note, "n")
         XCTAssertEqual(work.createdAt, Self.exportedAt)
-        XCTAssertEqual(work.proxy, TotusProxySettings(kind: .socks5, host: "proxy.example", port: 1080))
         XCTAssertFalse(work.warnsOfFraudulentWebsites)
-        XCTAssertNil(credentials.credentials[work.id])
         XCTAssertEqual(cookies.byProfile[work.id]?.map(\.value), ["abc"])
         XCTAssertNil(cookies.byProfile[summary.profiles[0].id])
     }
@@ -217,7 +196,7 @@ final class TotusProfileTransferTests: XCTestCase {
         manager.start(store: store)
         let model = TotusProfilesModel(manager: manager,
                                        transfer: makeTransfer(),
-                                       notificationCenter: notificationCenter) { _ in }
+                                       notificationCenter: notificationCenter) { _, _ in }
 
         model.startExport()
         var options = try XCTUnwrap(model.exporting)
@@ -238,7 +217,7 @@ final class TotusProfileTransferTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         await model.importFile(at: url)
         XCTAssertEqual(model.importMessage, TotusProfilesModel.importMessage(
-            for: TotusProfileImportSummary(profiles: [work], credentialsToEnter: 1)
+            for: TotusProfileImportSummary(profiles: [work])
         ))
         XCTAssertEqual(model.profiles.map(\.name), ["", "Work", "Work"])
 
@@ -247,14 +226,16 @@ final class TotusProfileTransferTests: XCTestCase {
         XCTAssertEqual(model.failure, TotusStrings.Profiles.Import.notAProfileFile)
     }
 
-    func testImportMessage_mentionsPasswordsOnlyWhenNeeded() {
-        let profile = TotusProfile(name: "Work", color: .blue)
-        let count = String(format: TotusStrings.Profiles.Import.count, 1)
-        let withoutCredentials = TotusProfileImportSummary(profiles: [profile], credentialsToEnter: 0)
-        let withCredentials = TotusProfileImportSummary(profiles: [profile], credentialsToEnter: 1)
-        XCTAssertEqual(TotusProfilesModel.importMessage(for: withoutCredentials), count)
-        XCTAssertEqual(TotusProfilesModel.importMessage(for: withCredentials),
-                       count + " " + String(format: TotusStrings.Profiles.Import.credentials, 1))
+    func testOldExport_dropsTheServerAndKeepsWebRTCOff() throws {
+        let data = Data("""
+        {"format":"totus.profiles","version":2,"exportedAt":"2026-12-12T09:30:00Z","profiles":[
+          {"name":"Work","proxy":{"kind":"http","host":"old.example","port":8080},"webRTC":"allowed"}]}
+        """.utf8)
+        let file = try TotusProfileTransfer.read(data)
+        XCTAssertEqual(file.profiles.first?.webRTC, .off)
+        let json = try exportedJSON(file)
+        XCTAssertFalse(json.contains("old.example"))
+        XCTAssertFalse(json.contains("proxy"))
     }
 
     // MARK: - Helpers
@@ -264,14 +245,7 @@ final class TotusProfileTransferTests: XCTestCase {
     }
 
     private func makeWorkProfile() -> TotusProfile {
-        let work = TotusProfile(name: "Work",
-                                color: .red,
-                                proxy: TotusProxySettings(kind: .socks5,
-                                                          host: "proxy.example",
-                                                          port: 1080,
-                                                          hasCredential: true))
-        credentials.credentials[work.id] = Self.credential
-        return work
+        TotusProfile(name: "Work", color: .red)
     }
 
     private func makeCookie(name: String,

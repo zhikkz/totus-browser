@@ -492,7 +492,7 @@ extension BrowserViewController: WKUIDelegate {
                                        writeToPhotoAlbum: writeToPhotoAlbum)
 
 #if TOTUS
-            // TOTUS: the image is fetched through the proxy of the tab's profile, with its cookies.
+            // TOTUS: the image is fetched through the tab's profile, with its cookies.
             actionBuilder.totusContext = TotusTabRequestContext(tab: currentTab, page: currentTab.url)
 #endif
             actionBuilder.addCopyImage(url: url)
@@ -716,6 +716,14 @@ extension BrowserViewController: WKNavigationDelegate {
             return
         }
 
+#if TOTUS
+        // TOTUS: the pages of the profile's extensions, such as their options, open in its tabs.
+        if url.scheme == "webkit-extension", webView.configuration.webExtensionController != nil {
+            decisionHandler(.allow)
+            return
+        }
+#endif
+
         // This is the normal case, opening a http or https url, which we handle by loading them in this WKWebView.
         // We always allow this. Additionally, data URIs are also handled just like normal web pages.
         if let scheme = url.scheme, ["http", "https", "blob", "file"].contains(scheme) {
@@ -749,7 +757,8 @@ extension BrowserViewController: WKNavigationDelegate {
 
 #if TOTUS
     /// TOTUS: Safari switches the content mode along with the User-Agent, so a desktop site also sees a desktop
-    /// platform (`navigator.platform` and the viewport). Everything else is decided by the method above.
+    /// platform (`navigator.platform` and the viewport). Everything else is decided by the method above, except that
+    /// a page waits until WebKit can apply its profile settings.
     @MainActor
     func webView(
         _ webView: WKWebView,
@@ -757,6 +766,16 @@ extension BrowserViewController: WKNavigationDelegate {
         preferences: WKWebpagePreferences,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
+        if let refusal = TotusPageRefusal(webView: webView, url: navigationAction.request.url) {
+            logger.log("Refused a page: \(refusal.logDescription)",
+                       level: .warning,
+                       category: .webview)
+            if navigationAction.targetFrame?.isMainFrame ?? true, presentedViewController == nil {
+                present(refusal.alert, animated: true)
+            }
+            decisionHandler(.cancel, preferences)
+            return
+        }
         self.webView(webView, decidePolicyFor: navigationAction) { [weak self] policy in
             if let self,
                navigationAction.targetFrame?.isMainFrame ?? false,
@@ -1050,6 +1069,13 @@ extension BrowserViewController: WKNavigationDelegate {
             }
             #endif
         }
+        #if TOTUS
+        // TOTUS: a frame whose document is a video, a playlist or a manifest offers it in the tab's video list.
+        if let url = responseURL,
+           let sniffer = tabManager[webView]?.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer {
+            sniffer.receiveDocument(url, mimeType: response.mimeType, isForMainFrame: navigationResponse.isForMainFrame)
+        }
+        #endif
 
         // Check for google lens web navigation response to record http status code extra
         if let tab = tabManager[webView],
@@ -1121,9 +1147,9 @@ extension BrowserViewController: WKNavigationDelegate {
            ["http", "https"].contains(url.scheme),
            response.mimeType == MIMEType.Calendar {
 #if TOTUS
-            // TOTUS: calendars open in Safari, which does not use the profile's proxy.
-            guard TotusAuxiliaryWebView.mayOpenInSafari(from: webView) else {
-                present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .calendar), animated: true)
+            // TOTUS: calendar files are read in the app through the tab's profile (D19).
+            if TotusFeatureFlags(prefs: profile.prefs).isEnabled(.calendarFiles) {
+                totusOfferCalendar(url, from: webView)
                 return .cancel
             }
 #endif
@@ -1149,15 +1175,6 @@ extension BrowserViewController: WKNavigationDelegate {
             return .cancel
         }
 
-#if TOTUS
-        // TOTUS: configuration profiles open in Safari, which does not use the profile's proxy.
-        if featureFlagsProvider.isEnabled(.configurationProfile),
-           response.mimeType == MIMEType.ConfigurationProfile,
-           !TotusAuxiliaryWebView.mayOpenInSafari(from: webView) {
-            present(TotusAuxiliaryWebView.safariBypassesProxyAlert(for: .configurationProfile), animated: true)
-            return .cancel
-        }
-#endif
         if presentConfigurationProfileAlertIfNeeded(for: response) {
             return .cancel
         }
@@ -1192,7 +1209,7 @@ extension BrowserViewController: WKNavigationDelegate {
             }
             if response.mimeType != MIMEType.HTML {
 #if TOTUS
-                // TOTUS: the document is fetched through the proxy of the tab's profile.
+                // TOTUS: the document is fetched through the tab's profile.
                 if webViewDocFetchEnabled {
                     // WebView fetch reads the document directly from the view, so no request is required.
                     tab.temporaryDocument = DefaultTemporaryDocument(preflightResponse: response,
@@ -1271,7 +1288,7 @@ extension BrowserViewController: WKNavigationDelegate {
         }
 
 #if TOTUS
-        // TOTUS: the PDF is fetched through the proxy of the tab's profile, with its cookies, cache and User-Agent.
+        // TOTUS: the PDF is fetched through the tab's profile, with its cookies, cache and User-Agent.
         // The session sends the tab's cookies itself, so none are added to the request.
         let context = TotusTabRequestContext(tab: tab)
         let makePDF: @MainActor ([HTTPCookie], URLCredential?) -> DefaultTemporaryDocument = { _, credential in
@@ -1577,6 +1594,10 @@ extension BrowserViewController: WKNavigationDelegate {
         if let contextHelper = tab.getContentScript(name: ContextMenuHelper.name()) as? ContextMenuHelper {
             contextHelper.reset()
         }
+#if TOTUS
+        // TOTUS: the videos found on the tab's last page are not this page's.
+        (tab.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer)?.pageDidChange(to: webView.url)
+#endif
         if let handler = tab.onNextCommit {
             tab.onNextCommit = nil
             handler()

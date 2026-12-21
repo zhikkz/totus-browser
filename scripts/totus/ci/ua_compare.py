@@ -5,7 +5,9 @@
 
 """Compares the User-Agents Totus and Safari sent to ua_echo_server.py.
 
-Usage: ua_compare.py RESULTS.json [--summary FILE]
+Usage: ua_compare.py RESULTS.json [--summary FILE] [--devices iphone,ipad]
+
+--devices names the simulators the test ran on (both by default); the others are not checked.
 
 Expected visits, each with the request header and what the page's script saw:
   iphone-safari  Safari on the iPhone simulator: the default (mobile) site at least twice, then the desktop site
@@ -68,8 +70,8 @@ def site_form(visit):
     return "desktop" if "(Macintosh;" in visit["header"] else "mobile"
 
 
-def compare(results):
-    """Returns (rows, failures): rows of (check, outcome, detail) for the summary."""
+def compare(results, devices=tuple(DEVICES)):
+    """Returns (rows, failures): rows of (check, outcome, detail) for the summary, for the simulators in `devices`."""
     results, runs = last_runs(results)
     rows = [(f"{device} test runs", "note", f"{count} runs; the visits of the last are checked")
             for device, count in sorted(runs.items()) if count > 1]
@@ -85,6 +87,8 @@ def compare(results):
               f"Totus `{totus['header']}` ({totus['platform']}), Safari `{safari['header']}` ({safari['platform']})")
 
     for device, (name, default, other) in DEVICES.items():
+        if device not in devices:
+            continue
         safari = complete_visits(results, f"{device}-safari")
         totus = complete_visits(results, f"{device}-totus")
         safari_default = [visit for visit in safari if site_form(visit) == default]
@@ -122,19 +126,27 @@ def markdown(rows):
     return "\n".join(lines) + "\n"
 
 
+def option(args, name):
+    """Removes `name VALUE` from `args` and returns VALUE, or None when it is not there."""
+    if name not in args:
+        return None
+    index = args.index(name)
+    value = args[index + 1] if index + 1 < len(args) else None
+    del args[index:index + 2]
+    return value
+
+
 def main(argv):
     args = argv[1:]
-    summary = None
-    if "--summary" in args:
-        index = args.index("--summary")
-        summary = args[index + 1]
-        del args[index:index + 2]
-    if len(args) != 1:
+    summary = option(args, "--summary")
+    devices = option(args, "--devices")
+    devices = tuple(devices.replace(",", " ").split()) if devices is not None else tuple(DEVICES)
+    if len(args) != 1 or not devices or set(devices) - set(DEVICES):
         print(__doc__, file=sys.stderr)
         return 2
     with open(args[0], encoding="utf-8") as file:
         results = json.load(file)
-    rows, failures = compare(results)
+    rows, failures = compare(results, devices)
     report = "## User-Agent: Totus and Safari\n\n" + markdown(rows)
     print(report)
     if summary:
