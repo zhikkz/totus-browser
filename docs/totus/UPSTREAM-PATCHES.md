@@ -369,6 +369,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | --- | --- |
 | `BrowserViewController/BrowserViewControllerTests.swift` | 摘要关闭后，切换到首页时少一个旧式 action、多一个新式 action |
 | `TabTray/TabTrayViewControllerTests.swift` | 标签托盘少了同步标签分段，期望 2 个 |
+| `Downloads/DownloadTests.swift` | 给 HTTP 下载测试提供默认配置文件的标签页上下文，目标地址限定在本机回环接口。检查会话按需创建、释放和使用系统网络设置的行为。 |
 | `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片和设为默认浏览器卡片 |
 | `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
 | `Microsurvey/MicrosurveyCoordinatorTests.swift` | 2 个隐私声明链接测试：期望帮助页 |

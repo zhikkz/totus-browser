@@ -2,6 +2,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+#if TOTUS
+import Common
+import Network
+#endif
 import XCTest
 import WebKit
 @testable import Client
@@ -192,15 +196,43 @@ final class HTTPDownloadTests: XCTestCase {
         XCTAssertEqual(download.filename, "escaped.plist")
     }
 
+#if TOTUS
+    func testResume_usesSystemNetworkingForTheDefaultProfile() throws {
+        let download = try createSubject()
+        defer { download.cancel() }
+        download.resume()
+        let session = try waitForSession(afterResuming: download)
+        XCTAssertTrue(session.configuration.proxyConfigurations.isEmpty)
+        XCTAssertNotNil(download.task)
+    }
+#endif
+
     private func createSubject() throws -> HTTPDownload {
+#if TOTUS
+        let testURL = try XCTUnwrap(URL(string: "http://127.0.0.1:9/file.pdf"))
+#endif
         let response = try XCTUnwrap(HTTPURLResponse(url: testURL,
                                                      statusCode: 200,
                                                      httpVersion: nil,
                                                      headerFields: nil))
+#if TOTUS
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        let download = try XCTUnwrap(HTTPDownload(originWindow: .XCTestDefaultUUID,
+                                                  cookieStore: store,
+                                                  preflightResponse: response,
+                                                  request: URLRequest(url: testURL)))
+        download.totusContext = TotusTabRequestContext(profileID: nil,
+                                                       isPrivate: false,
+                                                       cookieStore: store,
+                                                       userAgent: .standard,
+                                                       page: nil)
+        return download
+#else
         return try XCTUnwrap(HTTPDownload(originWindow: .XCTestDefaultUUID,
                                           cookieStore: WKWebsiteDataStore.default().httpCookieStore,
                                           preflightResponse: response,
                                           request: URLRequest(url: testURL)))
+#endif
     }
 
     private func waitForSession(afterResuming download: HTTPDownload,
