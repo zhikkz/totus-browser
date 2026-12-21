@@ -203,7 +203,8 @@ final class HTTPDownloadTests: XCTestCase {
         download.resume()
         let session = try waitForSession(afterResuming: download)
         XCTAssertTrue(session.configuration.proxyConfigurations.isEmpty)
-        XCTAssertNotNil(download.task)
+        let task = try XCTUnwrap(download.task)
+        XCTAssertEqual(task.originalRequest?.value(forHTTPHeaderField: "User-Agent"), "TotusDownload/1")
     }
 #endif
 
@@ -222,9 +223,9 @@ final class HTTPDownloadTests: XCTestCase {
                                                   preflightResponse: response,
                                                   request: URLRequest(url: testURL)))
         download.totusContext = TotusTabRequestContext(profileID: nil,
-                                                       isPrivate: false,
-                                                       cookieStore: store,
-                                                       userAgent: .standard,
+                                                       isPrivate: true,
+                                                       cookieStore: nil,
+                                                       userAgent: .tab(customUserAgent: "TotusDownload/1"),
                                                        page: nil)
         return download
 #else
@@ -239,10 +240,17 @@ final class HTTPDownloadTests: XCTestCase {
                                 timeout: TimeInterval = 10,
                                 file: StaticString = #filePath,
                                 line: UInt = #line) throws -> URLSession {
+#if TOTUS
+        let created = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in download.session != nil && download.task != nil },
+            object: nil
+        )
+#else
         let created = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in download.session != nil },
             object: nil
         )
+#endif
         wait(for: [created], timeout: timeout)
         return try XCTUnwrap(download.session,
                              "resume() should lazily create the session",
