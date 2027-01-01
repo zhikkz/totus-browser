@@ -72,7 +72,7 @@
 
 ### M4 指纹参数和自检页
 
-> 画布、WebGL 和音频噪声、随机种子、设备模板已移除（D47），这一节里相应的内容只作记录。现在只剩时区和位置。
+> 画布、WebGL 和音频噪声、随机种子、设备模板已移除（D47），这一节里相应的内容只作记录。现在只剩时区和位置，界面上的名字也改成了“时区和位置”（D48）。
 
 - `TotusFingerprint` 模块里放：设备模板库（只有和本机同类的模板：iPhone 上只用 iPhone 模板，iPad 上只用 iPad 模板，iPad 模板可以用桌面版 UA，这是真 iPad 的默认行为；iPhone 上不提供 Mac 桌面 Safari 模板，Android、Chrome、Windows 一律不做。屏幕尺寸、像素比、UA 里的 Safari 和系统版本、`hardwareConcurrency`、WebGL 厂商和渲染器都保持真实值，所以同类设备之间网页读到的都一样，模板只给设备起名字，见 D37、D38）、由配置文件种子决定的随机数生成器，以及一致性校验（UA 和 `platform`、触点数、屏幕要匹配，时区和语言要合法等）。单元测试覆盖所有模板和随机生成的结果。
 - 注入脚本 `atDocumentStart`、所有 frame、`.page` world：
@@ -131,7 +131,7 @@
 
 ### M8 README、侧载源、v0.1.0
 
-- 中英文 README，包括安装、限制、隐私、视频下载使用提醒、指纹功能的能力和局限、扩展兼容性表格。
+- 中英文 README，包括安装、限制、隐私、视频下载使用提醒、时区和位置设置的能力和局限、扩展兼容性表格。
 - AltStore 格式的源文件 `altstore/source.json`，由 Release 工作流自动更新后提交回仓库。已实现：只收正式版本（标签里没有 `-`），提交到默认分支；默认分支要是设了保护规则不让工作流推送，这一步会失败，需要手动合并。README 已更新到 M7，扩展兼容性表格已按 `extension_checks` 的结果（运行 49754141390）补上：uBlock Origin Lite、Dark Reader、SponsorBlock 两个商店的版本都能安装和启动；Bitwarden 的 Chrome 版不能安装、Firefox 版后台启动出错；1Password 能装上但后台缺 `chrome.notifications` 报错。密码管理器的兼容性留到 v0.1.0 之后再看。
 - v0.1.0 的候选提交 `33e8cfd1b0`：快速检查 49763625603、完整 CI 49773101423 通过（第三次尝试才分到运行器，见第 5 节；没跑测试的两次不算），内部测试包 #9（运行 49773105656）。完整 CI 里只有已列出的上游失败，另有两个上游的 `TabManagerPreserveTabsTests` 泄漏检查在整次运行里失败、单独再跑通过，按规则记进了“10 次里”的统计。接下来：按 [DEVICE-TEST.md](DEVICE-TEST.md) 做一次真机测试，通过后开 PR 普通合并到 main，再由你推 `v0.1.0` 标签。检查的第一轮（运行 49745328253）发现第 2 版扩展的常驻后台在 iOS 上不能启动、Chrome 网上应用店对要求新版 Chrome 的扩展返回空内容，都已修好。
 

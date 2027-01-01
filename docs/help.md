@@ -10,7 +10,7 @@ Totus is a browser modified from the Firefox for iOS source code. It is not affi
 - [广告拦截 / Ad blocking](#block-ads)
 - [无痕浏览 / Private browsing](#private-browsing)
 - [配置文件 / Profiles](#profiles)
-- [指纹 / Fingerprint](#fingerprint)
+- [时区和位置 / Time Zone and Location](#fingerprint)
 - [密码与自动填充 / Passwords and autofill](#passwords)
 - [下载 / Downloads](#downloads)
 - [视频下载 / Video downloads](#video-downloads)
@@ -89,7 +89,7 @@ Totus 替某个标签页发的请求（下载、打开链接里的文档和 PDF�
 
 **清除数据**：“设置 → 数据管理”顶部的“清除范围”默认是当前窗口的配置文件，可以改成其他配置文件或“所有配置文件”。历史、缓存、Cookie 和网站数据只清所选配置文件的，清除浏览历史时也清掉这个配置文件的网站图标；下载的文件和跟踪保护例外由所有配置文件共用，只在选“所有配置文件”时出现。确认框里会列出要清除的配置文件。“网站数据”页顶部也可以选择配置文件。
 
-**导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注、指纹、WebRTC、“欺诈网站警告”和“书签和固定网站”两项设置，不含书签内容）。导入旧文件时会忽略旧代理，原来使用代理的配置文件会关闭 WebRTC。只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
+**导出和导入**：配置文件页的“更多”菜单里可以导出和导入配置文件（名称、颜色、备注、时区和位置、WebRTC、“欺诈网站警告”和“书签和固定网站”两项设置，不含书签内容）。导入旧文件时会忽略旧代理，原来使用代理的配置文件会关闭 WebRTC。只有打开“包含 Cookie”才导出 Cookie，文件里会有网站的登录状态，只在你信任的设备之间传输，用完删除。
 
 <a id="profile-list"></a>
 **配置文件列表读不出来时**　Totus 会暂停加载所有网页。这期间打开的网页显示 Totus 自己的说明页，不显示普通的网络错误。重新打开 Totus 时，恢复的标签页可能还显示着缓存里上次的内容，这些内容没有联网加载；刷新或打开链接时同样显示说明页。列表能读出来以后，说明页会自动打开原来的网页。Totus 每次回到前台时都会再读一次列表。分三种情况：
@@ -125,7 +125,7 @@ The requests Totus makes for a tab (downloads, documents and PDFs opened from li
 
 **Clearing data**: in Settings → Data Management, “Clear data of” defaults to the window's profile and can be changed to another profile or to all profiles. History, cache, cookies and site data are cleared only for the chosen profiles, and clearing history also clears the profile's site icons; downloaded files and tracking protection exceptions are shared, so they appear only for all profiles. The confirmation lists the profiles to be cleared. The Website Data page has its own profile choice too.
 
-**Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note, fingerprint, WebRTC, and the Fraudulent Website Warning and Bookmarks and Pinned Sites choices, but no bookmarks). When you import an older file, Totus ignores any proxies and turns off WebRTC for profiles that used them. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
+**Export and import**: the More menu of the Profiles page exports and imports profiles (name, color, note, time zone and location, WebRTC, and the Fraudulent Website Warning and Bookmarks and Pinned Sites choices, but no bookmarks). When you import an older file, Totus ignores any proxies and turns off WebRTC for profiles that used them. Cookies are exported only with Include Cookies, which puts your sign-ins in the file: move it only between devices you trust and delete it afterwards.
 
 **When the profile list can't be read**
 
@@ -144,9 +144,9 @@ Each profile has a WebRTC switch. Turning it off can prevent video calls from wo
 Calendar files (.ics) are handled in Totus itself: once you confirm, Totus downloads the file through the tab's profile (its cookies and User-Agent) and reads its events; when there are several it lists them so you can choose, then opens each in the system's calendar editor, where you check it and pick the calendar before saving. Totus needs no calendar permission and cannot read your calendars. Repeat rules the system calendar cannot express (such as “first Monday of each month”) are not imported: such an event is added once, and the list says so. When a file can't be read, you can save it to Files and open it with another app. Configuration profiles (.mobileconfig) must be installed by Safari. Help and other pages opened from Settings keep no data. Profiles separate site data, but sites can still link profiles through screen size, system version, fonts and similar details.
 
 <a id="fingerprint"></a>
-## 指纹 / Fingerprint
+## 时区和位置 / Time Zone and Location
 
-配置文件编辑页里的“指纹”一节，可以改这个配置文件的网页读到的几项值。默认配置文件始终用本机的真实值。新建的配置文件默认打开这一节，但每一项都和本机一样，直到你去改：
+配置文件编辑页里的“时区和位置”一节，可以改这个配置文件的网页读到的时区和位置。默认配置文件始终用本机的真实值。新建的配置文件默认打开这一节，但两项都和本机一样，直到你去改：
 
 - **时区**：默认“跟随本机”。选了别的时区后，这个配置文件的页面、所有 frame 和 Worker 里的 `Date`、`Intl` 都用这个时区。时区由 WebKit 在网页进程里设定，不靠脚本改写，所以各处读到的一致。但网站仍可以拿它和你的 IP 地址所在地比较。这台设备的 WebKit 设不了时区时，这个配置文件不加载网页，并说明原因。
 - **位置**：默认“询问”，和 Safari 一样由系统问你。也可以选“始终拒绝”，或者“固定位置”（填纬度和经度，网页读到这个位置，权限显示为已允许）。后两种靠替换网页里的定位函数实现，CreepJS 这类检测能识别出来。
@@ -155,9 +155,9 @@ Calendar files (.ics) are handled in Totus itself: once you confirm, Totus downl
 
 想看效果，可以在“设置 → 配置文件”里长按一个配置文件，选“打开隐私自检”：它把页面和 Worker 读到的时区、语言、核心数、User-Agent、画布和 WebGL 并排列出，并附有 BrowserLeaks、CreepJS 的链接。
 
-指纹功能只用于隐私保护和兼容性测试，设置只保存在本机。它不能保证你不被识别：网站还能从 IP 地址、TLS 和 HTTP/2 的握手特征、网页里没有 Service Worker 等地方区分设备和浏览器。
+这两项设置只用于隐私保护和兼容性测试，只保存在本机。它们不能保证你不被识别：网站还能从 IP 地址、TLS 和 HTTP/2 的握手特征、网页里没有 Service Worker 等地方区分设备和浏览器。
 
-The Fingerprint section of a profile's editor changes a few values the profile's pages read. The default profile always uses this device's own values. New profiles have the section on, but every value stays this device's own until you change it. **Time zone**: This Device’s by default. With another time zone, `Date` and `Intl` use it in the profile's pages, all their frames and workers. WebKit sets it in the web content process rather than a script rewriting it, so they all read the same one; sites can still compare it with where your IP address is. If WebKit on this device cannot set it, the profile opens no pages and says why. **Location**: Ask by default, so the system asks you, as in Safari; or Always Deny, or Fixed (pages read the latitude and longitude you enter, and the permission reads as granted). Always Deny and Fixed replace the page's location functions, which checks such as CreepJS can detect. The screen size, User-Agent, language, number of processor cores and graphics chip always stay this device's own: pages, workers and request headers all read them, Totus cannot keep a changed value the same everywhere, and changing only some places is easier to detect. Canvas, WebGL and audio data are not changed either: sites can detect added noise. To see the result, long-press a profile in Settings → Profiles and choose Open Privacy Self-Check: it lists the time zone, language, cores, User-Agent, canvas and WebGL as the page and a worker read them, with links to BrowserLeaks and CreepJS. The fingerprint settings are for privacy and compatibility testing, and stay on this device. They do not make you unrecognizable: sites can still tell devices and browsers apart by the IP address, the TLS and HTTP/2 handshakes, the missing Service Workers and more.
+The Time Zone and Location section of a profile's editor changes the time zone and location the profile's pages read. The default profile always uses this device's own values. New profiles have the section on, but both stay this device's own until you change them. **Time zone**: This Device’s by default. With another time zone, `Date` and `Intl` use it in the profile's pages, all their frames and workers. WebKit sets it in the web content process rather than a script rewriting it, so they all read the same one; sites can still compare it with where your IP address is. If WebKit on this device cannot set it, the profile opens no pages and says why. **Location**: Ask by default, so the system asks you, as in Safari; or Always Deny, or Fixed (pages read the latitude and longitude you enter, and the permission reads as granted). Always Deny and Fixed replace the page's location functions, which checks such as CreepJS can detect. The screen size, User-Agent, language, number of processor cores and graphics chip always stay this device's own: pages, workers and request headers all read them, Totus cannot keep a changed value the same everywhere, and changing only some places is easier to detect. Canvas, WebGL and audio data are not changed either: sites can detect added noise. To see the result, long-press a profile in Settings → Profiles and choose Open Privacy Self-Check: it lists the time zone, language, cores, User-Agent, canvas and WebGL as the page and a worker read them, with links to BrowserLeaks and CreepJS. These settings are for privacy and compatibility testing, and stay on this device. They do not make you unrecognizable: sites can still tell devices and browsers apart by the IP address, the TLS and HTTP/2 handshakes, the missing Service Workers and more.
 
 <a id="passwords"></a>
 ## 密码与自动填充 / Passwords and autofill

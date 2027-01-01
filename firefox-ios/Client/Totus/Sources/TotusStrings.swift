@@ -513,8 +513,8 @@ enum TotusStrings {
         static let fingerprint = NSLocalizedString(
             "Profiles.Fingerprint",
             tableName: TotusStrings.table,
-            value: "Fingerprint",
-            comment: "Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device.")
+            value: "Time Zone and Location",
+            comment: "Settings > Profiles > profile editor: switch that lets the profile change the time zone and location web pages read.")
         static let timeZone = NSLocalizedString(
             "Profiles.Fingerprint.TimeZone",
             tableName: TotusStrings.table,
@@ -563,8 +563,8 @@ enum TotusStrings {
         static let fingerprintFooter = NSLocalizedString(
             "Profiles.Fingerprint.Footer",
             tableName: TotusStrings.table,
-            value: "With the fingerprint on, this profile’s pages read the time zone and location chosen here. WebKit sets the time zone, so the page, its frames and workers all read the same one, but sites can still compare it with where your IP address is. A denied or fixed location replaces functions in the page, which sites can detect. The screen, User-Agent, language, graphics chip and canvas stay this device’s own. It is for privacy and compatibility testing and does not make the profile undetectable.",
-            comment: "Settings > Profiles > profile editor: note under the fingerprint settings.")
+            value: "When this is on, this profile’s pages read the time zone and location chosen here. WebKit sets the time zone, so the page, its frames and workers all read the same one, but sites can still compare it with where your IP address is. A denied or fixed location replaces functions in the page, which sites can detect. The screen, User-Agent, language, graphics chip and canvas stay this device’s own. It is for privacy and compatibility testing and does not make the profile undetectable.",
+            comment: "Settings > Profiles > profile editor: note under the Time Zone and Location settings.")
         static let bookmarks = NSLocalizedString(
             "Profiles.Bookmarks",
             tableName: TotusStrings.table,
@@ -861,7 +861,7 @@ enum TotusStrings {
         static let valuesNote = NSLocalizedString(
             "SelfCheck.Values.Note",
             tableName: TotusStrings.table,
-            value: "Fingerprinting scripts compare these values between a page and a worker. Of these, a profile’s fingerprint only changes the time zone, and both read the same one. Everything else stays this device’s own.",
+            value: "Fingerprinting scripts compare these values between a page and a worker. Of these, a profile’s Time Zone and Location settings change only the time zone, and both read the same one. Everything else stays this device’s own.",
             comment: "Privacy self-check page: note above the table that compares what the page and a worker read.")
         static let valuesLimits = NSLocalizedString(
             "SelfCheck.Values.Limits",
