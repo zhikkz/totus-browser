@@ -110,16 +110,19 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/AppName.swift` | 名称返回 Totus |
-| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务）；设备上没有可用的 AI 功能时不显示“AI 控制”（`AIControlsModel.hasAvailableFeatures`，在 `Totus/Sources/AIControlsModel+Totus.swift`） |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉“设为默认浏览器”（D16）、账号、通知（只管 Mozilla 的推广通知，Totus 不发）、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务）；设备上没有可用的 AI 功能时不显示“AI 控制”（`AIControlsModel.hasAvailableFeatures`，在 `Totus/Sources/AIControlsModel+Totus.swift`） |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
+| `firefox-ios/Client/Frontend/Settings/SearchSettingsTableViewController.swift` | 地址栏建议不显示“搜索同步的标签页”开关 |
+| `firefox-ios/Client/Frontend/Library/Bookmarks/BookmarksFolderEmptyStateView.swift` | 还没有书签时不显示“登录同步服务”按钮，说明文字不提同步 |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/Views/MainMenuViewController.swift` | 首页的主菜单不显示“设为默认浏览器”横幅（D16） |
 | `firefox-ios/Client/Nimbus/OnboardingFeatureLayer/NimbusOnboardingKitFeatureLayer.swift` | 引导页去掉同步登录卡片和“设为默认浏览器”卡片（没有 `web-browser` 权限，D16） |
 | `firefox-ios/Client/Frontend/Browser/Tabs/State/TabTrayPanelType.swift`、`TabTrayState.swift` | 请求同步标签面板时打开普通标签面板 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabTrayViewController.swift` | 标签托盘不显示同步标签分段 |
 | `firefox-ios/Client/Coordinators/TabTray/TabTrayCoordinator.swift` | 不创建同步标签面板 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理；移动版 UA 交给 WebKit 生成，桌面版用 Safari 请求桌面版网站时的字符串；新增带 `preferences` 的导航决定方法，按 Safari 的做法切换内容模式 |
-| `firefox-ios/Extensions/ShareTo/ShareViewController.swift` | 分享扩展用 `totus://` 打开 App |
+| `firefox-ios/Extensions/ShareTo/ShareViewController.swift`、`UXConstants.swift` | 分享扩展用 `totus://` 打开 App；不显示“发送到设备”（要登录 Mozilla 账号），对话框的高度和行数相应减少 |
 | `firefox-ios/Client/Coordinators/Browser/BrowserCoordinator.swift` | 调试菜单的“打开测试标签页”用 example.com |
 
 ### 版本号、帮助链接和 User-Agent

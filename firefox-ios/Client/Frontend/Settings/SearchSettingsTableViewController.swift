@@ -552,7 +552,11 @@ final class SearchSettingsTableViewController: ThemedTableViewController,
         case .searchEnginesSuggestions:
             return SearchSuggestItem.allCases.count
         case .firefoxSuggestSettings:
+            #if TOTUS
+            return [FirefoxSuggestItem.browsingHistory, .bookmarks].count
+            #else
             return isFirefoxSuggestFeatureEnabled ? FirefoxSuggestItem.allCases.count : 3
+            #endif
         }
     }
 

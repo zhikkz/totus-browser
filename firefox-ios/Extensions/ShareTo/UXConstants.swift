@@ -9,7 +9,12 @@ enum UX {
     static let durationToShowDoneDialog: TimeInterval = UX.doneDialogAnimationDuration + 0.8
     static let alphaForFullscreenOverlay: CGFloat = 0.3
     static let dialogCornerRadius: CGFloat = 8
+    #if TOTUS
+    // Without the Send to Device row, its separator and the stack view's spacing after each.
+    static let topViewHeight = 364 - (UX.actionRowHeight + 1 + 2 * 4)
+    #else
     static let topViewHeight = 364
+    #endif
     static let topViewHeightForSearchMode = 160
     static let topViewWidth = 345
     static let viewHeightForDoneState = 170
@@ -24,7 +29,11 @@ enum UX {
     static let baseFont = UIFont.systemFont(ofSize: 15)
 
     static let navBarLandscapeShrinkage = 10 // iOS automatically shrinks nav bar in compact landscape
+    #if TOTUS
+    static let numberOfActionRows = 4
+    #else
     static let numberOfActionRows = 5 // One more row than this for the page info row.
+    #endif
 
     // Small iPhone screens in landscape can only fit 4 rows without resizing the screen. We can fit one more row
     // by shrinking rows, so this shrinkage code is here if needed.
