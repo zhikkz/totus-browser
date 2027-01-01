@@ -14,7 +14,7 @@
    - `firefox-ios/Client/Totus/UserScripts/`：Totus 注入脚本的源码，用单独的 `webpack.totus.config.js` 打包，不改上游的 webpack 配置；
    - `docs/totus/`、`scripts/totus/`：文档和脚本。
 2. **编译开关**：在新的 `Totus.xcconfig` 里给 Swift 加 `-DTOTUS`。对上游文件的改动尽量写成 `#if TOTUS … #else 原代码 #endif`，或者在上游文件里只加一行调用、把逻辑放进 `Client/Totus/`。每个改过的上游文件都登记在 `docs/totus/UPSTREAM-PATCHES.md`，同步上游时按这份清单检查。
-3. **功能开关**：Totus 的新功能不走 Nimbus，用本地的 `TotusFeature` 枚举（存在 UserDefaults，有默认值），设置里有“实验功能”页面可以切换。
+3. **功能开关**：Totus 的新功能不走 Nimbus，用本地的 `TotusFeature` 枚举（存在 UserDefaults，有默认值）。设置里没有切换它们的页面，目前只有测试会改这些值。
 4. **同步上游**：仓库保留上游完整历史。本地加 `upstream` remote（`scripts/totus/sync-upstream.sh` 负责添加和合并），定期把上游 `main` 合并进来，不做 rebase。
 5. **并发与代码风格**：新代码遵守 Swift 6 严格并发（UI 和 WebKit 相关代码标 `@MainActor`，跨线程的模型实现 `Sendable`），沿用仓库的 `.swiftlint.yml`，新文件都加 MPL-2.0 协议头。界面文字全部放进 `Client/Totus/Resources/{en,zh-Hans}.lproj/Totus.strings`。
 6. **编译验证**：我这边是 Linux 容器，没有 Xcode。编译、单元测试和模拟器验证都通过 GitHub Actions 的 `xcode-27` 运行器（Xcode 27.1）完成；真机验证需要你在自己的设备上做：从 M4 起不再每个里程碑做一次，全部功能做完后统一做一次（D32），各里程碑要真机确认的项目攒进同一份清单。
@@ -60,6 +60,8 @@
   - 原生面板在 iPhone 和 iPad 上都是可拖动高度的表单页，没有做分栏；IndexedDB 用 `getAll`/`getAllKeys` 读前 50 条。设置多一个“显示悬浮按钮”开关。
 
 ### M3 多配置文件和代理（涉及数据结构，开工前要你确认，见 D2、D3）
+
+> 代理已在 v0.1.0-alpha.2 移除（D46）。这一节和后面各处提到的配置文件代理只作记录，网页、扩展和下载现在都用系统网络设置。
 
 - **模型**：`BrowsingProfile { id: UUID, name, color, note, fingerprint, proxy, createdAt }`，存成 App Group 里的 `totus/profiles.json`。代理密码存钥匙串，不写进 JSON。“默认配置文件”使用原来的 `WKWebsiteDataStore.default()` 和原来的数据库，所以老数据不用迁移。其他配置文件使用 `WKWebsiteDataStore(forIdentifier: id)`。
 - **标签**：`TabData` 增加可选字段 `profileID`（旧数据解码为 nil，即默认配置文件）。`TabConfigurationProvider` 按标签所属的配置文件选数据存储和 WebExtension 控制器。标签托盘和 iPad 顶部标签栏显示配置文件颜色。
@@ -152,7 +154,7 @@
 - 端到端：CI 模拟器里的 XCUITest 冒烟测试，加上 M1 的抓包验证。真机部分附清单由你执行：M3–M7 统一做一次的清单见 [DEVICE-TEST.md](DEVICE-TEST.md)。
 - **CI 分三层**（D31）。每次运行都有 Linux 上的脚本检查（脚本单元测试、SwiftLint、品牌名扫描、上游补丁的编译开关、测试名单），模拟器那一步按层级跑：
   - 快速检查：推送到开发分支时自动运行。编译 App 和测试，跑 Totus 自己的单元测试（`Totus*Tests` 类，加上上游测试类里 `#if TOTUS` 的测试）。目标是 30 分钟内出结果，不算排队等运行器的时间。同一分支有新的推送时，正在跑的快速检查会被取消。
-  - 针对性测试：手动运行（Actions → Totus CI → Run workflow，层级选 `targeted`）。可以指定单元测试（`all`、`none`，或者 `totus` 和类名、`类名/测试名`，Swift Testing 的测试组和测试也行）、抓包的部分（`launch` 是两次启动，`onboarding` 是引导页，场景测试写测试名如 `test9Proxy`，或者 `all`）和做 UA 对照的设备。写的名字要在源码里找得到，跑完还要检查每个名字都真的跑了测试；选了会打开公共网站的场景，抓包照样要求看到这些网站的域名查询。改了测试或 CI 脚本，先用它单独验证受影响的测试。屏蔽列表的更新工作流用它跑 Totus 单元测试、读这些列表的上游测试（`TPStatsBlocklistsTests`、`RemoteDataTypeTests`）和 `test7TrackerBlocking`。
+  - 针对性测试：手动运行（Actions → Totus CI → Run workflow，层级选 `targeted`）。可以指定单元测试（`all`、`none`，或者 `totus` 和类名、`类名/测试名`，Swift Testing 的测试组和测试也行）、抓包的部分（`launch` 是两次启动，`onboarding` 是引导页，场景测试写测试名如 `test7TrackerBlocking`，或者 `all`）和做 UA 对照的设备。写的名字要在源码里找得到，跑完还要检查每个名字都真的跑了测试；选了会打开公共网站的场景，抓包照样要求看到这些网站的域名查询。改了测试或 CI 脚本，先用它单独验证受影响的测试。屏蔽列表的更新工作流用它跑 Totus 单元测试、读这些列表的上游测试（`TPStatsBlocklistsTests`、`RemoteDataTypeTests`）和 `test7TrackerBlocking`。
   - 完整回归：全部 ClientTests、两次启动加全部抓包场景、两台模拟器的 UA 对照，约 2 小时 20 分钟。手动运行时选 `full`；每天北京时间 03:17 自动跑一次。GitHub 的定时任务只在默认分支上运行，所以要等这份工作流合并进 main 才生效，测的也是 main；开发分支在里程碑验收和合并前手动运行。
   - 判定标准不随层级改变，跑了的测试照旧判定。“10 次里 3 次”只数完整的运行（往回最多看 300 次运行）；只跑一部分测试时，只数这次需要重试的测试，加上它在以前完整运行里的次数，没跑的测试不会让它失败。Totus 自己的测试需要重试就算失败；没跑到的已知上游失败不再提示。
 
@@ -205,6 +207,7 @@
 | D43 网页 Service Worker 的替代（2026-12-16） | 不做替代实现。没有 `web-browser` 权限时网页没有 Service Worker（D16），帮助页和 README 写明影响；扩展的后台按 M5 改写成后台脚本 |
 | D44 扩展的窗口、权限和管理页（2026-12-16，M5） | 你让我自己决定。App 的一个窗口在扩展看来是普通和无痕两个窗口，扩展要求新窗口时在当前窗口里开标签页（iPhone 上没有多窗口，iPad 的新窗口要经过系统场景，扩展无法控制）。扩展运行中请求的权限和网站，允许后记进扩展列表，下次启动和这个扩展所在的其他配置文件都生效；管理页可以逐项撤销，扩展需要时可以再次询问。选项页在新标签页里打开：扩展在当前配置文件里运行就用当前配置文件，否则用它运行的第一个配置文件。手动检查更新只用于从扩展商店安装的扩展，只在点按时连接商店，经过当前窗口的配置文件的代理，不带 Cookie；商店的版本号和已装的相同就提示已是最新，不同就弹出确认页（列出新版本的权限和网站），确认后替换文件：ID、存储、运行的配置文件和已授予的权限都保留，新版本必需的权限一并授予；保存失败时恢复原来的文件。管理页不显示扩展来自哪个商店。安装和管理的入口都有了，功能开关 `webExtensions` 改为默认打开（没装扩展时网页里没有扩展接口） |
 | D45 视频下载任务和界面（2026-12-16，M7） | 你让我自己决定。视频流在视频列表里按清晰度下载，下载前第一次提醒只下载有权保存的内容。任务一次跑一个，只在前台跑：切到后台停下，回到前台或重新启动后从已下载的分片接着下（不用后台 `URLSession`，分片多且要转封装）。每个请求经过任务所在配置文件的代理和 Cookie，带标签页的 UA 和网页会带的 Referer；配置文件被删除时任务一起删除，代理连不上就失败，不改直连。任务列表存在 `Application Support/Totus/MediaDownloads/tasks.json`（版本 1，不进备份）；无痕标签页的任务不写进列表，结束无痕浏览时删除。设备第一次解锁前读不到列表时不删任何分片，之后再读；列表损坏时从空列表重新开始。“下载”页把任务放在文件列表上面（表格的头部视图，比在上游的分区里插一个分区改动少）；MP4、M4V、MOV 用 App 里的 `AVPlayerViewController` 播放，可以分享、存到相册（只请求“添加照片”权限）、存到“文件”。`.ts` 文件照旧交给分享。界面都有了，功能开关 `mediaSniffing` 改为默认打开 |
+| D46 移除配置文件代理（2026-12-20，v0.1.0-alpha.2，PR #3） | 提交 de23f8d7 删掉配置文件的 HTTP、HTTPS 和 SOCKS5 代理设置、认证和转发逻辑，网页、扩展和下载都用系统网络设置，取代 D34 里有代理时的规则。列表格式升到版本 3，迁移时去掉代理；旧列表里有代理时，所有网页和下载先暂停，确认后才联网，那些配置文件的 WebRTC 保持关闭。为从旧版升级的用户保留：迁移、联网提示、清理钥匙串里的 `totus.proxy-credential`、导入旧文件时忽略 `proxy`，以及配置文件不可用时断网的 `TotusProfileRoutes` |
 
 协议约束的补充：不引入 GPL 协议的**代码**依赖；过滤列表这类随附的**数据文件**可以是 GPL 或 CC 协议，但要单独存放并写明协议。
 
