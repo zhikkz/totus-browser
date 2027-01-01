@@ -86,6 +86,11 @@ final class TotusHiddenEntriesTests: XCTestCase, StoreTestUtility {
         XCTAssertFalse(menu.subviews.contains { $0 is HeaderBanner })
     }
 
+    func testOnboarding_hasNoCardsForLaterDays() {
+        XCTAssertFalse(IntroScreenManager(prefs: profile.prefs).shouldUseContinuousOnboarding,
+                       "Upstream's developer builds ask to allow notifications on day 2 and to sign in on day 7")
+    }
+
     func setupAppState() -> AppState {
         return AppState()
     }
