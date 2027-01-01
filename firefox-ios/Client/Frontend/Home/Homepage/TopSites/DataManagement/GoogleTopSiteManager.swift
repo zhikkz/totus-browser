@@ -18,6 +18,10 @@ final class GoogleTopSiteManager: GoogleTopSiteManagerProvider {
         // US and rest of the world google urls
         static let usUrl = "https://www.google.com/webhp?client=firefox-b-1-m&channel=ts"
         static let rowUrl = "https://www.google.com/webhp?client=firefox-b-m&channel=ts"
+#if TOTUS
+        // TOTUS: without the codes of Mozilla's agreement with Google (D48).
+        static let totusUrl = "https://www.google.com/webhp"
+#endif
 
         // URL components shared by the Google top site URLs
         static let host = "www.google.com"
@@ -41,12 +45,16 @@ final class GoogleTopSiteManager: GoogleTopSiteManagerProvider {
         let regionCode = SystemLocaleProvider().regionCode()
         guard !invalidRegion.contains(regionCode) else { return nil }
 
+#if TOTUS
+        return Constants.totusUrl
+#else
         // Special case for US
         if regionCode == "US" {
             return Constants.usUrl
         } else {
             return Constants.rowUrl
         }
+#endif
     }
 
     var hasAdded: Bool {
@@ -110,6 +118,9 @@ final class GoogleTopSiteManager: GoogleTopSiteManagerProvider {
     /// Whether the URL is a Google top site URL, regardless of its partner code. This matches both the
     /// search-config-v2 constants and search-config-v3 URLs, which only differ by their `client` value.
     static func isGoogleTopSiteURL(_ urlString: String) -> Bool {
+#if TOTUS
+        if urlString == Constants.totusUrl { return true }
+#endif
         guard let components = URLComponents(string: urlString) else { return false }
         return components.host == Constants.host
             && components.path == Constants.path

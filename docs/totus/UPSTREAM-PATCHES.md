@@ -90,6 +90,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Providers/Profile.swift` | 不创建远程设置同步；远程设置上下文的版本用上游版本 |
 | `firefox-ios/Providers/Merino/MerinoProvider.swift` | 首页故事直接返回错误，不发请求 |
 | `firefox-ios/Providers/TopSitesProvider.swift` | 不加日本地区的 Firefox 指南常用网站 |
+| `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/GoogleTopSiteManager.swift` | 首页的 Google 图标打开 `https://www.google.com/webhp`，不带 Mozilla 和 Google 合作用的 `client`、`channel` 参数；判断是不是这个图标时也认这个地址 |
 | `firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift` | 不查询数据泄露 |
 | `firefox-ios/Client/Frontend/Share/ShareManager.swift` | 分享菜单不提供“发送到设备”（需要 Mozilla 账号） |
 | `firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift` | 用 `TotusSearchEngineProvider` 的内置引擎（Google、Bing、DuckDuckGo、百度） |
