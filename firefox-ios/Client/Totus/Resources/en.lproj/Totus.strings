@@ -749,6 +749,15 @@
 /* Video player: accessibility label of the menu with share and save actions. */
 "Media.Player.Actions" = "Actions";
 
+/* Settings > Video Downloads: section title. */
+"Media.Settings.Title" = "Video Downloads";
+
+/* Settings > Video Downloads: switch that makes Totus look for videos on web pages. */
+"Media.Settings.FindVideos" = "Find Videos on Pages";
+
+/* Settings > Video Downloads: note under the switch that makes Totus look for videos on web pages. */
+"Media.Settings.FindVideos.Status" = "Lists a page’s videos in the button at its bottom right. Totus runs scripts in every page for this, which sites may detect. Pages already open need a reload after you change this.";
+
 /* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
 "Extensions.Compat.BlockingWebRequest" = "It can’t block or change requests with webRequest. Ad blockers that depend on it won’t work; ones built on declarativeNetRequest do.";
 

@@ -14,7 +14,7 @@
    - `firefox-ios/Client/Totus/UserScripts/`：Totus 注入脚本的源码，用单独的 `webpack.totus.config.js` 打包，不改上游的 webpack 配置；
    - `docs/totus/`、`scripts/totus/`：文档和脚本。
 2. **编译开关**：在新的 `Totus.xcconfig` 里给 Swift 加 `-DTOTUS`。对上游文件的改动尽量写成 `#if TOTUS … #else 原代码 #endif`，或者在上游文件里只加一行调用、把逻辑放进 `Client/Totus/`。每个改过的上游文件都登记在 `docs/totus/UPSTREAM-PATCHES.md`，同步上游时按这份清单检查。
-3. **功能开关**：Totus 的新功能不走 Nimbus，用本地的 `TotusFeature` 枚举（存在 UserDefaults，有默认值）。设置里没有切换它们的页面，目前只有测试会改这些值。
+3. **功能开关**：Totus 的新功能不走 Nimbus，用本地的 `TotusFeature` 枚举（存在 UserDefaults，有默认值）。设置里只能切换 `mediaSniffing`（“设置 → 视频下载”，D48），其余的目前只有测试会改。
 4. **同步上游**：仓库保留上游完整历史。本地加 `upstream` remote（`scripts/totus/sync-upstream.sh` 负责添加和合并），定期把上游 `main` 合并进来，不做 rebase。
 5. **并发与代码风格**：新代码遵守 Swift 6 严格并发（UI 和 WebKit 相关代码标 `@MainActor`，跨线程的模型实现 `Sendable`），沿用仓库的 `.swiftlint.yml`，新文件都加 MPL-2.0 协议头。界面文字全部放进 `Client/Totus/Resources/{en,zh-Hans}.lproj/Totus.strings`。
 6. **编译验证**：我这边是 Linux 容器，没有 Xcode。编译、单元测试和模拟器验证都通过 GitHub Actions 的 `xcode-27` 运行器（Xcode 27.1）完成；真机验证需要你在自己的设备上做：从 M4 起不再每个里程碑做一次，全部功能做完后统一做一次（D32），各里程碑要真机确认的项目攒进同一份清单。
@@ -114,7 +114,7 @@
 - 嗅探脚本放在隔离 world 运行，负责扫描 DOM 和 MutationObserver、PerformanceObserver。改写 `fetch`、`XMLHttpRequest.open`、`HTMLMediaElement.src`、`MediaSource`/`SourceBuffer.appendBuffer`、`requestMediaKeySystemAccess` 的钩子必须在页面环境，通过带令牌的桥接把结果传给隔离 world。
 - 原生层：在 `navigationResponse` 里按 MIME 类型把视频主文档直接交给下载器；网页右下角的浮动按钮显示视频数量（D39）。
 - 受保护内容：页面调用了 EME、出现 `WebKitMediaKeys`，或者 m3u8 里有 `KEYFORMAT="com.apple.streamingkeydelivery"` 或其他非 AES-128 的 `#EXT-X-KEY`，就标记为“受保护内容，不支持下载”，并立即停止对这个页面的收集。
-- 嗅探已完成（功能开关 `mediaSniffing` 默认打开，D45）。已知情况：
+- 嗅探已完成（功能开关 `mediaSniffing` 默认打开，D45；可以在“设置 → 视频下载”里关掉，D48）。已知情况：
   - 网页只是查询 EME（`requestMediaKeySystemAccess`、`WebKitMediaKeys.isTypeSupported`）、并没有真的播放加密内容，也会被标为受保护。这是有意从严，可能误判一些只做能力检测的播放器；
   - 上一个页面发出、在换页时还没送到的消息，可能记到新页面上（很少见，只影响列表，不影响受保护判断）。
 - `TotusMedia` 模块：M3U8 解析（主播放列表、媒体播放列表、`EXT-X-MAP`、`EXT-X-KEY`、`EXT-X-BYTERANGE`、`ENDLIST`）、MPD 解析（SegmentTemplate、SegmentList、SegmentBase）、标准 AES-128-CBC 解密（CommonCrypto）、分片调度（并发数可调、重试、进度持久化）、fMP4 拼接。所有解析器都有单元测试。

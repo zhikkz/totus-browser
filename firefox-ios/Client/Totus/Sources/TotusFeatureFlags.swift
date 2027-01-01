@@ -18,7 +18,7 @@ enum TotusFeature: String, CaseIterable, Sendable {
     case calendarFiles
     /// Pages report the videos they play to the app, which keeps them for each page load and offers none on a page
     /// that uses DRM (M6), and lists them for download (M7). Turned off, pages report nothing and the page button
-    /// shows no videos; video download tasks already added still run.
+    /// shows no videos; video download tasks already added still run. Settings > Video Downloads switches it (D48).
     case mediaSniffing
     /// Installed extensions run in the profiles they are enabled in, and can be installed and managed (M5). Turned
     /// off, none runs, and the store button and Settings > Extensions are hidden; what is installed stays.

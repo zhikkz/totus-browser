@@ -749,6 +749,15 @@
 /* Video player: accessibility label of the menu with share and save actions. */
 "Media.Player.Actions" = "操作";
 
+/* Settings > Video Downloads: section title. */
+"Media.Settings.Title" = "视频下载";
+
+/* Settings > Video Downloads: switch that makes Totus look for videos on web pages. */
+"Media.Settings.FindVideos" = "查找网页里的视频";
+
+/* Settings > Video Downloads: note under the switch that makes Totus look for videos on web pages. */
+"Media.Settings.FindVideos.Status" = "在网页右下角的悬浮按钮里列出网页上的视频。为此要在每个网页里运行脚本，网站可能察觉。更改后，已打开的网页要刷新才生效。";
+
 /* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
 "Extensions.Compat.BlockingWebRequest" = "它不能用 webRequest 拦截或修改请求。依赖它的广告拦截扩展不能用；基于 declarativeNetRequest 的可以。";
 

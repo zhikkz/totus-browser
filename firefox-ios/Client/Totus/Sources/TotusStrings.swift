@@ -1328,6 +1328,21 @@ enum TotusStrings {
             tableName: TotusStrings.table,
             value: "Actions",
             comment: "Video player: accessibility label of the menu with share and save actions.")
+        static let settingsTitle = NSLocalizedString(
+            "Media.Settings.Title",
+            tableName: TotusStrings.table,
+            value: "Video Downloads",
+            comment: "Settings > Video Downloads: section title.")
+        static let findVideos = NSLocalizedString(
+            "Media.Settings.FindVideos",
+            tableName: TotusStrings.table,
+            value: "Find Videos on Pages",
+            comment: "Settings > Video Downloads: switch that makes Totus look for videos on web pages.")
+        static let findVideosStatus = NSLocalizedString(
+            "Media.Settings.FindVideos.Status",
+            tableName: TotusStrings.table,
+            value: "Lists a page’s videos in the button at its bottom right. Totus runs scripts in every page for this, which sites may detect. Pages already open need a reload after you change this.",
+            comment: "Settings > Video Downloads: note under the switch that makes Totus look for videos on web pages.")
     }
 
     enum Extensions {
