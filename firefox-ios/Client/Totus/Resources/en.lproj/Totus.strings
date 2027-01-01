@@ -281,8 +281,8 @@
 /* Settings > Profiles > profile editor: note under the WebRTC switch. */
 "Profiles.WebRTC.Footer" = "Websites use WebRTC for video calls and other real-time connections. Turning it off may prevent calls.";
 
-/* Settings > Profiles > profile editor: switch that changes some of the values web pages read about the device. */
-"Profiles.Fingerprint" = "Fingerprint";
+/* Settings > Profiles > profile editor: switch that lets the profile change the time zone and location web pages read. */
+"Profiles.Fingerprint" = "Time Zone and Location";
 
 /* Settings > Profiles > profile editor: row that opens the list of time zones the profile's web pages read. */
 "Profiles.Fingerprint.TimeZone" = "Time Zone";
@@ -311,14 +311,8 @@
 /* Settings > Profiles > profile editor: error under a fixed location that is out of range. */
 "Profiles.Fingerprint.InvalidLocation" = "The latitude must be from −90 to 90 and the longitude from −180 to 180.";
 
-/* Settings > Profiles > profile editor: switch that adds noise to canvas, WebGL and audio data. */
-"Profiles.Fingerprint.Noise" = "Canvas, WebGL and Audio Noise";
-
-/* Settings > Profiles > profile editor: button that gives the profile other canvas, WebGL and audio noise. */
-"Profiles.Fingerprint.NewNoise" = "New Noise";
-
-/* Settings > Profiles > profile editor: note under the fingerprint settings. */
-"Profiles.Fingerprint.Footer" = "With the fingerprint on, this profile’s pages, their frames and workers read the time zone and location chosen here. WebKit sets the time zone, so the page, its frames and workers all read the same one, but sites can still compare it with where your IP address is. Noise changes canvas, WebGL and audio data in a way that stays the same for this profile, and sites can notice it: workers read the canvas without it, and the changed functions can be detected. The screen, User-Agent, language and graphics chip stay this device’s own. It is for privacy and compatibility testing and does not make the profile undetectable.";
+/* Settings > Profiles > profile editor: note under the Time Zone and Location settings. */
+"Profiles.Fingerprint.Footer" = "When this is on, this profile’s pages read the time zone and location chosen here. WebKit sets the time zone, so the page, its frames and workers all read the same one, but sites can still compare it with where your IP address is. A denied or fixed location replaces functions in the page, which sites can detect. The screen, User-Agent, language, graphics chip and canvas stay this device’s own. It is for privacy and compatibility testing and does not make the profile undetectable.";
 
 /* Settings > Profiles > profile editor: picker that chooses whether the profile has its own bookmarks or uses the default profile's. */
 "Profiles.Bookmarks" = "Bookmarks and Pinned Sites";
@@ -525,7 +519,7 @@
 "SelfCheck.Values.Heading" = "What pages and workers read";
 
 /* Privacy self-check page: note above the table that compares what the page and a worker read. */
-"SelfCheck.Values.Note" = "Fingerprinting scripts compare these values between a page and a worker. A profile’s fingerprint only changes what both read alike: its time zone. Its canvas noise reaches pages and their frames but not workers, which read the real canvas, so that row differs while the profile adds noise. Everything else stays this device’s own.";
+"SelfCheck.Values.Note" = "Fingerprinting scripts compare these values between a page and a worker. Of these, a profile’s Time Zone and Location settings change only the time zone, and both read the same one. Everything else stays this device’s own.";
 
 /* Privacy self-check page: note under the table that compares what the page and a worker read, on what Totus cannot change. */
 "SelfCheck.Values.Limits" = "Sites can also tell devices and browsers apart by what Totus cannot change: the TLS and HTTP/2 handshakes, the IP address and DNS come from the system and the network, and pages have no Service Worker (navigator.serviceWorker), which sites can easily notice.";
@@ -754,6 +748,15 @@
 
 /* Video player: accessibility label of the menu with share and save actions. */
 "Media.Player.Actions" = "Actions";
+
+/* Settings > Video Downloads: section title. */
+"Media.Settings.Title" = "Video Downloads";
+
+/* Settings > Video Downloads: switch that makes Totus look for videos on web pages. */
+"Media.Settings.FindVideos" = "Find Videos on Pages";
+
+/* Settings > Video Downloads: note under the switch that makes Totus look for videos on web pages. */
+"Media.Settings.FindVideos.Status" = "Lists a page’s videos in the button at its bottom right. Totus runs scripts in every page for this, which sites may detect. Pages already open need a reload after you change this.";
 
 /* Extension install confirmation: note when the extension asks for blocking webRequest, which WebKit doesn't have. */
 "Extensions.Compat.BlockingWebRequest" = "It can’t block or change requests with webRequest. Ad blockers that depend on it won’t work; ones built on declarativeNetRequest do.";

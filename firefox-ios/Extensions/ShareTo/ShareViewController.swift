@@ -177,6 +177,7 @@ class ShareViewController: UIViewController {
                 action: #selector(actionAddToReadingList),
                 hasNavigation: false
             )
+            #if !TOTUS
             makeSeparator(addTo: stackView)
             makeActionRow(
                 addTo: stackView,
@@ -185,6 +186,7 @@ class ShareViewController: UIViewController {
                 action: #selector(actionSendToDevice),
                 hasNavigation: true
             )
+            #endif
         } else {
             pageInfoRowUrlLabel?.removeFromSuperview()
             makeActionRow(

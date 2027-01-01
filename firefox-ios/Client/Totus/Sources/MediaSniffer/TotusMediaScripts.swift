@@ -84,6 +84,15 @@ final class TotusMediaScripts {
         }
     }
 
+    /// Applies the switch in Settings to open tabs: the next page of each loads with or without the scripts, and the
+    /// videos already found go when it was turned off.
+    func settingDidChange(tabs: [Tab]) {
+        for tab in tabs {
+            (tab.getContentScript(name: TotusMediaSniffer.name()) as? TotusMediaSniffer)?.settingDidChange()
+            tab.totusReinjectUserScripts()
+        }
+    }
+
     /// The page script and the collector, at document start in every frame; none when either cannot be built.
     func userScripts() -> [WKUserScript] {
         guard let sources = loadSources() else { return [] }

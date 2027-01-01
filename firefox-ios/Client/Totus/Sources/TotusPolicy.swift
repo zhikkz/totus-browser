@@ -59,6 +59,7 @@ enum TotusPolicy {
         .hostedSummarizerToolbarEntrypoint,
         .improvedAppStoreReviewTriggerFeature,
         .microsurvey,
+        .multiDayOnboarding,
         .quickAnswers,
         .quickAnswersFollowUp,
         .quickAnswersOptInRedesign,

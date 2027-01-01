@@ -17,7 +17,9 @@ enum TotusMediaMessage: Equatable, Sendable {
 
 /// Keeps the media the current page of a tab plays, from the messages of `TotusMediaCollector.js` in its isolated
 /// content world. A message from another world, without the native token, or with a field that is not a short string
-/// is ignored. A page that uses DRM is marked protected and offers nothing until the tab commits another page.
+/// is ignored. A page that uses DRM is marked protected and offers nothing until the tab commits another page. A page
+/// that was open when media sniffing was turned off offers nothing either, even once it is on again, so turning it off
+/// and on cannot lift that mark.
 @MainActor
 final class TotusMediaSniffer: TabContentScript {
     /// The message handler's name and the name of the collector's content world.
@@ -27,6 +29,9 @@ final class TotusMediaSniffer: TabContentScript {
     nonisolated static let maxSourceLength = 32
 
     private let nativeToken: String
+    private let isEnabled: @MainActor () -> Bool
+    /// Media sniffing was on when the current page committed and has not been turned off since.
+    private var isCollecting: Bool
     private(set) var page = TotusPageMedia()
     /// The main-frame URL of the page `page` is for.
     private(set) var pageURL: URL?
@@ -37,8 +42,11 @@ final class TotusMediaSniffer: TabContentScript {
     /// The main frame's document when its response said it is a video, until its page commits.
     private var expectedDocument: TotusMediaMessage?
 
-    init(nativeToken: String) {
+    /// `isEnabled` tells whether media sniffing is on.
+    init(nativeToken: String, isEnabled: @escaping @MainActor () -> Bool = { true }) {
         self.nativeToken = nativeToken
+        self.isEnabled = isEnabled
+        isCollecting = isEnabled()
     }
 
     static func name() -> String {
@@ -62,6 +70,7 @@ final class TotusMediaSniffer: TabContentScript {
     /// Returns whether the page's media changed.
     @discardableResult
     func receive(_ message: TotusMediaMessage, isFromMainFrame: Bool) -> Bool {
+        guard isCollecting else { return false }
         let changed: Bool
         switch message {
         case let .media(url, mimeType, _):
@@ -83,16 +92,22 @@ final class TotusMediaSniffer: TabContentScript {
 
     /// Starts over for the page the tab's main frame committed, with its document when that is a video.
     func pageDidChange(to url: URL?) {
+        isCollecting = isEnabled()
         pageURL = url
         let document = expectedDocument
         expectedDocument = nil
-        if page != TotusPageMedia() {
-            page = TotusPageMedia()
-            notifyChange()
-        }
+        clear()
         if let document, case let .media(documentURL, _, _) = document, documentURL == url.map(Self.withoutFragment) {
             receive(document, isFromMainFrame: true)
         }
+    }
+
+    /// Media sniffing was turned on or off: off, what was found goes at once; on, the next page is the first to add
+    /// media.
+    func settingDidChange() {
+        guard !isEnabled() else { return }
+        isCollecting = false
+        clear()
     }
 
     /// Marks the page protected because what it plays turned out to use DRM, and returns its media then.
@@ -111,6 +126,12 @@ final class TotusMediaSniffer: TabContentScript {
         } else if isMedia {
             receive(message, isFromMainFrame: false)
         }
+    }
+
+    private func clear() {
+        guard page != TotusPageMedia() else { return }
+        page = TotusPageMedia()
+        notifyChange()
     }
 
     private func notifyChange() {

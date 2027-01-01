@@ -2,12 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Gives the pages of a profile the values of its fingerprint settings. It runs in the page's content world at
-// document start in every frame, and the same-origin frames a page adds get it as soon as the page can reach
-// them, before their own document loads. The app fills in CONFIG; a value it leaves out keeps the real one.
+// Gives the pages of a profile the location of its fingerprint settings, or refuses it. It runs in the page's
+// content world at document start in every frame, and the same-origin frames a page adds get it as soon as the page
+// can reach them, before their own document loads. The app fills in CONFIG; a value it leaves out keeps the real one.
 // Replaced functions keep the name, length, property attributes and source text of the functions they replace.
-// Workers and service workers read the real values. The time zone is not set here: WebKit sets it for the
-// profile's web content processes, in pages, frames and workers alike.
+// The time zone is not set here: WebKit sets it for the profile's web content processes, in pages, frames and
+// workers alike.
 (function () {
   "use strict";
 
@@ -16,10 +16,8 @@
   const apply = Reflect.apply;
   const defineProperty = Object.defineProperty;
   const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
-  const getPrototypeOf = Object.getPrototypeOf;
   const setPrototypeOf = Object.setPrototypeOf;
   const objectCreate = Object.create;
-  const imul = Math.imul;
   const WeakMapConstructor = WeakMap;
   const weakMapGet = WeakMap.prototype.get;
   const weakMapSet = WeakMap.prototype.set;
@@ -27,25 +25,16 @@
   const regExpTest = RegExp.prototype.test;
   const nativeToString = Function.prototype.toString;
   const FunctionPrototype = Function.prototype;
-  const typedArrayTag = getOwnPropertyDescriptor(getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
 
   const TOKEN = String(CONFIG.token);
-  const SEED = CONFIG.seed >>> 0;
-  const NOISE = CONFIG.noise !== false;
   const GEOLOCATION = CONFIG.geolocation && (CONFIG.geolocation.mode === "deny" || CONFIG.geolocation.mode === "fixed")
     ? CONFIG.geolocation : null;
 
-  const CANVAS_SALT = mix(SEED, 0x43414e56);
-  const WEBGL_SALT = mix(SEED, 0x5745424c);
-  const AUDIO_SALT = mix(SEED, 0x41554449);
-  const AUDIO_NOISE = 9.5367431640625e-7;
   const FRAME_MARKUP = /<\s*(?:i?frame|object)[\s>/]/i;
   const FRAME_SELECTOR = "iframe,frame,object";
 
-  // Replacement functions and proxies, and the source text of what they replace.
+  // Replacement functions, and the source text of what they replace.
   const fakes = new WeakMapConstructor();
-  // Canvases and the context the page asked for.
-  const contexts = new WeakMapConstructor();
 
   function nullObject(properties) {
     const result = objectCreate(null);
@@ -53,14 +42,6 @@
       result[key] = properties[key];
     }
     return result;
-  }
-
-  function mix(a, b) {
-    let h = imul(a ^ imul(b, 0x9e3779b1), 0x85ebca6b);
-    h ^= h >>> 13;
-    h = imul(h, 0xc2b2ae35);
-    h ^= h >>> 16;
-    return h >>> 0;
   }
 
   function attempt(action, realm) {
@@ -135,25 +116,6 @@
     return original;
   }
 
-  function argumentList(args, count) {
-    const list = objectCreate(null);
-    const length = args.length > count ? args.length : count;
-    for (let index = 0; index < length; index++) {
-      list[index] = args[index];
-    }
-    list.length = length;
-    return list;
-  }
-
-  function toNumbers(args) {
-    const list = objectCreate(null);
-    for (let index = 0; index < args.length; index++) {
-      list[index] = +args[index];
-    }
-    list.length = args.length;
-    return list;
-  }
-
   // MARK: - Realms
 
   function isInstalled(win) {
@@ -170,11 +132,6 @@
     }
     const realm = { win: win, functionPrototype: win.Function.prototype };
     patchToString(realm);
-    if (NOISE) {
-      attempt(patchCanvas, realm);
-      attempt(patchWebGL, realm);
-      attempt(patchAudio, realm);
-    }
     attempt(patchGeolocation, realm);
     attempt(patchFrames, realm);
   }
@@ -188,371 +145,6 @@
         return apply(weakMapGet, fakes, [this]);
       }
       return apply(original, this, args);
-    });
-  }
-
-  // MARK: - Noise
-
-  // Whether the pixel at `index` of `data` differs from a neighbor inside the canvas. A pixel inside a plain area
-  // gets no noise, so filling a shape and reading it back gives the color drawn.
-  function isEdge(data, index, x, y, regionX, regionY, regionWidth, regionHeight, canvasWidth, canvasHeight) {
-    const row = regionWidth * 4;
-    const neighbors = [
-      x > 0 && x - 1 >= regionX ? index - 4 : -1,
-      x + 1 < canvasWidth && x + 1 < regionX + regionWidth ? index + 4 : -1,
-      y > 0 && y - 1 >= regionY ? index - row : -1,
-      y + 1 < canvasHeight && y + 1 < regionY + regionHeight ? index + row : -1
-    ];
-    for (let n = 0; n < 4; n++) {
-      const other = neighbors[n];
-      if (other >= 0 && (data[other] !== data[index] || data[other + 1] !== data[index + 1]
-        || data[other + 2] !== data[index + 2] || data[other + 3] !== data[index + 3])) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Changes one color channel by one in about one in sixteen of the visible edge pixels of `output`, a region of
-  // the canvas at (x, y). Which pixels and channels depends on the seed and the position in the canvas only, so a
-  // region read on its own gets the same noise as in the whole canvas. `source` is the region with a pixel
-  // more on each side, unchanged; it decides which pixels are edges.
-  function addPixelNoise(salt, output, x, y, width, height, source, canvasWidth, canvasHeight) {
-    const sourceWidth = width + 2;
-    for (let row = 0; row < height; row++) {
-      const pixelY = y + row;
-      if (pixelY < 0 || pixelY >= canvasHeight) {
-        continue;
-      }
-      for (let column = 0; column < width; column++) {
-        const pixelX = x + column;
-        if (pixelX < 0 || pixelX >= canvasWidth) {
-          continue;
-        }
-        const hash = mix(mix(salt, pixelX), pixelY);
-        if ((hash & 15) !== 0) {
-          continue;
-        }
-        const sourceIndex = ((row + 1) * sourceWidth + column + 1) * 4;
-        if (source[sourceIndex + 3] === 0
-          || !isEdge(source, sourceIndex, pixelX, pixelY, x - 1, y - 1, sourceWidth, height + 2, canvasWidth,
-            canvasHeight)) {
-          continue;
-        }
-        const index = (row * width + column) * 4 + ((hash >>> 4) % 3);
-        const step = (hash >>> 6) & 1 ? 1 : -1;
-        const value = output[index] + step;
-        output[index] = value < 0 || value > 255 ? output[index] - step : value;
-      }
-    }
-  }
-
-  // Changes about one in sixty-four samples of `data` by a millionth of their value: far below hearing, but enough
-  // to change a sum of the samples. Silence, NaN and infinite values stay as they are.
-  function addSampleNoise(salt, data) {
-    const length = data.length;
-    let index = salt & 63;
-    while (index < length) {
-      const sample = data[index];
-      if (sample === sample && sample !== 0 && sample !== Infinity && sample !== -Infinity) {
-        data[index] = sample + sample * (mix(salt, index) & 1 ? AUDIO_NOISE : -AUDIO_NOISE);
-      }
-      index += 1 + (mix(salt ^ 0x51ed, index) & 127);
-    }
-  }
-
-  // Changes about one in sixty-four bytes of `data` by one, except those with the value of silence.
-  function addByteNoise(salt, data, silence) {
-    const length = data.length;
-    let index = salt & 63;
-    while (index < length) {
-      const value = data[index];
-      if (value !== silence) {
-        const step = mix(salt, index) & 1 ? 1 : -1;
-        const changed = value + step;
-        data[index] = changed < 0 || changed > 255 ? value - step : changed;
-      }
-      index += 1 + (mix(salt ^ 0x51ed, index) & 127);
-    }
-  }
-
-  // MARK: - Canvas
-
-  function patchCanvas(realm) {
-    const win = realm.win;
-    const Canvas = win.HTMLCanvasElement;
-    const Offscreen = win.OffscreenCanvas;
-    const Context2D = win.CanvasRenderingContext2D;
-    const OffscreenContext2D = win.OffscreenCanvasRenderingContext2D;
-    if (!Canvas || !Context2D) {
-      return;
-    }
-    const canvasWidth = getOwnPropertyDescriptor(Canvas.prototype, "width");
-    const canvasHeight = getOwnPropertyDescriptor(Canvas.prototype, "height");
-    const offscreenWidth = Offscreen && getOwnPropertyDescriptor(Offscreen.prototype, "width");
-    const offscreenHeight = Offscreen && getOwnPropertyDescriptor(Offscreen.prototype, "height");
-    const canvasGetContext = Canvas.prototype.getContext;
-    const offscreenGetContext = Offscreen && Offscreen.prototype.getContext;
-    const contextCanvas = getOwnPropertyDescriptor(Context2D.prototype, "canvas").get;
-    const offscreenContextCanvas = OffscreenContext2D
-      && getOwnPropertyDescriptor(OffscreenContext2D.prototype, "canvas").get;
-    const drawImage = Context2D.prototype.drawImage;
-    const getImageData = Context2D.prototype.getImageData;
-    const putImageData = Context2D.prototype.putImageData;
-    const imageDataData = getOwnPropertyDescriptor(win.ImageData.prototype, "data").get;
-    const ownerDocument = getOwnPropertyDescriptor(win.Node.prototype, "ownerDocument").get;
-    const createElement = win.Document.prototype.createElement;
-
-    function remember(original, args) {
-      const context = apply(original, this, args);
-      if (context) {
-        apply(weakMapSet, contexts, [this, context]);
-      }
-      return context;
-    }
-    replaceMethod(realm, Canvas.prototype, "getContext", remember);
-    if (Offscreen) {
-      replaceMethod(realm, Offscreen.prototype, "getContext", remember);
-    }
-
-    function colorSpaceOf(context) {
-      try {
-        const space = context.drawingBufferColorSpace
-          || (context.getContextAttributes && context.getContextAttributes().colorSpace);
-        return space === "display-p3" ? space : "srgb";
-      } catch (e) {
-        return "srgb";
-      }
-    }
-
-    // A copy of the canvas with noise, or null for a canvas the page never drew in, an empty or a tainted one.
-    function noisyCopy(canvas, isOffscreen) {
-      const context = apply(weakMapGet, contexts, [canvas]);
-      if (!context) {
-        return null;
-      }
-      const width = apply((isOffscreen ? offscreenWidth : canvasWidth).get, canvas, []);
-      const height = apply((isOffscreen ? offscreenHeight : canvasHeight).get, canvas, []);
-      if (!width || !height) {
-        return null;
-      }
-      let copy;
-      if (isOffscreen) {
-        copy = new Offscreen(width, height);
-      } else {
-        copy = apply(createElement, apply(ownerDocument, canvas, []), ["canvas"]);
-        apply(canvasWidth.set, copy, [width]);
-        apply(canvasHeight.set, copy, [height]);
-      }
-      const options = nullObject({ colorSpace: colorSpaceOf(context), willReadFrequently: true });
-      const copyContext = apply(isOffscreen ? offscreenGetContext : canvasGetContext, copy, ["2d", options]);
-      apply(isOffscreen ? OffscreenContext2D.prototype.drawImage : drawImage, copyContext, [canvas, 0, 0]);
-      const read = isOffscreen ? OffscreenContext2D.prototype.getImageData : getImageData;
-      let image;
-      let source;
-      try {
-        image = apply(read, copyContext, [0, 0, width, height]);
-        source = apply(read, copyContext, [-1, -1, width + 2, height + 2]);
-      } catch (e) {
-        return null;
-      }
-      addPixelNoise(CANVAS_SALT, apply(imageDataData, image, []), 0, 0, width, height, apply(imageDataData, source, []),
-        width, height);
-      apply(isOffscreen ? OffscreenContext2D.prototype.putImageData : putImageData, copyContext, [image, 0, 0]);
-      return copy;
-    }
-
-    function exportsCopy(isOffscreen) {
-      return function (original, args) {
-        let copy = null;
-        try {
-          copy = noisyCopy(this, isOffscreen);
-        } catch (e) {
-          copy = null;
-        }
-        return apply(original, copy || this, args);
-      };
-    }
-    replaceMethod(realm, Canvas.prototype, "toDataURL", exportsCopy(false));
-    replaceMethod(realm, Canvas.prototype, "toBlob", exportsCopy(false));
-    if (Offscreen) {
-      replaceMethod(realm, Offscreen.prototype, "convertToBlob", exportsCopy(true));
-    }
-
-    function readsWithNoise(canvasOf, isOffscreen) {
-      return function (original, args) {
-        const numbers = argumentList(args, 0);
-        for (let index = 0; index < 4 && index < numbers.length; index++) {
-          numbers[index] = +numbers[index] | 0;
-        }
-        const image = apply(original, this, numbers);
-        try {
-          const canvas = apply(canvasOf, this, []);
-          const canvasW = apply((isOffscreen ? offscreenWidth : canvasWidth).get, canvas, []);
-          const canvasH = apply((isOffscreen ? offscreenHeight : canvasHeight).get, canvas, []);
-          let x = numbers[0];
-          let y = numbers[1];
-          const width = image.width;
-          const height = image.height;
-          if (numbers[2] < 0) {
-            x += numbers[2];
-          }
-          if (numbers[3] < 0) {
-            y += numbers[3];
-          }
-          const around = argumentList(numbers, 5);
-          around[0] = x - 1;
-          around[1] = y - 1;
-          around[2] = width + 2;
-          around[3] = height + 2;
-          const source = apply(original, this, around);
-          addPixelNoise(CANVAS_SALT, apply(imageDataData, image, []), x, y, width, height,
-            apply(imageDataData, source, []), canvasW, canvasH);
-        } catch (e) {
-          // The page gets the data without noise rather than an error it would not get otherwise.
-        }
-        return image;
-      };
-    }
-    replaceMethod(realm, Context2D.prototype, "getImageData", readsWithNoise(contextCanvas, false));
-    if (OffscreenContext2D && Offscreen) {
-      replaceMethod(realm, OffscreenContext2D.prototype, "getImageData", readsWithNoise(offscreenContextCanvas, true));
-    }
-  }
-
-  // MARK: - WebGL
-
-  function patchWebGL(realm) {
-    const win = realm.win;
-    const prototypes = [win.WebGLRenderingContext, win.WebGL2RenderingContext];
-    for (let index = 0; index < prototypes.length; index++) {
-      const prototype = prototypes[index] && prototypes[index].prototype;
-      if (!prototype) {
-        continue;
-      }
-      const getParameter = prototype.getParameter;
-      const isWebGL2 = index === 1;
-      replaceMethod(realm, prototype, "readPixels", function (original, args) {
-        const result = apply(original, this, args);
-        try {
-          addReadPixelsNoise(this, getParameter, isWebGL2, args);
-        } catch (e) {
-          // As for the canvas.
-        }
-        return result;
-      });
-    }
-  }
-
-  function addReadPixelsNoise(context, getParameter, isWebGL2, args) {
-    const pixels = args[6];
-    if (args[4] !== 0x1908 || args[5] !== 0x1401 || !pixels || typeof pixels !== "object") {
-      return;
-    }
-    const tag = apply(typedArrayTag, pixels, []);
-    if (tag !== "Uint8Array" && tag !== "Uint8ClampedArray") {
-      return;
-    }
-    if (isWebGL2 && (apply(getParameter, context, [0x0d02]) || apply(getParameter, context, [0x0d03])
-      || apply(getParameter, context, [0x0d04]))) {
-      return;
-    }
-    const x = args[0] | 0;
-    const y = args[1] | 0;
-    const width = args[2] | 0;
-    const height = args[3] | 0;
-    const alignment = apply(getParameter, context, [0x0d05]) || 4;
-    const stride = Math.ceil(width * 4 / alignment) * alignment;
-    const start = isWebGL2 && args.length > 7 ? args[7] >>> 0 : 0;
-    if (width <= 0 || height <= 0 || start + stride * (height - 1) + width * 4 > pixels.length) {
-      return;
-    }
-    // The region goes into a packed copy for the noise, and into a copy with its outer pixels repeated around it,
-    // so that only pixels inside the region make a pixel an edge.
-    const rowLength = width * 4;
-    const sourceRow = (width + 2) * 4;
-    const packed = new Uint8Array(rowLength * height);
-    const source = new Uint8Array(sourceRow * (height + 2));
-    for (let row = -1; row <= height; row++) {
-      const fromRow = row < 0 ? 0 : row >= height ? height - 1 : row;
-      for (let column = -1; column <= width; column++) {
-        const fromColumn = column < 0 ? 0 : column >= width ? width - 1 : column;
-        const inside = row === fromRow && column === fromColumn;
-        for (let channel = 0; channel < 4; channel++) {
-          const value = pixels[start + fromRow * stride + fromColumn * 4 + channel];
-          source[(row + 1) * sourceRow + (column + 1) * 4 + channel] = value;
-          if (inside) {
-            packed[row * rowLength + column * 4 + channel] = value;
-          }
-        }
-      }
-    }
-    addPixelNoise(WEBGL_SALT, packed, x, y, width, height, source, x + width + 1, y + height + 1);
-    for (let row = 0; row < height; row++) {
-      for (let column = 0; column < rowLength; column++) {
-        pixels[start + row * stride + column] = packed[row * rowLength + column];
-      }
-    }
-  }
-
-  // MARK: - Audio
-
-  function patchAudio(realm) {
-    const win = realm.win;
-    const AudioBufferOfRealm = win.AudioBuffer;
-    if (AudioBufferOfRealm) {
-      const noisedChannels = new WeakMapConstructor();
-      const prototype = AudioBufferOfRealm.prototype;
-      const getChannelData = prototype.getChannelData;
-      const noiseOnce = function (buffer, channel, data) {
-        let channels = apply(weakMapGet, noisedChannels, [buffer]);
-        if (!channels) {
-          channels = objectCreate(null);
-          apply(weakMapSet, noisedChannels, [buffer, channels]);
-        }
-        if (!channels[channel]) {
-          channels[channel] = true;
-          addSampleNoise(mix(AUDIO_SALT, channel), data);
-        }
-      };
-      replaceMethod(realm, prototype, "getChannelData", function (original, args) {
-        const numbers = toNumbers(args);
-        const data = apply(original, this, numbers);
-        noiseOnce(this, numbers[0] >>> 0, data);
-        return data;
-      });
-      replaceMethod(realm, prototype, "copyFromChannel", function (original, args) {
-        const list = argumentList(args, 0);
-        if (list.length > 1) {
-          list[1] = +list[1];
-          try {
-            noiseOnce(this, list[1] >>> 0, apply(getChannelData, this, [list[1]]));
-          } catch (e) {
-            // The original reports a wrong channel.
-          }
-        }
-        return apply(original, this, list);
-      });
-    }
-    const analyser = win.AnalyserNode && win.AnalyserNode.prototype;
-    const floats = ["getFloatFrequencyData", "getFloatTimeDomainData"];
-    for (let index = 0; index < floats.length; index++) {
-      const salt = mix(AUDIO_SALT, 0x100 + index);
-      replaceMethod(realm, analyser, floats[index], function (original, args) {
-        const result = apply(original, this, args);
-        addSampleNoise(salt, args[0]);
-        return result;
-      });
-    }
-    replaceMethod(realm, analyser, "getByteFrequencyData", function (original, args) {
-      const result = apply(original, this, args);
-      addByteNoise(mix(AUDIO_SALT, 0x102), args[0], 0);
-      return result;
-    });
-    replaceMethod(realm, analyser, "getByteTimeDomainData", function (original, args) {
-      const result = apply(original, this, args);
-      addByteNoise(mix(AUDIO_SALT, 0x103), args[0], 128);
-      return result;
     });
   }
 

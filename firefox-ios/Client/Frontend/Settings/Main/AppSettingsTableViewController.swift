@@ -329,8 +329,8 @@ class AppSettingsTableViewController: SettingsTableViewController,
     override func generateSettings() -> [SettingSection] {
         setupDataSettings()
         var settings = [SettingSection]()
-        settings += getDefaultBrowserSetting()
         #if !TOTUS
+        settings += getDefaultBrowserSetting()
         settings += getAccountSetting()
         #endif
         settings += getGeneralSettings()
@@ -338,6 +338,7 @@ class AppSettingsTableViewController: SettingsTableViewController,
         #if TOTUS
         settings += totusProfileSettings()
         settings += totusExtensionSettings()
+        settings += totusMediaSettings()
         settings += totusDeveloperToolsSettings()
         #endif
         settings += getSupportSettings()
@@ -482,13 +483,13 @@ class AppSettingsTableViewController: SettingsTableViewController,
 
         privacySettings.append(ContentBlockerSetting(settings: self, settingsDelegate: parentCoordinator))
 
+        #if !TOTUS
         if let profile {
             privacySettings.append(NotificationsSetting(theme: currentTheme(),
                                                         profile: profile,
                                                         settingsDelegate: parentCoordinator))
         }
 
-        #if !TOTUS
         privacySettings.append(PrivacyPolicySetting(theme: currentTheme(),
                                                     settingsDelegate: parentCoordinator))
         #endif

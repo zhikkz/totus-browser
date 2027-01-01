@@ -7,75 +7,6 @@ import XCTest
 @testable import Client
 
 final class TotusFingerprintSettingsTests: XCTestCase {
-    private static let iPhone15 = TotusDeviceDescription(family: .iPhone, screenWidth: 393, screenHeight: 852, scale: 3)
-
-    // MARK: - Templates
-
-    func testTemplates_haveUniqueIDsAndScreensOfTheirFamily() {
-        let all = TotusDeviceTemplate.all
-        XCTAssertEqual(Set(all.map(\.id)).count, all.count)
-        XCTAssertNil(TotusDeviceTemplate.template(withID: TotusDeviceTemplate.thisDeviceID))
-        for template in all {
-            XCTAssertLessThan(template.device.screenWidth, template.device.screenHeight, template.id)
-            switch template.device.family {
-            case .iPhone:
-                XCTAssertTrue((320..<500).contains(template.device.screenWidth), template.id)
-                XCTAssertTrue([2, 3].contains(template.device.scale), template.id)
-            case .iPad:
-                XCTAssertTrue((700..<1100).contains(template.device.screenWidth), template.id)
-                XCTAssertEqual(template.device.scale, 2, template.id)
-            }
-        }
-    }
-
-    func testDeviceDescription_isInPortrait() {
-        let landscape = TotusDeviceDescription(family: .iPad, screenWidth: 1180, screenHeight: 820, scale: 2)
-        XCTAssertEqual(landscape, TotusDeviceDescription(family: .iPad, screenWidth: 820, screenHeight: 1180, scale: 2))
-        XCTAssertEqual(TotusDeviceTemplate.matching(landscape).map(\.id),
-                       ["ipad-10", "ipad-a16", "ipad-air-5", "ipad-air-11-m2", "ipad-air-11-m3"])
-    }
-
-    func testRandom_picksAModelWithTheDevicesFamilyAndScreen() throws {
-        var generator = SeededGenerator(seed: 1)
-        var picked = Set<String>()
-        for _ in 0..<40 {
-            let settings = TotusFingerprintSettings.random(for: Self.iPhone15, using: &generator)
-            XCTAssertTrue(settings.isEnabled)
-            XCTAssertNil(settings.timeZone)
-            XCTAssertEqual(settings.geolocation.mode, .ask)
-            XCTAssertFalse(settings.addsNoise, "Sites can notice the noise, so new profiles start without it")
-            XCTAssertFalse(settings.needsScript)
-            let template = try XCTUnwrap(TotusDeviceTemplate.template(withID: settings.templateID))
-            XCTAssertEqual(template.device, Self.iPhone15)
-            picked.insert(template.id)
-        }
-        XCTAssertTrue(picked.isSubset(of: ["iphone-14-pro", "iphone-15", "iphone-15-pro", "iphone-16"]))
-        XCTAssertGreaterThan(picked.count, 1)
-    }
-
-    func testRandom_onADeviceNoModelMatches_keepsTheDevicesOwnValues() {
-        let unknown = TotusDeviceDescription(family: .iPhone, screenWidth: 400, screenHeight: 900, scale: 3)
-        var generator = SeededGenerator(seed: 2)
-        let settings = TotusFingerprintSettings.random(for: unknown, using: &generator)
-        XCTAssertEqual(settings.templateID, TotusDeviceTemplate.thisDeviceID)
-    }
-
-    func testRandom_givesEachProfileItsOwnSeed() {
-        var generator = SeededGenerator(seed: 3)
-        let seeds = (0..<20).map { _ in TotusFingerprintSettings.random(for: Self.iPhone15, using: &generator).seed }
-        XCTAssertEqual(Set(seeds).count, seeds.count)
-    }
-
-    func testReseeded_keepsEverythingButTheSeed() {
-        let settings = makeSettings()
-        var generator = SeededGenerator(seed: 5)
-        let copy = settings.reseeded(using: &generator)
-        XCTAssertNotEqual(copy.seed, settings.seed)
-        var expected = settings
-        expected.seed = copy.seed
-        XCTAssertEqual(copy, expected)
-    }
-
     // MARK: - Profiles
 
     func testProfile_withoutTheVersion2Fields_readsRealValues() throws {
@@ -89,7 +20,7 @@ final class TotusFingerprintSettingsTests: XCTestCase {
 
     func testDefaultProfile_neverUsesAFingerprint() {
         var profile = TotusProfile.makeDefault()
-        profile.fingerprint = TotusFingerprintSettings(templateID: "iphone-16", seed: 3)
+        profile.fingerprint = TotusFingerprintSettings()
         XCTAssertFalse(profile.usesFingerprint)
 
         var work = TotusProfile(name: "Work", color: .blue)
@@ -112,37 +43,36 @@ final class TotusFingerprintSettingsTests: XCTestCase {
     func testFingerprint_withUnknownOrMissingFields_isOff() throws {
         let settings = try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: Data("{}".utf8))
         XCTAssertFalse(settings.isEnabled)
-        XCTAssertEqual(settings.templateID, TotusDeviceTemplate.thisDeviceID)
+        XCTAssertNil(settings.timeZone)
         XCTAssertEqual(settings.geolocation, TotusGeolocationSetting())
     }
 
-    func testFingerprint_ofEarlierBuilds_dropsTheLanguagesAndWebGLNamesItNoLongerSets() throws {
-        let json = #"{"isEnabled":true,"templateID":"iphone-16","seed":5,"languages":["fr-FR"],"#
-            + #""timeZone":"Europe/Paris","webGLVendor":"Vendor","webGLRenderer":"Renderer"}"#
+    func testFingerprint_ofEarlierBuilds_keepsItsTimeZoneAndLocationAndDropsWhatItNoLongerSets() throws {
+        let json = #"{"isEnabled":true,"templateID":"iphone-16","seed":5,"addsNoise":true,"languages":["fr-FR"],"#
+            + #""webGLVendor":"Vendor","webGLRenderer":"Renderer","timeZone":"Europe/Paris","#
+            + #""geolocation":{"mode":"fixed","latitude":48.85,"longitude":2.35,"accuracy":20}}"#
         let settings = try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: Data(json.utf8))
 
-        XCTAssertEqual(settings, TotusFingerprintSettings(templateID: "iphone-16", seed: 5, timeZone: "Europe/Paris"))
-        let saved = try XCTUnwrap(String(data: JSONEncoder.totusProfiles.encode(settings), encoding: .utf8))
-        XCTAssertFalse(saved.contains("languages") || saved.contains("webGL"), saved)
+        let location = TotusGeolocationSetting(mode: .fixed, latitude: 48.85, longitude: 2.35, accuracy: 20)
+        XCTAssertEqual(settings, TotusFingerprintSettings(timeZone: "Europe/Paris", geolocation: location))
+        let data = try JSONEncoder.totusProfiles.encode(settings)
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(saved.keys), ["isEnabled", "timeZone", "geolocation"])
     }
 
-    func testFingerprint_savedBeforeTheNoiseSwitch_keepsItsNoise() throws {
-        let json = #"{"isEnabled":true,"templateID":"iphone-16","seed":5}"#
-        let earlier = try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: Data(json.utf8))
-        XCTAssertTrue(earlier.addsNoise)
-        XCTAssertTrue(earlier.needsScript)
+    func testNeedsScript_onlyForALocationOtherThanTheOneAskedFor() throws {
+        let json = #"{"isEnabled":true,"seed":5,"addsNoise":true,"timeZone":"Europe/Paris"}"#
+        var settings = try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: Data(json.utf8))
 
-        var withoutNoise = earlier
-        withoutNoise.addsNoise = false
-        let saved = try JSONEncoder.totusProfiles.encode(withoutNoise)
-        XCTAssertEqual(try JSONDecoder.totusProfiles.decode(TotusFingerprintSettings.self, from: saved), withoutNoise)
-        XCTAssertFalse(withoutNoise.needsScript)
-        withoutNoise.geolocation.mode = .fixed
-        XCTAssertTrue(withoutNoise.needsScript)
+        XCTAssertFalse(settings.needsScript, "Nothing is left of the noise of earlier builds")
+        settings.geolocation.mode = .deny
+        XCTAssertTrue(settings.needsScript)
+        settings.geolocation.mode = .fixed
+        XCTAssertTrue(settings.needsScript)
     }
 
     func testValidTimeZone_isOnlyOneTheSystemKnows() {
-        var settings = TotusFingerprintSettings(templateID: "iphone-16", seed: 1, timeZone: "Europe/Paris")
+        var settings = TotusFingerprintSettings(timeZone: "Europe/Paris")
         XCTAssertEqual(settings.validTimeZone, "Europe/Paris")
         settings.timeZone = "Mars/Olympus"
         XCTAssertNil(settings.validTimeZone)
@@ -165,14 +95,11 @@ final class TotusFingerprintSettingsTests: XCTestCase {
         XCTAssertEqual(try JSONEncoder.totusProfiles.encode(TotusWebRTCMode.off), Data("\"off\"".utf8))
     }
 
-    func testDuplicate_copiesTheFingerprintWithAnotherSeed() {
-        let original = TotusProfile(name: "Work", color: .red, fingerprint: makeSettings(), webRTC: .allowed)
-        var generator = SeededGenerator(seed: 4)
-        let copy = original.duplicate(named: "Work 2", using: &generator)
-        XCTAssertEqual(copy.webRTC, .allowed)
-        XCTAssertEqual(copy.fingerprint?.templateID, original.fingerprint?.templateID)
-        XCTAssertEqual(copy.fingerprint?.timeZone, original.fingerprint?.timeZone)
-        XCTAssertNotEqual(copy.fingerprint?.seed, original.fingerprint?.seed)
+    func testDuplicate_copiesTheFingerprintAndWebRTCMode() {
+        let original = TotusProfile(name: "Work", color: .red, fingerprint: makeSettings(), webRTC: .off)
+        let copy = original.duplicate(named: "Work 2")
+        XCTAssertEqual(copy.webRTC, .off)
+        XCTAssertEqual(copy.fingerprint, original.fingerprint)
         XCTAssertNil(TotusProfile(name: "Plain", color: .blue).duplicate(named: "Plain 2").fingerprint)
     }
 
@@ -263,26 +190,7 @@ final class TotusFingerprintSettingsTests: XCTestCase {
     // MARK: - Helpers
 
     private func makeSettings() -> TotusFingerprintSettings {
-        TotusFingerprintSettings(templateID: "iphone-15",
-                                 seed: 12345,
-                                 timeZone: "Europe/London",
+        TotusFingerprintSettings(timeZone: "Europe/London",
                                  geolocation: TotusGeolocationSetting(mode: .fixed, latitude: 51.5, longitude: -0.12))
-    }
-}
-
-/// SplitMix64: the same numbers for the same seed.
-struct SeededGenerator: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed
-    }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E3779B97F4A7C15
-        var value = state
-        value = (value ^ (value >> 30)) &* 0xBF58476D1CE4E5B9
-        value = (value ^ (value >> 27)) &* 0x94D049BB133111EB
-        return value ^ (value >> 31)
     }
 }

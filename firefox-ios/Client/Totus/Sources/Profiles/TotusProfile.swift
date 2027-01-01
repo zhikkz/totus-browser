@@ -30,7 +30,7 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
 
     var isDefault: Bool { id == Self.defaultID }
 
-    /// Whether the profile's pages read the template's values and noisy canvas, WebGL and audio data.
+    /// Whether the profile's pages read the time zone and location of its fingerprint.
     /// The default profile's pages always read the real values.
     var usesFingerprint: Bool { !isDefault && fingerprint?.isEnabled == true }
 
@@ -80,26 +80,17 @@ struct TotusProfile: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// A new profile with this one's settings, but none of its data: with its own bookmarks it starts
-    /// with none. A copy of the default profile shares no bookmarks, as the default profile has its own. The copy's
-    /// fingerprint has another seed, so pages cannot tell the two apart by their canvas, WebGL or audio data.
-    func duplicate<Generator: RandomNumberGenerator>(named name: String,
-                                                     id: UUID = UUID(),
-                                                     createdAt: Date = Date(),
-                                                     using generator: inout Generator) -> TotusProfile {
+    /// with none. A copy of the default profile shares no bookmarks, as the default profile has its own.
+    func duplicate(named name: String, id: UUID = UUID(), createdAt: Date = Date()) -> TotusProfile {
         TotusProfile(id: id,
                      name: name,
                      color: color,
                      note: note,
                      warnsOfFraudulentWebsites: warnsOfFraudulentWebsites,
                      sharesBookmarks: !isDefault && sharesBookmarks,
-                     fingerprint: fingerprint?.reseeded(using: &generator),
+                     fingerprint: fingerprint,
                      webRTC: webRTC,
                      createdAt: createdAt)
-    }
-
-    func duplicate(named name: String, id: UUID = UUID(), createdAt: Date = Date()) -> TotusProfile {
-        var generator = SystemRandomNumberGenerator()
-        return duplicate(named: name, id: id, createdAt: createdAt, using: &generator)
     }
 }
 

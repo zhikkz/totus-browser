@@ -70,6 +70,10 @@ final class BookmarksFolderEmptyStateView: UIView, ThemeApplicable {
 
     func configure(isRoot: Bool, isSignedIn: Bool) {
         titleLabel.text = isRoot ? .Bookmarks.EmptyState.Root.Title : .Bookmarks.EmptyState.Nested.Title
+        #if TOTUS
+        bodyLabel.text = .Bookmarks.EmptyState.Nested.Body
+        signInButton.isHidden = true
+        #else
         if isRoot {
             bodyLabel.text = isSignedIn ? .Bookmarks.EmptyState.Root.BodySignedIn
                                         : .Bookmarks.EmptyState.Root.BodySignedOut
@@ -77,6 +81,7 @@ final class BookmarksFolderEmptyStateView: UIView, ThemeApplicable {
             bodyLabel.text = .Bookmarks.EmptyState.Nested.Body
         }
         signInButton.isHidden = !isRoot || isSignedIn
+        #endif
     }
 
     private func setupLayout() {

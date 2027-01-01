@@ -73,13 +73,13 @@ final class TotusProfileListVersion2Tests: XCTestCase {
             let original = Data("""
             {"version":2,"profiles":[{"id":"\(TotusProfile.defaultID.uuidString)"},
              {"id":"\(Self.work.uuidString)","webRTC":"allowed","proxy":\(server),
-              "fingerprint":{"templateID":"iphone-16","seed":7}}]}
+              "fingerprint":{"isEnabled":true,"templateID":"iphone-16","seed":7,"timeZone":"Asia/Tokyo"}}]}
             """.utf8)
             let data = try TotusProfileListMigrator.app.migrate(original, from: 2)
             let list = try JSONDecoder.totusProfiles.decode(TotusProfileList.self, from: data)
             XCTAssertEqual(list.needsNetworkConsent, server != "null")
             XCTAssertEqual(list.profile(withID: Self.work)?.blocksWebRTC, server != "null")
-            XCTAssertEqual(list.profile(withID: Self.work)?.fingerprint?.seed, 7)
+            XCTAssertEqual(list.profile(withID: Self.work)?.fingerprint, TotusFingerprintSettings(timeZone: "Asia/Tokyo"))
             XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("old.example"))
         }
     }
@@ -88,7 +88,7 @@ final class TotusProfileListVersion2Tests: XCTestCase {
 
     func testM3_readingAVersion3List_asksForTheNewVersionAndLeavesTheListAlone() throws {
         var work = TotusProfile(id: Self.work, name: "Work", color: .blue, webRTC: .off)
-        work.fingerprint = TotusFingerprintSettings(templateID: "iphone-16", seed: 7)
+        work.fingerprint = TotusFingerprintSettings(timeZone: "Asia/Tokyo")
         try makeStore().save(TotusProfileList(profiles: [work]))
         let written = try Data(contentsOf: makeStore().fileURL)
         // M3's store: version 1 and no migration steps.

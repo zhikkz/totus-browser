@@ -89,7 +89,8 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/RemoteSettings/Application Services/ASRemoteSettingsCollection.swift` | 不给任何远程设置集合创建客户端，只读 App 里的内置数据 |
 | `firefox-ios/Providers/Profile.swift` | 不创建远程设置同步；远程设置上下文的版本用上游版本 |
 | `firefox-ios/Providers/Merino/MerinoProvider.swift` | 首页故事直接返回错误，不发请求 |
-| `firefox-ios/Providers/TopSitesProvider.swift` | 不加日本地区的 Firefox 指南常用网站 |
+| `firefox-ios/Providers/TopSitesProvider.swift` | 首页没有预设的快捷方式（D49）：`defaultTopSites` 返回空，不用 `Storage/DefaultSuggestedSites.swift` 里按语言预设的网站 |
+| `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/GoogleTopSiteManager.swift` | 首页的 Google 图标打开 `https://www.google.com/webhp`，不带 Mozilla 和 Google 合作用的 `client`、`channel` 参数；判断是不是这个图标时也认这个地址 |
 | `firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift` | 不查询数据泄露 |
 | `firefox-ios/Client/Frontend/Share/ShareManager.swift` | 分享菜单不提供“发送到设备”（需要 Mozilla 账号） |
 | `firefox-ios/Client/Frontend/Browser/SearchEngines/SearchEnginesManager.swift` | 用 `TotusSearchEngineProvider` 的内置引擎（Google、Bing、DuckDuckGo、百度） |
@@ -110,16 +111,19 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Shared/AppName.swift` | 名称返回 Totus |
-| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉账号、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务）；设备上没有可用的 AI 功能时不显示“AI 控制”（`AIControlsModel.hasAvailableFeatures`，在 `Totus/Sources/AIControlsModel+Totus.swift`） |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | 去掉“设为默认浏览器”（D16）、账号、通知（只管 Mozilla 的推广通知，Totus 不发）、隐私政策和 App 图标设置；连点 5 次版本号也不出现上游的调试菜单（里面有强制同步远程设置、换远程设置服务器、按输入的地址加载实验等，会连 Mozilla 服务或绕过 App 的请求设置）；支持分区只留介绍页和帮助页（反馈和数据共享走 Mozilla 服务）；设备上没有可用的 AI 功能时不显示“AI 控制”（`AIControlsModel.hasAvailableFeatures`，在 `Totus/Sources/AIControlsModel+Totus.swift`） |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/HomePageSettingViewController.swift` | 不显示首页故事开关 |
 | `firefox-ios/Client/Frontend/Settings/HomepageSettings/TopSitesSettings/TopSitesSettingsViewController.swift` | 不显示赞助快捷方式开关 |
+| `firefox-ios/Client/Frontend/Settings/SearchSettingsTableViewController.swift` | 地址栏建议不显示“搜索同步的标签页”开关 |
+| `firefox-ios/Client/Frontend/Library/Bookmarks/BookmarksFolderEmptyStateView.swift` | 还没有书签时不显示“登录同步服务”按钮，说明文字不提同步 |
 | `firefox-ios/Client/Frontend/Browser/MainMenu/MainMenuConfigurationUtility.swift` | 主菜单去掉登录入口 |
+| `firefox-ios/Client/Frontend/Browser/MainMenu/Views/MainMenuViewController.swift` | 首页的主菜单不显示“设为默认浏览器”横幅（D16） |
 | `firefox-ios/Client/Nimbus/OnboardingFeatureLayer/NimbusOnboardingKitFeatureLayer.swift` | 引导页去掉同步登录卡片和“设为默认浏览器”卡片（没有 `web-browser` 权限，D16） |
 | `firefox-ios/Client/Frontend/Browser/Tabs/State/TabTrayPanelType.swift`、`TabTrayState.swift` | 请求同步标签面板时打开普通标签面板 |
 | `firefox-ios/Client/Frontend/Browser/Tabs/Views/TabTrayViewController.swift` | 标签托盘不显示同步标签分段 |
 | `firefox-ios/Client/Coordinators/TabTray/TabTrayCoordinator.swift` | 不创建同步标签面板 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | `totus://` 链接按 App 自己的 scheme 处理；移动版 UA 交给 WebKit 生成，桌面版用 Safari 请求桌面版网站时的字符串；新增带 `preferences` 的导航决定方法，按 Safari 的做法切换内容模式 |
-| `firefox-ios/Extensions/ShareTo/ShareViewController.swift` | 分享扩展用 `totus://` 打开 App |
+| `firefox-ios/Extensions/ShareTo/ShareViewController.swift`、`UXConstants.swift` | 分享扩展用 `totus://` 打开 App；不显示“发送到设备”（要登录 Mozilla 账号），对话框的高度和行数相应减少 |
 | `firefox-ios/Client/Coordinators/Browser/BrowserCoordinator.swift` | 调试菜单的“打开测试标签页”用 example.com |
 
 ### 版本号、帮助链接和 User-Agent
@@ -264,13 +268,14 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 
 ### M6：视频嗅探
 
-新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，网页上的悬浮按钮在 `Sources/PageButton/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认打开（D45），关着时下面几处什么都不做，悬浮按钮也不显示视频。悬浮按钮放在内容区（`contentContainer`）里网页的上面，主页、错误页盖在它上面，只在选中标签页的页面有视频或受保护时出现，点开是视频列表。扩展开关打开时，扩展商店的扩展详情页上也出现这个按钮，点开是“添加到 Totus”（见 M5）。
+新代码在 `firefox-ios/Client/Totus/Sources/MediaSniffer/`，网页上的悬浮按钮在 `Sources/PageButton/`，两个脚本在 `Client/Totus/Resources/Media/`。功能开关 `mediaSniffing` 默认打开（D45），可以在“设置 → 视频下载”里关掉（D48）；关着时不注入脚本，`TotusMediaSniffer` 什么都不记，悬浮按钮也不显示视频。悬浮按钮放在内容区（`contentContainer`）里网页的上面，主页、错误页盖在它上面，只在选中标签页的页面有视频或受保护时出现，点开是视频列表。扩展开关打开时，扩展商店的扩展详情页上也出现这个按钮，点开是“添加到 Totus”（见 M5）。
 
 | 文件 | 改动 |
 | --- | --- |
 | `firefox-ios/Client/Application/AppDelegate.swift` | 启动时把默认配置文件的 prefs 交给 `TotusMediaScripts`（功能开关存在这里） |
 | `firefox-ios/Client/Frontend/TabContentsScripts/UserScriptManager.swift` | 重新注入用户脚本的最后，功能开关打开时加上嗅探的两个脚本（页面世界的 `TotusMediaPage.js` 和独立内容世界 `totusMedia` 里的 `TotusMediaCollector.js`） |
-| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时，功能开关打开就给标签页加上 `TotusMediaSniffer`（`totusAddMediaSniffer(to:)`），它的消息处理只在 `totusMedia` 内容世界里注册。网页上的悬浮按钮（D39）：加一个属性 `totusPageButton`；换选中的标签页、内容区换成网页或主页（`embedContent`、`frontEmbeddedContent`）、网址变了（`updateUIForReaderHomeStateForTab`，包括网页自己用 pushState 换地址）时更新按钮，换主题时给按钮换颜色 |
+| `firefox-ios/Client/Frontend/Settings/Main/AppSettingsTableViewController.swift` | “扩展”分区后面加“视频下载”分区，里面是 `mediaSniffing` 的开关（`totusMediaSettings()`） |
+| `firefox-ios/Client/Frontend/Browser/BrowserViewController/Views/BrowserViewController.swift` | 新建网页视图时给标签页加上 `TotusMediaSniffer`（`totusAddMediaSniffer(to:)`），它的消息处理只在 `totusMedia` 内容世界里注册。网页上的悬浮按钮（D39）：加一个属性 `totusPageButton`；换选中的标签页、内容区换成网页或主页（`embedContent`、`frontEmbeddedContent`）、网址变了（`updateUIForReaderHomeStateForTab`，包括网页自己用 pushState 换地址）时更新按钮，换主题时给按钮换颜色 |
 | `firefox-ios/Client/Frontend/Browser/BrowserViewController/Extensions/BrowserViewController+WebViewDelegates.swift` | 主框架提交新页面时（`didCommit`）让 `TotusMediaSniffer` 清掉上一个页面的视频和受保护标记；导航响应（`navigationResponse`）的 MIME 类型说明框架的文档本身是视频、播放列表或清单时，交给 `TotusMediaSniffer`（主框架的等页面提交后再加入） |
 
 ### M7：视频下载
@@ -372,6 +377,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `Downloads/DownloadTests.swift` | 给 HTTP 下载测试提供默认配置文件的标签页上下文，目标地址限定在本机回环接口。检查会话按需创建、释放和使用系统网络设置的行为。 |
 | `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片和设为默认浏览器卡片 |
 | `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
+| `Frontend/Browser/TopSitesHelperTests.swift` | 没有预设的快捷方式：预设数量改为 0；2 个和预设网站比较优先级的测试，期望只有访问过或固定的那 1 个 |
 | `Microsurvey/MicrosurveyCoordinatorTests.swift` | 2 个隐私声明链接测试：期望帮助页 |
 | `VPN/ProxyLeakGuardHelperTests.swift` | “了解更多”链接：期望帮助页；页面加载最多等 30 秒，不是 5 秒。签名的 Totus 构建没有 `web-browser` 权限，模拟器里第一个页面要等 AuthKit 大约 15 秒（日志 “Failed to fetch authorized URLs”）；上游构建和不签名的 Totus 构建都不等（对照运行 48625555157、48621400045、48629856702、48635170312） |
 | `Settings/RelayMaskSettingsViewControllerTests.swift` | Relay 账号管理链接：期望帮助页 |
@@ -382,7 +388,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | 文件 | 改动 |
 | --- | --- |
 | `BrowserKit/Sources/Common/Constants/LaunchArguments.swift` | 新增 `TotusAddTestCreditCard`；新增 `TotusTestBookmarkProfiles`（书签图标的抓包场景用）；新增 `TotusTestDamagedProfileList`（配置文件列表读不出来的抓包场景用）；新增 `TotusTestFingerprintPrefix`（指纹的网站检查用：打开指纹功能、加一个带指纹和指定时区的配置文件）；新增 `TotusTestNoLinkPreviews`（关掉链接预览，长按图片时用） |
-| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）；带 `TotusTestFingerprintPrefix` 启动时，打开指纹功能，在读列表之前加一个带固定种子和这个时区的指纹的配置文件（`TotusTestFingerprintLaunch`）。这几步放在 `prepareTotusProfiles` 里；带 `TotusTestNoLinkPreviews` 启动时关掉“显示链接预览”：链接预览的网页视图在屏幕上时，XCUITest 读一次界面要两分钟左右，慢的 CI 机器上会超时 |
+| `firefox-ios/Client/Application/UITestAppDelegate.swift` | 带这个参数启动时，配置文件里没有银行卡就存一张测试卡（4111 1111 1111 1111），让设置页遍历能打开“付款方式”里的卡；带 `TotusTestBookmarkProfiles` 启动时，在读列表之前加两个配置文件（一个共用书签，一个独立），并在默认配置文件的书签里加一个谁都没访问过的 `bookmark.totus.test` 网址（`TotusTestBookmarksLaunch`）；带 `TotusTestDamagedProfileList` 启动时，在读列表之前把列表换成读不出来的内容（`TotusTestProfileListLaunch`）；带 `TotusTestFingerprintPrefix` 启动时，打开指纹功能，在读列表之前加一个带指纹和这个时区的配置文件（`TotusTestFingerprintLaunch`）。这几步放在 `prepareTotusProfiles` 里；带 `TotusTestNoLinkPreviews` 启动时关掉“显示链接预览”：链接预览的网页视图在屏幕上时，XCUITest 读一次界面要两分钟左右，慢的 CI 机器上会超时 |
 
 上游在 CI 运行器上本来就失败或偶发失败的测试记在 `scripts/totus/ci/known-test-failures.txt` 和 `upstream-flaky-tests.txt`，见上文“测试名单”。
 

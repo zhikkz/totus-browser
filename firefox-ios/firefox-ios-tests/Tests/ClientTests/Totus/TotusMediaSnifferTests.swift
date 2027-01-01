@@ -183,6 +183,59 @@ final class TotusMediaSnifferTests: XCTestCase {
         XCTAssertEqual(sniffer.page, TotusPageMedia())
     }
 
+    // MARK: - The switch in Settings
+
+    func testTurnedOff_keepsNothing() throws {
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token, isEnabled: { false })
+        let movie = try XCTUnwrap(URL(string: "https://media.totus.test/movie.mp4"))
+
+        let changed = sniffer.receive(.media(url: movie, mimeType: nil, source: "element"), isFromMainFrame: true)
+        sniffer.receiveDocument(movie, mimeType: "video/mp4", isForMainFrame: false)
+        sniffer.receiveDocument(movie, mimeType: "video/mp4", isForMainFrame: true)
+        sniffer.pageDidChange(to: movie)
+
+        XCTAssertFalse(changed)
+        XCTAssertEqual(sniffer.page, TotusPageMedia())
+    }
+
+    func testSettingDidChange_turnedOff_dropsTheMediaAtOnce() throws {
+        let setting = TotusMediaSwitch()
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token, isEnabled: { setting.isOn })
+        let changes = TotusMediaChanges()
+        sniffer.onChange = { changes.record($0) }
+        let movie = try XCTUnwrap(URL(string: "https://media.totus.test/movie.mp4"))
+        sniffer.receive(.media(url: movie, mimeType: nil, source: "element"), isFromMainFrame: true)
+
+        sniffer.settingDidChange()
+        XCTAssertEqual(sniffer.page.candidates.count, 1, "The switch is still on")
+
+        setting.isOn = false
+        sniffer.settingDidChange()
+
+        XCTAssertEqual(sniffer.page, TotusPageMedia())
+        XCTAssertEqual(changes.values.count, 2)
+        XCTAssertEqual(changes.values.last, TotusPageMedia())
+        XCTAssertFalse(sniffer.receive(.media(url: movie, mimeType: nil, source: "fetch"), isFromMainFrame: true))
+    }
+
+    func testSettingDidChange_turnedOnAgain_waitsForTheNextPage() throws {
+        let setting = TotusMediaSwitch()
+        let sniffer = TotusMediaSniffer(nativeToken: Self.token, isEnabled: { setting.isOn })
+        let movie = try XCTUnwrap(URL(string: "https://media.totus.test/movie.mp4"))
+        let next = try XCTUnwrap(URL(string: "https://media.totus.test/watch"))
+        sniffer.receive(.protected(keySystem: nil, source: "encrypted"), isFromMainFrame: true)
+
+        setting.isOn = false
+        sniffer.settingDidChange()
+        setting.isOn = true
+        sniffer.settingDidChange()
+
+        XCTAssertFalse(sniffer.receive(.media(url: movie, mimeType: nil, source: "element"), isFromMainFrame: true),
+                       "The page that was marked protected is still open")
+        sniffer.pageDidChange(to: next)
+        XCTAssertTrue(sniffer.receive(.media(url: movie, mimeType: nil, source: "element"), isFromMainFrame: true))
+    }
+
     func testHandlerNames() {
         let sniffer = TotusMediaSniffer(nativeToken: Self.token)
 
@@ -200,6 +253,11 @@ final class TotusMediaSnifferTests: XCTestCase {
                       source: String = "element") -> [String: Any] {
         ["token": Self.token, "type": type, "url": url, "mimeType": mimeType, "keySystem": keySystem, "source": source]
     }
+}
+
+@MainActor
+private final class TotusMediaSwitch {
+    var isOn = true
 }
 
 @MainActor

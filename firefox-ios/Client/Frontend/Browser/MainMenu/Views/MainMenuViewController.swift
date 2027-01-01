@@ -57,7 +57,12 @@ class MainMenuViewController: UIViewController,
     }
 
     private var bannerShown: Bool {
-        profile.prefs.boolForKey(PrefsKeys.defaultBrowserBannerShown) ?? false
+        #if TOTUS
+        // The banner offers to make the app the default browser, which Totus cannot be.
+        return true
+        #else
+        return profile.prefs.boolForKey(PrefsKeys.defaultBrowserBannerShown) ?? false
+        #endif
     }
 
     private var hasBeenExpanded = false
