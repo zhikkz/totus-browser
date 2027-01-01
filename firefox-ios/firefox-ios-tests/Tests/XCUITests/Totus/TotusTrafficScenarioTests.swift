@@ -106,7 +106,9 @@ final class TotusTrafficScenarioTests: XCTestCase {
         let deadline = Date().addingTimeInterval(Self.settingsBudget)
         guard openSettings(app) else { return }
         let rows = rowKeys(app)
-        XCTAssertFalse(rows.isEmpty, "Settings shows no rows")
+        print("Settings walk: Settings has rows \(rows.joined(separator: ", "))")
+        XCTAssertTrue(rows.contains(AccessibilityIdentifiers.Settings.Browsing.title),
+                      "The walk missed the rows at the top of Settings")
         var visited: [String] = []
         for row in rows where Date() < deadline && openFromRoot(row, top: rows.first, in: app) {
             Self.mark("settings/\(row)")
@@ -470,14 +472,15 @@ final class TotusTrafficScenarioTests: XCTestCase {
     }
 
     /// The identifier, or the label when there is none, of every row on the current page that is not a switch.
-    /// Hidden cells (the browser's, under the Settings sheet) are left out.
+    /// Hidden cells (the browser's, under the Settings sheet) are left out. The switches of a cell are not looked up with
+    /// `firstMatch`: for a cell taken by its index, that also finds the switches of the cells after it.
     private func rowKeys(_ app: XCUIApplication) -> [String] {
         var keys: [String] = []
         var unchanged = 0
         while unchanged < 2 && keys.count < 100 {
             let count = keys.count
             for cell in app.cells.allElementsBoundByIndex
-            where cell.exists && cell.isHittable && !cell.switches.firstMatch.exists {
+            where cell.exists && cell.isHittable && cell.switches.allElementsBoundByIndex.isEmpty {
                 let key = cell.identifier.isEmpty ? cell.label : cell.identifier
                 if !key.isEmpty && !keys.contains(key) && !Self.skippedRows.contains(key) {
                     keys.append(key)
@@ -498,7 +501,8 @@ final class TotusTrafficScenarioTests: XCTestCase {
         return cell.exists && cell.isHittable
     }
 
-    /// Scrolls the page's table or collection view; does nothing on a page without one.
+    /// Scrolls the page's table or collection view; does nothing on a page without one. On the way back to the top it
+    /// waits for the page to stop, so that `isShowing` sees the first row before another swipe down.
     private func scroll(_ app: XCUIApplication, up: Bool) {
         let list = app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch
         guard list.exists else { return }
@@ -506,6 +510,7 @@ final class TotusTrafficScenarioTests: XCTestCase {
             list.swipeUp()
         } else {
             list.swipeDown()
+            waitUntilStill(list.cells.firstMatch)
         }
     }
 
