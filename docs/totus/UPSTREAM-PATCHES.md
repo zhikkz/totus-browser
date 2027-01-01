@@ -89,7 +89,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `firefox-ios/Client/Application/RemoteSettings/Application Services/ASRemoteSettingsCollection.swift` | 不给任何远程设置集合创建客户端，只读 App 里的内置数据 |
 | `firefox-ios/Providers/Profile.swift` | 不创建远程设置同步；远程设置上下文的版本用上游版本 |
 | `firefox-ios/Providers/Merino/MerinoProvider.swift` | 首页故事直接返回错误，不发请求 |
-| `firefox-ios/Providers/TopSitesProvider.swift` | 不加日本地区的 Firefox 指南常用网站 |
+| `firefox-ios/Providers/TopSitesProvider.swift` | 首页没有预设的快捷方式（D49）：`defaultTopSites` 返回空，不用 `Storage/DefaultSuggestedSites.swift` 里按语言预设的网站 |
 | `firefox-ios/Client/Frontend/Home/Homepage/TopSites/DataManagement/GoogleTopSiteManager.swift` | 首页的 Google 图标打开 `https://www.google.com/webhp`，不带 Mozilla 和 Google 合作用的 `client`、`channel` 参数；判断是不是这个图标时也认这个地址 |
 | `firefox-ios/Client/Frontend/PasswordManagement/BreachAlertsClient.swift` | 不查询数据泄露 |
 | `firefox-ios/Client/Frontend/Share/ShareManager.swift` | 分享菜单不提供“发送到设备”（需要 Mozilla 账号） |
@@ -377,6 +377,7 @@ CI 里“重跑后通过”有两种：整套运行时 xcodebuild 自动重试�
 | `Downloads/DownloadTests.swift` | 给 HTTP 下载测试提供默认配置文件的标签页上下文，目标地址限定在本机回环接口。检查会话按需创建、释放和使用系统网络设置的行为。 |
 | `OnboardingTests/NimbusOnboardingKitFeatureLayerTests.swift` | 卡片序号测试不用会被过滤掉的同步登录卡片和设为默认浏览器卡片 |
 | `Settings/TopSitesSettingsViewControllerTests.swift` | 少一个赞助开关，期望数量改为 1 |
+| `Frontend/Browser/TopSitesHelperTests.swift` | 没有预设的快捷方式：预设数量改为 0；2 个和预设网站比较优先级的测试，期望只有访问过或固定的那 1 个 |
 | `Microsurvey/MicrosurveyCoordinatorTests.swift` | 2 个隐私声明链接测试：期望帮助页 |
 | `VPN/ProxyLeakGuardHelperTests.swift` | “了解更多”链接：期望帮助页；页面加载最多等 30 秒，不是 5 秒。签名的 Totus 构建没有 `web-browser` 权限，模拟器里第一个页面要等 AuthKit 大约 15 秒（日志 “Failed to fetch authorized URLs”）；上游构建和不签名的 Totus 构建都不等（对照运行 48625555157、48621400045、48629856702、48635170312） |
 | `Settings/RelayMaskSettingsViewControllerTests.swift` | Relay 账号管理链接：期望帮助页 |

@@ -52,13 +52,9 @@ final class TopSitesProviderImplementation: TopSitesProvider, FeatureFlaggable {
     }
 
     private var shouldExcludeFirefoxJpGuide: Bool {
-        #if TOTUS
-        return true
-        #else
         let isFirefoxJpGuideDefaultSiteEnabled = featureFlagsProvider.isEnabled(.firefoxJpGuideDefaultSite)
         let locale = Locale.current
         return locale.identifier == "ja_JP" && !isFirefoxJpGuideDefaultSiteEnabled
-        #endif
     }
 
     init(
@@ -85,6 +81,10 @@ final class TopSitesProviderImplementation: TopSitesProvider, FeatureFlaggable {
     }
 
     func defaultTopSites(_ prefs: Prefs) -> [Site] {
+        #if TOTUS
+        // TOTUS: no preset shortcuts (D49).
+        return []
+        #else
         var suggested = DefaultSuggestedSites.defaultSites()
 
         if shouldExcludeFirefoxJpGuide {
@@ -96,6 +96,7 @@ final class TopSitesProviderImplementation: TopSitesProvider, FeatureFlaggable {
 
         let deleted = prefs.arrayForKey(defaultSuggestedSitesKey) as? [String] ?? []
         return suggested.filter({ deleted.firstIndex(of: $0.url) == .none })
+        #endif
     }
 
     private func getFrecencySites(group: DispatchGroup, numberOfMaxItems: Int) {

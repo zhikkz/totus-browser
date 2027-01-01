@@ -12,7 +12,12 @@ import SiteImageView
 
 class TopSitesHelperTests: XCTestCase {
     private let faviconResource: SiteResource = .remoteURL(url: URL(string: "https://mozilla.org/favicon.ico")!)
+    #if TOTUS
+    // Totus has no preset shortcuts.
+    private static let defaultSuggestedSitesCount = 0
+    #else
     private static let defaultSuggestedSitesCount = 4
+    #endif
     private var profile: MockProfile!
 
     override func setUp() async throws {
@@ -172,11 +177,15 @@ class TopSitesHelperTests: XCTestCase {
                 XCTFail("Has no sites")
                 return
             }
+            #if TOTUS
+            XCTAssertEqual(sites.count, 1, "Contains only the visited site")
+            #else
             XCTAssertEqual(
                 sites.count,
                 Self.defaultSuggestedSitesCount,
                 "Contains only default sites, no duplicates of defaults sites"
             )
+            #endif
             expectation.fulfill()
         }
 
@@ -198,11 +207,15 @@ class TopSitesHelperTests: XCTestCase {
                 XCTFail("Has no sites")
                 return
             }
+            #if TOTUS
+            XCTAssertEqual(sites.count, 1, "Contains only the pinned site")
+            #else
             XCTAssertEqual(
                 sites.count,
                 Self.defaultSuggestedSitesCount,
                 "Contains default sites, and one pinned site that replaced the default site"
             )
+            #endif
             expectation.fulfill()
         }
 

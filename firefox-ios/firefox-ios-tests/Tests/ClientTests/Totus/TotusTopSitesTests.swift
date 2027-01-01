@@ -10,9 +10,10 @@ import XCTest
 
 @testable import Client
 
-/// The home page's Google tile opens Google without the codes of Mozilla's agreement with Google (D48).
+/// The home page's shortcuts: a Google tile without the codes of Mozilla's agreement with Google (D48), and no presets
+/// (D49).
 @MainActor
-final class TotusGoogleTopSiteTests: XCTestCase {
+final class TotusTopSitesTests: XCTestCase {
     private var profile: MockProfile!
 
     override func setUp() async throws {
@@ -27,7 +28,15 @@ final class TotusGoogleTopSiteTests: XCTestCase {
         try await super.tearDown()
     }
 
-    func testTile_opensGoogleWithoutPartnerCodes() throws {
+    func testDefaultTopSites_areEmpty() {
+        let subject = TopSitesProviderImplementation(placesFetcher: profile.places,
+                                                     pinnedSiteFetcher: profile.pinnedSites,
+                                                     prefs: profile.prefs)
+
+        XCTAssertEqual(subject.defaultTopSites(profile.prefs).map(\.url), [])
+    }
+
+    func testGoogleTile_opensGoogleWithoutPartnerCodes() throws {
         let engines = TotusSearchEngineProvider(localeProvider: MockLocaleProvider(regionCode: "US"),
                                                 iconRenderer: { _ in UIImage() }).bundledEngines()
         XCTAssertTrue(engines.contains { $0.isGoogleEngine })
