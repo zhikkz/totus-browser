@@ -73,19 +73,15 @@ final class TotusProfilesModelTests: XCTestCase {
         XCTAssertEqual(model.editing?.color, .green)
     }
 
-    func testAdd_startsADraftWithAFingerprintTemplateOfTheDevice() throws {
-        let iPhone15 = TotusDeviceDescription(family: .iPhone, screenWidth: 393, screenHeight: 852, scale: 3)
+    func testAdd_startsADraftWithAFingerprintOfTheDevicesOwnValues() {
         manager.start(store: store)
         let model = TotusProfilesModel(manager: manager,
                                        notificationCenter: notificationCenter,
-                                       device: iPhone15,
                                        offersFingerprint: true) { _, _ in }
 
         model.add()
 
-        let fingerprint = try XCTUnwrap(model.editing?.fingerprint)
-        XCTAssertTrue(fingerprint.isEnabled)
-        XCTAssertEqual(TotusDeviceTemplate.template(withID: fingerprint.templateID)?.device, iPhone15)
+        XCTAssertEqual(model.editing?.fingerprint, TotusFingerprintSettings())
         XCTAssertEqual(model.editing?.webRTC, .allowed)
     }
 

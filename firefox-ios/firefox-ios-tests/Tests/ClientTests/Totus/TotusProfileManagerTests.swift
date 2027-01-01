@@ -756,7 +756,7 @@ final class TotusProfileManagerTests: XCTestCase {
         DependencyHelperMock().bootstrapDependencies(injectedProfile: profile)
         defer { DependencyHelperMock().reset() }
         var work = TotusProfile(name: "Work", color: .blue)
-        work.fingerprint = TotusFingerprintSettings(templateID: "iphone-16", seed: 1, timeZone: "Asia/Kathmandu")
+        work.fingerprint = TotusFingerprintSettings(timeZone: "Asia/Kathmandu")
         store.list = TotusProfileList(profiles: [work])
         let manager = makeManager()
         manager.start(store: store)

@@ -7,8 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// Exported profiles include cookies only on request. The fingerprint keeps its seed for the same noisy
-/// canvas, WebGL and audio data.
+/// Exported profiles include cookies only on request.
 struct TotusProfileExportFile: Codable, Equatable, Sendable {
     static let formatName = "totus.profiles"
     static let currentVersion = 3

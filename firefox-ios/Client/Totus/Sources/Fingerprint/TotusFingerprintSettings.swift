@@ -6,80 +6,38 @@ import Foundation
 
 /// What a profile's pages read about the device instead of the real values. Off, they read the real values.
 /// Only what WebKit or the script can keep the same in pages, frames, workers, CSS and request headers is here:
-/// the screen, the User-Agent, the language and the WebGL vendor and renderer always stay the real ones.
+/// the screen, the User-Agent, the language, and canvas, WebGL and audio data always stay the real ones.
 struct TotusFingerprintSettings: Codable, Equatable, Sendable {
     var isEnabled: Bool
-    /// A `TotusDeviceTemplate` ID.
-    var templateID: String
-    /// Decides the noise added to canvas, WebGL and audio data: the same for every visit of the profile.
-    var seed: UInt32
     /// An IANA time zone identifier. Nil keeps the system's.
     var timeZone: String?
     var geolocation: TotusGeolocationSetting
-    /// Whether canvas, WebGL and audio data get the seed's noise. Sites can notice it, so new profiles start without.
-    var addsNoise: Bool
 
     init(isEnabled: Bool = true,
-         templateID: String,
-         seed: UInt32,
          timeZone: String? = nil,
-         geolocation: TotusGeolocationSetting = TotusGeolocationSetting(),
-         addsNoise: Bool = true) {
+         geolocation: TotusGeolocationSetting = TotusGeolocationSetting()) {
         self.isEnabled = isEnabled
-        self.templateID = templateID
-        self.seed = seed
         self.timeZone = timeZone
         self.geolocation = geolocation
-        self.addsNoise = addsNoise
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
-        templateID = try container.decodeIfPresent(String.self, forKey: .templateID) ?? TotusDeviceTemplate.thisDeviceID
-        seed = try container.decodeIfPresent(UInt32.self, forKey: .seed) ?? 0
         timeZone = try container.decodeIfPresent(String.self, forKey: .timeZone)
         geolocation = try container.decodeIfPresent(TotusGeolocationSetting.self, forKey: .geolocation)
             ?? TotusGeolocationSetting()
-        // Settings saved before noise had its own switch always added it.
-        addsNoise = try container.decodeIfPresent(Bool.self, forKey: .addsNoise) ?? true
     }
 
-    /// Settings for a new profile: a random template of the same family and screen as `device`, a random seed, the
-    /// system's time zone, the location asked for, and no noise (D41).
-    static func random<Generator: RandomNumberGenerator>(
-        for device: TotusDeviceDescription,
-        using generator: inout Generator
-    ) -> TotusFingerprintSettings {
-        let template = TotusDeviceTemplate.matching(device).randomElement(using: &generator)
-        return TotusFingerprintSettings(templateID: template?.id ?? TotusDeviceTemplate.thisDeviceID,
-                                        seed: UInt32.random(in: .min ... .max, using: &generator),
-                                        addsNoise: false)
-    }
-
-    /// Whether pages need the fingerprint script: for noise or a location other than the one asked for. The time
-    /// zone needs none, WebKit sets it.
+    /// Whether pages need the fingerprint script: for a location other than the one asked for. The time zone needs
+    /// none, WebKit sets it.
     var needsScript: Bool {
-        addsNoise || geolocation.mode != .ask
+        geolocation.mode != .ask
     }
 
     /// The time zone pages read, if it is one the system knows.
     var validTimeZone: String? {
         timeZone.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 }
-    }
-
-    static func random(for device: TotusDeviceDescription) -> TotusFingerprintSettings {
-        var generator = SystemRandomNumberGenerator()
-        return random(for: device, using: &generator)
-    }
-
-    /// The same settings with another seed, for a copy of the profile that must not share its fingerprint.
-    func reseeded<Generator: RandomNumberGenerator>(using generator: inout Generator) -> TotusFingerprintSettings {
-        var copy = self
-        repeat {
-            copy.seed = UInt32.random(in: .min ... .max, using: &generator)
-        } while copy.seed == seed
-        return copy
     }
 }
 

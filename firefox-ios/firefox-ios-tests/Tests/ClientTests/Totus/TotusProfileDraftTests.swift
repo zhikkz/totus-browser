@@ -31,55 +31,33 @@ final class TotusProfileDraftTests: XCTestCase {
         XCTAssertEqual(profile, expected)
     }
 
-    func testFingerprint_turnedOnTheFirstTime_getsTheNewSettings() {
+    func testFingerprint_turnedOnTheFirstTime_startsWithTheDevicesOwnValues() {
         var draft = TotusProfileDraft(profile: TotusProfile(name: "Work", color: .green))
-        let new = TotusFingerprintSettings(templateID: TotusDeviceTemplate.thisDeviceID, seed: 7)
 
-        draft.setUsesFingerprint(false, new: new)
+        draft.setUsesFingerprint(false)
         XCTAssertNil(draft.fingerprint)
-        draft.setUsesFingerprint(true, new: new)
+        draft.setUsesFingerprint(true)
 
         XCTAssertTrue(draft.usesFingerprint)
-        XCTAssertEqual(draft.profile().fingerprint, new)
+        XCTAssertEqual(draft.profile().fingerprint, TotusFingerprintSettings())
     }
 
-    func testFingerprint_turnedOffAndOnAgain_keepsItsSeedAndTimeZone() {
-        let settings = TotusFingerprintSettings(templateID: TotusDeviceTemplate.thisDeviceID,
-                                                seed: 7,
-                                                timeZone: "Asia/Tokyo")
-        let other = TotusFingerprintSettings(templateID: TotusDeviceTemplate.thisDeviceID, seed: 8)
+    func testFingerprint_turnedOffAndOnAgain_keepsItsTimeZoneAndLocation() {
+        let settings = TotusFingerprintSettings(timeZone: "Asia/Tokyo", geolocation: .init(mode: .deny))
         var draft = TotusProfileDraft(profile: TotusProfile(name: "Work", color: .green, fingerprint: settings))
 
-        draft.setUsesFingerprint(false, new: other)
+        draft.setUsesFingerprint(false)
         XCTAssertFalse(draft.usesFingerprint)
-        XCTAssertEqual(draft.fingerprint?.seed, 7)
         XCTAssertEqual(draft.fingerprint?.timeZone, "Asia/Tokyo")
-        draft.setUsesFingerprint(true, new: other)
+        XCTAssertEqual(draft.fingerprint?.geolocation.mode, .deny)
+        draft.setUsesFingerprint(true)
 
         XCTAssertEqual(draft.profile().fingerprint, settings)
     }
 
-    func testNewNoise_changesOnlyTheSeed() {
-        let settings = TotusFingerprintSettings(templateID: TotusDeviceTemplate.thisDeviceID,
-                                                seed: 7,
-                                                timeZone: "Asia/Tokyo")
-        var draft = TotusProfileDraft(profile: TotusProfile(name: "Work", color: .green, fingerprint: settings))
-        var generator = SeededGenerator(seed: 1)
-
-        draft.renewNoise(using: &generator)
-
-        XCTAssertNotEqual(draft.fingerprint?.seed, 7)
-        var expected = settings
-        expected.seed = draft.fingerprint?.seed ?? 7
-        XCTAssertEqual(draft.fingerprint, expected)
-    }
-
     func testFixedLocation_outOfRange_isAProblemOnlyWhileTheFingerprintIsOn() {
-        let settings = TotusFingerprintSettings(
-            templateID: TotusDeviceTemplate.thisDeviceID,
-            seed: 7,
-            geolocation: TotusGeolocationSetting(mode: .fixed, latitude: 91, longitude: 0)
-        )
+        let location = TotusGeolocationSetting(mode: .fixed, latitude: 91, longitude: 0)
+        let settings = TotusFingerprintSettings(geolocation: location)
         var draft = TotusProfileDraft(profile: TotusProfile(name: "Work", color: .green, fingerprint: settings))
 
         XCTAssertEqual(draft.problems, [.invalidLocation])
@@ -87,7 +65,7 @@ final class TotusProfileDraftTests: XCTestCase {
         XCTAssertTrue(draft.isValid)
         draft.fingerprint?.geolocation.longitude = -180.5
         XCTAssertEqual(draft.problems, [.invalidLocation])
-        draft.setUsesFingerprint(false, new: settings)
+        draft.setUsesFingerprint(false)
         XCTAssertTrue(draft.isValid)
     }
 

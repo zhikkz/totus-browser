@@ -314,7 +314,7 @@ struct TotusProfileEditorView: View {
             }
             TotusWebRTCSection(draft: $draft)
             if model.offersFingerprint, !draft.isDefault {
-                TotusFingerprintSection(draft: $draft, new: model.newFingerprint)
+                TotusFingerprintSection(draft: $draft)
             }
         }
         .navigationTitle(draft.isNew ? Strings.add : Strings.edit)

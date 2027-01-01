@@ -69,9 +69,7 @@ final class TotusTimeZonePoolsTests: XCTestCase {
         flagOff.setBool(false, forKey: TotusFeatureFlags.key(for: .fingerprint))
         let policy = TotusPagePolicy(warnsOfFraudulentWebsites: true,
                                      allowsWebRTC: true,
-                                     fingerprint: TotusFingerprintSettings(templateID: "iphone-16",
-                                                                           seed: 1,
-                                                                           timeZone: Self.kathmandu))
+                                     fingerprint: TotusFingerprintSettings(timeZone: Self.kathmandu))
         let page = URL(string: "https://example.com/")
         let zoned = WKWebViewConfiguration()
         TotusTimeZonePools().apply(timeZone: Self.kathmandu, to: zoned)

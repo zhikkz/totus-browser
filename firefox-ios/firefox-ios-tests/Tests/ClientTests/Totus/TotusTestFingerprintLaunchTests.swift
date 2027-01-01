@@ -24,7 +24,6 @@ final class TotusTestFingerprintLaunchTests: XCTestCase {
         let profile = try XCTUnwrap(store.list.profile(withID: TotusTestFingerprintLaunch.profileID))
         XCTAssertTrue(profile.usesFingerprint)
         XCTAssertEqual(profile.fingerprint?.timeZone, "Asia/Kathmandu")
-        XCTAssertEqual(profile.fingerprint?.seed, TotusTestFingerprintLaunch.seed)
     }
 
     func testApply_withoutTheArgument_changesNothing() throws {
